@@ -87,6 +87,8 @@ type Column struct {
 	// what the column has that nothing else here says.
 	Collation string `json:"collation,omitempty"`
 	Beyond    string `json:"beyond,omitempty"`
+	// Invisible is a column that a SELECT * leaves out, on Oracle.
+	Invisible bool `json:"invisible,omitzero"`
 }
 
 type Constraint struct {
@@ -116,6 +118,9 @@ type Index struct {
 	Method     string   `json:"method,omitempty"`
 	Definition Text     `json:"definition,omitempty"`
 	Include    []string `json:"include,omitempty"`
+	// Settings are what a compare leaves alone and a change that makes the index again keeps: its options as SQL Server's
+	// WITH takes each, where it is stored, and DISABLED.
+	Settings []string `json:"settings,omitempty"`
 }
 
 type Trigger struct {

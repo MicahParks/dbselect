@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
@@ -128,108 +127,4 @@ func (k keeper) moment(text string) (sqldb.Loss, error) {
 		return leaves("an offset")
 	}
 	return sqldb.Loss{}, nil
-}
-
-// variantSQL is the type a sql_variant's value has of its own.
-const variantSQL = `SELECT CONVERT(NVARCHAR(128), SQL_VARIANT_PROPERTY(%[1]s, 'BaseType')), COALESCE(CONVERT(INT, SQL_VARIANT_PROPERTY(%[1]s, 'Precision')), 0),
-       COALESCE(CONVERT(INT, SQL_VARIANT_PROPERTY(%[1]s, 'Scale')), 0) FROM `
-
-// eachOwn is the dialect each update is written in, where it changes a sql_variant: text sent for one is kept as text,
-// so it is made the type the value there has. Nil is a table with none changed.
-func (d *DB) eachOwn(ctx context.Context, schema, name string, key []string, updates []*dbselectv1.RowUpdate) ([]engine.Dialect, error) {
-	rel := quote(schema, name)
-	types, err := d.columnTypes(ctx, rel)
-	if err != nil {
-		return nil, err
-	}
-	var out []engine.Dialect
-	for i, u := range updates {
-		if engine.CheckKey(key, u.GetKey()) != nil || len(key) != len(u.GetKey().GetCells()) {
-			continue
-		}
-		own, casts := map[string]columnType{}, map[string]string{}
-		for _, c := range u.GetChanges() {
-			column, text := c.GetColumn(), c.GetValue().GetText()
-			if types[column].name != "sql_variant" || !c.GetValue().HasText() || c.GetValue().GetIsNull() {
-				continue
-			}
-			base, cast, err := d.variant(ctx, rel, types, key, u.GetKey(), column, text)
-			if err != nil {
-				return nil, err
-			}
-			if cast != "" {
-				own[column], casts[column] = columnType{name: base}, cast
-			}
-		}
-		if len(casts) == 0 {
-			continue
-		}
-		if out == nil {
-			out = make([]engine.Dialect, len(updates))
-			for j := range out {
-				out[j] = typedFor(types)
-			}
-		}
-		for column, t := range types {
-			if _, ok := own[column]; !ok {
-				own[column] = t
-			}
-		}
-		out[i] = typedFor(own)
-		out[i].Value = func(column, param string) string {
-			if cast, ok := casts[column]; ok {
-				return "CONVERT(" + cast + ", " + param + ")"
-			}
-			return param
-		}
-	}
-	return out, nil
-}
-
-// variant is the type of the value column holds in key's row, and as it is written in a cast that keeps all of text. It
-// is empty for a text, a NULL, and a row that is gone.
-func (d *DB) variant(ctx context.Context, rel string, types map[string]columnType, pk []string, key *dbselectv1.RowKey, column, text string) (base, cast string, err error) {
-	filters := make([]*dbselectv1.ColumnFilter, len(pk))
-	for i, name := range pk {
-		value := key.GetCells()[i].GetText()
-		filters[i] = dbselectv1.ColumnFilter_builder{Column: &name, Equals: &value}.Build()
-	}
-	where, params, err := typedFor(types).Predicate(filters, "")
-	if err != nil {
-		return "", "", err
-	}
-	var own sql.NullString
-	var precision, scale int
-	err = d.db.QueryRowContext(ctx, fmt.Sprintf(variantSQL, quote(column))+rel+where, sqldb.TextArgs(params)...).Scan(&own, &precision, &scale)
-	switch {
-	case err == sql.ErrNoRows:
-		return "", "", nil
-	case err != nil:
-		return "", "", fmt.Errorf("failed to read the type of the value in %s: %w", column, err)
-	}
-	k := keeper{name: own.String, scale: scale}
-	switch own.String {
-	case "", "char", "varchar", "nchar", "nvarchar":
-		return "", "", nil
-	case "binary", "varbinary":
-		return "", "", &engine.ValueError{Column: column, Err: fmt.Errorf("its value is %s, which the grid cannot write in a sql_variant: use the SQL editor", own.String)}
-	case "decimal", "numeric":
-		// The value's own precision and scale go with it, so those a longer one needs are its.
-		if digits, point, ok := engine.NumberParts(strings.TrimSpace(text)); ok {
-			whole := max(precision-scale, point)
-			k.scale = max(scale, len(digits)-point)
-			precision = min(whole+k.scale, 38)
-		}
-	case "time", "datetime2", "datetimeoffset":
-		k.scale = max(scale, min(len(engine.ClockOf(text).Fraction), 7))
-	case "float":
-		precision = 53
-	}
-	k.declared = typeName(own.String, 0, precision, k.scale)
-	if keep := k.keep(); keep != nil {
-		if loss, err := keep(text); err != nil || loss.Why != "" {
-			return "", "", &engine.ValueError{Column: column, Err: fmt.Errorf("its value is %s: %s", k.declared, loss.Why)}
-		}
-	}
-	return own.String, k.declared, nil
 }

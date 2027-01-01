@@ -130,7 +130,7 @@ Inside a string, an `&` in the middle of a word is text, as in `'R&D'`, unless t
 
 Autocommit is off in a query tab, as in SQL Developer: a write opens a transaction that waits for **Commit** or **Rollback**. A DDL statement commits whatever is open, before and after it runs, by Oracle's rule.
 
-Cancelling a statement stops it and keeps the session, but `DBMS_SESSION.SLEEP` and a wait for another session's lock can go on until they end.
+Cancelling a statement stops it and keeps the session. One that waits for another session's lock can take a few seconds to stop. If your login lacks the `ALTER SYSTEM` privilege and the server rarely looks for a cancel, it can wait until the lock is gone.
 
 ### Plans
 
@@ -148,21 +148,30 @@ A spill, a disk read, and a misestimate are marked. A work area's reads of what 
 
 An edit finds its row by the primary key, or else a unique key or index over columns, not expressions, that can't be NULL.
 
-Without one, dbSelect edits by `ROWID`, as SQL Developer and Toad do, if the table's rows don't move: an ordinary heap table with row movement disabled. A temporary or external table, or one with row movement enabled, can't be edited without a key.
+An edit that waits for another session's lock fails once **Request timeout** is over, or up to 12 seconds later, and changes nothing. [General](/docs/settings#general) sets that time.
+
+Without a key, dbSelect edits by `ROWID`, as SQL Developer and Toad do, if the table's rows don't move: an ordinary heap table with row movement disabled. A temporary or external table, or one with row movement enabled, can't be edited without a key.
 
 A table's rows come in its key's order until you sort ([Tables](/docs/tables#row-order)). A table edited by `ROWID` comes in Oracle's own order instead, since no index holds `ROWID` and each page would sort the whole table.
+
+An invisible column, which `SELECT *` leaves out, comes after the others, and you edit it like them. The **Structure** tab marks it **invisible**. A schema compare and a conversion to another Oracle database keep it so.
+
+Your login's sessions may compare text by a language's rules, such as `NLS_COMP = LINGUISTIC` with a sort that ignores case. Your own SQL runs by those rules, but an edit, a filter, and a delete always tell `a` from `A`.
 
 ### Structure changes
 
 Oracle commits each DDL statement, so structure changes apply one at a time. At the first one Oracle refuses, those before it stay applied and the rest stay pending.
 
+- A key, a foreign key, a check, or an index you change is one change. If Oracle refuses the new one, such as a key that two rows share, the old one stays. Once it starts, it runs to its end even if you cancel.
+- A column of a primary key you drop still takes no NULL, unless you change that too.
+- An index or a key that's made again keeps its compression, tablespace, and logging, and stays `LOCAL` or `INVISIBLE` if it was.
 - A dropped table goes to the recycle bin, so `FLASHBACK TABLE` can restore it.
 - A comment is `COMMENT ON`, a view's on the view itself.
-- A view's query is replaced by `CREATE OR REPLACE VIEW`, keeping its columns' names. Without `FORCE`, a query that doesn't compile is refused rather than made invalid. A materialized view's query can't be changed, since replacing it drops it.
-- A trigger is dropped and made again, and disabled with `ALTER TRIGGER … DISABLE`.
+- A view's query is replaced by `CREATE OR REPLACE VIEW`, keeping its columns' names, its comments, and its triggers. Without `FORCE`, a query that doesn't compile is refused rather than made invalid. A materialized view's query can't be changed, since replacing it drops it.
+- A trigger is dropped and made again as one change, and disabled with `ALTER TRIGGER … DISABLE`.
 - A sequence restarts at a value you give, from Oracle 18c on.
 
-Oracle makes a trigger that doesn't compile anyway, as invalid, then refuses every write to its table. So dbSelect drops a trigger that didn't compile and shows its errors, and a trigger it replaced stays dropped ([Change a trigger](/docs/schema#change-a-trigger)).
+Oracle makes a trigger that doesn't compile anyway, as invalid, then refuses every write to its table. So dbSelect drops a trigger that didn't compile, shows its errors, and keeps the one it was to replace ([Change a trigger](/docs/schema#change-a-trigger)).
 
 ### Values
 
@@ -189,11 +198,17 @@ If you type such a time as text in a query tab, give it a fraction: `'2026-07-04
 
 Before 15 October 1582, Oracle counts days by the Julian calendar, which has a 29 February in years such as 1500. That day is shown as it is, and a [conversion](/docs/convert) to another database lists its row, since no other database holds it.
 
+A `JSON` value can hold an Oracle date, number, or binary type that JSON has no word for. It's shown as plain text or a number, and an edit, a copied row, or an import writes it that way.
+
+An undo, a [data sync](/docs/data-compare#sync-the-rows-you-choose), and a [conversion](/docs/convert) between two Oracle databases keep the type. They write a document as plain JSON if it also has a key such as `$oid`.
+
 A `CLOB` or `BLOB` with an `IS JSON` check is shown as its type is. A query's result shows such a `BLOB` as its JSON text.
 
 An empty string is NULL, by Oracle's rule. A column of an object type, such as `SDO_GEOMETRY`, can't be shown yet.
 
 A `RAW(16)` key filled by `SYS_GUID()` finds its row like any other key. A text filter on a `BLOB` matches the hex of its first 2,000 bytes. On a `CLOB`, it fails if a value is longer than 4,000 bytes.
+
+[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) works on a `CLOB`, `BLOB`, `JSON`, `XMLTYPE`, or `VECTOR` cell too, and compares the whole value.
 
 Above **Exact count threshold**, an unfiltered table shows the count from its last statistics. A table never analyzed is counted.
 

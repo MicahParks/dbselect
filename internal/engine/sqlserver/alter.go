@@ -210,7 +210,12 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 				if current.defaultValue == "" {
 					current.defaultName = ""
 				} else {
+					again, err := d.properties(ctx, schema, name, "CONSTRAINT", current.defaultName)
+					if err != nil {
+						return nil, err
+					}
 					stmts = append(stmts, alter+"ADD CONSTRAINT "+quote(current.defaultName)+" DEFAULT "+current.defaultValue+" FOR "+column)
+					stmts = append(stmts, again...)
 				}
 			}
 			return stmts, nil
@@ -238,12 +243,17 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 		},
 	}
 	d.objects(ctx, &a, schema, name)
-	if d.plan == nil {
-		return a.Plan(changes)
+	if d.plan != nil {
+		a.Dialect = d.named(name)
 	}
-	a.Dialect = d.named(name)
 	stmts, err := a.Plan(changes)
-	return d.lookedUp(schema, name, stmts), err
+	if err != nil {
+		return nil, err
+	}
+	if stmts, err = d.keepSettings(ctx, schema, name, changes, stmts); err != nil || d.plan == nil {
+		return stmts, err
+	}
+	return d.lookedUp(schema, name, stmts), nil
 }
 
 func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {

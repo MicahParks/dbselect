@@ -47,10 +47,13 @@ var stagedColumns = []struct{ name, declared string }{
 	{"blob", "varbinary(max)"},
 }
 
+// padding is more blanks than a staged column holds.
+var padding = strings.Repeat(" ", stagedText+100)
+
 // stagedValues are what the columns hold, in the forms that an import and a load both take. Nil is NULL.
 var stagedValues = map[string][]*string{
 	"latin":     texts("", " ", "café €5", "ends  ", "twelve chars", "\u0081\u008d", "a\tb\r\nc", "'quoted'"),
-	"fixed":     texts("", "ab", "ab  ", "sixsix", "é"),
+	"fixed":     texts("", "ab", "ab  ", "sixsix", "é", "pad"+padding),
 	"greek":     texts("", "Ελλάδα", "ώ "),
 	"ja":        texts("", "日本 abc", "ｶﾅ", "～", "\ue000"),
 	"zh":        texts("", "中文 €", "龍龙"),
@@ -62,19 +65,19 @@ var stagedValues = map[string][]*string{
 	"most":      texts("", strings.Repeat("long é ", 3000)),
 	"old":       texts("", "café  ", strings.Repeat("old é ", 3000)),
 	"uni":       texts("", "日本👍", "ab    ", "\ufffd"),
-	"uni_fixed": texts("", "👍"),
+	"uni_fixed": texts("", "👍", "日"+padding),
 	"uni_old":   texts("", strings.Repeat("日本👍", 3000)),
-	"n":         texts("-5", "2147483647"),
-	"amount":    texts("-1.5", "123456789.123"),
-	"cost":      texts("-1.5", "922337203685477.5807"),
-	"ratio":     texts("1.5", "-2.2250738585072014e-308", "0.1"),
+	"n":         texts("-5", "2147483647", "5"+padding, padding+"6"),
+	"amount":    texts("-1.5", "123456789.123", padding+"2.5"+padding),
+	"cost":      texts("-1.5", "922337203685477.5807", "3.5"+padding),
+	"ratio":     texts("1.5", "-2.2250738585072014e-308", "0.1", "4.5"+padding),
 	"flag":      texts("1", "0"),
-	"on_day":    texts("0001-01-01", "2026-03-04"),
-	"at":        texts("2026-03-04 12:00:00.123", "1753-01-01 00:00:00.000"),
-	"at2":       texts("2026-03-04 12:00:00.123"),
-	"zoned":     texts("2026-03-04 12:00:00.123 -07:00"),
-	"clock":     texts("23:59:59.99"),
-	"uid":       texts("6F9619FF-8B86-D011-B42D-00C04FC964FF"),
+	"on_day":    texts("0001-01-01", "2026-03-04", "2026-03-05"+padding),
+	"at":        texts("2026-03-04 12:00:00.123", "1753-01-01 00:00:00.000", "2026-03-05 12:00:00.123"+padding),
+	"at2":       texts("2026-03-04 12:00:00.123", "2026-03-05 12:00:00.123"+padding),
+	"zoned":     texts("2026-03-04 12:00:00.123 -07:00", "2026-03-05 12:00:00.123 -07:00"+padding),
+	"clock":     texts("23:59:59.99", "23:59:58.99"+padding),
+	"uid":       texts("6F9619FF-8B86-D011-B42D-00C04FC964FF", "7F9619FF-8B86-D011-B42D-00C04FC964FF"+padding),
 	"doc":       texts("<a>é 日本</a>"),
 	"raw":       texts(`\x`, `\x00ff10`),
 	"blob":      texts(`\x`, `\x`+strings.Repeat("00ff", 5000)),

@@ -6,13 +6,16 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
 
-// Loose is a column that the text a result shows of a value, bound as it is, does not find or does not write. Each part
-// is nil where the text does as it is.
+// Loose is a column that the text a result shows of a value, bound as it is, does not find or does not write, or may
+// find another value by. Each part is nil where the text does as it is.
 type Loose struct {
 	// Find is the text a filter or a key compares in place of the one shown.
 	Find func(shown string) string
 	// Equal renders the column equal to a parameter that holds text, or nothing where = does.
 	Equal func(column, param, text string) string
+	// Bytewise renders the column or a text it is compared with as they compare and sort by their bytes, in a session
+	// that does so by a language's rules, as Oracle's may: a key and the order that breaks a page's ties go by them too.
+	Bytewise func(expr string) string
 	// Value renders a parameter written to the column, and Literal the same text in a statement shown to the customer.
 	Value   func(param string) string
 	Literal func(text string) string
@@ -59,10 +62,18 @@ func (d Dialect) equal(column, name string, params, texts []string) string {
 
 // sought is a parameter compared with column: as value renders one, but for a loose column's, which Equal compares.
 func (d Dialect) sought(column, param string) string {
-	if d.loose[column].Value != nil {
-		return param
+	if d.loose[column].Value == nil {
+		param = d.value(column, param)
 	}
-	return d.value(column, param)
+	return d.bytewise(column, param)
+}
+
+// bytewise is expr, of column's type, as it compares and sorts by its bytes.
+func (d Dialect) bytewise(column, expr string) string {
+	if bytewise := d.loose[column].Bytewise; bytewise != nil {
+		return bytewise(expr)
+	}
+	return expr
 }
 
 // looked is a key's cell with the text its column is compared with.

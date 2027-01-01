@@ -1,0 +1,187 @@
+package oracle
+
+import (
+	"context"
+	"database/sql/driver"
+	"errors"
+	"net"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	goora "github.com/sijms/go-ora/v3"
+	"github.com/sijms/go-ora/v3/configurations"
+	"github.com/sijms/go-ora/v3/network"
+
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+const (
+	// cancelAfter is how long a statement whose context ended has to hear go-ora's break before a second session
+	// stops it.
+	cancelAfter = time.Second
+	// severAfter is how long it has before its connection is closed. A server whose BREAK_POLL_SKIP is the default
+	// hears a break within three looks, three seconds apart.
+	severAfter = 12 * time.Second
+)
+
+// watched is a connection whose statements end with their contexts. go-ora breaks a statement by a packet, which one
+// that waits for another session's lock reads as its server looks for it now and then: never, in effect, where
+// BREAK_POLL_SKIP is high, as Oracle's container images have it. So a second session stops the statement, where the
+// login has ALTER SYSTEM, and else the connection is closed under a statement whose transaction Oracle then rolls back.
+type watched struct {
+	*goora.Connection
+	connector connector
+	// line is the connection's network connection.
+	line net.Conn
+	// kept is a connection that is never closed under a statement: the customer's own session is on it.
+	kept bool
+	// holds is a transaction begun and not ended, without which Oracle commits a statement as it succeeds.
+	holds atomic.Bool
+	// severed is a connection closed under its statement, which the pool is to forget.
+	severed atomic.Bool
+}
+
+func (c *watched) IsValid() bool { return !c.severed.Load() && c.Connection.IsValid() }
+
+type lineKey struct{}
+
+// lineDialer puts the network connection it opens where its context says.
+type lineDialer struct{ configurations.DialerContext }
+
+func (d lineDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	conn, err := d.DialerContext.DialContext(ctx, network, address)
+	if line, ok := ctx.Value(lineKey{}).(*net.Conn); ok && err == nil {
+		*line = conn
+	}
+	return conn, err
+}
+
+func (c *watched) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	ended := c.watch(ctx, query)
+	result, err := c.Connection.ExecContext(ctx, query, args)
+	return result, ended(err)
+}
+
+func (c *watched) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	ended := c.watch(ctx, query)
+	rows, err := c.Connection.QueryContext(ctx, query, args)
+	return rows, ended(err)
+}
+
+func (c *watched) Begin() (driver.Tx, error) {
+	return c.BeginTx(context.Background(), driver.TxOptions{})
+}
+
+func (c *watched) BeginTx(ctx context.Context, options driver.TxOptions) (driver.Tx, error) {
+	tx, err := c.Connection.BeginTx(ctx, options)
+	if err != nil {
+		return nil, err
+	}
+	c.holds.Store(true)
+	return heldTx{Tx: tx, c: c}, nil
+}
+
+type heldTx struct {
+	driver.Tx
+	c *watched
+}
+
+func (t heldTx) Commit() error {
+	t.c.holds.Store(false)
+	return t.Tx.Commit()
+}
+
+func (t heldTx) Rollback() error {
+	t.c.holds.Store(false)
+	return t.Tx.Rollback()
+}
+
+// watch sees that query, which runs next, ends soon after ctx does. What it returns is called with the query's error
+// as it returns, and gives the one to pass on.
+func (c *watched) watch(ctx context.Context, query string) func(error) error {
+	if ctx.Done() == nil {
+		return func(err error) error { return err }
+	}
+	returned, over := context.WithCancel(context.Background())
+	canceled := false
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-returned.Done():
+			return
+		case <-ctx.Done():
+		}
+		if !outlasts(returned, cancelAfter) {
+			return
+		}
+		canceled = c.cancel(returned)
+		if c.kept || !c.undone(query) || !outlasts(returned, severAfter-cancelAfter) {
+			return
+		}
+		c.severed.Store(true)
+		_ = c.line.Close()
+	}()
+	return func(err error) error {
+		over()
+		<-done
+		switch {
+		case c.severed.Load():
+			return ctx.Err()
+		case canceled:
+			// A cancel that came as the statement ended is kept for the next one.
+			_, _ = c.Connection.ExecContext(context.Background(), "BEGIN NULL; END;", nil)
+		}
+		return err
+	}
+}
+
+// outlasts waits for d, and reports a statement that has not returned by then.
+func outlasts(returned context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-returned.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+// undone is a statement that leaves nothing behind where its connection closes as it runs.
+func (c *watched) undone(query string) bool {
+	word := strings.ToUpper(query[:min(len("INSERT"), len(query))])
+	switch word {
+	case "SELECT":
+		return true
+	case "INSERT", "UPDATE", "DELETE":
+		return c.holds.Load()
+	}
+	return strings.HasPrefix(word, "MERGE") && c.holds.Load()
+}
+
+// cancel stops the statement from a session of its own, and reports one that Oracle took.
+func (c *watched) cancel(returned context.Context) bool {
+	if c.connector.refused.Load() {
+		return false
+	}
+	ctx, stop := context.WithTimeout(context.Background(), severAfter-cancelAfter)
+	defer stop()
+	second, err := c.connector.OracleConnector.Connect(ctx)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = second.Close() }()
+	execer, ok := second.(driver.ExecerContext)
+	if !ok || returned.Err() != nil {
+		return false
+	}
+	p := c.SessionProperties
+	_, err = execer.ExecContext(ctx, "ALTER SYSTEM CANCEL SQL "+engine.Literal(p["AUTH_SESSION_ID"]+", "+p["AUTH_SERIAL_NUM"]+", @"+p["AUTH_SC_INSTANCE_ID"]), nil)
+	var refused *network.OracleError
+	if errors.As(err, &refused) && refused.ErrCode == 1031 {
+		c.connector.refused.Store(true)
+	}
+	return err == nil
+}

@@ -101,14 +101,14 @@ WHERE owner = :1 AND table_name = :2 AND index_name = :3 AND constraint_type IN 
 
 	typedColumnsSQL = `
 SELECT owner, table_name, column_name FROM all_tab_cols
-WHERE data_type_owner = :1 AND data_type = :2 AND hidden_column = 'NO'`
+WHERE data_type_owner = :1 AND data_type = :2 AND (hidden_column = 'NO' OR user_generated = 'YES')`
 
 	// A default is a LONG, which no condition takes, so DBMS_XMLGEN reads them as text. Oracle records no use of one.
 	defaultsSQL = `
 SELECT owner, table_name, column_name, generated, text
 FROM XMLTABLE('/ROWSET/ROW' PASSING DBMS_XMLGEN.GETXMLTYPE(q'[
        SELECT owner, table_name, column_name, virtual_column, data_default FROM all_tab_cols
-       WHERE default_length IS NOT NULL AND hidden_column = 'NO' AND table_name NOT LIKE 'BIN$%'
+       WHERE default_length IS NOT NULL AND (hidden_column = 'NO' OR user_generated = 'YES') AND table_name NOT LIKE 'BIN$%'
          AND owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')]')
      COLUMNS owner VARCHAR2(128) PATH 'OWNER', table_name VARCHAR2(128) PATH 'TABLE_NAME',
              column_name VARCHAR2(128) PATH 'COLUMN_NAME', generated VARCHAR2(3) PATH 'VIRTUAL_COLUMN',

@@ -53,7 +53,8 @@ ORDER BY 1, 2`
 SELECT sequence_owner, sequence_name FROM all_sequences WHERE 1 = 1%s ORDER BY 1, 2`
 
 	columnNamesSQL = `
-SELECT owner, table_name, column_name FROM all_tab_cols WHERE hidden_column = 'NO'%s ORDER BY owner, table_name, column_id`
+SELECT owner, table_name, column_name, hidden_column FROM all_tab_cols WHERE (hidden_column = 'NO' OR user_generated = 'YES')%s
+ORDER BY owner, table_name, column_id NULLS LAST, internal_column_id`
 
 	// A standalone procedure or function.
 	routinesSQL = `
@@ -119,6 +120,8 @@ type packaged struct {
 type columnName struct {
 	relation [2]string
 	name     string
+	// hidden is a column SELECT * leaves out.
+	hidden bool
 }
 
 type argument struct {
@@ -201,9 +204,11 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 	g.Go(func() error {
 		err := d.each(gctx, fmt.Sprintf(columnNamesSQL, others), nil, func(rows *sql.Rows) error {
 			var c columnName
-			if err := rows.Scan(&c.relation[0], &c.relation[1], &c.name); err != nil {
+			var hidden string
+			if err := rows.Scan(&c.relation[0], &c.relation[1], &c.name, &hidden); err != nil {
 				return err
 			}
+			c.hidden = hidden == "YES"
 			columns = append(columns, c)
 			return nil
 		})
@@ -300,6 +305,9 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 	for _, c := range columns {
 		if r, ok := byRelation[c.relation]; ok {
 			r.SetColumns(append(r.GetColumns(), c.name))
+			if c.hidden {
+				r.SetStarOmits(append(r.GetStarOmits(), c.name))
+			}
 		}
 	}
 	for _, q := range sequences {
@@ -355,5 +363,5 @@ func plsql(id, name string, kind dbselectv1.RoutineKind) *dbselectv1.Routine {
 
 // each runs a catalog query on the pool.
 func (d *DB) each(ctx context.Context, query string, args []any, fn func(rows *sql.Rows) error) error {
-	return sqldb.Each(ctx, d.db, query, args, fn)
+	return d.catalog(ctx, func(q querier) error { return sqldb.Each(ctx, q, query, args, fn) })
 }

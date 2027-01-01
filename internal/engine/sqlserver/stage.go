@@ -54,8 +54,8 @@ type stage struct {
 
 type stagedColumn struct {
 	name string
-	// limited is a column of no more than stagedText.
-	limited bool
+	// limited is a column of no more than stagedText, and chars one of them that holds text.
+	limited, chars bool
 	// raw is a column whose values come as bytes.
 	raw bool
 	// kept refuses text the column would keep another of; nil where there is none, or it was asked already.
@@ -97,7 +97,7 @@ func newStage(conn *sql.Conn, d engine.Dialect, rel string, names []string, type
 		if as == "" {
 			return nil
 		}
-		c := stagedColumn{name: name, limited: as != "NVARCHAR(MAX)"}
+		c := stagedColumn{name: name, limited: as != "NVARCHAR(MAX)", chars: strings.HasSuffix(t.name, "char")}
 		if raw(i) {
 			as, c.limited, c.raw = "VARBINARY(MAX)", false, true
 		}
@@ -150,8 +150,8 @@ func (s *stage) add(ctx context.Context, rows int, value func(row, column int) a
 			s.rows++
 			values[0] = int64(s.rows)
 			for i, c := range s.columns {
-				v := value(row, i)
-				if err := c.check(v); err != nil {
+				v, err := c.fit(value(row, i))
+				if err != nil {
 					// The bulk copy is ended, so that the connection can take the next statement.
 					_ = s.done()
 					return &engine.RowError{Row: uint64(s.rows), Err: fmt.Errorf("%s: %w", c.name, err)}
@@ -172,18 +172,29 @@ func (s *stage) add(ctx context.Context, rows int, value func(row, column int) a
 	})
 }
 
-func (c *stagedColumn) check(v any) error {
+// fit is v as it is staged. Blanks at the ends of text too long to stage are left out: a column whose values are that
+// short fills a text with them, or reads none of them, and one that would cut them refuses the text in kept.
+func (c *stagedColumn) fit(v any) (any, error) {
 	text, ok := v.(string)
 	if !ok {
-		return nil
-	}
-	if c.limited && len(text) > stagedText && utf16Length(text) > stagedText {
-		return fmt.Errorf("its %d characters are more than the column holds", utf8.RuneCountInString(text))
+		return v, nil
 	}
 	if c.kept != nil {
-		return c.kept(text)
+		if err := c.kept(text); err != nil {
+			return nil, err
+		}
 	}
-	return nil
+	if !c.limited || len(text) <= stagedText || utf16Length(text) <= stagedText {
+		return v, nil
+	}
+	short := strings.TrimRight(text, " ")
+	if !c.chars {
+		short = strings.TrimLeft(short, " ")
+	}
+	if utf16Length(short) > stagedText {
+		return nil, fmt.Errorf("its %d characters are more than the column holds", utf8.RuneCountInString(text))
+	}
+	return short, nil
 }
 
 func (s *stage) done() error {

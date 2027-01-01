@@ -229,6 +229,25 @@ describe("objects", () => {
     expect(store.changes(table).triggers.get("audit")).toEqual({ enabled: false });
   });
 
+  it("turns a disabled trigger off again once its statement has made it anew", () => {
+    const store = new StructureStore();
+    const off = { ...was, enabled: false };
+    const now = { definition: "CREATE TRIGGER audit AFTER UPDATE ON orders", enabled: false };
+    store.editTrigger(table, "audit", off, now);
+    expect(tableChanges(store.changes(table)).map((p) => p.change.change)).toEqual([
+      { case: "replaceTrigger", value: { name: "audit", definition: now.definition } },
+      { case: "setTriggerEnabled", value: { name: "audit", enabled: false } },
+    ]);
+    store.editTrigger(table, "audit", off, { ...now, enabled: true });
+    expect(tableChanges(store.changes(table)).map((p) => p.change.change)).toEqual([
+      { case: "replaceTrigger", value: { name: "audit", definition: now.definition } },
+      { case: "setTriggerEnabled", value: { name: "audit", enabled: true } },
+    ]);
+    store.editTrigger(table, "audit", off, now);
+    store.settle(table, "replace-trigger:audit");
+    expect(structureCount(store.changes(table))).toBe(0);
+  });
+
   it("keeps a sequence's settings that differ, and a next value given", () => {
     const store = new StructureStore();
     const settings = {

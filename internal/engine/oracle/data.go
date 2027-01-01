@@ -150,7 +150,7 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 		return engine.DataTable{}, err
 	}
 	always := ""
-	err = d.db.QueryRowContext(ctx, alwaysIdentitySQL, schema, name).Scan(&always)
+	err = d.one(ctx, alwaysIdentitySQL, schema, name).Scan(&always)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return engine.DataTable{}, fmt.Errorf("failed to read the table's identity: %w", err)
 	}
@@ -166,7 +166,7 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 		t.NoInsert = "its identity column " + always + " is GENERATED ALWAYS, which Oracle gives no number but its own"
 	}
 	hidden := 0
-	if err := d.db.QueryRowContext(ctx, policiesSQL, schema, name).Scan(&hidden); err != nil {
+	if err := d.one(ctx, policiesSQL, schema, name).Scan(&hidden); err != nil {
 		return engine.DataTable{}, fmt.Errorf("failed to read the table's policies: %w", err)
 	}
 	if hidden > 0 {
@@ -266,6 +266,7 @@ func dataColumn(declared string) engine.DataColumn {
 		return engine.DataColumn{
 			Type: engine.DataType{Kind: engine.KindJSON}, Alone: true,
 			Write: func(param string) string { return "JSON(" + param + ")" },
+			Exact: typedJSON(),
 		}
 	case "XMLTYPE":
 		return engine.DataColumn{
@@ -277,7 +278,7 @@ func dataColumn(declared string) engine.DataColumn {
 		return engine.DataColumn{
 			Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Alone: true,
 			Read:  func(expr string) string { return "FROM_VECTOR(" + expr + " RETURNING CLOB)" },
-			Write: func(param string) string { return "TO_VECTOR(" + param + ")" },
+			Write: func(param string) string { return toVector(param, inside) },
 		}
 	case "INTERVAL YEAR TO MONTH", "INTERVAL DAY TO SECOND", "INTERVAL YEAR", "INTERVAL DAY":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Order: inCharset}
@@ -297,7 +298,7 @@ func (d *DB) DataReader(ctx context.Context, _ bool) (engine.DataReader, error) 
 }
 
 func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
-	return d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession}})
+	return d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession}, Exec: execData})
 }
 
 // identitySequenceSQL is the sequence behind an identity column that takes a number it is given: the first number no
@@ -326,7 +327,7 @@ func (d *DB) MoveSequences(ctx context.Context, w engine.DataWriter, schema, nam
 	var moved []engine.MovedSequence
 	for _, column := range columns {
 		var from, last, onNull string
-		err := d.db.QueryRowContext(ctx, identitySequenceSQL, schema, name, column).Scan(&from, &last, &onNull)
+		err := d.one(ctx, identitySequenceSQL, schema, name, column).Scan(&from, &last, &onNull)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -337,7 +338,7 @@ func (d *DB) MoveSequences(ctx context.Context, w engine.DataWriter, schema, nam
 		var next sql.NullString
 		highest := "MAX(" + quote(column) + ")"
 		past := "SELECT CASE WHEN " + highest + " >= TO_NUMBER(:1) AND " + highest + " < TO_NUMBER(:2) THEN TO_CHAR(" + highest + " + 1, 'TM9') END FROM " + quote(schema, name)
-		if err := d.db.QueryRowContext(ctx, past, from, last).Scan(&next); err != nil {
+		if err := d.one(ctx, past, from, last).Scan(&next); err != nil {
 			return moved, err
 		}
 		if !next.Valid {
@@ -389,7 +390,7 @@ FROM dual`
 
 func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 	return d.EditConn(ctx, sqldb.EditSpec{
-		DataSpec: sqldb.DataSpec{Ready: holdTransactions},
+		DataSpec: sqldb.DataSpec{Ready: holdTransactions, Exec: execData},
 		Settings: func(ctx context.Context, conn *sql.Conn) ([]string, []string, error) {
 			var zone, sort, comp string
 			if err := conn.QueryRowContext(ctx, ownSettingsSQL).Scan(&zone, &sort, &comp); err != nil {
@@ -406,7 +407,7 @@ func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 func insertRow(ctx context.Context, c *sqldb.EditConn, rel string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
 	var rowid string
 	args := append(engine.DataArgs(st), goora.Out{Dest: &rowid, Size: 100})
-	result, err := c.Conn().ExecContext(ctx, st.SQL+" RETURNING ROWIDTOCHAR(ROWID) INTO "+dialect.Param(len(args)), args...)
+	result, err := execLong(ctx, c.Conn(), st.SQL+" RETURNING ROWIDTOCHAR(ROWID) INTO "+dialect.Param(len(args)), args)
 	if err != nil {
 		return nil, 0, err
 	}

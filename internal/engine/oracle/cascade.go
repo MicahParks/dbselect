@@ -22,7 +22,8 @@ ORDER BY c.owner, c.table_name, c.constraint_name, cc.position`
 // columnTypesSQL is each column's type as a shape names it: every attribute CREATE … AS SELECT carries over.
 const columnTypesSQL = `
 SELECT column_name, data_type,
-       data_type || '(' || data_length || ',' || data_precision || ',' || data_scale || ',' || char_used || ') ' || collation
+       data_type || '(' || data_length || ',' || data_precision || ',' || data_scale || ',' || char_used || ') ' || collation,
+       NVL(collation, ' ')
 FROM all_tab_cols WHERE owner = :1 AND table_name = :2`
 
 // loopSQL runs a closure's statement a depth in one block, from 0 until a depth inserts no row: its text, the depth
@@ -48,11 +49,19 @@ func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 		// ORA$PTT_ is the prefix private_temp_table_prefix has by default.
 		TempName: func(name string) string { return "ORA$PTT_" + name },
 		DropTemp: func(name string) string { return "DROP TABLE " + name },
-		Referencing: func(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-			return sqldb.ForeignKeys(ctx, q, referencingSQL, schema, name)
+		Referencing: func(ctx context.Context, schema, name string) (keys []engine.ForeignKey, err error) {
+			err = d.byBytes(ctx, q, func() (err error) {
+				keys, err = sqldb.ForeignKeys(ctx, q, referencingSQL, schema, name)
+				return err
+			})
+			return keys, err
 		},
-		Shared: func(ctx context.Context, t engine.TempTable) (string, []string, error) {
-			return shape(ctx, q, t)
+		Shared: func(ctx context.Context, t engine.TempTable) (shape string, columns []engine.SharedColumn, err error) {
+			err = d.byBytes(ctx, q, func() (err error) {
+				shape, columns, err = d.shape(ctx, q, t)
+				return err
+			})
+			return shape, columns, err
 		},
 		Loop: func(next func(depth string) string) string {
 			return fmt.Sprintf(loopSQL, engine.Literal(next(dialect.Param(1))))
@@ -62,33 +71,36 @@ func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 
 // shape is the types of t's columns, by which the walk keeps tables in one temporary table (engine.Cascader.Shared):
 // a number of any precision a NUMBER, so the tables keyed by numbers share one, and any other type as declared.
-func shape(ctx context.Context, q sqldb.Queryer, t engine.TempTable) (string, []string, error) {
+func (d *DB) shape(ctx context.Context, q sqldb.Queryer, t engine.TempTable) (string, []engine.SharedColumn, error) {
 	rows, err := q.QueryContext(ctx, columnTypesSQL, t.Schema, t.Table)
 	if err != nil {
 		return "", nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	kinds := make(map[string][2]string)
+	kinds := make(map[string][3]string)
 	for rows.Next() {
-		var name, kind, full string
-		if err := rows.Scan(&name, &kind, &full); err != nil {
+		var name, kind, full, collation string
+		if err := rows.Scan(&name, &kind, &full, &collation); err != nil {
 			return "", nil, err
 		}
-		kinds[name] = [2]string{kind, full}
+		kinds[name] = [3]string{kind, full, collation}
 	}
 	if err := rows.Err(); err != nil {
 		return "", nil, err
 	}
 	shape := make([]string, len(t.Columns))
-	columns := make([]string, len(t.Columns))
+	columns := make([]engine.SharedColumn, len(t.Columns))
 	for i, col := range t.Columns {
 		kind, ok := kinds[col]
 		if !ok {
 			return "", nil, fmt.Errorf("%s has no column %s", t.Rel, col)
 		}
-		shape[i], columns[i] = kind[1], "c."+quote(col)
-		if kind[0] == "NUMBER" || kind[0] == "FLOAT" {
-			shape[i], columns[i] = "NUMBER", "CAST(c."+quote(col)+" AS NUMBER)"
+		shape[i], columns[i].Expr = kind[1], "c."+quote(col)
+		switch {
+		case kind[0] == "NUMBER" || kind[0] == "FLOAT":
+			shape[i], columns[i].Expr = "NUMBER", "CAST(c."+quote(col)+" AS NUMBER)"
+		case d.text.compares() && byLanguage(kind[0], kind[2]):
+			columns[i].Read = binary
 		}
 	}
 	return strings.Join(shape, ", "), columns, nil

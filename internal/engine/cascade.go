@@ -54,9 +54,9 @@ type Cascader struct {
 	Loop func(next func(depth string) string) string
 	// Shared, where set, keeps the walk's temporary tables as rows of a few, one of each shape: Oracle allows 16
 	// private temporary tables a session (ORA-32460). It names t's shape, the types of its columns, and each column
-	// as the shape's table keeps it, an expression of c. A shape's table is a table's number, dbselect_set, then
-	// the shape's columns in order, then a depth (share).
-	Shared func(ctx context.Context, t TempTable) (shape string, columns []string, err error)
+	// as the shape's table keeps it and as a query reads it there. A shape's table is a table's number,
+	// dbselect_set, then the shape's columns in order, then a depth (share).
+	Shared func(ctx context.Context, t TempTable) (shape string, columns []SharedColumn, err error)
 	// Kept, where set, is a walk that keeps the rows it reaches in Go, for an engine without a temporary table it
 	// can read: Firebird 5 reads none in the transaction that made it. Temp, TempName, DropTemp, ChecksEachRow,
 	// Recursive, RecursiveUnion, Loop, and Shared go unused (cascade_kept.go).
@@ -73,6 +73,13 @@ type TempTable struct {
 	Columns       []string
 	Depth         string
 	Select, Rel   string
+}
+
+// SharedColumn is a column of a temporary table as its shape's table keeps it, Expr an expression of c, and how a query
+// reads it there: as it is where Read is nil.
+type SharedColumn struct {
+	Expr string
+	Read func(column string) string
 }
 
 // CascadeConn runs a walk's statements on one connection, inside the caller's transaction.
@@ -174,6 +181,9 @@ func (c Cascader) Walk(ctx context.Context, conn CascadeConn, schema, name strin
 	if root.seedRows, err = c.Dialect.sendKeys(key, keys); err != nil {
 		return w, err
 	}
+	if err := w.unmistaken(ctx, root); err != nil {
+		return w, err
+	}
 	if _, err := w.rebuild(ctx, root); err != nil {
 		return w, err
 	}
@@ -248,12 +258,7 @@ func (w *Cascade) predicate(n *cascadeNode, target string) (string, []*dbselectv
 	if len(n.seedKey) > 0 {
 		var rows []string
 		for _, k := range n.seedRows {
-			var eq []string
-			for i, col := range n.seedKey {
-				args = append(args, k.GetCells()[i])
-				eq = append(eq, w.c.Dialect.equal(col, target+"."+q(col), []string{w.c.Dialect.sought(col, w.c.Dialect.Param(len(args)))}, []string{k.GetCells()[i].GetText()}))
-			}
-			rows = append(rows, "("+strings.Join(eq, " AND ")+")")
+			rows = append(rows, "("+w.keyed(n, target, k, &args)+")")
 		}
 		parts = append(parts, strings.Join(rows, " OR "))
 	}
@@ -287,6 +292,55 @@ func (w *Cascade) predicate(n *cascadeNode, target string) (string, []*dbselectv
 		return "1 = 0", nil
 	}
 	return strings.Join(parts, " OR "), args
+}
+
+// keyed is the row of n, which target names, that a key of its seed finds.
+func (w *Cascade) keyed(n *cascadeNode, target string, key *dbselectv1.RowKey, args *[]*dbselectv1.Cell) string {
+	d := w.c.Dialect
+	eq := make([]string, len(n.seedKey))
+	for i, col := range n.seedKey {
+		cell := key.GetCells()[i]
+		*args = append(*args, cell)
+		eq[i] = d.equal(col, target+"."+d.Quote(col), []string{d.sought(col, d.Param(len(*args)))}, []string{cell.GetText()})
+	}
+	return strings.Join(eq, " AND ")
+}
+
+// unmistaken refuses a key that finds more rows than were named by it. Values of several types that one column holds
+// may be shown alike, as a number and its text are, and a delete of one would take the others.
+func (w *Cascade) unmistaken(ctx context.Context, n *cascadeNode) error {
+	if !slices.ContainsFunc(n.seedKey, func(col string) bool { return w.c.Dialect.loose[col].Equal != nil }) {
+		return nil
+	}
+	named := map[string]uint64{}
+	texts := func(k *dbselectv1.RowKey) string {
+		out := make([]string, len(k.GetCells()))
+		for i, c := range k.GetCells() {
+			out[i] = c.GetText()
+		}
+		return fmt.Sprintf("%q", out)
+	}
+	for _, k := range n.seedRows {
+		named[texts(k)]++
+	}
+	rel := w.c.Dialect.Quote(n.schema, n.name)
+	for _, k := range n.seedRows {
+		at := texts(k)
+		if _, ok := named[at]; !ok {
+			continue
+		}
+		var args []*dbselectv1.Cell
+		where := w.keyed(n, "c", k, &args)
+		rows, err := w.conn.Count(ctx, "SELECT COUNT(*) FROM "+rel+" c WHERE "+where, args)
+		if err != nil {
+			return err
+		}
+		if rows > named[at] {
+			return fmt.Errorf("%d rows of %s have keys that are shown alike, %s, so nothing was changed: a delete of one would take the others", rows, rel, strings.Trim(at, "[]"))
+		}
+		delete(named, at)
+	}
+	return nil
 }
 
 // referenced is the columns keys reference, each once.
@@ -427,7 +481,7 @@ func (w *Cascade) share(ctx context.Context, t TempTable) (*temp, error) {
 	if index == len(w.shapes) {
 		selected := make([]string, len(exprs))
 		for i, expr := range exprs {
-			selected[i] = expr + " AS " + positions[i]
+			selected[i] = expr.Expr + " AS " + positions[i]
 		}
 		shared := TempTable{
 			Name:    table,
@@ -447,7 +501,11 @@ func (w *Cascade) share(ctx context.Context, t TempTable) (*temp, error) {
 	into := append([]string{setColumn}, positions...)
 	read := make([]string, len(positions))
 	for i, position := range positions {
-		read[i] = position + " AS " + w.c.Dialect.Quote(t.Columns[i])
+		read[i] = position
+		if exprs[i].Read != nil {
+			read[i] = exprs[i].Read(position)
+		}
+		read[i] += " AS " + w.c.Dialect.Quote(t.Columns[i])
 	}
 	if t.Depth != "" {
 		into = append(into, depthColumn)

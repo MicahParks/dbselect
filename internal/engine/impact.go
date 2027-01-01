@@ -249,6 +249,9 @@ func ChangeWords(c *dbselectv1.TableChange) string {
 		if a.HasDefaultValue() {
 			parts = append(parts, "default")
 		}
+		if a.HasInvisible() {
+			parts = append(parts, "visibility")
+		}
 		return "change column " + a.GetName() + "'s " + strings.Join(parts, " and ")
 	case dbselectv1.TableChange_AddConstraint_case:
 		s := c.GetAddConstraint()

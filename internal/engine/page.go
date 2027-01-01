@@ -2,6 +2,7 @@ package engine
 
 import (
 	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -41,23 +42,27 @@ func (d Dialect) Page(p RowsParams, key []string, total *dbselectv1.RowCount) Pa
 			page.reversed = true
 		}
 	}
-	page.OrderBy = d.OrderBy(tieBroken(p.Sort, key, page.reversed))
+	if order := d.tieBroken(p.Sort, key, page.reversed); len(order) > 0 {
+		page.OrderBy = " ORDER BY " + strings.Join(order, ", ")
+	}
 	return page
 }
 
 // tieBroken is sort followed by the key's columns it does not name, each in the direction of sort's last column:
 // an index that holds the sort and the key serves both directions. With no sort, descending is the key's direction.
-func tieBroken(sort []*dbselectv1.SortKey, key []string, descending bool) []*dbselectv1.SortKey {
+// A key's column sort names is in it again where its text can tie in sort's order and not by its bytes (Loose.Bytewise).
+func (d Dialect) tieBroken(sort []*dbselectv1.SortKey, key []string, descending bool) []string {
 	if len(sort) > 0 {
 		descending = sort[len(sort)-1].GetDescending()
 	}
-	order := slices.Clone(sort)
+	var ties []*dbselectv1.SortKey
 	for _, column := range key {
-		if !slices.ContainsFunc(sort, func(s *dbselectv1.SortKey) bool { return s.GetColumn() == column }) {
-			order = append(order, dbselectv1.SortKey_builder{Column: proto.String(column), Descending: proto.Bool(descending)}.Build())
+		named := slices.ContainsFunc(sort, func(s *dbselectv1.SortKey) bool { return s.GetColumn() == column })
+		if !named || d.loose[column].Bytewise != nil {
+			ties = append(ties, dbselectv1.SortKey_builder{Column: proto.String(column), Descending: proto.Bool(descending)}.Build())
 		}
 	}
-	return order
+	return append(d.ordered(sort, func(_, expr string) string { return expr }), d.ordered(ties, d.bytewise)...)
 }
 
 // Count puts the rows read for the page in its order and returns the relation's count as they leave it. A read

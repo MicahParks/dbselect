@@ -25,11 +25,12 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	for _, c := range k.columns {
 		selected = append(selected, "c."+quote(c.name))
 	}
+	typed := d.typedFor(k.columns)
 	byRowID := slices.Equal(k.key, []string{rowID})
 	if byRowID {
 		selected = append(selected, "c."+rowID)
 	}
-	where, params, err := typedFor(k.columns).Predicate(p.Filters, p.Where)
+	where, params, err := typed.Predicate(p.Filters, p.Where)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -45,7 +46,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	if byRowID {
 		key = nil
 	}
-	page := dialect.Page(p, key, count)
+	page := typed.Page(p, key, count)
 	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + " c" + where + page.OrderBy +
 		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
 	result, err := d.ReadAll(ctx, d.db, query, args...)

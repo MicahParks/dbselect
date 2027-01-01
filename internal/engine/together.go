@@ -338,13 +338,8 @@ func foreignKeysTogether(steps []step, groups int, relation func(string) (*dbsel
 }
 
 // foreignKeysInOne is a plan of changes in the order given with each foreign key that is dropped and added again right
-// after changed as PlanSchema changes one, on an engine that is a TogetherAlterer.
-func foreignKeysInOne(ctx context.Context, alterer TableAlterer, schema, table string, changes []*dbselectv1.TableChange, stmts []Statement) ([]Statement, error) {
-	joiner, joins := alterer.(TogetherAlterer)
-	db, reads := alterer.(DB)
-	if !joins || !reads {
-		return stmts, nil
-	}
+// after changed as PlanSchema changes one.
+func foreignKeysInOne(ctx context.Context, db DB, joiner TogetherAlterer, schema, table string, changes []*dbselectv1.TableChange, stmts []Statement) ([]Statement, error) {
 	foreign := dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
 	steps := make([]step, len(changes))
 	for i, c := range changes {

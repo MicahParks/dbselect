@@ -14,9 +14,9 @@ SELECT t.name, c.name, TYPE_NAME(c.user_type_id), CAST(c.is_nullable AS INT),
                          JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
                          WHERE i.object_id = t.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id)
             THEN 1 ELSE 0 END
-FROM sys.tables t
+FROM sys.objects t
 JOIN sys.columns c ON c.object_id = t.object_id
-WHERE t.schema_id = SCHEMA_ID(@p1)
+WHERE t.type = 'U' AND t.schema_id = SCHEMA_ID(@p1)
 ORDER BY t.name, c.column_id`
 
 const diagramKeysSQL = `

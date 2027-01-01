@@ -28,7 +28,14 @@ func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, e
 			end = func() { r.release(conn) }
 		}
 		for applied, st := range stmts {
-			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
+			if ctx.Err() != nil {
+				return applied, ctx.Err()
+			}
+			runs := ctx
+			if st.Uncut {
+				runs = context.WithoutCancel(ctx)
+			}
+			if _, err := conn.ExecContext(runs, st.SQL); err != nil {
 				return applied, err
 			}
 		}

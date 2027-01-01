@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -45,19 +46,20 @@ func (*DB) KeepsLock() string { return schemaModification }
 const impactSQL = `
 SELECT o.object_id, RTRIM(o.type), CAST(SERVERPROPERTY('EngineEdition') AS INT), CAST(SERVERPROPERTY('Edition') AS NVARCHAR(128)),
        CAST(SERVERPROPERTY('ProductMajorVersion') AS INT), CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS NVARCHAR(128)),
-       COALESCE((SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id
-                 WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)), 0) * 8192,
-       COALESCE((SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)), 0),
-       COALESCE((SELECT SUM(CASE WHEN c.max_length < 0 THEN 24 ELSE c.max_length END) FROM sys.columns c WHERE c.object_id = o.object_id), 0),
-       CASE WHEN t.is_memory_optimized = 1 THEN 'memory-optimized' WHEN t.temporal_type <> 0 THEN 'temporal'
-            WHEN EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = o.object_id AND i.type IN (5, 6)) THEN 'columnstore'
-            WHEN EXISTS (SELECT 1 FROM sys.partitions p WHERE p.object_id = o.object_id AND p.partition_number > 1) THEN 'partitioned'
-            WHEN EXISTS (SELECT 1 FROM sys.partitions p WHERE p.object_id = o.object_id AND p.data_compression <> 0) THEN 'compressed'
-            ELSE '' END,
-       CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = o.object_id AND i.type = 1) THEN 1 ELSE 0 END AS BIT)
+       COALESCE(OBJECTPROPERTY(o.object_id, 'TableIsMemoryOptimized'), 0), COALESCE(OBJECTPROPERTY(o.object_id, 'TableTemporalType'), 0)
 FROM sys.objects o
-LEFT JOIN sys.tables t ON t.object_id = o.object_id
 WHERE o.object_id = OBJECT_ID(@p1) AND o.type IN ('U', 'V')`
+
+const impactPagesSQL = `
+SELECT COALESCE(SUM(a.used_pages), 0) * 8192
+FROM sys.partitions p
+JOIN sys.allocation_units a ON a.container_id = p.partition_id
+WHERE p.object_id = @p1 AND p.index_id IN (0, 1)`
+
+const impactRowsSQL = `
+SELECT COALESCE(SUM(CASE WHEN p.index_id IN (0, 1) THEN p.rows END), 0), COALESCE(MAX(p.partition_number), 0), COALESCE(MAX(p.data_compression), 0)
+FROM sys.partitions p
+WHERE p.object_id = @p1`
 
 const impactColumnsSQL = `
 SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable,
@@ -65,6 +67,9 @@ SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.
 FROM sys.columns c WHERE c.object_id = @p1`
 
 const impactIndexesSQL = `SELECT i.name, i.type FROM sys.indexes i WHERE i.object_id = @p1 AND i.name IS NOT NULL`
+
+// bigValue is the bytes that a value kept outside its row has in it.
+const bigValue = 24
 
 type impactColumn struct {
 	dataType                    string
@@ -92,12 +97,19 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 	a := assessing{d: d, schema: schema, name: name, rel: quote(schema, name), columns: map[string]impactColumn{}, indexes: map[string]int{}}
 	var id int
 	var size, rows int64
-	err := d.db.QueryRowContext(ctx, impactSQL, a.rel).Scan(&id, &a.kind, &a.engineEdition, &a.edition, &a.major, &a.collation, &size, &rows, &a.row, &a.unmeasured, &a.clustered)
+	var inMemory, temporal, parts, compressed int
+	err := d.db.QueryRowContext(ctx, impactSQL, a.rel).Scan(&id, &a.kind, &a.engineEdition, &a.edition, &a.major, &a.collation, &inMemory, &temporal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
 	if err != nil {
+		return nil, fmt.Errorf("failed to read the table: %w", err)
+	}
+	if err := d.db.QueryRowContext(ctx, impactPagesSQL, id).Scan(&size); err != nil {
 		return nil, fmt.Errorf("failed to read the table's size: %w", err)
+	}
+	if err := d.db.QueryRowContext(ctx, impactRowsSQL, id).Scan(&rows, &parts, &compressed); err != nil {
+		return nil, fmt.Errorf("failed to read the table's rows: %w", err)
 	}
 	err = d.each(ctx, impactColumnsSQL, []any{id}, func(rows *sql.Rows) error {
 		var column string
@@ -106,6 +118,11 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 			return err
 		}
 		a.columns[column] = c
+		if c.maxLength < 0 {
+			a.row += bigValue
+		} else {
+			a.row += c.maxLength
+		}
 		return nil
 	})
 	if err != nil {
@@ -122,6 +139,20 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the table's indexes: %w", err)
+	}
+	kinds := slices.Collect(maps.Values(a.indexes))
+	a.clustered = slices.Contains(kinds, clustered)
+	switch {
+	case inMemory == 1:
+		a.unmeasured = "memory-optimized"
+	case temporal != 0:
+		a.unmeasured = "temporal"
+	case slices.Contains(kinds, clusteredColumnstore) || slices.Contains(kinds, nonclusteredColumnstore):
+		a.unmeasured = "columnstore"
+	case parts > 1:
+		a.unmeasured = "partitioned"
+	case compressed != 0:
+		a.unmeasured = "compressed"
 	}
 	out := dbselectv1.TableImpact_builder{Schema: proto.String(schema), Name: proto.String(name)}.Build()
 	if a.kind == "U" {

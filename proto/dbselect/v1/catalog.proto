@@ -207,6 +207,8 @@ message ColumnDetails {
   // beyond is what the column has that no other field says, as the database writes it: ON UPDATE CURRENT_TIMESTAMP,
   // SPARSE.
   string beyond = 14;
+  // invisible is a column that a SELECT * leaves out, where the engine has a compare write it: Oracle's.
+  bool invisible = 15;
 }
 
 message Constraint {
@@ -238,6 +240,9 @@ message Index {
   uint64 size_bytes = 7;
   // include are the columns the index holds beside its own, and is not ordered by.
   repeated string include = 8;
+  // settings are what the index has beside its definition, which a compare leaves alone and a change that makes the
+  // index again keeps: SQL Server's options, as its WITH takes each, where it is stored, and DISABLED.
+  repeated string settings = 9;
 }
 
 message Trigger {

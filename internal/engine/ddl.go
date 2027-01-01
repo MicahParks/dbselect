@@ -281,9 +281,11 @@ type Alterer struct {
 	Rename func(column, to string) string
 	// AddColumn follows ALTER TABLE and the table to add a column: ADD COLUMN where empty; DropColumn, to drop
 	// one: DROP COLUMN where empty.
-	AddColumn      string
-	DropColumn     string
-	AlterColumn    func(c *dbselectv1.AlterColumn) ([]string, error)
+	AddColumn   string
+	DropColumn  string
+	AlterColumn func(c *dbselectv1.AlterColumn) ([]string, error)
+	// Invisible follows ALTER TABLE and the table to leave a column out of a SELECT *, or to have it there.
+	Invisible      func(column string, invisible bool) string
 	DropConstraint func(c *dbselectv1.DropConstraint) (string, error)
 	// Comment sets a comment, the relation's where column is empty; an empty comment drops it.
 	Comment func(column, comment string) ([]string, error)
@@ -294,9 +296,9 @@ type Alterer struct {
 	// DropTrigger drops a trigger, and ReplaceTrigger replaces one with a CREATE TRIGGER statement: DropTrigger,
 	// then the statement, where nil.
 	DropTrigger    func(name string) string
-	ReplaceTrigger func(name, definition string) []string
+	ReplaceTrigger func(name, definition string) ([]string, error)
 	// AddTrigger is the statements that add a trigger: the statement alone where nil.
-	AddTrigger    func(definition string) []string
+	AddTrigger    func(definition string) ([]string, error)
 	EnableTrigger func(name string, enabled bool) string
 }
 
@@ -354,15 +356,23 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			}
 			column := change.GetAlterColumn()
 			changes := column.HasDataType() || column.HasNullable() || column.HasDefaultValue()
-			if column.GetName() == "" || !changes {
+			if column.HasInvisible() && a.Invisible == nil {
+				return nil, unsupported("making a column invisible")
+			}
+			if column.GetName() == "" || !changes && !column.HasInvisible() {
 				return nil, errors.New("a column to change needs its name and what changes")
 			}
 			if column.HasDataType() && strings.TrimSpace(column.GetDataType()) == "" {
 				return nil, fmt.Errorf("column %s needs a type", column.GetName())
 			}
-			var err error
-			if sql, err = a.AlterColumn(column); err != nil {
-				return nil, err
+			if changes {
+				var err error
+				if sql, err = a.AlterColumn(column); err != nil {
+					return nil, err
+				}
+			}
+			if column.HasInvisible() {
+				sql = append(sql, alter+a.Invisible(column.GetName(), column.GetInvisible()))
 			}
 		case dbselectv1.TableChange_AddConstraint_case:
 			if a.DropConstraint == nil {
@@ -465,9 +475,12 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 				return nil, err
 			}
 			if a.AddTrigger != nil {
-				sql = a.AddTrigger(definition)
+				sql, err = a.AddTrigger(definition)
 			} else {
 				sql = []string{definition}
+			}
+			if err != nil {
+				return nil, err
 			}
 		case dbselectv1.TableChange_ReplaceTrigger_case:
 			replace := change.GetReplaceTrigger()
@@ -482,9 +495,12 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 				return nil, err
 			}
 			if a.ReplaceTrigger != nil {
-				sql = a.ReplaceTrigger(replace.GetName(), definition)
+				sql, err = a.ReplaceTrigger(replace.GetName(), definition)
 			} else {
 				sql = []string{a.DropTrigger(replace.GetName()), definition}
+			}
+			if err != nil {
+				return nil, err
 			}
 		case dbselectv1.TableChange_DropTrigger_case:
 			if change.GetDropTrigger() == "" {

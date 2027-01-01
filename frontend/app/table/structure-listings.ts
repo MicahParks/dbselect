@@ -20,6 +20,10 @@ const constraintLabels: Record<ConstraintKind, string> = {
 /** yesNo is a flag as the schema editor says it, in a listing and in a fact tile. */
 export const yesNo = (on: boolean) => (on ? "yes" : "no");
 
+/** indexText is an index's definition, and what it has that the definition leaves out. */
+const indexText = ({ definition, settings }: { definition: string; settings: string[] }) =>
+  [definition, settings.join(", ")].filter(Boolean).join(" · ");
+
 /** indexColumns are an index's columns, then those it only holds, as its statement writes them. */
 const indexColumns = ({ columns, include }: { columns: string[]; include: string[] }) =>
   [columns.join(", "), include.length > 0 ? `INCLUDE (${include.join(", ")})` : ""]
@@ -154,9 +158,10 @@ export function columnListing(
         : c.identity
           ? `identity (${c.identity})`
           : c.defaultValue;
+      const typed = (dataType: string) => (c.invisible ? `${dataType} invisible` : dataType);
       const row = {
         name: now.name,
-        type: now.dataType,
+        type: typed(now.dataType),
         nullable: yesNo(now.nullable),
         default: edit?.defaultValue !== undefined ? edit.defaultValue : storedDefault,
         comment: now.comment,
@@ -169,7 +174,7 @@ export function columnListing(
         was: changed(
           {
             name: c.name,
-            type: c.dataType,
+            type: typed(c.dataType),
             nullable: yesNo(c.nullable),
             default: storedDefault,
             comment: c.comment,
@@ -378,7 +383,7 @@ export function indexListing(
         flags: [i.primary ? "primary" : "", i.unique ? "unique" : ""].filter(Boolean).join(", "),
         columns: indexColumns(i),
         size: formatBytes(i.sizeBytes),
-        definition: i.definition,
+        definition: indexText(i),
         state: dropped ? "deleted" : "",
         chip: chips.get(`drop-index:${i.name}`),
         actions: !own

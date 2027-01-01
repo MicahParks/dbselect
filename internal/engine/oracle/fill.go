@@ -35,7 +35,7 @@ func (l *bulkLoad) End(ctx context.Context) error { return l.flush(ctx) }
 func (*bulkLoad) Stop() {}
 
 func (l *bulkLoad) run(ctx context.Context, args []any) error {
-	_, err := l.conn.Conn().ExecContext(ctx, l.insert, args...)
+	_, err := execLong(ctx, l.conn.Conn(), l.insert, args)
 	return err
 }
 

@@ -107,9 +107,9 @@ func (p *routinePlans) units(steps []step) []*unit {
 		if u.steps[0].alter == nil {
 			continue
 		}
-		texts := make([]string, len(u.steps))
-		for i, s := range u.steps {
-			texts[i] = changeText(s.alter)
+		var texts []string
+		for _, s := range u.steps {
+			texts = append(texts, changeText(s.alter), changeText(s.added))
 		}
 		u.needs = wordsIn(texts...)
 	}

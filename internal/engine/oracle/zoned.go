@@ -38,7 +38,7 @@ func zonedText(text, zone string) (string, error) {
 		zone = m[8]
 	}
 	if zone == "" {
-		return "", errors.New("it has no time zone, as in 2026-07-04 12:00:00.0 -05:00")
+		return "", engine.Unclear("it has no time zone, as in 2026-07-04 12:00:00.0 -05:00")
 	}
 	if zone == "Z" {
 		zone = utc

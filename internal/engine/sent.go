@@ -1,10 +1,20 @@
 package engine
 
-import dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+import (
+	"errors"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+)
 
 // SentText is the text sent for a column's: one the database reads alike under every setting a session may have. Its
 // error says why the column would keep another value.
 type SentText func(text string) (string, error)
+
+// Unclear is a SentText's error for text that could be several of the type's values. A filter refuses it as an edit does:
+// what the database takes it for may be another row's.
+type Unclear string
+
+func (e Unclear) Error() string { return string(e) }
 
 // WithSent is d for a relation some of whose columns' text is not sent as it is.
 func (d Dialect) WithSent(columns map[string]SentText) Dialect {
@@ -29,16 +39,23 @@ func (d Dialect) send(column string, c *dbselectv1.Cell) (*dbselectv1.Cell, erro
 }
 
 // find is the text a filter on column compares it with. One the column cannot hold is compared as it is.
-func (d Dialect) find(column, text string) string {
+func (d Dialect) find(column, text string) (string, error) {
 	if find := d.loose[column].Find; find != nil {
-		return find(text)
+		return find(text), nil
 	}
-	if sent, ok := d.sent[column]; ok {
-		if out, err := sent(text); err == nil {
-			return out
-		}
+	sent, ok := d.sent[column]
+	if !ok {
+		return text, nil
 	}
-	return text
+	out, err := sent(text)
+	var unclear Unclear
+	switch {
+	case errors.As(err, &unclear):
+		return "", &ValueError{Column: column, Text: text, Err: err}
+	case err != nil:
+		return text, nil
+	}
+	return out, nil
 }
 
 // SendRows gives each row's cells the text that is sent for their columns. first is the number of the first row.

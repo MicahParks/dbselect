@@ -31,6 +31,8 @@ func sentTo(t columnType) engine.SentText {
 		return sentMoney
 	case "bit":
 		return sentBit
+	case sqlVariant:
+		return sentVariant
 	case "datetime", "smalldatetime":
 		return func(text string) (string, error) {
 			if err := dated(text); err != nil {
@@ -38,8 +40,18 @@ func sentTo(t columnType) engine.SentText {
 			}
 			return neutral(text), nil
 		}
-	case "date", "datetime2", "datetimeoffset":
+	case "date", "datetime2":
 		return func(text string) (string, error) { return text, dated(text) }
+	case "datetimeoffset":
+		return func(text string) (string, error) {
+			if err := dated(text); err != nil {
+				return "", err
+			}
+			if engine.ClockOf(text).Zone == "" {
+				return "", engine.Unclear("it has no offset, as in 2026-07-04 12:00:00 -05:00, and SQL Server would take it for a time in UTC")
+			}
+			return text, nil
+		}
 	case "time":
 		return func(text string) (string, error) {
 			if !aTime.MatchString(text) {

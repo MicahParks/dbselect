@@ -206,7 +206,7 @@ func relationFile(r *dbselectv1.RelationDetails, words SnapshotWords) snapshot.R
 		out.Columns = append(out.Columns, snapshot.Column{
 			Name: c.GetName(), Type: c.GetDataType(), Nullable: c.GetNullable(), Default: snapshot.Text(c.GetDefaultValue()), DefaultName: c.GetDefaultName(),
 			Identity: c.GetIdentity(), Generated: snapshot.Text(c.GetGenerated()), EnumLabels: c.GetEnumLabels(), Comment: snapshot.Text(c.GetComment()),
-			Collation: c.GetCollation(), Beyond: c.GetBeyond(),
+			Collation: c.GetCollation(), Beyond: c.GetBeyond(), Invisible: c.GetInvisible(),
 		})
 	}
 	for _, c := range r.GetConstraints() {
@@ -222,6 +222,7 @@ func relationFile(r *dbselectv1.RelationDetails, words SnapshotWords) snapshot.R
 	for _, i := range r.GetIndexes() {
 		out.Indexes = append(out.Indexes, snapshot.Index{
 			Name: i.GetName(), Columns: i.GetColumns(), Unique: i.GetUnique(), Primary: i.GetPrimary(), Method: i.GetMethod(), Definition: snapshot.Text(i.GetDefinition()), Include: i.GetInclude(),
+			Settings: i.GetSettings(),
 		})
 	}
 	for _, t := range r.GetTriggers() {
@@ -301,7 +302,7 @@ func relationOf(schema string, r snapshot.Relation) *dbselectv1.RelationDetails 
 		out.SetColumns(append(out.GetColumns(), dbselectv1.ColumnDetails_builder{
 			Name: new(c.Name), Ordinal: new(uint32(i + 1)), DataType: new(c.Type), Nullable: new(c.Nullable), DefaultValue: new(string(c.Default)), DefaultName: new(c.DefaultName),
 			Identity: new(c.Identity), Generated: new(string(c.Generated)), EnumLabels: c.EnumLabels, Comment: new(string(c.Comment)), PrimaryKey: new(slices.Contains(r.PrimaryKey, c.Name)),
-			Collation: new(c.Collation), Beyond: new(c.Beyond),
+			Collation: new(c.Collation), Beyond: new(c.Beyond), Invisible: new(c.Invisible),
 		}.Build()))
 	}
 	for _, c := range r.Constraints {
@@ -319,6 +320,7 @@ func relationOf(schema string, r snapshot.Relation) *dbselectv1.RelationDetails 
 	for _, i := range r.Indexes {
 		out.SetIndexes(append(out.GetIndexes(), dbselectv1.Index_builder{
 			Name: new(i.Name), Columns: i.Columns, Unique: new(i.Unique), Primary: new(i.Primary), Method: new(i.Method), Definition: new(string(i.Definition)), Include: i.Include,
+			Settings: i.Settings,
 		}.Build()))
 	}
 	for _, t := range r.Triggers {

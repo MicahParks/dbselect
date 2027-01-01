@@ -660,7 +660,7 @@ func (p *Plan) types(ctx context.Context, t *Table) error {
 		if c.keep && c.from.column.Tagged && c.to.Exact != nil {
 			c.to = *c.to.Exact
 		}
-		if from, to := c.data.Exact, c.to.Exact; p.oneEngine() && from != nil && to != nil && from.Type.Region && to.Type.Region {
+		if from, to := c.data.Exact, c.to.Exact; p.oneEngine() && from != nil && to != nil && (from.Type.Region && to.Type.Region || typed(from.Type) && typed(to.Type)) {
 			c.from.column, c.to = *from, *to
 		}
 		from := &c.from

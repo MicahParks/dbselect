@@ -1,0 +1,116 @@
+package sqlserver
+
+import (
+	"strings"
+	"testing"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	et "github.com/MicahParks/dbselect/internal/engine/enginetest"
+)
+
+// TestMadeAgain: a view, a trigger, an index, and a constraint that a change makes again keep what no definition of
+// theirs says, and a view that was renamed is the one that changes.
+func TestMadeAgain(t *testing.T) {
+	eachServer(t, func(t *testing.T, _, url string) {
+		db := openAs(t, url, "dbselect")
+		drop := []string{"DROP VIEW IF EXISTS again_v, again_was, again_i", "DROP TABLE IF EXISTS again_t, again_p"}
+		et.Exec(t, db, drop...)
+		t.Cleanup(func() { et.Exec(t, db, drop...) })
+		// The settings of a module are those of the batch that holds its statement.
+		under := func(sql string) string {
+			return "EXEC ('SET ANSI_NULLS OFF; SET QUOTED_IDENTIFIER OFF; EXEC (''" + strings.ReplaceAll(sql, "'", "''''") + "'')')"
+		}
+		described := func(kind, name string) string {
+			return "EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', 'dbo', 'TABLE', 'again_t', '" + kind + "', '" + name + "'"
+		}
+		et.Exec(t, db,
+			"CREATE TABLE again_p (id INT PRIMARY KEY)",
+			"CREATE TABLE again_t (id INT NOT NULL, p INT CONSTRAINT again_d DEFAULT 1, note VARCHAR(20), CONSTRAINT again_pk PRIMARY KEY (id), "+
+				"CONSTRAINT again_c CHECK (p > 0), CONSTRAINT again_f FOREIGN KEY (p) REFERENCES again_p (id))",
+			"CREATE INDEX again_x ON again_t (note)",
+			under(`CREATE VIEW again_was AS SELECT id, "text" AS said FROM dbo.again_t WHERE note <> NULL`),
+			"EXEC sp_rename 'again_was', 'again_v'",
+			"CREATE VIEW again_was AS SELECT 1 AS other",
+			under(`CREATE TRIGGER again_first ON again_t AFTER UPDATE, DELETE AS SET NOCOUNT ON`),
+			"CREATE TRIGGER again_last ON again_t AFTER UPDATE AS SET NOCOUNT ON",
+			"CREATE TRIGGER again_other ON again_t AFTER UPDATE AS SET NOCOUNT ON",
+			"EXEC sp_settriggerorder 'again_first', 'First', 'UPDATE'",
+			"EXEC sp_settriggerorder 'again_last', 'Last', 'UPDATE'",
+			"EXEC sp_settriggerorder 'again_first', 'Last', 'DELETE'",
+			described("TRIGGER", "again_first"), described("INDEX", "again_x"), described("CONSTRAINT", "again_pk"), described("CONSTRAINT", "again_c"),
+			described("CONSTRAINT", "again_f"), described("CONSTRAINT", "again_d"),
+			"CREATE VIEW again_i WITH SCHEMABINDING AS SELECT id, note FROM dbo.again_t",
+			"CREATE UNIQUE CLUSTERED INDEX again_ix ON again_i (id)",
+			"EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', 'dbo', 'VIEW', 'again_i', 'INDEX', 'again_ix'",
+			"EXEC sp_addextendedproperty 'Number', 5, 'SCHEMA', 'dbo', 'VIEW', 'again_i', 'INDEX', 'again_ix'",
+		)
+		change := func(table string, changes ...*dbselectv1.TableChange) {
+			t.Helper()
+			if _, err := alter(t.Context(), db, table, changes...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		expect := func(what, query, want string) {
+			t.Helper()
+			if got := one(t, db, query); got != want {
+				t.Errorf("%s: %q, want %q", what, got, want)
+			}
+		}
+		const under2 = "SELECT CONCAT(uses_ansi_nulls, uses_quoted_identifier) FROM sys.sql_modules WHERE object_id = OBJECT_ID("
+		query := func(sql string) *dbselectv1.TableChange {
+			return dbselectv1.TableChange_builder{SetViewQuery: new(sql)}.Build()
+		}
+
+		r, err := db.Relation(t.Context(), "dbo", "again_v")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(r.GetDefinition(), "CREATE VIEW [dbo].[again_v] AS") {
+			t.Errorf("a renamed view is %q", r.GetDefinition())
+		}
+		change("again_v", query(`SELECT id, "words" AS said FROM dbo.again_t WHERE note <> NULL`))
+		expect("the view changed", "SELECT CONCAT(OBJECT_DEFINITION(OBJECT_ID('again_v')), OBJECT_DEFINITION(OBJECT_ID('again_was')))",
+			`CREATE VIEW [dbo].[again_v] AS`+"\n"+`SELECT id, "words" AS said FROM dbo.again_t WHERE note <> NULLCREATE VIEW again_was AS SELECT 1 AS other`)
+		expect("the view's settings", under2+"'again_v')", "00")
+		change("again_was", query("SELECT 2 AS other"))
+		expect("the settings after it", under2+"'again_was')", "11")
+		change("again_i", query("SELECT id, note, p FROM dbo.again_t"))
+		expect("the view's index", "SELECT STRING_AGG(CONCAT(name, ' ', CONVERT(VARCHAR(10), SQL_VARIANT_PROPERTY(value, 'BaseType')), ' ', CONVERT(VARCHAR(10), value)), ', ') WITHIN GROUP (ORDER BY name) "+
+			"FROM sys.extended_properties WHERE class = 7 AND major_id = OBJECT_ID('again_i')", "MS_Description varchar kept, Number int 5")
+
+		const order = "SELECT CONCAT(OBJECTPROPERTY(OBJECT_ID('again_first'), 'ExecIsFirstUpdateTrigger'), OBJECTPROPERTY(OBJECT_ID('again_first'), 'ExecIsLastDeleteTrigger'), " +
+			"OBJECTPROPERTY(OBJECT_ID('again_last'), 'ExecIsLastUpdateTrigger'))"
+		change("again_t", et.ReplaceTrigger("again_first", "CREATE TRIGGER again_first ON again_t AFTER UPDATE, DELETE AS BEGIN SET NOCOUNT ON; END"))
+		expect("the order of the triggers", order, "111")
+		expect("the trigger's settings", under2+"'again_first')", "00")
+		expect("the trigger's description", "SELECT CONVERT(VARCHAR(10), value) FROM sys.extended_properties WHERE major_id = OBJECT_ID('again_first')", "kept")
+		// One that no longer answers an event has no place in it.
+		change("again_t", et.ReplaceTrigger("again_last", "CREATE TRIGGER again_last ON again_t AFTER INSERT AS SET NOCOUNT ON"))
+		expect("the order where the event is gone", order, "110")
+
+		key := func(name string, kind dbselectv1.ConstraintKind, more func(*dbselectv1.ConstraintSpec)) *dbselectv1.TableChange {
+			c := dbselectv1.ConstraintSpec_builder{Name: new(name), Kind: kind.Enum()}.Build()
+			more(c)
+			return dbselectv1.TableChange_builder{AddConstraint: c}.Build()
+		}
+		gone := func(name string, kind dbselectv1.ConstraintKind) *dbselectv1.TableChange {
+			return dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: new(name), Kind: kind.Enum()}.Build()}.Build()
+		}
+		const primary, check, foreign = dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK, dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
+		change("again_t", gone("again_pk", primary), gone("again_c", check), gone("again_f", foreign), dbselectv1.TableChange_builder{DropIndex: new("again_x")}.Build(),
+			dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: new("p"), DefaultValue: new("2")}.Build()}.Build(),
+			key("again_pk", primary, func(c *dbselectv1.ConstraintSpec) { c.SetColumns([]string{"id"}) }),
+			key("again_c", check, func(c *dbselectv1.ConstraintSpec) { c.SetCheck("p > 1") }),
+			key("again_f", foreign, func(c *dbselectv1.ConstraintSpec) {
+				c.SetColumns([]string{"p"})
+				c.SetReferencedSchema("dbo")
+				c.SetReferencedTable("again_p")
+				c.SetReferencedColumns([]string{"id"})
+				c.SetOnDelete("CASCADE")
+			}),
+			dbselectv1.TableChange_builder{AddIndex: dbselectv1.IndexSpec_builder{Name: new("again_x"), Columns: []string{"note", "id"}}.Build()}.Build())
+		expect("what is described", "SELECT STRING_AGG(name, ', ') WITHIN GROUP (ORDER BY name) FROM (SELECT o.name FROM sys.extended_properties p JOIN sys.objects o ON o.object_id = p.major_id "+
+			"WHERE p.class = 1 AND o.parent_object_id = OBJECT_ID('again_t') AND p.value = 'kept' UNION ALL SELECT i.name FROM sys.extended_properties p "+
+			"JOIN sys.indexes i ON i.object_id = p.major_id AND i.index_id = p.minor_id WHERE p.class = 7 AND p.major_id = OBJECT_ID('again_t')) x", "again_c, again_d, again_f, again_first, again_pk, again_x")
+	})
+}

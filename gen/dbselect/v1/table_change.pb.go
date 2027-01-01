@@ -315,6 +315,7 @@ type AlterColumn struct {
 	xxx_hidden_DataType     *string                `protobuf:"bytes,2,opt,name=data_type,json=dataType"`
 	xxx_hidden_Nullable     bool                   `protobuf:"varint,3,opt,name=nullable"`
 	xxx_hidden_DefaultValue *string                `protobuf:"bytes,4,opt,name=default_value,json=defaultValue"`
+	xxx_hidden_Invisible    bool                   `protobuf:"varint,5,opt,name=invisible"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -383,24 +384,36 @@ func (x *AlterColumn) GetDefaultValue() string {
 	return ""
 }
 
+func (x *AlterColumn) GetInvisible() bool {
+	if x != nil {
+		return x.xxx_hidden_Invisible
+	}
+	return false
+}
+
 func (x *AlterColumn) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *AlterColumn) SetDataType(v string) {
 	x.xxx_hidden_DataType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *AlterColumn) SetNullable(v bool) {
 	x.xxx_hidden_Nullable = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *AlterColumn) SetDefaultValue(v string) {
 	x.xxx_hidden_DefaultValue = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *AlterColumn) SetInvisible(v bool) {
+	x.xxx_hidden_Invisible = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *AlterColumn) HasName() bool {
@@ -431,6 +444,13 @@ func (x *AlterColumn) HasDefaultValue() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *AlterColumn) HasInvisible() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *AlterColumn) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -451,6 +471,11 @@ func (x *AlterColumn) ClearDefaultValue() {
 	x.xxx_hidden_DefaultValue = nil
 }
 
+func (x *AlterColumn) ClearInvisible() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Invisible = false
+}
+
 type AlterColumn_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -459,6 +484,8 @@ type AlterColumn_builder struct {
 	Nullable *bool
 	// default_value set to empty drops the default.
 	DefaultValue *string
+	// invisible leaves the column out of a SELECT *.
+	Invisible *bool
 }
 
 func (b0 AlterColumn_builder) Build() *AlterColumn {
@@ -466,20 +493,24 @@ func (b0 AlterColumn_builder) Build() *AlterColumn {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.DataType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_DataType = b.DataType
 	}
 	if b.Nullable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Nullable = *b.Nullable
 	}
 	if b.DefaultValue != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_DefaultValue = b.DefaultValue
+	}
+	if b.Invisible != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Invisible = *b.Invisible
 	}
 	return m0
 }
@@ -4173,12 +4204,13 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\"=\n" +
 	"\fRenameColumn\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
-	"\bnew_name\x18\x02 \x01(\tR\anewName\"\x7f\n" +
+	"\bnew_name\x18\x02 \x01(\tR\anewName\"\x9d\x01\n" +
 	"\vAlterColumn\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x12\x1a\n" +
 	"\bnullable\x18\x03 \x01(\bR\bnullable\x12#\n" +
-	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\"\xde\x02\n" +
+	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\x12\x1c\n" +
+	"\tinvisible\x18\x05 \x01(\bR\tinvisible\"\xde\x02\n" +
 	"\x0eConstraintSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\x12\x18\n" +

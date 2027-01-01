@@ -23,7 +23,8 @@ var (
 )
 
 // The catalog of a schema's tables. No name is looked up by a function, such as OBJECT_NAME, which waits for a lock on
-// what it names whatever the isolation.
+// what it names whatever the isolation. A table's name is read of sys.objects, which takes half the memory of sys.tables
+// to compile.
 const (
 	reportTablesSQL = `
 SELECT s.name, t.name
@@ -36,14 +37,14 @@ WHERE s.name IN (%s) AND t.is_ms_shipped = 0`
 	countedRowsSQL = `
 SELECT s.name, t.name, SUM(p.row_count)
 FROM sys.dm_db_partition_stats p
-JOIN sys.tables t ON t.object_id = p.object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = p.object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 WHERE s.name IN (%s) AND p.index_id IN (0, 1)
 GROUP BY s.name, t.name`
 	catalogRowsSQL = `
 SELECT s.name, t.name, SUM(p.rows)
 FROM sys.partitions p
-JOIN sys.tables t ON t.object_id = p.object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = p.object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 WHERE s.name IN (%s) AND p.index_id IN (0, 1)
 GROUP BY s.name, t.name`
@@ -52,17 +53,24 @@ GROUP BY s.name, t.name`
 	// is included is the partitioning column, which the server adds itself.
 	reportIndexesSQL = `
 SELECT s.name, t.name, i.name, CAST(i.object_id AS BIGINT) * 65536 + i.index_id, i.type, i.type_desc, i.is_unique, i.is_primary_key,
-       i.is_unique_constraint, i.is_disabled, i.ignore_dup_key, i.has_filter,
-       COALESCE((SELECT MIN(fk.name) FROM sys.foreign_keys fk WHERE fk.referenced_object_id = i.object_id AND fk.key_index_id = i.index_id), ''),
-       c.name, ic.is_descending_key, ic.is_included_column
+       i.is_unique_constraint, i.is_disabled, i.ignore_dup_key, i.has_filter, c.name, ic.is_descending_key, ic.is_included_column
 FROM sys.indexes i
-JOIN sys.tables t ON t.object_id = i.object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = i.object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
 WHERE s.name IN (%s) AND t.is_ms_shipped = 0 AND i.type > 0 AND i.is_hypothetical = 0
   AND (ic.key_ordinal > 0 OR ic.is_included_column = 1 OR i.type NOT IN (1, 2, 7))
 ORDER BY s.name, t.name, i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id`
+
+	// referencedSQL is each index that foreign keys rest on, with the first of them.
+	referencedSQL = `
+SELECT CAST(fk.referenced_object_id AS BIGINT) * 65536 + fk.key_index_id, MIN(fk.name)
+FROM sys.foreign_keys fk
+JOIN sys.objects t ON t.object_id = fk.referenced_object_id
+JOIN sys.schemas s ON s.schema_id = t.schema_id
+WHERE s.name IN (%s)
+GROUP BY fk.referenced_object_id, fk.key_index_id`
 
 	// reportFiltersSQL is what a filtered index holds. The server writes a filter out under a lock on its table, which
 	// the rest of the catalog is read without.
@@ -76,10 +84,10 @@ WHERE i.has_filter = 1 AND i.object_id IN (%s)`
 SELECT s.name, t.name, fk.name, c.name, rs.name, rt.name
 FROM sys.foreign_keys fk
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
-JOIN sys.tables t ON t.object_id = fk.parent_object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = fk.parent_object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.columns c ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
-LEFT JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
+LEFT JOIN sys.objects rt ON rt.type = 'U' AND rt.object_id = fk.referenced_object_id
 LEFT JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
 WHERE s.name IN (%s)
 ORDER BY s.name, t.name, fk.name, fkc.constraint_column_id`
@@ -87,7 +95,7 @@ ORDER BY s.name, t.name, fk.name, fkc.constraint_column_id`
 	reportSizesSQL = `
 SELECT s.name, t.name, COALESCE(i.name, ''), i.type, SUM(a.total_pages) * 8192
 FROM sys.indexes i
-JOIN sys.tables t ON t.object_id = i.object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = i.object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.partitions p ON p.object_id = i.object_id AND p.index_id = i.index_id
 JOIN sys.allocation_units a ON a.container_id = CASE WHEN a.type IN (1, 3) THEN p.hobt_id ELSE p.partition_id END
@@ -112,7 +120,7 @@ SELECT s.name, t.name, COALESCE(i.name, ''), u.user_seeks + u.user_scans + u.use
        ` + utc("(SELECT MAX(x.at) FROM (VALUES (u.last_user_seek), (u.last_user_scan), (u.last_user_lookup)) x (at))") + `
 FROM sys.dm_db_index_usage_stats u
 JOIN sys.indexes i ON i.object_id = u.object_id AND i.index_id = u.index_id
-JOIN sys.tables t ON t.object_id = i.object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = i.object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 WHERE u.database_id = DB_ID() AND s.name IN (%s)`
 )
@@ -124,7 +132,7 @@ SELECT s.name, t.name, CAST(d.index_handle AS BIGINT), c.column_name, c.column_u
 FROM sys.dm_db_missing_index_details d
 JOIN sys.dm_db_missing_index_groups j ON j.index_handle = d.index_handle
 JOIN sys.dm_db_missing_index_group_stats g ON g.group_handle = j.index_group_handle
-JOIN sys.tables t ON t.object_id = d.object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = d.object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 CROSS APPLY sys.dm_db_missing_index_columns(d.index_handle) c
 WHERE d.database_id = DB_ID() AND s.name IN (%s)
@@ -140,13 +148,6 @@ FROM sys.databases d
 LEFT JOIN sys.availability_databases_cluster c ON c.group_database_id = d.group_database_id
 LEFT JOIN sys.availability_replicas r ON r.group_id = c.group_id
 WHERE d.database_id = DB_ID()`
-)
-
-// clustered and nonclustered are the types of a rowstore's indexes, B-trees both, and hash a memory-optimized table's.
-const (
-	clustered    = 1
-	nonclustered = 2
-	hash         = 7
 )
 
 // in fills a query's %s with a parameter for each value.
@@ -234,15 +235,27 @@ func (d *DB) reportCatalog(ctx context.Context, schemas []string, f *engine.Inde
 	}); err != nil {
 		return fmt.Errorf("failed to read the tables: %w", err)
 	}
+	references := map[uint64]string{}
+	if err := d.eachBriefly(ctx, referencedSQL, schemas, func(rows *sql.Rows) error {
+		var id int64
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			return err
+		}
+		references[uint64(id)] = key
+		return nil
+	}); err != nil {
+		return fmt.Errorf("failed to read the keys that rest on the indexes: %w", err)
+	}
 	unread := map[uint64]bool{}
 	if err := d.eachBriefly(ctx, reportIndexesSQL, schemas, func(rows *sql.Rows) error {
 		var x engine.IndexFact
 		var kind int
 		var id int64
 		var primary, constraint, disabled, ignoresDuplicates, filtered, descending, included bool
-		var references, column string
+		var column string
 		if err := rows.Scan(&x.Schema, &x.Table, &x.Name, &id, &kind, &x.Method, &x.Unique, &primary, &constraint, &disabled, &ignoresDuplicates,
-			&filtered, &references, &column, &descending, &included); err != nil {
+			&filtered, &column, &descending, &included); err != nil {
 			return err
 		}
 		x.ID = uint64(id)
@@ -258,8 +271,8 @@ func (d *DB) reportCatalog(ctx context.Context, schemas []string, f *engine.Inde
 				x.Owner = "the primary key"
 			case constraint:
 				x.Owner = "the unique constraint " + x.Name
-			case references != "":
-				x.Owner = "the foreign key " + references + ", which references its columns"
+			case references[x.ID] != "":
+				x.Owner = "the foreign key " + references[x.ID] + ", which references its columns"
 			case strings.HasPrefix(x.Method, "CLUSTERED"):
 				x.Owner = "the table itself, whose rows it holds"
 			}
@@ -329,7 +342,7 @@ func (d *DB) reportCatalog(ctx context.Context, schemas []string, f *engine.Inde
 			x.Bytes = new(uint64(size))
 		}
 		// A table's rows are in its heap or its clustered index, of a rowstore or a columnstore (5).
-		if t, ok := f.Tables[engine.TableName{Schema: name[0], Name: name[1]}]; ok && (kind <= clustered || kind == 5) {
+		if t, ok := f.Tables[engine.TableName{Schema: name[0], Name: name[1]}]; ok && (kind <= clustered || kind == clusteredColumnstore) {
 			t.Bytes = new(uint64(size))
 		}
 		return nil
@@ -476,20 +489,6 @@ func (d *DB) refused(ctx context.Context, step dbselectv1.IndexReportStep, err e
 	return gap
 }
 
-// defineSQL is what an index is made of beside its columns: a row for each index, with its place and its options.
-const defineSQL = `
-SELECT i.is_unique, i.fill_factor, i.is_padded, i.ignore_dup_key, i.allow_row_locks, i.allow_page_locks, i.optimize_for_sequential_key,
-       COALESCE((SELECT st.no_recompute FROM sys.stats st WHERE st.object_id = i.object_id AND st.stats_id = i.index_id), 0),
-       ds.name, ds.type, t.is_memory_optimized,
-       COALESCE((SELECT c.name FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-                 WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.partition_ordinal = 1), ''),
-       (SELECT MIN(p.data_compression_desc) FROM sys.partitions p WHERE p.object_id = i.object_id AND p.index_id = i.index_id),
-       (SELECT MAX(p.data_compression_desc) FROM sys.partitions p WHERE p.object_id = i.object_id AND p.index_id = i.index_id)
-FROM sys.indexes i
-JOIN sys.tables t ON t.object_id = i.object_id
-JOIN sys.data_spaces ds ON ds.data_space_id = i.data_space_id
-WHERE i.object_id = @p1 AND i.index_id = @p2`
-
 const propertiesSQL = `
 SELECT p.name, CONVERT(NVARCHAR(4000), p.value), CAST(SQL_VARIANT_PROPERTY(p.value, 'BaseType') AS NVARCHAR(128))
 FROM sys.extended_properties p WHERE p.class = 7 AND p.major_id = @p1 AND p.minor_id = @p2 ORDER BY p.name`
@@ -497,13 +496,20 @@ FROM sys.extended_properties p WHERE p.class = 7 AND p.major_id = @p1 AND p.mino
 // DefineIndexes writes the statement that makes each index of a rowstore. One of another kind, or whose partitions are
 // not compressed alike, has no definition.
 func (d *DB) DefineIndexes(ctx context.Context, indexes []*engine.IndexFact) error {
+	tables := map[int64][]*placedIndex{}
 	for _, x := range indexes {
 		if x.Shape != engine.IndexOrdered {
 			continue
 		}
+		object := int64(x.ID / 65536)
 		var definition string
 		err := d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) (err error) {
-			definition, err = define(ctx, conn, x)
+			if tables[object] == nil {
+				if tables[object], err = placedIndexes(ctx, conn, object); err != nil {
+					return err
+				}
+			}
+			definition, err = define(ctx, conn, x, tables[object])
 			return err
 		})
 		if ctx.Err() != nil {
@@ -517,24 +523,22 @@ func (d *DB) DefineIndexes(ctx context.Context, indexes []*engine.IndexFact) err
 	return nil
 }
 
-func define(ctx context.Context, conn *sql.Conn, x *engine.IndexFact) (string, error) {
+func define(ctx context.Context, conn *sql.Conn, x *engine.IndexFact, placed []*placedIndex) (string, error) {
 	object, index := int64(x.ID/65536), int64(x.ID%65536)
-	var unique, padded, ignoresDuplicates, rowLocks, pageLocks, sequential, noRecompute, memory bool
-	var fill int
-	var space, spaceKind, partitionedBy string
-	var least, most sql.NullString
-	if err := conn.QueryRowContext(ctx, defineSQL, object, index).Scan(&unique, &fill, &padded, &ignoresDuplicates, &rowLocks, &pageLocks,
-		&sequential, &noRecompute, &space, &spaceKind, &memory, &partitionedBy, &least, &most); err != nil {
-		return "", err
+	i := slices.IndexFunc(placed, func(p *placedIndex) bool { return p.id == index })
+	if i < 0 {
+		return "", nil
 	}
-	if memory || least != most {
+	p := placed[i]
+	place := p.place()
+	if place == "" || len(slices.Compact(slices.Sorted(slices.Values(p.compression)))) > 1 {
 		return "", nil
 	}
 	kind := "INDEX "
 	if x.Whole {
 		kind = "CLUSTERED INDEX "
 	}
-	if unique {
+	if p.unique {
 		kind = "UNIQUE " + kind
 	}
 	rel := quote(x.Schema, x.Table)
@@ -551,36 +555,10 @@ func define(ctx context.Context, conn *sql.Conn, x *engine.IndexFact) (string, e
 	if x.Filter != "" {
 		b += " WHERE " + x.Filter
 	}
-	var with []string
-	for _, o := range []struct {
-		set  bool
-		text string
-	}{
-		{fill != 0, fmt.Sprintf("FILLFACTOR = %d", fill)},
-		{padded, "PAD_INDEX = ON"},
-		{ignoresDuplicates, "IGNORE_DUP_KEY = ON"},
-		{noRecompute, "STATISTICS_NORECOMPUTE = ON"},
-		{!rowLocks, "ALLOW_ROW_LOCKS = OFF"},
-		{!pageLocks, "ALLOW_PAGE_LOCKS = OFF"},
-		{sequential, "OPTIMIZE_FOR_SEQUENTIAL_KEY = ON"},
-		{least.String != "" && least.String != "NONE", "DATA_COMPRESSION = " + least.String},
-	} {
-		if o.set {
-			with = append(with, o.text)
-		}
-	}
-	if len(with) > 0 {
+	if with := p.options(); len(with) > 0 {
 		b += " WITH (" + strings.Join(with, ", ") + ")"
 	}
-	switch strings.TrimSpace(spaceKind) {
-	case "FG":
-		b += " ON " + quote(space)
-	case "PS":
-		b += " ON " + quote(space) + "(" + quote(partitionedBy) + ")"
-	default:
-		return "", nil
-	}
-	b += ";"
+	b += " " + place + ";"
 	text := true
 	err := sqldb.Each(ctx, conn, propertiesSQL, []any{object, index}, func(rows *sql.Rows) error {
 		var name, value, kind sql.NullString

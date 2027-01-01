@@ -2895,6 +2895,7 @@ type ColumnDetails struct {
 	xxx_hidden_DefaultName  *string                `protobuf:"bytes,12,opt,name=default_name,json=defaultName"`
 	xxx_hidden_Collation    *string                `protobuf:"bytes,13,opt,name=collation"`
 	xxx_hidden_Beyond       *string                `protobuf:"bytes,14,opt,name=beyond"`
+	xxx_hidden_Invisible    bool                   `protobuf:"varint,15,opt,name=invisible"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -3053,54 +3054,61 @@ func (x *ColumnDetails) GetBeyond() string {
 	return ""
 }
 
+func (x *ColumnDetails) GetInvisible() bool {
+	if x != nil {
+		return x.xxx_hidden_Invisible
+	}
+	return false
+}
+
 func (x *ColumnDetails) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 15)
 }
 
 func (x *ColumnDetails) SetOrdinal(v uint32) {
 	x.xxx_hidden_Ordinal = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 15)
 }
 
 func (x *ColumnDetails) SetDataType(v string) {
 	x.xxx_hidden_DataType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 15)
 }
 
 func (x *ColumnDetails) SetCategory(v TypeCategory) {
 	x.xxx_hidden_Category = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 15)
 }
 
 func (x *ColumnDetails) SetNullable(v bool) {
 	x.xxx_hidden_Nullable = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 15)
 }
 
 func (x *ColumnDetails) SetDefaultValue(v string) {
 	x.xxx_hidden_DefaultValue = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 15)
 }
 
 func (x *ColumnDetails) SetPrimaryKey(v bool) {
 	x.xxx_hidden_PrimaryKey = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 15)
 }
 
 func (x *ColumnDetails) SetComment(v string) {
 	x.xxx_hidden_Comment = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 15)
 }
 
 func (x *ColumnDetails) SetIdentity(v string) {
 	x.xxx_hidden_Identity = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 15)
 }
 
 func (x *ColumnDetails) SetGenerated(v string) {
 	x.xxx_hidden_Generated = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 15)
 }
 
 func (x *ColumnDetails) SetEnumLabels(v []string) {
@@ -3109,17 +3117,22 @@ func (x *ColumnDetails) SetEnumLabels(v []string) {
 
 func (x *ColumnDetails) SetDefaultName(v string) {
 	x.xxx_hidden_DefaultName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 15)
 }
 
 func (x *ColumnDetails) SetCollation(v string) {
 	x.xxx_hidden_Collation = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 15)
 }
 
 func (x *ColumnDetails) SetBeyond(v string) {
 	x.xxx_hidden_Beyond = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 15)
+}
+
+func (x *ColumnDetails) SetInvisible(v bool) {
+	x.xxx_hidden_Invisible = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 15)
 }
 
 func (x *ColumnDetails) HasName() bool {
@@ -3213,6 +3226,13 @@ func (x *ColumnDetails) HasBeyond() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
+func (x *ColumnDetails) HasInvisible() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
+}
+
 func (x *ColumnDetails) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -3278,6 +3298,11 @@ func (x *ColumnDetails) ClearBeyond() {
 	x.xxx_hidden_Beyond = nil
 }
 
+func (x *ColumnDetails) ClearInvisible() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
+	x.xxx_hidden_Invisible = false
+}
+
 type ColumnDetails_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -3301,6 +3326,8 @@ type ColumnDetails_builder struct {
 	// beyond is what the column has that no other field says, as the database writes it: ON UPDATE CURRENT_TIMESTAMP,
 	// SPARSE.
 	Beyond *string
+	// invisible is a column that a SELECT * leaves out, where the engine has a compare write it: Oracle's.
+	Invisible *bool
 }
 
 func (b0 ColumnDetails_builder) Build() *ColumnDetails {
@@ -3308,57 +3335,61 @@ func (b0 ColumnDetails_builder) Build() *ColumnDetails {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 15)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Ordinal != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 15)
 		x.xxx_hidden_Ordinal = *b.Ordinal
 	}
 	if b.DataType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 15)
 		x.xxx_hidden_DataType = b.DataType
 	}
 	if b.Category != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 15)
 		x.xxx_hidden_Category = *b.Category
 	}
 	if b.Nullable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 15)
 		x.xxx_hidden_Nullable = *b.Nullable
 	}
 	if b.DefaultValue != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 15)
 		x.xxx_hidden_DefaultValue = b.DefaultValue
 	}
 	if b.PrimaryKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 15)
 		x.xxx_hidden_PrimaryKey = *b.PrimaryKey
 	}
 	if b.Comment != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 15)
 		x.xxx_hidden_Comment = b.Comment
 	}
 	if b.Identity != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 15)
 		x.xxx_hidden_Identity = b.Identity
 	}
 	if b.Generated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 15)
 		x.xxx_hidden_Generated = b.Generated
 	}
 	x.xxx_hidden_EnumLabels = b.EnumLabels
 	if b.DefaultName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 15)
 		x.xxx_hidden_DefaultName = b.DefaultName
 	}
 	if b.Collation != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 15)
 		x.xxx_hidden_Collation = b.Collation
 	}
 	if b.Beyond != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 15)
 		x.xxx_hidden_Beyond = b.Beyond
+	}
+	if b.Invisible != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 15)
+		x.xxx_hidden_Invisible = *b.Invisible
 	}
 	return m0
 }
@@ -3747,6 +3778,7 @@ type Index struct {
 	xxx_hidden_Definition  *string                `protobuf:"bytes,6,opt,name=definition"`
 	xxx_hidden_SizeBytes   uint64                 `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes"`
 	xxx_hidden_Include     []string               `protobuf:"bytes,8,rep,name=include"`
+	xxx_hidden_Settings    []string               `protobuf:"bytes,9,rep,name=settings"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -3843,9 +3875,16 @@ func (x *Index) GetInclude() []string {
 	return nil
 }
 
+func (x *Index) GetSettings() []string {
+	if x != nil {
+		return x.xxx_hidden_Settings
+	}
+	return nil
+}
+
 func (x *Index) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *Index) SetColumns(v []string) {
@@ -3854,31 +3893,35 @@ func (x *Index) SetColumns(v []string) {
 
 func (x *Index) SetUnique(v bool) {
 	x.xxx_hidden_Unique = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
 }
 
 func (x *Index) SetPrimary(v bool) {
 	x.xxx_hidden_Primary = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
 func (x *Index) SetMethod(v string) {
 	x.xxx_hidden_Method = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
 func (x *Index) SetDefinition(v string) {
 	x.xxx_hidden_Definition = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
 }
 
 func (x *Index) SetSizeBytes(v uint64) {
 	x.xxx_hidden_SizeBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
 }
 
 func (x *Index) SetInclude(v []string) {
 	x.xxx_hidden_Include = v
+}
+
+func (x *Index) SetSettings(v []string) {
+	x.xxx_hidden_Settings = v
 }
 
 func (x *Index) HasName() bool {
@@ -3965,6 +4008,9 @@ type Index_builder struct {
 	SizeBytes  *uint64
 	// include are the columns the index holds beside its own, and is not ordered by.
 	Include []string
+	// settings are what the index has beside its definition, which a compare leaves alone and a change that makes the
+	// index again keeps: SQL Server's options, as its WITH takes each, where it is stored, and DISABLED.
+	Settings []string
 }
 
 func (b0 Index_builder) Build() *Index {
@@ -3972,31 +4018,32 @@ func (b0 Index_builder) Build() *Index {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.Unique != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
 		x.xxx_hidden_Unique = *b.Unique
 	}
 	if b.Primary != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_Primary = *b.Primary
 	}
 	if b.Method != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_Method = b.Method
 	}
 	if b.Definition != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
 		x.xxx_hidden_Definition = b.Definition
 	}
 	if b.SizeBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
 		x.xxx_hidden_SizeBytes = *b.SizeBytes
 	}
 	x.xxx_hidden_Include = b.Include
+	x.xxx_hidden_Settings = b.Settings
 	return m0
 }
 
@@ -4257,7 +4304,7 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\x126\n" +
 	"\x17uncompressed_size_bytes\x18\x04 \x01(\x04R\x15uncompressedSizeBytes\x12\x1d\n" +
 	"\n" +
-	"part_count\x18\x05 \x01(\rR\tpartCount\"\xc1\x03\n" +
+	"part_count\x18\x05 \x01(\rR\tpartCount\"\xdf\x03\n" +
 	"\rColumnDetails\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aordinal\x18\x02 \x01(\rR\aordinal\x12\x1b\n" +
@@ -4275,7 +4322,8 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"enumLabels\x12!\n" +
 	"\fdefault_name\x18\f \x01(\tR\vdefaultName\x12\x1c\n" +
 	"\tcollation\x18\r \x01(\tR\tcollation\x12\x16\n" +
-	"\x06beyond\x18\x0e \x01(\tR\x06beyond\"\xfa\x02\n" +
+	"\x06beyond\x18\x0e \x01(\tR\x06beyond\x12\x1c\n" +
+	"\tinvisible\x18\x0f \x01(\bR\tinvisible\"\xfa\x02\n" +
 	"\n" +
 	"Constraint\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
@@ -4291,7 +4339,7 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"definition\x12\x1b\n" +
 	"\ton_update\x18\n" +
 	" \x01(\tR\bonUpdate\x12\x16\n" +
-	"\x06beyond\x18\v \x01(\tR\x06beyond\"\xd8\x01\n" +
+	"\x06beyond\x18\v \x01(\tR\x06beyond\"\xf4\x01\n" +
 	"\x05Index\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\acolumns\x18\x02 \x03(\tR\acolumns\x12\x16\n" +
@@ -4303,7 +4351,8 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"definition\x12\x1d\n" +
 	"\n" +
 	"size_bytes\x18\a \x01(\x04R\tsizeBytes\x12\x18\n" +
-	"\ainclude\x18\b \x03(\tR\ainclude\"W\n" +
+	"\ainclude\x18\b \x03(\tR\ainclude\x12\x1a\n" +
+	"\bsettings\x18\t \x03(\tR\bsettings\"W\n" +
 	"\aTrigger\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1e\n" +
 	"\n" +

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	neturl "net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -283,6 +284,56 @@ func TestSuggestIndexesThroughAPooler(t *testing.T) {
 			if len(out.GetFindings()) != 1 || out.GetFindings()[0].GetIndex() != "t_a_idx" {
 				t.Fatalf("suggested %v", out)
 			}
+		}
+	})
+}
+
+// A table that is vacuumed or altered while an index is tried on it is given the same suggestion.
+func TestSuggestIndexesBesideChanges(t *testing.T) {
+	t.Parallel()
+	eachServer(t, func(t *testing.T, url string) {
+		sessionless(t, url)
+		admin := enginetest.OpenURL(t, Driver{}, url).(*PostgreSQL).pool
+		drop := "DROP DATABASE IF EXISTS suggest_beside WITH (FORCE)"
+		for _, sql := range []string{drop, "CREATE DATABASE suggest_beside"} {
+			if _, err := admin.Exec(t.Context(), sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
+		own, err := neturl.Parse(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		own.Path = "/suggest_beside"
+		db := enginetest.OpenURL(t, Driver{}, own.String())
+		pool := db.(*PostgreSQL).pool
+		if _, err := pool.Exec(t.Context(), "CREATE EXTENSION hypopg"); err != nil {
+			t.Skipf("no index is tried without HypoPG: %v", err)
+		}
+		if _, err := pool.Exec(t.Context(), "CREATE TABLE busy WITH (autovacuum_enabled = false) AS SELECT n AS id, n % 10000 AS a FROM generate_series(1, 50000) n; ANALYZE busy"); err != nil {
+			t.Fatal(err)
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		changed := make(chan int)
+		go func() {
+			n := 0
+			for ; ctx.Err() == nil; n++ {
+				_, _ = pool.Exec(ctx, "ALTER TABLE busy SET (fillfactor = "+strconv.Itoa(50+n%50)+")")
+				time.Sleep(2 * time.Millisecond)
+			}
+			changed <- n
+		}()
+		for range 100 {
+			out := enginetest.Suggest(t, db, engine.PlannedQuery{QueryStatistic: dbselectv1.QueryStatistic_builder{Query: new("DELETE FROM busy WHERE a = $1")}.Build()})
+			if len(out.GetFindings()) != 1 {
+				t.Errorf("suggested %v", out)
+				break
+			}
+		}
+		stop()
+		if n := <-changed; n < 20 {
+			t.Errorf("the table was altered %d times", n)
 		}
 	})
 }

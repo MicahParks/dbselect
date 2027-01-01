@@ -220,6 +220,8 @@ What the target lacks is made. Schema compare leaves out grants, owners, and the
 | SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, and how long a history is kept |
 | Oracle     | How a table is partitioned, an index's visibility and compression, and the number an identity column starts at             |
 
+A change that makes an index again on SQL Server or Oracle keeps the target's own compression, tablespace or filegroup, and the rest.
+
 Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
 
 A renamed table or column isn't detected: it shows as one dropped and one added. To keep its rows, leave the drop unchecked and rename it yourself from its **Structure** tab.
@@ -280,7 +282,7 @@ On a read-only connection the tab compares but has no **Apply**. On some databas
 Some differences are marked **by hand**, can't be checked, and give the reason. Make them yourself in the SQL editor:
 
 - a change to an identity or a generated column
-- a change to a column's collation, or to a clause such as `ON UPDATE`, `SPARSE`, or `MASKED`
+- a change to a column's collation, or to a clause such as `ON UPDATE`, `SPARSE`, `MASKED`, or Oracle's `DOMAIN`
 - a change to a table's options, such as its engine, its fill factor, or `STRICT`
 - a key, a check, or an index with a clause dbSelect doesn't write, such as a disabled check on SQL Server
 - an index on an expression, a partial index, or one of part of a column

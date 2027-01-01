@@ -100,6 +100,8 @@ A table's row count is always exact, since SQLite keeps no estimate. It reports 
 
 A column declared without a type holds what each row gives it. There, a number you type, paste, or import is stored as a number if SQLite shows it with the same characters: `42` is, and `007` and `1e5` are text. So a copied row with the text `42` holds the number.
 
+A key column without a type can hold both the number `42` and the text `42`. Both are shown as `42`, so dbSelect refuses to change or delete either one.
+
 ### Structure changes
 
 Adding, renaming, and dropping a column, and renaming the table, run as SQLite's own `ALTER TABLE`. Creating and dropping an index run as `CREATE INDEX` and `DROP INDEX`.

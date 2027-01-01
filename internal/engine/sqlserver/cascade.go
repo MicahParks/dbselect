@@ -12,7 +12,7 @@ import (
 const referencingSQL = `
 SELECT fk.name, SCHEMA_NAME(t.schema_id), t.name, pc.name, rc.name, fk.delete_referential_action_desc
 FROM sys.foreign_keys fk
-JOIN sys.tables t ON t.object_id = fk.parent_object_id
+JOIN sys.objects t ON t.type = 'U' AND t.object_id = fk.parent_object_id
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
 JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
 JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id

@@ -82,13 +82,24 @@ func (k *comparer) routineIn(text string) string {
 type becoming struct {
 	k    *comparer
 	from *SchemaSnapshot
-	out  *SchemaSnapshot
+	// was is the schema before the changes.
+	was *SchemaSnapshot
+	out *SchemaSnapshot
+}
+
+// kept gives an index that a change makes the settings of the one it replaces, which are not its source's.
+func (b *becoming) kept(table string, i *dbselectv1.Index) *dbselectv1.Index {
+	old, _ := firstOf(b.was.relation(table).GetIndexes(), func(old *dbselectv1.Index) bool {
+		return old.GetName() == i.GetName() || old.GetPrimary() && i.GetPrimary()
+	})
+	i.SetSettings(old.GetSettings())
+	return i
 }
 
 // becomes is target once changes of Compare(from, target) are made to it.
 func becomes(c Comparison, from, target *SchemaSnapshot, changes []*dbselectv1.SchemaChange) *SchemaSnapshot {
 	own := qualifier(target.Schema)
-	b := &becoming{k: &comparer{c: c, from: target.Schema, to: target.Schema, fromQualified: own, toQualified: own}, from: movedTo(c, from, target.Schema), out: &SchemaSnapshot{
+	b := &becoming{k: &comparer{c: c, from: target.Schema, to: target.Schema, fromQualified: own, toQualified: own}, from: movedTo(c, from, target.Schema), was: target, out: &SchemaSnapshot{
 		Schema: target.Schema, Enums: slices.Clone(target.Enums), Sequences: slices.Clone(target.Sequences), Routines: slices.Clone(target.Routines),
 	}}
 	for _, r := range target.Relations {
@@ -205,6 +216,7 @@ func (b *becoming) without(c *dbselectv1.ColumnDetails) {
 	beyond.ClearCollation()
 	if _, left := b.k.newType(beyond, ""); left != "" {
 		c.ClearBeyond()
+		c.SetInvisible(c.GetInvisible() && b.k.c.Invisible != "")
 	}
 }
 
@@ -285,7 +297,7 @@ func (b *becoming) addConstraint(r *dbselectv1.RelationDetails, c *dbselectv1.Co
 			if i.GetName() == c.GetName() {
 				behind.SetName(name)
 			}
-			r.SetIndexes(append(r.GetIndexes(), behind))
+			r.SetIndexes(append(r.GetIndexes(), b.kept(r.GetName(), behind)))
 		}
 	}
 }
@@ -457,6 +469,9 @@ func (b *becoming) alterAlone(r *dbselectv1.RelationDetails, c *dbselectv1.Table
 			column.SetDefaultValue(source.GetDefaultValue())
 			column.SetDefaultName(source.GetDefaultName())
 		}
+		if alter.HasInvisible() {
+			column.SetInvisible(alter.GetInvisible())
+		}
 	case dbselectv1.TableChange_AddConstraint_case:
 		spec := c.GetAddConstraint()
 		// A name the database made up is not in the spec, and one the spec gives is the constraint's from then on.
@@ -487,7 +502,7 @@ func (b *becoming) alterAlone(r *dbselectv1.RelationDetails, c *dbselectv1.Table
 		renameIndex(r, rename)
 	case dbselectv1.TableChange_AddIndex_case:
 		if i, ok := firstOf(from.GetIndexes(), named[*dbselectv1.Index](c.GetAddIndex().GetName())); ok && !slices.ContainsFunc(r.GetIndexes(), named[*dbselectv1.Index](i.GetName())) {
-			r.SetIndexes(append(r.GetIndexes(), proto.CloneOf(i)))
+			r.SetIndexes(append(r.GetIndexes(), b.kept(r.GetName(), proto.CloneOf(i))))
 		}
 	case dbselectv1.TableChange_DropIndex_case:
 		r.SetIndexes(slices.DeleteFunc(r.GetIndexes(), named[*dbselectv1.Index](c.GetDropIndex())))

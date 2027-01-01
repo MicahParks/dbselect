@@ -707,36 +707,50 @@ func (d *PostgreSQL) TryIndex(ctx context.Context, q engine.PlannedQuery, x engi
 		}
 		found := &engine.IndexTrial{With: "HypoPG"}
 		found.Before, _ = top.Number("Total Cost")
-		var id int64
-		var name string
 		create := "CREATE INDEX ON " + ident(x.Schema, x.Table) + " (" + x.Key(dialect) + ")"
-		if err := tx.QueryRow(ctx, "SELECT indexrelid::int8, indexname FROM "+ident(schema)+".hypopg_create_index($1)", create).Scan(&id, &name); err != nil {
-			return err
+		for range mostForgotten {
+			after, name, stood, err := explainWith(ctx, tx, ident(schema), create, sql)
+			if err != nil {
+				return err
+			}
+			if top, err = topOf(after); err != nil {
+				return err
+			}
+			found.After, _ = top.Number("Total Cost")
+			if found.Used = reads(top, name); found.Used || stood {
+				trial = found
+				return nil
+			}
 		}
-		// It is the session's, not the transaction's: the next to use the connection is not to plan with it.
-		var after string
-		err = pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
-			after, err = explain(ctx, tx, sql)
-			return err
-		})
-		if _, e := tx.Exec(ctx, "SELECT "+ident(schema)+".hypopg_drop_index($1::int8::oid)", id); err == nil {
-			err = e
-		}
-		if err != nil {
-			return err
-		}
-		if top, err = topOf(after); err != nil {
-			return err
-		}
-		found.After, _ = top.Number("Total Cost")
-		found.Used = reads(top, name)
-		trial = found
-		return nil
+		return errors.New("its table was vacuumed, analyzed, or altered during each try")
 	})
 	if err != nil {
 		return nil, err
 	}
 	return trial, nil
+}
+
+// mostForgotten is how often an index is made again that HypoPG forgot before it was planned with.
+const mostForgotten = 5
+
+// explainWith returns a statement's plan with an index that is not there, and the index's name. stood is false where the
+// planner may not have been offered it: HypoPG forgets one whose table is vacuumed, analyzed, or altered meanwhile.
+func explainWith(ctx context.Context, tx pgx.Tx, schema, create, sql string) (plan, name string, stood bool, err error) {
+	var id int64
+	if err := tx.QueryRow(ctx, "SELECT indexrelid::int8, indexname FROM "+schema+".hypopg_create_index($1)", create).Scan(&id, &name); err != nil {
+		return "", "", false, err
+	}
+	err = pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
+		if plan, err = explain(ctx, tx, sql); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, "SELECT COALESCE("+schema+".hypopg_get_indexdef($1::int8::oid) LIKE 'CREATE%', false)", id).Scan(&stood)
+	})
+	// It is the session's, not the transaction's: the next to use the connection is not to plan with it.
+	if _, e := tx.Exec(ctx, "SELECT "+schema+".hypopg_drop_index($1::int8::oid)", id); err == nil {
+		err = e
+	}
+	return plan, name, stood, err
 }
 
 // reads reports a plan that reads an index.

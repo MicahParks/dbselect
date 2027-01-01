@@ -69,6 +69,12 @@ type step struct {
 	declared []*dbselectv1.ConstraintSpec
 	// one is which statement of several changes the step is of, from 1, on an engine that is a TogetherAlterer.
 	one int
+	// replaces is the change that a drop, and the addition added at the place by, make, and keys a step planned apart
+	// from its table's columns, on an engine that is a Replacer.
+	replaces *Replacement
+	added    *dbselectv1.TableChange
+	by       int
+	keys     bool
 }
 
 // KeyDeclarer is an engine that adds no key to a table that exists but by making it again, and lets a new table
@@ -124,6 +130,12 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	if err := Refused(db, alters); err != nil {
 		return nil, err
 	}
+	replacer, replaces := db.(Replacer)
+	if replaces {
+		if steps, err = replacing(ctx, db, comparison, schema, steps); err != nil {
+			return nil, err
+		}
+	}
 	inOrder(steps, whole)
 	routines, err := plansOf(ctx, db, comparison.Routines, schema, changes)
 	if err != nil {
@@ -173,6 +185,14 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	done := map[string]bool{}
 	begun := false
 	for i, s := range steps {
+		if s.replaces != nil {
+			stmts, err := planReplaced(ctx, replacer, schema, s)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, stmts...)
+			continue
+		}
 		if s.alter == nil {
 			var stmts []Statement
 			if change := changedRoutine(s.change); change != nil || s.change.HasDropRoutine() {
@@ -291,9 +311,10 @@ func inSession(ctx context.Context, db any, stmts []Statement) ([]Statement, err
 	return stmts, nil
 }
 
-// StaysApplied is how many of a plan's first applied statements stay in the database: none where they only set the session.
+// StaysApplied is how many of a plan's first applied statements stay in the database: none where they only set the session
+// or check the rows.
 func StaysApplied(stmts []Statement, applied int) int {
-	if slices.ContainsFunc(stmts[:applied], func(st Statement) bool { return !st.Session }) {
+	if slices.ContainsFunc(stmts[:applied], func(st Statement) bool { return !st.Session && !st.Checks }) {
 		return applied
 	}
 	return 0
@@ -347,7 +368,7 @@ func ApplySchema(ctx context.Context, db DB, applier DDLApplier, stmts []Stateme
 }
 
 // inOrder sorts steps into the order they run in. A Whole engine's table changes run after the views that name the
-// table change, each table's in one call.
+// table change, each table's in one call. A column is made invisible last, since a table has to have one that is not.
 func inOrder(steps []step, whole bool) {
 	position := func(s step) int {
 		if whole && s.alter != nil && !s.alter.HasSetViewQuery() && !s.alter.HasRenameTable() {
@@ -355,8 +376,14 @@ func inOrder(steps []step, whole bool) {
 		}
 		return s.phase
 	}
+	hides := func(s step) int {
+		if s.alter.GetAlterColumn().GetInvisible() {
+			return 1
+		}
+		return 0
+	}
 	slices.SortStableFunc(steps, func(a, b step) int {
-		return cmp.Or(cmp.Compare(position(a), position(b)), cmp.Compare(a.phase, b.phase))
+		return cmp.Or(cmp.Compare(position(a), position(b)), cmp.Compare(a.phase, b.phase), cmp.Compare(hides(a), hides(b)))
 	})
 }
 
@@ -472,6 +499,8 @@ func groupOf(s step, whole bool) string {
 	switch {
 	case s.one != 0:
 		kind = fmt.Sprint("one ", s.one)
+	case s.replaces != nil:
+		kind = fmt.Sprint("replaced ", s.place)
 	case s.phase == phaseRenameTables:
 		kind = "rename"
 	case whole:
@@ -480,10 +509,14 @@ func groupOf(s step, whole bool) string {
 		kind = "drop foreign keys"
 	case s.phase <= phaseDropKeys:
 		kind = "drop"
+	case s.phase == phaseReplace:
+		kind = "held foreign keys"
 	case s.phase == phaseForeignKeys:
 		kind = "foreign keys"
 	case s.phase >= phaseTriggers:
 		kind = "after"
+	case s.keys:
+		kind = "keys"
 	}
 	return s.table + "\x00" + kind
 }

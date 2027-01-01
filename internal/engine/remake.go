@@ -108,8 +108,13 @@ func changing(stmts []Statement, place int) []Statement {
 func PlanAlterAround(ctx context.Context, alterer TableAlterer, schema, name string, changes []*dbselectv1.TableChange, remake *Remake) ([]Statement, error) {
 	if remake == nil {
 		stmts, err := alterer.PlanAlter(ctx, schema, name, changes)
-		if err == nil {
-			stmts, err = foreignKeysInOne(ctx, alterer, schema, name, changes, stmts)
+		if db, reads := alterer.(DB); reads && err == nil {
+			switch keeper := alterer.(type) {
+			case Replacer:
+				stmts, err = replacedInOrder(ctx, db, keeper, schema, name, changes, stmts)
+			case TogetherAlterer:
+				stmts, err = foreignKeysInOne(ctx, db, keeper, schema, name, changes, stmts)
+			}
 		}
 		if err != nil {
 			return nil, err

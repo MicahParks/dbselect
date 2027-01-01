@@ -133,7 +133,7 @@ SQL Server cuts some values to fit their column without an error. A `date` loses
 
 An import stores such a value, and the dialog then lists the columns, how many values each cut, and the first row.
 
-An edit of a `sql_variant` keeps the type its cell has, so a number stays a number, and a value that type can't hold is refused. A new row, an import, and a cell that was `NULL` store text. To change one that holds bytes, use the SQL editor.
+An edit of a `sql_variant` keeps the type its cell has, so a number stays a number and bytes stay bytes. A value that type can't hold is refused. A new row, an import, and a cell that was `NULL` store text.
 
 ### Structure changes
 
@@ -142,21 +142,26 @@ Structure changes apply in one transaction: if SQL Server refuses one statement,
 - Columns and tables are renamed with `sp_rename`.
 - A column's default is a separate constraint. When you change it, dbSelect replaces it as `DF_<table>_<column>`.
 - A comment is the `MS_Description` extended property of the table, view, or column. SQL Server Management Studio shows it as the description.
-- A view's query is replaced by `ALTER VIEW`, which keeps its columns' names, its options, and its permissions. `WITH SCHEMABINDING` stays, but an indexed view loses its indexes.
-- A trigger is dropped and made again in the same transaction, and disabled with `DISABLE TRIGGER`.
+- A view's query is replaced by `ALTER VIEW`, which keeps its columns' names, its options, and its permissions. `WITH SCHEMABINDING` stays, and an indexed view's indexes are made again.
+- An index that's made again keeps its fill factor, padding, compression, lock settings, and filegroup, and stays disabled if it was. So does an index or a key you change.
+- A trigger is dropped and made again in the same transaction, and disabled with `DISABLE TRIGGER`. It keeps its description, and its place as the first or last to run.
 
 ### Values
 
 Values are shown as SQL Server's own `CONVERT` writes them:
 
-| Type                     | Shown as                                                                  |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `bit`                    | `1` or `0`                                                                |
-| `datetime2`              | with its declared precision                                               |
-| `datetimeoffset`         | with its offset                                                           |
-| `uniqueidentifier`       | its string                                                                |
-| `binary`, `varbinary`    | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))    |
-| `json` (SQL Server 2025) | its text as SQL Server stores it, with no white space, in the JSON editor |
+| Type                                   | Shown as                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `bit`                                  | `1` or `0`                                                                                                      |
+| `datetime2`                            | with its declared precision                                                                                     |
+| `datetimeoffset`                       | with its offset                                                                                                 |
+| `uniqueidentifier`                     | its string                                                                                                      |
+| `binary`, `varbinary`                  | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))                                          |
+| `json` (SQL Server 2025)               | its text as SQL Server stores it, with no white space, in the JSON editor                                       |
+| `vector` (SQL Server 2025)             | its elements, such as `[1.0000000e+000,2.5000000e+000]`                                                         |
+| `hierarchyid`, `geometry`, `geography` | `\x` and the hex of its bytes. You can type a path or well-known text instead, such as `/1/2/` or `POINT (1 2)` |
+
+A `datetimeoffset` you type needs its offset, such as `2026-07-04 12:00:00 -05:00`. An edit, an import, and a filter refuse text without one, which SQL Server would take as UTC.
 
 Dates are written in a form that every language reads alike. A `datetime` of `2026-03-04` stays 4 March for a login whose language puts the day first. A date you type in the login's own order, such as `04/03/2026`, is read in that order.
 

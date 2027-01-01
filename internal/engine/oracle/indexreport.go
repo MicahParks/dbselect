@@ -120,11 +120,11 @@ func (d *DB) IndexFacts(ctx context.Context, schemas []string, step func(dbselec
 		return f, nil
 	}
 	step(dbselectv1.IndexReportStep_INDEX_REPORT_STEP_INDEXES)
-	conn, err := d.db.Conn(ctx)
+	conn, release, err := d.catalogConn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
+	defer release()
 	if err := d.reportCatalog(ctx, conn, schemas, f, step); err != nil {
 		return nil, err
 	}
@@ -375,11 +375,11 @@ END;`
 
 // DefineIndexes asks for each index's DDL on one session, since asking for the transforms is the slowest part of it.
 func (d *DB) DefineIndexes(ctx context.Context, indexes []*engine.IndexFact) error {
-	conn, err := d.db.Conn(ctx)
+	conn, release, err := d.catalogConn(ctx)
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer release()
 	// The transforms are the session's, which the pool keeps no longer than this.
 	defer func() { _ = conn.Raw(func(any) error { return driver.ErrBadConn }) }()
 	if _, err := conn.ExecContext(ctx, indexTransforms); err != nil {

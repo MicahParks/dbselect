@@ -116,12 +116,7 @@ func (d *DB) Jobs(ctx context.Context) (engine.Jobs, error) {
 		if err != nil {
 			return err
 		}
-		rows, err := d.db.QueryContext(ctx, fmt.Sprintf(jobsSQL, prefix))
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
+		return d.each(ctx, fmt.Sprintf(jobsSQL, prefix), nil, func(rows *sql.Rows) error {
 			var j job
 			if err := rows.Scan(j.dest()...); err != nil {
 				return err
@@ -134,8 +129,8 @@ func (d *DB) Jobs(ctx context.Context) (engine.Jobs, error) {
 				listed.SetRefusal("Only its owner, " + j.owner + ", or a login with CREATE ANY JOB may change it.")
 			}
 			out.Jobs = append(out.Jobs, listed)
-		}
-		return rows.Err()
+			return nil
+		})
 	})
 	if err != nil {
 		return engine.Jobs{}, fmt.Errorf("failed to read the scheduler's jobs: %w", err)
@@ -277,12 +272,7 @@ func (j *job) scheduleText() string {
 }
 
 func (d *DB) jobRuns(ctx context.Context, query string, each func(owner, name string, run *dbselectv1.ServerJobRun), args ...any) error {
-	rows, err := d.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
+	return d.each(ctx, query, args, func(rows *sql.Rows) error {
 		var owner, name, id string
 		var status, failures, info sql.NullString
 		var started clock
@@ -302,8 +292,8 @@ func (d *DB) jobRuns(ctx context.Context, query string, each func(owner, name st
 			Outcome:     jobOutcome(status.String).Enum(),
 			Message:     proto.String(strings.TrimSpace(message)),
 		}.Build())
-	}
-	return rows.Err()
+		return nil
+	})
 }
 
 // JobRuns reads a job's log, which Oracle keeps for 30 days unless log_history says otherwise.

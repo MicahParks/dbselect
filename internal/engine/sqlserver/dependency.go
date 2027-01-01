@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	mssql "github.com/microsoft/go-mssqldb"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -36,9 +35,6 @@ const (
 	anotherName = "another name for it: what uses that name is listed there"
 	leftOut     = " doesn't hold VIEW DEFINITION on the database, so what it may not see is left out."
 )
-
-// clusteredColumnstore is a type in sys.indexes: an index that holds whatever columns the table has.
-const clusteredColumnstore = 5
 
 // The queries on one object. sys.dm_sql_referencing_entities and sys.dm_sql_referenced_entities are what an ordinary
 // login may ask, where sys.sql_expression_dependencies is an owner's alone, and each looks names up as they are now, so
@@ -338,12 +334,7 @@ func (d *DB) Dependencies(ctx context.Context, q engine.DependencyQuery) (*dbsel
 		}
 		return level, d.usedBy(ctx, q, rel, o, level)
 	}
-	level, err := read()
-	// Each module read is locked as it is, and SQL Server picks a read as the victim of a deadlock with other sessions'
-	// changes to the schema, asking that it be run again.
-	for tries := 1; deadlocked(err) && tries < 5; tries++ {
-		level, err = read()
-	}
+	level, err := again(read)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the dependencies: %w", err)
 	}
@@ -351,11 +342,6 @@ func (d *DB) Dependencies(ctx context.Context, q engine.DependencyQuery) (*dbsel
 		level.SetNotSeen("What a routine written in .NET uses: SQL Server records nothing of it, and this database holds " + counted(o.assemblies, "one", "of them") + ".")
 	}
 	return level, nil
-}
-
-func deadlocked(err error) bool {
-	var refused mssql.Error
-	return errors.As(err, &refused) && refused.Number == 1205
 }
 
 func noList() error {

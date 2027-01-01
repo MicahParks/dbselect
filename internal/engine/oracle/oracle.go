@@ -2,6 +2,7 @@
 package oracle
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	goora "github.com/sijms/go-ora/v3"
@@ -84,6 +86,8 @@ type DB struct {
 	params    engine.Params
 	// domain and name are the database's DB_DOMAIN and DB_NAME, which a pluggable database's service is named by.
 	domain, name string
+	// text is how the login's sessions compare and sort text.
+	text textOrder
 	// major is the server's version, as 23.
 	major int
 	// booleans is a server with the BOOLEAN type: 23ai and later.
@@ -236,9 +240,13 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 			initiator.Close()
 			return nil, err
 		}
-		inner.Dialer(tunnel)
 	}
-	c := connector{OracleConnector: inner, setup: sessionSetup(p.ReadOnly)}
+	dial := configurations.DialerContext(&net.Dialer{Timeout: cmp.Or(p.ConnectTimeout, time.Minute)})
+	if tunnel != nil {
+		dial = tunnel
+	}
+	inner.Dialer(lineDialer{dial})
+	c := connector{OracleConnector: inner, setup: sessionSetup(p.ReadOnly), one: p.OneConnection, refused: new(atomic.Bool)}
 	d := &DB{db: sql.OpenDB(c), tunnel: tunnel, initiator: initiator, driver: dr, params: p}
 	if err := readJulian(d.db); err != nil {
 		d.Close()
@@ -282,7 +290,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 
 	var version, database, schema, user string
 	var domain sql.NullString
-	err = d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &schema, &user, &domain, &d.name)
+	err = d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &schema, &user, &domain, &d.name, &d.text.comp, &d.text.sort)
 	if err != nil {
 		d.Close()
 		return nil, err
@@ -314,7 +322,9 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 const infoSQL = `
 SELECT (SELECT version_full FROM product_component_version FETCH FIRST 1 ROWS ONLY),
        SYS_CONTEXT('USERENV', 'CON_NAME'), SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'), USER,
-       SYS_CONTEXT('USERENV', 'DB_DOMAIN'), SYS_CONTEXT('USERENV', 'DB_NAME')
+       SYS_CONTEXT('USERENV', 'DB_DOMAIN'), SYS_CONTEXT('USERENV', 'DB_NAME'),
+       (SELECT value FROM nls_session_parameters WHERE parameter = 'NLS_COMP'),
+       (SELECT value FROM nls_session_parameters WHERE parameter = 'NLS_SORT')
 FROM dual`
 
 // release names a version as Oracle markets it: 23.26 and later are 26ai.
@@ -372,19 +382,24 @@ func sessionSetup(readOnly bool) string {
 type connector struct {
 	*goora.OracleConnector
 	setup string
+	// one is a pool of one connection, which is the consoles' too.
+	one bool
+	// refused is a login that may not stop another session's statement.
+	refused *atomic.Bool
 }
 
 func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
-	conn, err := c.OracleConnector.Connect(ctx)
+	conn := &watched{connector: c, kept: c.one || sqldb.ForConsole(ctx)}
+	opened, err := c.OracleConnector.Connect(context.WithValue(ctx, lineKey{}, &conn.line))
 	if err != nil {
 		return nil, err
 	}
-	execer, ok := conn.(driver.ExecerContext)
-	if !ok {
-		_ = conn.Close()
-		return nil, errors.New("go-ora's connection runs no statements")
+	var ok bool
+	if conn.Connection, ok = opened.(*goora.Connection); !ok {
+		_ = opened.Close()
+		return nil, fmt.Errorf("go-ora's connection is a %T", opened)
 	}
-	if _, err := execer.ExecContext(ctx, c.setup, nil); err != nil {
+	if _, err := conn.ExecContext(ctx, c.setup, nil); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
@@ -602,9 +617,9 @@ func transaction(ctx context.Context, conn *sql.Conn) (dbselectv1.TransactionSta
 // each write as it runs. Commit and Rollback are the console's statements, so it stays off.
 func holdTransactions(_ context.Context, conn *sql.Conn) error {
 	return conn.Raw(func(dc any) error {
-		c, ok := dc.(*goora.Connection)
+		c, ok := dc.(*watched)
 		if !ok {
-			return fmt.Errorf("go-ora's connection is a %T", dc)
+			return fmt.Errorf("the connection is a %T", dc)
 		}
 		_, err := c.Begin()
 		return err
@@ -618,14 +633,14 @@ func (d *DB) CallConsole(ctx context.Context) (engine.Console, error) {
 
 const firstColumnSQL = `
 SELECT column_name FROM all_tab_cols
-WHERE owner = :1 AND table_name = :2 AND hidden_column = 'NO' AND virtual_column = 'NO'
-ORDER BY column_id
+WHERE owner = :1 AND table_name = :2 AND (hidden_column = 'NO' OR user_generated = 'YES') AND virtual_column = 'NO'
+ORDER BY column_id NULLS LAST, internal_column_id
 FETCH FIRST 1 ROWS ONLY`
 
 // defaultRow inserts a row of defaults by naming its first column's: Oracle has no DEFAULT VALUES.
 func (d *DB) defaultRow(ctx context.Context, schema, name string) (string, error) {
 	var column string
-	err := d.db.QueryRowContext(ctx, firstColumnSQL, schema, name).Scan(&column)
+	err := d.one(ctx, firstColumnSQL, schema, name).Scan(&column)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}

@@ -94,11 +94,14 @@ func (d *DB) plannedColumn(table, column string) (alteredColumn, bool) {
 func (d *DB) plannedView(create, schema, name, query string) string {
 	columns := ""
 	if r := d.plan.Source(name); len(r.GetColumns()) > 0 {
-		names := make([]string, len(r.GetColumns()))
-		for i, c := range r.GetColumns() {
-			names[i] = c.GetName()
+		// Its own names are in its query's order, which an invisible one's place in its columns is not.
+		names := r.GetViewColumns()
+		if len(names) == 0 {
+			for _, c := range r.GetColumns() {
+				names = append(names, c.GetName())
+			}
 		}
-		columns = " (" + dialect.Columns(names) + ")"
+		columns = viewColumns(names, r.GetOptions())
 	}
 	return create + "VIEW " + quote(schema, name) + columns + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")
 }
@@ -125,6 +128,15 @@ func (d *DB) lookedUp(schema, table string, stmts []engine.Statement) []engine.S
 
 // foundBy is a block that runs a statement on a constraint found by what it is, its name between before and after.
 func foundBy(schema, table string, c *dbselectv1.Constraint, before, after string) string {
+	run := engine.Literal(before) + " || '\"' || name || '\"'"
+	if after != "" {
+		run += " || " + engine.Literal(after)
+	}
+	return "DECLARE\n  name VARCHAR2(128);\nBEGIN\n  SELECT MIN(c.constraint_name) INTO name FROM all_constraints c\n  WHERE " + foundWhere(schema, table, c) + ";\n  EXECUTE IMMEDIATE " + run + ";\nEND;"
+}
+
+// foundWhere finds a constraint c of a table's by what it is.
+func foundWhere(schema, table string, c *dbselectv1.Constraint) string {
 	where := "c.owner = " + engine.Literal(schema) + " AND c.table_name = " + engine.Literal(table) + " AND c.constraint_type = "
 	columns := " AND " + engine.Literal(dialect.Columns(c.GetColumns())) + " = (\n    " +
 		"SELECT LISTAGG('\"' || k.column_name || '\"', ', ') WITHIN GROUP (ORDER BY k.position)\n    " +
@@ -140,9 +152,5 @@ func foundBy(schema, table string, c *dbselectv1.Constraint, before, after strin
 	default:
 		where += "'C' AND c.search_condition_vc = " + engine.Literal(cmp.Or(c.GetCheck(), c.GetDefinition()))
 	}
-	run := engine.Literal(before) + " || '\"' || name || '\"'"
-	if after != "" {
-		run += " || " + engine.Literal(after)
-	}
-	return "DECLARE\n  name VARCHAR2(128);\nBEGIN\n  SELECT MIN(c.constraint_name) INTO name FROM all_constraints c\n  WHERE " + where + ";\n  EXECUTE IMMEDIATE " + run + ";\nEND;"
+	return where
 }

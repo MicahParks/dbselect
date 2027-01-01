@@ -158,12 +158,12 @@ func testFarSession(t *testing.T, s server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The session finds both rows by either key, so the commit is refused whole.
-	if _, err := undo.Apply(t.Context(), db, far, "CASED", cased, stmts, nil); err == nil || !strings.Contains(err.Error(), "matched 2 rows") {
+	// The session finds both rows by either key, and the commit the one.
+	if _, err := undo.Apply(t.Context(), db, far, "CASED", cased, stmts, nil); err != nil {
 		t.Errorf("deleting a says %v", err)
 	}
-	if got := read(t, db, "SELECT COUNT(*) FROM cased"); got != "2" {
-		t.Errorf("%s rows are left", got)
+	if got := read(t, db, "SELECT LISTAGG(code) WITHIN GROUP (ORDER BY code) FROM cased"); got != "A" {
+		t.Errorf("the rows left are %s", got)
 	}
 	enginetest.ExecCommitted(t, db, "CREATE PROCEDURE same_moment (lo IN OUT TIMESTAMP WITH LOCAL TIME ZONE, tz IN OUT TIMESTAMP WITH TIME ZONE) IS BEGIN NULL; END;")
 	ran := enginetest.MustCall(t, db, enginetest.RoutineByID(t, db, far, "SAME_MOMENT"), map[int]string{0: "2026-07-04 12:00:00 +00:00", 1: "2026-07-04 12:00:00 -05:00"})

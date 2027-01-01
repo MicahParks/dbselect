@@ -3,6 +3,7 @@
 package sqldb
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -243,6 +244,12 @@ func TextArgs(args []string) []any {
 
 // ReadAll runs one statement and returns its whole result as text.
 func (r *Runner) ReadAll(ctx context.Context, q Queryer, query string, args ...any) (*dbselectv1.ResultSet, error) {
+	return r.ReadTyped(ctx, q, nil, query, args...)
+}
+
+// ReadTyped is ReadAll for an engine whose driver hands values over typed: typed, where it is set, may put text in a
+// row's values before they are written as text.
+func (r *Runner) ReadTyped(ctx context.Context, q Queryer, typed func(columns []*dbselectv1.ResultColumn, row []any), query string, args ...any) (*dbselectv1.ResultSet, error) {
 	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -251,6 +258,12 @@ func (r *Runner) ReadAll(ctx context.Context, q Queryer, query string, args ...a
 	reader, err := r.reader(rows)
 	if err != nil {
 		return nil, err
+	}
+	if typed != nil {
+		reader.rewrite, reader.whole = typed, make([]any, len(reader.dest))
+		for i := range reader.dest {
+			reader.dest[i] = &heldAt{reader, i}
+		}
 	}
 	var out []*dbselectv1.Row
 	for rows.Next() {
@@ -287,6 +300,9 @@ type reader struct {
 	cells   []*dbselectv1.Cell
 	dest    []any
 	format  func(any, *sql.ColumnType) string
+	// rewrite is ReadTyped's, and whole the row that it is given.
+	rewrite func(columns []*dbselectv1.ResultColumn, row []any)
+	whole   []any
 	// scratch is what text writes a value in, until the next, and never nil, which is NULL.
 	scratch []byte
 }
@@ -311,6 +327,20 @@ func (c *cellAt) Scan(v any) error {
 	default:
 		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
 	}
+	return nil
+}
+
+// heldAt keeps the nth column's value until the whole row is read, in memory of its own.
+type heldAt struct {
+	*reader
+	n int
+}
+
+func (h *heldAt) Scan(v any) error {
+	if b, ok := v.([]byte); ok {
+		v = bytes.Clone(b)
+	}
+	h.whole[h.n] = v
 	return nil
 }
 
@@ -345,6 +375,14 @@ func (r *reader) row(rows *sql.Rows) (*dbselectv1.Row, error) {
 	r.cells = make([]*dbselectv1.Cell, len(r.dest))
 	if err := rows.Scan(r.dest...); err != nil {
 		return nil, fmt.Errorf("failed to read a row: %w", err)
+	}
+	if r.rewrite != nil {
+		r.rewrite(r.columns, r.whole)
+		for i, v := range r.whole {
+			if err := (&cellAt{r, i}).Scan(v); err != nil {
+				return nil, fmt.Errorf("failed to read a row: %w", err)
+			}
+		}
 	}
 	return dbselectv1.Row_builder{Cells: r.cells}.Build(), nil
 }

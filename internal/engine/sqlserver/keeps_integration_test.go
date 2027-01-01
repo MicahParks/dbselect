@@ -95,7 +95,12 @@ func TestVariantEdit(t *testing.T) {
 			"a moment":                   {was: "CONVERT(DATETIME2(0), '2026-12-30')", text: "2026-12-31 10:20:30.5", want: "datetime2 2026-12-31 10:20:30.5"},
 			"a float":                    {was: "CONVERT(FLOAT, 1.5)", text: "2.5", want: "float 2.5"},
 			"a bit":                      {was: "CONVERT(BIT, 0)", text: "1", want: "bit 1"},
-			"bytes":                      {was: "CONVERT(VARBINARY(4), 0x01)", text: `\x02`, refused: "SQL editor"},
+			"bytes":                      {was: "CONVERT(VARBINARY(2), 0x01)", text: `\x35003600`, want: "varbinary 56"},
+			"no hex for bytes":           {was: "CONVERT(VARBINARY(2), 0x01)", text: `\x123`, refused: "hex"},
+			"text of one byte each":      {was: "CONVERT(VARCHAR(4), 'five')", text: "sixteen é", want: "varchar sixteen é"},
+			"text of two bytes each":     {was: "CONVERT(VARCHAR(4), 'five')", text: "六", want: "nvarchar 六"},
+			"no text":                    {was: "CONVERT(NVARCHAR(4), 'five')", text: "", want: "nvarchar "},
+			"more than it holds":         {was: "NULL", text: strings.Repeat("x", 4001), refused: "holds 4000"},
 			"text":                       {was: "N'five'", text: "6", want: "nvarchar 6"},
 			"nothing":                    {was: "NULL", text: "6", want: "nvarchar 6"},
 		} {
@@ -117,7 +122,7 @@ func TestVariantEdit(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 				continue
 			}
-			if got := one(t, db, `SELECT CONCAT(CONVERT(NVARCHAR(50), SQL_VARIANT_PROPERTY(v, 'BaseType')), ' ', CONVERT(NVARCHAR(50), v, 121), ' ', note,
+			if got := one(t, db, `SELECT CONCAT(CONVERT(NVARCHAR(50), SQL_VARIANT_PROPERTY(v, 'BaseType')), ' ', IIF(SQL_VARIANT_PROPERTY(v, 'BaseType') = 'varbinary', CONVERT(NVARCHAR(50), CONVERT(VARBINARY(50), v)), CONVERT(NVARCHAR(50), v, 121)), ' ', note,
 				(SELECT SUM(id) FROM rare_variants)) FROM rare_variants WHERE id = 1`); got != tt.want+" new4" {
 				t.Errorf("%s: the value is %q, want %q", name, got, tt.want+" new4")
 			}

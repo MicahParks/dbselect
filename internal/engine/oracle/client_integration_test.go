@@ -47,6 +47,17 @@ sqlplus -S -L "$username/$password@//localhost/$service" "@$file" < /dev/null`
 		New: []string{"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10) UNIQUE, b NUMBER(10))"},
 	}
 	t.Run("refused half way", refused.Refuse)
+	key := refused
+	key.Whole, key.Says = true, "do not fit the primary key (A)"
+	key.Old = []string{
+		"CREATE TABLE {schema}.p (id NUMBER(10) PRIMARY KEY, a NUMBER(10) NOT NULL)", "INSERT INTO {schema}.p SELECT LEVEL, 1 FROM dual CONNECT BY LEVEL < 3",
+		"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10), CONSTRAINT t_p FOREIGN KEY (id) REFERENCES {schema}.p (id))",
+	}
+	key.New = []string{
+		"CREATE TABLE {schema}.p (id NUMBER(10) NOT NULL, a NUMBER(10) PRIMARY KEY)",
+		"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (a))",
+	}
+	t.Run("a key that the rows refuse", key.Refuse)
 	uncompiled := refused
 	uncompiled.New = []string{"CREATE TABLE {schema}.t (id NUMBER(10), b NUMBER(10))", "CREATE PROCEDURE {schema}.p IS works VARCHAR2(9) := 'é'; BEGIN NULL; END;"}
 	uncompiled.Says = "did not compile, such as PROCEDURE"

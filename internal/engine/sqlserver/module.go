@@ -1,0 +1,191 @@
+package sqlserver
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+// asNamed is a view's or a trigger's definition under the name it has, as renamed is a routine's. kind is the word before
+// that name.
+func asNamed(definition, kind, schema, name string) string {
+	before, after, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, kind)
+	parts, rest := sqlsplit.CutName(after, sqlsplit.TSQL)
+	if !found || len(parts) == 0 || parts[len(parts)-1].Text == name && (len(parts) == 1 || parts[len(parts)-2].Text == schema) {
+		return definition
+	}
+	return before + kind + " " + quote(schema, name) + rest
+}
+
+// module is what a view or a trigger keeps of the session that made it, and what a trigger was given since, none of
+// which its definition says.
+type module struct {
+	nullsOff, identifiersOff bool
+	// again gives a trigger its place among its table's, and its extended properties.
+	again []string
+}
+
+const moduleSQL = `SELECT m.uses_ansi_nulls, m.uses_quoted_identifier FROM sys.sql_modules m WHERE m.object_id = OBJECT_ID(@p1)`
+
+// module reads a view's or a trigger's, and is one of the settings every session has where there is none.
+func (d *DB) module(ctx context.Context, schema, name string) (module, error) {
+	nulls, identifiers := true, true
+	if d.plan == nil {
+		err := d.db.QueryRowContext(ctx, moduleSQL, quote(schema, name)).Scan(&nulls, &identifiers)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return module{}, fmt.Errorf("failed to read what %s was made under: %w", name, err)
+		}
+	}
+	return module{nullsOff: !nulls, identifiersOff: !identifiers}, nil
+}
+
+// made are the statements that make one from its definition as it was made.
+func (m module) made(definition string) []string {
+	var before, after []string
+	if m.nullsOff {
+		before, after = append(before, "SET ANSI_NULLS OFF"), append(after, "SET ANSI_NULLS ON")
+	}
+	if m.identifiersOff {
+		before, after = append(before, "SET QUOTED_IDENTIFIER OFF"), append(after, "SET QUOTED_IDENTIFIER ON")
+	}
+	return append(append(append(before, definition), after...), m.again...)
+}
+
+const firedSQL = `
+SELECT te.type_desc, te.is_first
+FROM sys.trigger_events te
+WHERE te.object_id = OBJECT_ID(@p1) AND (te.is_first = 1 OR te.is_last = 1)
+ORDER BY te.type`
+
+// trigger reads what a trigger of the definition's name has, where there is one to take the place of.
+func (d *DB) trigger(ctx context.Context, schema, table, definition string) (module, error) {
+	_, after, _ := sqlsplit.CutWord(definition, sqlsplit.TSQL, "TRIGGER")
+	parts, _ := sqlsplit.CutName(after, sqlsplit.TSQL)
+	if d.plan != nil || len(parts) == 0 {
+		return module{}, nil
+	}
+	name := parts[len(parts)-1].Text
+	m, err := d.module(ctx, schema, name)
+	if err != nil {
+		return module{}, err
+	}
+	rel := quote(schema, name)
+	err = d.each(ctx, firedSQL, []any{rel}, func(rows *sql.Rows) error {
+		var event string
+		var first bool
+		if err := rows.Scan(&event, &first); err != nil {
+			return err
+		}
+		place := "Last"
+		if first {
+			place = "First"
+		}
+		// The trigger may no longer answer the event.
+		m.again = append(m.again, "IF EXISTS (SELECT 1 FROM sys.trigger_events WHERE object_id = OBJECT_ID("+nLiteral(rel)+") AND type_desc = N'"+event+"')"+
+			" AND OBJECTPROPERTY(OBJECT_ID("+nLiteral(rel)+"), 'ExecIsInsteadOfTrigger') = 0\n  EXEC sys.sp_settriggerorder @triggername = "+nLiteral(rel)+
+			", @order = '"+place+"', @stmttype = '"+event+"'")
+		return nil
+	})
+	if err != nil {
+		return module{}, fmt.Errorf("failed to read the order of the table's triggers: %w", err)
+	}
+	kept, err := d.properties(ctx, schema, table, "TRIGGER", name)
+	m.again = append(m.again, kept...)
+	return m, err
+}
+
+const describedSQL = `
+SELECT p.name, COALESCE(CONVERT(NVARCHAR(128), SQL_VARIANT_PROPERTY(p.value, 'BaseType')), ''), COALESCE(%s, '')
+FROM sys.extended_properties p
+WHERE p.class = %s
+ORDER BY p.name`
+
+// properties are the statements that give a table's or a view's index, trigger, or constraint the extended properties it
+// has again. SQL Server Management Studio shows one as its description.
+func (d *DB) properties(ctx context.Context, schema, table, kind, name string) ([]string, error) {
+	if d.plan != nil {
+		return nil, nil
+	}
+	where, args := "1 AND p.minor_id = 0 AND p.major_id = OBJECT_ID(@p1)", []any{quote(schema, name)}
+	if kind == "INDEX" {
+		where = "7 AND p.major_id = OBJECT_ID(@p1) AND p.minor_id = INDEXPROPERTY(p.major_id, @p2, 'IndexID')"
+		args = []any{quote(schema, table), name}
+	}
+	var out []string
+	err := d.each(ctx, fmt.Sprintf(describedSQL, fmt.Sprintf(variantText, "p.value"), where), args, func(rows *sql.Rows) error {
+		var property, of, value string
+		if err := rows.Scan(&property, &of, &value); err != nil {
+			return err
+		}
+		typed := nLiteral(value)
+		switch of {
+		case "", "nvarchar", "nchar":
+		case "varchar", "char":
+			typed = "CONVERT(VARCHAR(7500), " + typed + ")"
+		case "binary", "varbinary":
+			typed = "CONVERT(VARBINARY(7500), " + typed + ", 1)"
+		default:
+			typed = "CONVERT(" + of + ", " + typed + ")"
+		}
+		if of == "" {
+			typed = "NULL"
+		}
+		out = append(out, "DECLARE @value SQL_VARIANT = "+typed+";\nDECLARE @of SYSNAME = CASE WHEN OBJECTPROPERTY(OBJECT_ID("+nLiteral(quote(schema, table))+"), 'IsView') = 1 THEN 'VIEW' ELSE 'TABLE' END;\n"+
+			"EXEC sys.sp_addextendedproperty @name = "+nLiteral(property)+", @value = @value, @level0type = N'SCHEMA', @level0name = "+nLiteral(schema)+
+			", @level1type = @of, @level1name = "+nLiteral(table)+", @level2type = N'"+kind+"', @level2name = "+nLiteral(name))
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the extended properties of %s: %w", name, err)
+	}
+	return out, nil
+}
+
+// described gives each index and constraint that a table's statements make again the extended properties of the one of its
+// name that they drop.
+func (d *DB) described(ctx context.Context, schema, table string, changes []*dbselectv1.TableChange, stmts []engine.Statement) ([]engine.Statement, error) {
+	gone := map[string]bool{}
+	for _, c := range changes {
+		gone[cmp.Or(c.GetDropIndex(), c.GetDropConstraint().GetName())] = true
+	}
+	var out []engine.Statement
+	for _, st := range stmts {
+		out = append(out, st)
+		c := changes[st.Change]
+		kind, name := "CONSTRAINT", c.GetAddConstraint().GetName()
+		if c.HasAddIndex() {
+			kind, name = "INDEX", engine.AddedIndexName(table, c.GetAddIndex())
+		}
+		if name == "" || !gone[name] {
+			continue
+		}
+		again, err := d.properties(ctx, schema, table, kind, name)
+		if err != nil {
+			return nil, err
+		}
+		for _, sql := range again {
+			made := engine.DDL(sql)
+			made.Change = st.Change
+			out = append(out, made)
+		}
+	}
+	return out, nil
+}
+
+// keepTriggers has a trigger that takes the place of one of its name made as that was.
+func (d *DB) keepTriggers(ctx context.Context, a *engine.Alterer, schema, name string) {
+	a.AddTrigger = func(definition string) ([]string, error) {
+		m, err := d.trigger(ctx, schema, name, definition)
+		return m.made(definition), err
+	}
+	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
+		made, err := a.AddTrigger(definition)
+		return append([]string{a.DropTrigger(trigger)}, made...), err
+	}
+}

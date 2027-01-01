@@ -59,6 +59,8 @@ export interface IndexSpec {
 interface TriggerEdit {
   definition?: string;
   enabled?: boolean;
+  /** staysOff is a disabled trigger whose statement changes: one made again is enabled. */
+  staysOff?: boolean;
   dropped?: boolean;
 }
 
@@ -217,6 +219,12 @@ export function tableChanges(c: StructureChanges): PlannedChange[] {
         case: "replaceTrigger",
         value: { name, definition: edit.definition },
       });
+      if (edit.staysOff) {
+        plan(`replace-trigger:${name}`, {
+          case: "setTriggerEnabled",
+          value: { name, enabled: false },
+        });
+      }
     }
   }
   for (const { id, definition } of c.newTriggers) {
@@ -336,6 +344,9 @@ export class StructureStore extends TableStore<StructureChanges> {
     const edit: TriggerEdit = {};
     if (now.definition.trim() !== was.definition.trim()) {
       edit.definition = now.definition;
+      if (!was.enabled && !now.enabled) {
+        edit.staysOff = true;
+      }
     }
     if (now.enabled !== was.enabled) {
       edit.enabled = now.enabled;
@@ -487,7 +498,7 @@ function settled(c: StructureChanges, key: string): StructureChanges {
     case "drop-trigger":
       return trigger(undefined);
     case "replace-trigger":
-      return trigger(without(c.triggers.get(name), ["definition"]));
+      return trigger(without(c.triggers.get(name), ["definition", "staysOff"]));
     case "enable-trigger":
       return trigger(without(c.triggers.get(name), ["enabled"]));
     case "add-trigger":

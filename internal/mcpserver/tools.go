@@ -211,6 +211,7 @@ type columnOut struct {
 	Generated string   `json:"generated,omitempty"`
 	Values    []string `json:"values,omitempty" jsonschema:"the labels an enum column takes"`
 	Comment   string   `json:"comment,omitempty"`
+	Invisible bool     `json:"invisible,omitempty" jsonschema:"SELECT * leaves it out"`
 }
 
 type foreignKeyOut struct {
@@ -269,6 +270,7 @@ func (s *Server) describeTable(ctx context.Context, _ *mcp.CallToolRequest, in d
 				Generated: c.GetGenerated(),
 				Values:    c.GetEnumLabels(),
 				Comment:   c.GetComment(),
+				Invisible: c.GetInvisible(),
 			})
 		}
 		for _, constraint := range relation.GetConstraints() {

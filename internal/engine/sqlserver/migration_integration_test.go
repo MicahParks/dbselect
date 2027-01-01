@@ -92,6 +92,28 @@ func testMigration(t *testing.T, name, url string) {
 				ByHand: []string{"up table:t/index:t_part", "back down table:t/index:t_part"},
 				Says:   []string{"up: CREATE INDEX [t_down] ON [dbselect_mig].[t] ([a] DESC, [id])"},
 			},
+			"indexes that were set and turned off": {
+				Old: []string{
+					"CREATE TABLE {schema}.t (id int NOT NULL, a int NOT NULL, b int NOT NULL, CONSTRAINT t_pk PRIMARY KEY (id) WITH (FILLFACTOR = 60, DATA_COMPRESSION = ROW))",
+					"CREATE INDEX t_a ON {schema}.t (a) WITH (FILLFACTOR = 70, PAD_INDEX = ON)",
+					"CREATE INDEX t_off ON {schema}.t (b) WITH (ALLOW_PAGE_LOCKS = OFF)",
+					"ALTER INDEX t_off ON {schema}.t DISABLE",
+					"CREATE VIEW {schema}.v WITH SCHEMABINDING AS SELECT id, a FROM {schema}.t WHERE a > 1",
+					"CREATE UNIQUE CLUSTERED INDEX v_id ON {schema}.v (id) WITH (FILLFACTOR = 50, DATA_COMPRESSION = PAGE)",
+					"CREATE INDEX v_off ON {schema}.v (a) WITH (FILLFACTOR = 45)",
+					"ALTER INDEX v_off ON {schema}.v DISABLE",
+				},
+				New: []string{
+					"CREATE TABLE {schema}.t (id int NOT NULL, a int NOT NULL, b int NOT NULL, CONSTRAINT t_pk PRIMARY KEY (id, a) WITH (FILLFACTOR = 60, DATA_COMPRESSION = ROW))",
+					"CREATE INDEX t_a ON {schema}.t (a, b) WITH (FILLFACTOR = 70, PAD_INDEX = ON)",
+					"CREATE INDEX t_off ON {schema}.t (b) WITH (ALLOW_PAGE_LOCKS = OFF)",
+					"ALTER INDEX t_off ON {schema}.t DISABLE",
+					"CREATE VIEW {schema}.v WITH SCHEMABINDING AS SELECT id, a FROM {schema}.t WHERE a > 2",
+					"CREATE UNIQUE CLUSTERED INDEX v_id ON {schema}.v (id) WITH (FILLFACTOR = 50, DATA_COMPRESSION = PAGE)",
+					"CREATE INDEX v_off ON {schema}.v (a) WITH (FILLFACTOR = 45)",
+					"ALTER INDEX v_off ON {schema}.v DISABLE",
+				},
+			},
 			"sequences, triggers, and routines": {
 				Old: []string{
 					"CREATE TABLE {schema}.t (id int, a int)", "CREATE SEQUENCE {schema}.s AS int START WITH 1 INCREMENT BY 2",

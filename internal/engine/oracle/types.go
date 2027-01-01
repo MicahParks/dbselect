@@ -56,10 +56,10 @@ func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, er
 	if err != nil {
 		return engine.Dialect{}, err
 	}
-	return typedFor(columns), nil
+	return d.typedFor(columns), nil
 }
 
-func typedFor(columns []columnInfo) engine.Dialect {
+func (d *DB) typedFor(columns []columnInfo) engine.Dialect {
 	bytes := map[string]engine.Bytes{}
 	var numbers []string
 	for _, c := range columns {
@@ -70,7 +70,7 @@ func typedFor(columns []columnInfo) engine.Dialect {
 			numbers = append(numbers, c.name)
 		}
 	}
-	return withZones(dialect, columns).WithBytes(bytes).WithNumbers(numbers)
+	return withZones(dialect, columns).WithBytes(bytes).WithNumbers(numbers).WithLoose(d.text.looseOf(columns))
 }
 
 // categoryOf classifies a type by its name: the word before any length or qualifier, LONG RAW binary.
@@ -179,6 +179,10 @@ func typeName(name string, length, charLength int, charUsed string, precision, s
 		return fmt.Sprintf("%s(%d)", name, charLength)
 	case "RAW":
 		return fmt.Sprintf("RAW(%d)", length)
+	case "UROWID":
+		if length > 0 && length < longestUROWID {
+			return fmt.Sprintf("UROWID(%d)", length)
+		}
 	case "FLOAT":
 		if precision.Valid {
 			return fmt.Sprintf("FLOAT(%d)", precision.Int64)
@@ -194,4 +198,17 @@ func typeName(name string, length, charLength int, charUsed string, precision, s
 		}
 	}
 	return name
+}
+
+// longestUROWID is the length of a UROWID that names none.
+const longestUROWID = 4000
+
+// vectorType is a vector's type from what the dictionary says of it: VECTOR(3,FLOAT32,DENSE) is VECTOR(3,FLOAT32), and
+// one of any dimensions and format is VECTOR.
+func vectorType(info string) string {
+	inside := strings.TrimSuffix(strings.TrimPrefix(strings.ReplaceAll(info, " ", ""), "VECTOR("), ")")
+	if inside = strings.TrimSuffix(inside, ",DENSE"); inside == "*,*" || inside == "VECTOR" {
+		return "VECTOR"
+	}
+	return "VECTOR(" + inside + ")"
 }

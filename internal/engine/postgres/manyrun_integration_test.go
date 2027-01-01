@@ -134,7 +134,9 @@ func TestRunOnTwoHundred(t *testing.T) {
 			})
 			left := held()
 			t.Logf("%d databases, %d rows, %d connections at most, %d left, heap %d MB, %s", ran, rows, most, left, heap>>20, time.Since(start).Round(time.Millisecond))
-			if !errors.Is(err, tc.want) || most == 0 || most > manyrun.PerServer || left != 0 {
+			// One stopped at the first database's open may end before a connection is seen.
+			unseen := most == 0 && tc.after != 1
+			if !errors.Is(err, tc.want) || unseen || most > manyrun.PerServer || left != 0 {
 				t.Errorf("%d connections at most and %d left: %v", most, left, err)
 			}
 			if tc.rows != 0 && rows != tc.rows {

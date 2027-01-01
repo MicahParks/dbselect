@@ -200,6 +200,9 @@ type ConvertTarget struct {
 	Numbers     func(t ColumnType) bool
 	OneIdentity bool
 	KeyIdentity bool
+	// Invisible follows the type of a column that SELECT * leaves out, before Identity; empty where a converted table
+	// has none.
+	Invisible string
 	// SoleIdentity is a table whose number is its whole primary key.
 	SoleIdentity bool
 	// Inline is an engine that takes a table's keys and checks only as the table is made.

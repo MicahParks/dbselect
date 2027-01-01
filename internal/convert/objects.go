@@ -204,6 +204,10 @@ func (p *Plan) objects(ctx context.Context, t *Table, names *namer) {
 		if c.suffix != "" {
 			declared += " " + c.suffix
 		}
+		// A table has to have a column that is not.
+		if c.details.GetInvisible() && p.made.Invisible != "" && slices.ContainsFunc(t.copied(), func(c *Column) bool { return !c.details.GetInvisible() }) {
+			declared += " " + p.made.Invisible
+		}
 		if c.Identity && p.made.Identity != "" {
 			declared += " " + p.made.Identity
 		}

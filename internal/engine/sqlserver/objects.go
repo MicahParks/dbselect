@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -39,8 +40,8 @@ func viewQuery(definition string) string {
 	return strings.TrimSpace(query)
 }
 
-// viewIndexes are the statements that make a view's indexes again, which ALTER VIEW drops: the clustered one first, which
-// the others need.
+// viewIndexes are the statements that make a view's indexes again as they were, which ALTER VIEW drops: the clustered one
+// first, which the others need. It is turned off last, which turns the others off.
 func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, error) {
 	if _, _, made := engine.Planned(ctx, schema, name); made {
 		return nil, nil
@@ -52,17 +53,26 @@ func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, er
 			return nil, err
 		}
 	}
-	var out []string
+	var out, off []string
 	for _, i := range r.GetIndexes() {
-		switch {
-		case !engine.Remains(ctx, name, i.GetName()):
-		case i.GetMethod() == "clustered":
-			out = append([]string{i.GetDefinition()}, out...)
-		default:
-			out = append(out, i.GetDefinition())
+		if !engine.Remains(ctx, name, i.GetName()) {
+			continue
 		}
+		described, err := d.properties(ctx, schema, name, "INDEX", i.GetName())
+		if err != nil {
+			return nil, err
+		}
+		create, turned := append([]string{withSettings(i.GetDefinition(), i.GetSettings(), nil)}, described...), []string{}
+		if slices.Contains(i.GetSettings(), disabled) {
+			turned = append(turned, turnOff(quote(schema, name), i.GetName()))
+		}
+		if i.GetMethod() == "clustered" {
+			out, off = append(create, out...), append(off, turned...)
+			continue
+		}
+		out, off = append(out, create...), append(turned, off...)
 	}
-	return out, nil
+	return append(out, off...), nil
 }
 
 // objects are the Alterer's hooks for comments, a view's query, and triggers.
@@ -113,7 +123,11 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 				kept = dbselectv1.ViewHead_builder{Columns: columns, Options: new(options)}.Build()
 			}
 			head, err := viewHead(kept.GetColumns(), kept.GetOptions())
-			return append([]string{"ALTER VIEW " + rel + head + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, indexes...), err
+			if err != nil {
+				return nil, err
+			}
+			m, err := d.module(ctx, schema, name)
+			return append(m.made("ALTER VIEW "+rel+head+" AS\n"+strings.TrimRight(strings.TrimSpace(query), ";")), indexes...), err
 		}
 		head, _, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
 		if !found {
@@ -124,7 +138,13 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			before, after, _ := sqlsplit.CutWord(head, sqlsplit.TSQL, "CREATE")
 			head = before + "ALTER" + after
 		}
-		return append([]string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, indexes...), nil
+		// A view that was renamed has its old name there, and one without a schema is whichever this login finds.
+		if before, after, ok := sqlsplit.CutWord(head, sqlsplit.TSQL, "VIEW"); ok {
+			_, rest := sqlsplit.CutName(after, sqlsplit.TSQL)
+			head = before + "VIEW " + rel + rest
+		}
+		m, err := d.module(ctx, schema, name)
+		return append(m.made(strings.TrimSpace(head)+" AS\n"+strings.TrimRight(strings.TrimSpace(query), ";")), indexes...), err
 	}
 	a.DropTrigger = func(trigger string) string { return "DROP TRIGGER " + quote(schema, trigger) }
 	a.EnableTrigger = func(trigger string, enabled bool) string {
@@ -134,6 +154,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		return verb + " TRIGGER " + quote(schema, trigger) + " ON " + rel
 	}
+	d.keepTriggers(ctx, a, schema, name)
 }
 
 // description sets or drops the MS_Description extended property of a table, a view, or a column of either,

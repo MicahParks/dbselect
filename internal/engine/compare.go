@@ -48,6 +48,8 @@ type Comparison struct {
 	// ColumnClause is the clause after a new column's type that makes what the column has beyond it, and false where
 	// the app does not make it. Nil makes nothing.
 	ColumnClause func(beyond string) (string, bool)
+	// Invisible is the clause after a column's type that leaves it out of a SELECT *. Empty makes none.
+	Invisible string
 	// Lasting is what a column has beyond it without what its rows move, by which two columns are compared. Nil is all of
 	// it.
 	Lasting func(beyond string) string
@@ -149,9 +151,10 @@ func ReadListed(ctx context.Context, db DB, listed *dbselectv1.Schema, each func
 }
 
 // The order a schema's changes run in, which PlanSchema keeps and Compare lists differences in: what is dropped
-// first, then sequences, tables, columns, keys, checks, and indexes, foreign keys once the keys they reference
-// are there, routines, views, comments, triggers, the drops that lose data, and last the tables' new names, since
-// every change before names a table as it was. A request that changes a routine is put in order by byNeed after.
+// first, then sequences, tables, columns, the keys a Replacer changes, keys, checks, and indexes, foreign keys once the
+// keys they reference are there, routines, views, comments, triggers, the drops that lose data, and last the tables'
+// new names, since every change before names a table as it was. A request that changes a routine is put in order by
+// byNeed after.
 const (
 	phaseDropForeignKeys = iota
 	phaseDropViews
@@ -160,6 +163,7 @@ const (
 	phaseSequences
 	phaseCreateTables
 	phaseColumns
+	phaseReplace
 	phaseKeys
 	phaseForeignKeys
 	phaseRoutines
@@ -727,6 +731,13 @@ func (k *comparer) newType(c *dbselectv1.ColumnDetails, identity string) (dataTy
 	case collation != "":
 		without = append(without, collation)
 	}
+	if c.GetInvisible() {
+		if k.c.Invisible != "" {
+			dataType += " " + k.c.Invisible
+		} else {
+			without = append(without, invisible)
+		}
+	}
 	if identity != "" {
 		dataType += " " + identity
 	}
@@ -743,6 +754,9 @@ func (k *comparer) newType(c *dbselectv1.ColumnDetails, identity string) (dataTy
 	}
 	return dataType, strings.Join(without, " ")
 }
+
+// invisible is a column that a SELECT * leaves out, in words.
+const invisible = "INVISIBLE"
 
 // collationClause is a collation or a character set named after a type, and nothing else: it may be a file's.
 var collationClause = regexp.MustCompile(`^(?:CHARACTER SET \w+|(?:CHARACTER SET \w+ )?COLLATE (?:\w+|"(?:[^"]|"")+")(?:\.(?:\w+|"(?:[^"]|"")+"))*)$`)
@@ -918,6 +932,9 @@ func columnText(c *dbselectv1.ColumnDetails) string {
 	if c.GetCollation() != "" {
 		parts = append(parts, c.GetCollation())
 	}
+	if c.GetInvisible() {
+		parts = append(parts, invisible)
+	}
 	switch {
 	case c.GetGenerated() != "":
 		parts = append(parts, "GENERATED "+c.GetGenerated())
@@ -1012,6 +1029,16 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 	sheds := typed && s.GetCollation() == "" && s.GetCategory() != dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT
 	if !sheds && k.read(s.GetCollation(), true) != k.read(t.GetCollation(), false) {
 		apart("collation", s.GetCollation(), t.GetCollation(), byHandCollation)
+	}
+	if s.GetInvisible() != t.GetInvisible() {
+		text := map[bool]string{true: invisible, false: "VISIBLE"}
+		seen := difference{kind: d.kind, object: d.object, id: d.id + "/invisible", part: d.part, action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
+			source: text[s.GetInvisible()], target: text[t.GetInvisible()], reason: byHandBeyond, phase: phaseColumns}
+		if k.c.Invisible != "" {
+			seen.reason = ""
+			seen.change = alterTable(d.object, dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: new(s.GetName()), Invisible: new(s.GetInvisible())}.Build()}.Build())
+		}
+		k.add(seen)
 	}
 	if !typed && !nullable && !defaulted && !special {
 		return

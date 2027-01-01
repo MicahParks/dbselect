@@ -16,9 +16,10 @@ const estimateSQL = `SELECT SUM(rows) FROM sys.partitions WHERE object_id = OBJE
 
 // columnTypesSQL names a relation's columns and their system types: SQL Server 2025's json, which the server sends
 // go-mssqldb as nvarchar, since the driver does not say it reads the type, and bytes, which the dialect reads from
-// their hex. The code page is that of a char, varchar, or text column, and the length is in bytes, -1 for a type of max.
+// their hex. A vector, whose system type is varbinary, is text. The code page is that of a char, varchar, or text
+// column, and the length is in bytes, -1 for a type of max.
 const columnTypesSQL = `
-SELECT name, COALESCE(TYPE_NAME(system_type_id), TYPE_NAME(user_type_id)),
+SELECT name, CASE WHEN user_type_id = TYPE_ID('sys.vector') THEN 'vector' ELSE COALESCE(TYPE_NAME(system_type_id), TYPE_NAME(user_type_id)) END,
        CASE WHEN system_type_id IN (35, 167, 175) THEN COALESCE(CONVERT(INT, COLLATIONPROPERTY(collation_name, 'CodePage')), 0) ELSE 0 END,
        max_length, COALESCE(collation_name, '')
 FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
@@ -58,8 +59,8 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	if order == "" {
 		order = " ORDER BY (SELECT NULL)"
 	}
-	query := "SELECT * FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
-	result, err := d.ReadAll(ctx, d.db, query, args...)
+	rest := " FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
+	result, err := d.readRows(ctx, types, rest, args)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -148,6 +149,8 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	switch categoryOf(types[column].name) {
 	case dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER, dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME:
 		value = quote(column)
+	case dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY:
+		value = `CONVERT(NVARCHAR(4000), '\x' + ` + hexBytes.Hex(quote(column)) + ")"
 	}
 	query := fmt.Sprintf("SELECT TOP (%d) v, n FROM (SELECT %s AS v, COUNT_BIG(*) AS n FROM %s GROUP BY %s) d ORDER BY n DESC, v",
 		limit+1, value, quote(schema, name), value)

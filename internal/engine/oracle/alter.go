@@ -41,8 +41,9 @@ func (*DB) Comparison() engine.Comparison {
 		ColumnClause: func(beyond string) (string, bool) {
 			return beyond, madeSettings.MatchString(beyond)
 		},
-		Lasting: lastingSettings,
-		Clauses: withState,
+		Invisible: "INVISIBLE",
+		Lasting:   lastingSettings,
+		Clauses:   withState,
 	}
 }
 
@@ -93,7 +94,7 @@ func (d *DB) alteredColumn(ctx context.Context, schema, table, name string) (alt
 	}
 	var nullable, onNull, forUpdate string
 	var value sql.NullString
-	err := d.db.QueryRowContext(ctx, fmt.Sprintf(columnSQL, onUpdate), schema, table, name).Scan(&nullable, &onNull, &forUpdate, &value)
+	err := d.one(ctx, fmt.Sprintf(columnSQL, onUpdate), schema, table, name).Scan(&nullable, &onNull, &forUpdate, &value)
 	if err != nil {
 		return alteredColumn{}, fmt.Errorf("failed to read the column: %w", err)
 	}
@@ -118,7 +119,7 @@ func (d *DB) ofPrimaryKey(ctx context.Context, schema, table, column string) (bo
 		return slices.Contains(d.plan.Relation(table).GetPrimaryKey(), column), nil
 	}
 	var n int
-	if err := d.db.QueryRowContext(ctx, keyedSQL, schema, table, column).Scan(&n); err != nil {
+	if err := d.one(ctx, keyedSQL, schema, table, column).Scan(&n); err != nil {
 		return false, fmt.Errorf("failed to read the table's primary key: %w", err)
 	}
 	return n > 0, nil
@@ -204,6 +205,12 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			}
 			return []string{"ALTER TABLE " + rel + " MODIFY (" + quote(c.GetName()) + " " + strings.Join(parts, " ") + ")"}, nil
 		},
+		Invisible: func(column string, invisible bool) string {
+			if invisible {
+				return "MODIFY (" + quote(column) + " INVISIBLE)"
+			}
+			return "MODIFY (" + quote(column) + " VISIBLE)"
+		},
 		DropConstraint: func(c *dbselectv1.DropConstraint) (string, error) {
 			if c.GetName() == "" {
 				return "", errors.New("a constraint to drop needs its name")
@@ -213,6 +220,9 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 	}
 	d.objects(ctx, &a, schema, name)
 	stmts, err := a.Plan(changes)
+	for i := range stmts {
+		stmts[i].Uncut = stmts[i].Uncut || strings.HasPrefix(stmts[i].SQL, replacesTrigger)
+	}
 	if d.plan != nil {
 		stmts = d.lookedUp(schema, name, stmts)
 	}

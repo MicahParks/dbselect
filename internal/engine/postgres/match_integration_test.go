@@ -77,7 +77,11 @@ func TestFindsShown(t *testing.T) {
 				if !tt.keyed {
 					return
 				}
-				stmts, err := db.Plan(ctx, "public", table, engine.Changes{Deletes: []*dbselectv1.RowKey{dbselectv1.RowKey_builder{Cells: []*dbselectv1.Cell{v}}.Build()}})
+				keys := []*dbselectv1.RowKey{dbselectv1.RowKey_builder{Cells: []*dbselectv1.Cell{v}}.Build()}
+				if _, err := db.PreviewDelete(ctx, "public", table, keys); err != nil {
+					t.Errorf("found by its key in a cascade: %v", err)
+				}
+				stmts, err := db.Plan(ctx, "public", table, engine.Changes{Deletes: keys})
 				if err == nil {
 					err = db.Apply(ctx, stmts)
 				}

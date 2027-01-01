@@ -26,6 +26,8 @@ message AlterColumn {
   bool nullable = 3;
   // default_value set to empty drops the default.
   string default_value = 4;
+  // invisible leaves the column out of a SELECT *.
+  bool invisible = 5;
 }
 
 // ConstraintSpec is a primary key, a unique key, a foreign key, or a check to add.

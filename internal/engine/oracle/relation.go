@@ -38,11 +38,14 @@ SELECT c.column_name, NVL(c.column_id, 0), c.data_type, c.data_length, NVL(c.cha
        c.data_precision, c.data_scale, c.nullable, c.virtual_column, NVL(c.identity_column, 'NO'), m.comments,
        c.data_default, NVL(c.default_on_null, 'NO'), NVL(c.collation, ' '),
        CASE WHEN c.identity_column = 'YES' THEN (SELECT i.identity_options FROM all_tab_identity_cols i
-        WHERE i.owner = c.owner AND i.table_name = c.table_name AND i.column_name = c.column_name) END, c.hidden_column
+        WHERE i.owner = c.owner AND i.table_name = c.table_name AND i.column_name = c.column_name) END, c.hidden_column, {newer}
 FROM all_tab_cols c
 LEFT JOIN all_col_comments m ON m.owner = c.owner AND m.table_name = c.table_name AND m.column_name = c.column_name
 WHERE c.owner = :1 AND c.table_name = :2 AND (c.hidden_column = 'NO' OR c.user_generated = 'YES')
 ORDER BY c.column_id NULLS LAST, c.internal_column_id`
+
+	// newerColumns are a vector's dimensions and format, and a column's domain, which Oracle has had since 23ai.
+	newerColumns = `c.vector_info, CASE WHEN c.domain_name IS NOT NULL THEN c.domain_owner || '.' || c.domain_name END`
 
 	// A check's columns are its rows without a position. The parent's name comes with its columns: a second reading
 	// of all_constraints is of the whole dictionary, seconds long in a pluggable database.
@@ -58,7 +61,8 @@ ORDER BY c.constraint_name, cc.position, cc.column_name`
 	indexesSQL = `
 SELECT i.owner, i.index_name, i.uniqueness, i.index_type, ic.column_name, ic.descend, e.column_expression,
        CASE WHEN EXISTS (SELECT 1 FROM all_constraints k WHERE k.owner = i.table_owner AND k.table_name = i.table_name
-                         AND k.constraint_type = 'P' AND k.index_name = i.index_name) THEN 1 ELSE 0 END
+                         AND k.constraint_type = 'P' AND k.index_name = i.index_name) THEN 1 ELSE 0 END,
+       ` + indexSettings + `
 FROM all_indexes i
 JOIN all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
 LEFT JOIN all_ind_expressions e ON e.index_owner = i.owner AND e.index_name = i.index_name AND e.column_position = ic.column_position
@@ -134,6 +138,8 @@ type columnInfo struct {
 	name     string
 	declared string
 	nullable bool
+	// collation is the column's own, where it is not the session's.
+	collation string
 }
 
 func (d *DB) lookup(ctx context.Context, schema, name string) (relationInfo, error) {
@@ -153,7 +159,7 @@ func (d *DB) lookup(ctx context.Context, schema, name string) (relationInfo, err
 	var comment, iot, movement sql.NullString
 	var temporary, partitioned, duration string
 	var external int
-	err := d.db.QueryRowContext(ctx, relationSQL, schema, name).Scan(&r.kind, &comment, &r.estimate, &iot, &movement, &temporary, &external, &partitioned, &duration)
+	err := d.one(ctx, relationSQL, schema, name).Scan(&r.kind, &comment, &r.estimate, &iot, &movement, &temporary, &external, &partitioned, &duration)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
@@ -173,7 +179,6 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	var (
 		found       relationInfo
 		details     []*dbselectv1.ColumnDetails
-		invisible   []string
 		constraints []*dbselectv1.Constraint
 		indexes     []*dbselectv1.Index
 		triggers    []*dbselectv1.Trigger
@@ -187,7 +192,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return err
 	})
 	g.Go(func() (err error) {
-		details, invisible, err = d.everyColumn(gctx, schema, name)
+		details, err = d.describeColumns(gctx, schema, name)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -208,7 +213,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	})
 	if schema == d.info.Username {
 		g.Go(func() error {
-			sized = d.db.QueryRowContext(gctx, sizesSQL, name, name, name, name).Scan(&sizes[0], &sizes[1]) == nil
+			sized = d.one(gctx, sizesSQL, name, name, name, name).Scan(&sizes[0], &sizes[1]) == nil
 			return nil
 		})
 	}
@@ -226,11 +231,11 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		Constraints:   constraints,
 		Indexes:       indexes,
 		Triggers:      triggers,
-		Options:       proto.String(strings.TrimSpace(found.options + invisibleOf(invisible))),
+		Options:       proto.String(found.options),
 	}.Build()
 	columns := make([]columnInfo, len(details))
 	for i, c := range details {
-		columns[i] = columnInfo{name: c.GetName(), declared: c.GetDataType(), nullable: c.GetNullable()}
+		columns[i] = columnInfo{name: c.GetName(), declared: c.GetDataType(), nullable: c.GetNullable(), collation: c.GetCollation()}
 	}
 	for _, c := range constraints {
 		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
@@ -249,11 +254,18 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	} else {
 		r.SetDefinition(d.definition(ctx, schema, name, found.kind))
 	}
+	if hidden := invisibleOf(details); hidden != "" && found.kind != "TABLE" {
+		r.SetOptions(strings.TrimSpace(found.options + " " + hidden))
+	}
 	if found.kind == "VIEW" {
 		var text sql.NullString
-		if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&text); err == nil {
+		if err := d.one(ctx, viewSQL, schema, name).Scan(&text); err == nil {
 			r.SetViewQuery(strings.TrimSpace(text.String))
-			r.SetViewColumns(namedApart(r.GetViewQuery(), details))
+			names, err := d.queryOrder(ctx, schema, name, details)
+			if err != nil {
+				return nil, err
+			}
+			r.SetViewColumns(namedApart(r.GetViewQuery(), names, r.GetOptions() != ""))
 		}
 	}
 	r.SetRowKey(candidates.key(columns, found))
@@ -366,11 +378,33 @@ func stateOf(deferrable, deferred, status, validated string) string {
 	return strings.Join(out, " ")
 }
 
-func invisibleOf(columns []string) string {
-	if len(columns) == 0 {
+// invisibleOf names a view's invisible columns, as its options.
+func invisibleOf(columns []*dbselectv1.ColumnDetails) string {
+	var names []string
+	for _, c := range columns {
+		if c.GetInvisible() {
+			names = append(names, c.GetName())
+		}
+	}
+	if len(names) == 0 {
 		return ""
 	}
-	return " INVISIBLE (" + strings.Join(columns, ", ") + ")"
+	return "INVISIBLE (" + dialect.Columns(names) + ")"
+}
+
+// viewColumns are the names a view gives its columns, as they follow its name, those its options name invisible.
+func viewColumns(columns []string, options string) string {
+	parts := make([]string, len(columns))
+	for i, c := range columns {
+		parts[i] = quote(c)
+		if strings.Contains(options, "("+parts[i]) || strings.Contains(options, ", "+parts[i]) {
+			parts[i] += " INVISIBLE"
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
 }
 
 // optionsOf are what a table is beside a heap of its columns, as its definition has them where it has a word for each.
@@ -412,18 +446,20 @@ func (d *DB) indexes(ctx context.Context, schema, name string, target []any) ([]
 	err := d.each(ctx, indexesSQL, target, func(rows *sql.Rows) error {
 		var indexOwner, indexName, uniqueness, indexType, columnName, descend string
 		var expression sql.NullString
+		var settings sql.NullString
 		var primary int
-		if err := rows.Scan(&indexOwner, &indexName, &uniqueness, &indexType, &columnName, &descend, &expression, &primary); err != nil {
+		if err := rows.Scan(&indexOwner, &indexName, &uniqueness, &indexType, &columnName, &descend, &expression, &primary, &settings); err != nil {
 			return err
 		}
 		if index == nil || index.GetName() != indexName {
 			finish()
 			owner, descending = indexOwner, nil
 			index = dbselectv1.Index_builder{
-				Name:    proto.String(indexName),
-				Unique:  proto.Bool(uniqueness == "UNIQUE"),
-				Primary: proto.Bool(primary == 1),
-				Method:  proto.String(strings.ToLower(indexType)),
+				Name:     proto.String(indexName),
+				Unique:   proto.Bool(uniqueness == "UNIQUE"),
+				Primary:  proto.Bool(primary == 1),
+				Method:   proto.String(strings.ToLower(indexType)),
+				Settings: strings.FieldsFunc(settings.String, func(r rune) bool { return r == '\n' }),
 			}.Build()
 			out = append(out, index)
 		}
@@ -484,7 +520,7 @@ func (d *DB) definition(ctx context.Context, schema, name, kind string) string {
 			query, head = mviewSQL, "CREATE MATERIALIZED VIEW "
 		}
 		var text sql.NullString
-		if err := d.db.QueryRowContext(ctx, query, schema, name).Scan(&text); err != nil || !text.Valid {
+		if err := d.one(ctx, query, schema, name).Scan(&text); err != nil || !text.Valid {
 			return ""
 		}
 		return head + quote(schema, name) + " AS\n" + strings.TrimSpace(text.String)
@@ -496,32 +532,30 @@ func (d *DB) definition(ctx context.Context, schema, name, kind string) string {
 	return ddl
 }
 
-// describeColumns are a relation's columns as SELECT * has them, with their declared types.
-func (d *DB) describeColumns(ctx context.Context, schema, name string) ([]*dbselectv1.ColumnDetails, error) {
-	out, _, err := d.everyColumn(ctx, schema, name)
-	return out, err
-}
-
 // identitySettings are an identity column's first number and its step, as the catalog has them.
 var identitySettings = regexp.MustCompile(`START WITH: (-?\d+), INCREMENT BY: (-?\d+)`)
 
-// everyColumn is describeColumns, and the invisible ones by name and type.
-func (d *DB) everyColumn(ctx context.Context, schema, name string) (out []*dbselectv1.ColumnDetails, invisible []string, err error) {
-	err = d.each(ctx, columnsSQL, []any{schema, name}, func(rows *sql.Rows) error {
+// describeColumns are a relation's columns as SELECT * has them, and then its invisible ones, with their declared types.
+func (d *DB) describeColumns(ctx context.Context, schema, name string) ([]*dbselectv1.ColumnDetails, error) {
+	var out []*dbselectv1.ColumnDetails
+	newer := "NULL, NULL"
+	if d.major >= booleans {
+		newer = newerColumns
+	}
+	err := d.each(ctx, strings.Replace(columnsSQL, "{newer}", newer, 1), []any{schema, name}, func(rows *sql.Rows) error {
 		var columnName, dataType, nullable, virtual, identity, onNull, collation, hidden string
-		var charUsed, comment, defaultValue, settings sql.NullString
+		var charUsed, comment, defaultValue, settings, vector, domain sql.NullString
 		var ordinal uint32
 		var length, charLength int
 		var precision, scale sql.NullInt64
 		err := rows.Scan(&columnName, &ordinal, &dataType, &length, &charLength, &charUsed, &precision, &scale,
-			&nullable, &virtual, &identity, &comment, &defaultValue, &onNull, &collation, &settings, &hidden)
+			&nullable, &virtual, &identity, &comment, &defaultValue, &onNull, &collation, &settings, &hidden, &vector, &domain)
 		if err != nil {
 			return err
 		}
 		declared := typeName(dataType, length, charLength, charUsed.String, precision, scale)
-		if hidden == "YES" {
-			invisible = append(invisible, quote(columnName)+" "+declared)
-			return nil
+		if vector.Valid {
+			declared = vectorType(vector.String)
 		}
 		c := dbselectv1.ColumnDetails_builder{
 			Name:     proto.String(columnName),
@@ -531,6 +565,9 @@ func (d *DB) everyColumn(ctx context.Context, schema, name string) (out []*dbsel
 			Nullable: proto.Bool(nullable == "Y"),
 			Comment:  proto.String(comment.String),
 		}.Build()
+		if hidden == "YES" {
+			c.SetInvisible(true)
+		}
 		expression := strings.TrimSpace(defaultValue.String)
 		switch {
 		case identity == "YES":
@@ -547,6 +584,9 @@ func (d *DB) everyColumn(ctx context.Context, schema, name string) (out []*dbsel
 		if onNull == "YES" && identity != "YES" {
 			c.SetBeyond("DEFAULT ON NULL")
 		}
+		if domain.Valid {
+			c.SetBeyond(strings.TrimSpace(c.GetBeyond() + " DOMAIN " + domain.String))
+		}
 		if collation = strings.TrimSpace(collation); collation != "" && collation != "USING_NLS_COMP" {
 			c.SetCollation("COLLATE " + collation)
 		}
@@ -554,12 +594,12 @@ func (d *DB) everyColumn(ctx context.Context, schema, name string) (out []*dbsel
 		return nil
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to describe columns: %w", err)
+		return nil, fmt.Errorf("failed to describe columns: %w", err)
 	}
-	return out, invisible, nil
+	return out, nil
 }
 
-// columns are a relation's columns as SELECT * has them, with their declared types.
+// columns are describeColumns by name and type.
 func (d *DB) columns(ctx context.Context, schema, name string) ([]columnInfo, error) {
 	details, err := d.describeColumns(ctx, schema, name)
 	if err != nil {
@@ -567,7 +607,7 @@ func (d *DB) columns(ctx context.Context, schema, name string) ([]columnInfo, er
 	}
 	out := make([]columnInfo, len(details))
 	for i, c := range details {
-		out[i] = columnInfo{name: c.GetName(), declared: c.GetDataType(), nullable: c.GetNullable()}
+		out[i] = columnInfo{name: c.GetName(), declared: c.GetDataType(), nullable: c.GetNullable(), collation: c.GetCollation()}
 	}
 	return out, nil
 }

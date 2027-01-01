@@ -3,6 +3,7 @@ package sqlserver
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -73,7 +74,17 @@ func typedFor(types map[string]columnType) engine.Dialect {
 			numbers = append(numbers, name)
 		}
 	}
-	return dialect.WithBytes(bytes).WithNumbers(numbers).WithSent(sent)
+	d := dialect.WithBytes(bytes).WithNumbers(numbers).WithSent(sent).WithLoose(looseOf(types))
+	d.Value = func(column, param string) string {
+		switch name := types[column].name; name {
+		case sqlVariant:
+			return variantParam(param)
+		case "hierarchyid", "geometry", "geography":
+			return clrParam(name, param)
+		}
+		return param
+	}
+	return d
 }
 
 // categoryOf classifies a type by its name: the word before any length.
@@ -112,22 +123,40 @@ func format(v any, c *sql.ColumnType) string {
 		if c.DatabaseTypeName() == "REAL" {
 			bits = 32
 		}
-		return strconv.FormatFloat(v, 'g', -1, bits)
+		return floatText(v, bits)
 	case time.Time:
 		return formatTime(v, c)
 	case []byte:
-		if c.DatabaseTypeName() == "UNIQUEIDENTIFIER" {
-			var id mssql.UniqueIdentifier
-			if err := id.Scan(v); err == nil {
-				return id.String()
+		switch c.DatabaseTypeName() {
+		case "UNIQUEIDENTIFIER":
+			return uuidText(v)
+		case "DECIMAL", "MONEY", "SMALLMONEY":
+			// They arrive as their digits.
+			return string(v)
+		case "SQL_VARIANT":
+			// Its type is not told: bytes that are no digits are not a decimal's.
+			if engine.Numeral(string(v)) {
+				return string(v)
 			}
 		}
-		// A decimal and money arrive as their digits.
-		return string(v)
+		// A hierarchyid's bytes may be letters by chance.
+		return `\x` + hex.EncodeToString(v)
 	case string:
 		return v
 	}
 	return fmt.Sprint(v)
+}
+
+func floatText(v float64, bits int) string {
+	return strconv.FormatFloat(v, 'g', -1, bits)
+}
+
+func uuidText(v []byte) string {
+	var id mssql.UniqueIdentifier
+	if err := id.Scan(v); err != nil {
+		return string(v)
+	}
+	return id.String()
 }
 
 func formatTime(t time.Time, c *sql.ColumnType) string {
@@ -135,18 +164,28 @@ func formatTime(t time.Time, c *sql.ColumnType) string {
 	if !ok {
 		scale = 7
 	}
+	name := strings.ToLower(c.DatabaseTypeName())
+	// A sql_variant's type is not told. Only a datetimeoffset has a zone, whose name is empty.
+	if name == sqlVariant && t.Location().String() == "" {
+		name = "datetimeoffset"
+	}
+	return timeText(t, name, int(min(scale, 7)))
+}
+
+// timeText writes a date and a time as a column of the type name and scale shows it.
+func timeText(t time.Time, name string, scale int) string {
 	fraction := ""
 	if scale > 0 {
-		fraction = "." + strings.Repeat("0", int(min(scale, 7)))
+		fraction = "." + strings.Repeat("0", scale)
 	}
-	switch c.DatabaseTypeName() {
-	case "DATE":
+	switch name {
+	case "date":
 		return t.Format(time.DateOnly)
-	case "TIME":
+	case "time":
 		return t.Format("15:04:05" + fraction)
-	case "DATETIME", "SMALLDATETIME":
+	case "datetime", "smalldatetime":
 		return t.Format("2006-01-02 15:04:05.000")
-	case "DATETIMEOFFSET":
+	case "datetimeoffset":
 		return t.Format("2006-01-02 15:04:05" + fraction + " -07:00")
 	}
 	return t.Format("2006-01-02 15:04:05" + fraction)

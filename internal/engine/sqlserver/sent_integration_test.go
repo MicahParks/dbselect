@@ -232,7 +232,7 @@ func TestRefusedSilently(t *testing.T) {
 func testRefusedSilently(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")
 	drop := "DROP TABLE IF EXISTS kept_values"
-	enginetest.Exec(t, db, drop, `CREATE TABLE kept_values (id INT PRIMARY KEY, n INT, f FLOAT, cost MONEY, flag BIT, d DATE, dt DATETIME, dt2 DATETIME2,
+	enginetest.Exec(t, db, drop, `CREATE TABLE kept_values (id INT PRIMARY KEY, n INT, f FLOAT, cost MONEY, flag BIT, d DATE, dt DATETIME, dt2 DATETIME2, dto DATETIMEOFFSET,
 		tm TIME, uid UNIQUEIDENTIFIER, latin VARCHAR(20) COLLATE Latin1_General_CI_AS, ja VARCHAR(20) COLLATE Japanese_CI_AS, big TEXT COLLATE Latin1_General_CI_AS)`)
 	t.Cleanup(func() { enginetest.Exec(t, db, drop) })
 	insert := func(ctx context.Context, column, text string) error {
@@ -242,6 +242,7 @@ func testRefusedSilently(t *testing.T, _, url string) {
 	}
 	for column, texts := range map[string][]string{
 		"n": {"", "-"}, "f": {""}, "cost": {"", "1,5", "1,2,3"}, "flag": {"", "2"}, "d": {"", "12:30"}, "dt": {""}, "dt2": {""}, "tm": {""},
+		"dto": {"", "2026-03-04 12:00:00", "2026-03-04T12:00:00", "2026-03-04", "20260304 12:00:00.123", "03/04/2026 12:00 PM"},
 		"uid": {"6f9619ff-8b86-d011-b42d-00c04fc964ff99"}, "latin": {"Łódź", "日本"}, "ja": {"café"}, "big": {"日本"},
 	} {
 		for _, text := range texts {
@@ -266,7 +267,7 @@ func testRefusedSilently(t *testing.T, _, url string) {
 		}
 	}
 	for column, text := range map[string]string{
-		"n": "-5", "f": "1.5", "cost": "1,234.5", "flag": "true", "d": "2026-03-04", "dt": "2026-03-04 12:00:00.123", "dt2": "2026-03-04 12:00:00.1234567",
+		"n": "-5", "f": "1.5", "cost": "1,234.5", "flag": "true", "d": "2026-03-04", "dt": "2026-03-04 12:00:00.123", "dt2": "2026-03-04 12:00:00.1234567", "dto": "2026-03-04T12:00:00Z",
 		"tm": "12:30", "uid": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "latin": "café €5", "ja": "日本", "big": "café",
 	} {
 		if err := insert(t.Context(), column, text); err != nil {
@@ -279,6 +280,38 @@ func testRefusedSilently(t *testing.T, _, url string) {
 		}
 		enginetest.Exec(t, db, "DELETE FROM kept_values")
 	}
+}
+
+// TestOffsetAsked: SQL Server takes a time with no offset for one in UTC. An edit and an import refuse it (TestRefusedSilently),
+// and so does a filter, which would find the rows of another moment.
+func TestOffsetAsked(t *testing.T) {
+	eachServer(t, func(t *testing.T, _, url string) {
+		db := openAs(t, url, "dbselect")
+		drop := "DROP TABLE IF EXISTS asked_offsets"
+		enginetest.Exec(t, db, drop, "CREATE TABLE asked_offsets (id INT PRIMARY KEY, at DATETIMEOFFSET(3) NOT NULL UNIQUE)",
+			"INSERT INTO asked_offsets VALUES (1, '2026-03-04 12:00:00 -05:00'), (2, '2026-03-04 12:00:00 +00:00')")
+		t.Cleanup(func() { enginetest.Exec(t, db, drop) })
+		count := func(f dbselectv1.ColumnFilter_builder) (uint64, error) {
+			f.Column = proto.String("at")
+			return db.Count(t.Context(), "dbo", "asked_offsets", []*dbselectv1.ColumnFilter{f.Build()}, "")
+		}
+		for text, want := range map[string]uint64{"2026-03-04 12:00:00": 0, "2026-03-04 12:00:00.000 -05:00": 1, "2026-03-04 17:00Z": 1, "2026-03-04 12:00:00 +05:00": 0} {
+			for name, f := range map[string]dbselectv1.ColumnFilter_builder{
+				"equals": {Equals: proto.String(text)},
+				"in":     {In: dbselectv1.ValueSet_builder{Values: []string{text}}.Build()},
+			} {
+				n, err := count(f)
+				var refused *engine.ValueError
+				if asked := engine.ClockOf(text).Zone == ""; asked != errors.As(err, &refused) || !asked && (err != nil || n != want) {
+					t.Errorf("%s %q finds %d rows, %v", name, text, n, err)
+				}
+			}
+		}
+		// A day is UTC's.
+		if n, err := count(dbselectv1.ColumnFilter_builder{DateRange: dbselectv1.DateRange_builder{From: proto.String("2026-03-04"), To: proto.String("2026-03-04")}.Build()}); err != nil || n != 2 {
+			t.Errorf("the day's filter finds %d rows, %v", n, err)
+		}
+	})
 }
 
 // TestVariantKey: an int 5 and a text '5' are two keys of a sql_variant, and both are shown as 5.

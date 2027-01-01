@@ -53,7 +53,7 @@ func (r *Runner) dial(ctx context.Context, ready func(context.Context, *sql.Conn
 		db = sql.OpenDB(r.connector)
 		db.SetMaxOpenConns(1)
 	}
-	conn, err := db.Conn(ctx)
+	conn, err := db.Conn(context.WithValue(ctx, consoleKey{}, true))
 	if err == nil && ready != nil {
 		if err = ready(ctx, conn); err != nil {
 			_ = conn.Close()
@@ -64,6 +64,13 @@ func (r *Runner) dial(ctx context.Context, ready func(context.Context, *sql.Conn
 		return nil, err
 	}
 	return &console{r: r, db: db, conn: conn, tx: dbselectv1.TransactionState_TRANSACTION_STATE_NONE}, nil
+}
+
+type consoleKey struct{}
+
+// ForConsole reports a connection that a connector opens for the customer's own statements, whose session outlives each.
+func ForConsole(ctx context.Context) bool {
+	return ctx.Value(consoleKey{}) != nil
 }
 
 // Alone runs fn on a connection of its own, outside the pool, and closes it.

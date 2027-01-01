@@ -37,10 +37,10 @@ var deleteActions = map[string]string{
 }
 
 // cascader walks on the transaction's own connection: CockroachDB's catalog, read from another, waits for the
-// temporary tables the transaction made.
-func cascader(tx pgx.Tx) engine.Cascader {
+// temporary tables the transaction made. columns are those of the table whose rows are named.
+func cascader(tx pgx.Tx, columns map[string]heldColumn) engine.Cascader {
 	return engine.Cascader{
-		Dialect: dialect,
+		Dialect: dialect.WithLoose(looseOf(columns)),
 		Temp: func(t engine.TempTable) string {
 			return "CREATE TEMP TABLE " + t.Name + " AS SELECT " + t.Select + " FROM " + t.Rel + " c WHERE false"
 		},
@@ -60,6 +60,10 @@ func (d *DB) PreviewDelete(ctx context.Context, schema, name string, keys []*dbs
 	if err != nil {
 		return nil, err
 	}
+	columns, err := d.heldColumns(ctx, schema, name)
+	if err != nil {
+		return nil, err
+	}
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to acquire connection: %w", err)
@@ -70,7 +74,7 @@ func (d *DB) PreviewDelete(ctx context.Context, schema, name string, keys []*dbs
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	walk, err := cascader(tx).Walk(ctx, cascadeConn{conn.Conn().PgConn()}, schema, name, key, keys)
+	walk, err := cascader(tx, columns).Walk(ctx, cascadeConn{conn.Conn().PgConn()}, schema, name, key, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +85,10 @@ func (d *DB) PreviewDelete(ctx context.Context, schema, name string, keys []*dbs
 // deepest tables first, then the updates and the inserts run.
 func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Changes) (uint64, []string, []*dbselectv1.DependentRows, error) {
 	key, err := d.needRowKey(ctx, schema, name)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	columns, err := d.heldColumns(ctx, schema, name)
 	if err != nil {
 		return 0, nil, nil, err
 	}
@@ -99,7 +107,7 @@ func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Cha
 	}
 	defer tx.Rollback(ctx)
 	pc := conn.Conn().PgConn()
-	walk, err := cascader(tx).Walk(ctx, cascadeConn{pc}, schema, name, key, c.Deletes)
+	walk, err := cascader(tx, columns).Walk(ctx, cascadeConn{pc}, schema, name, key, c.Deletes)
 	if err != nil {
 		return 0, nil, nil, err
 	}

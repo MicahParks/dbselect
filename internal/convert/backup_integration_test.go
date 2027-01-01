@@ -226,6 +226,10 @@ func alike(t *testing.T, live place, backup backupFile) {
 		}
 		r.ClearSizeBytes()
 		r.ClearTotalSizeBytes()
+		// An index's settings are for a change that makes it again, and nothing changes a backup.
+		for _, i := range r.GetIndexes() {
+			i.SetSettings(nil)
+		}
 		for _, d := range []*dbselectv1.RelationDetails{r, own} {
 			slices.SortStableFunc(d.GetConstraints(), func(a, b *dbselectv1.Constraint) int { return strings.Compare(a.GetName(), b.GetName()) })
 			slices.SortStableFunc(d.GetIndexes(), func(a, b *dbselectv1.Index) int { return strings.Compare(a.GetName(), b.GetName()) })

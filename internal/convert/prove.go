@@ -70,7 +70,7 @@ func (s asCopied) DataTable(ctx context.Context, schema, name string) (engine.Da
 				// A value that came after the copy: the compare shows it as it is.
 				return v, true
 			}
-			if c.to.Type.Region {
+			if c.to.Type.Region || typed(c.to.Type) {
 				exact := column
 				column.Exact = &exact
 			}
@@ -81,6 +81,9 @@ func (s asCopied) DataTable(ctx context.Context, schema, name string) (engine.Da
 	}
 	return out, nil
 }
+
+// typed is JSON of an engine that keeps types in it which its text does not say.
+func typed(t engine.DataType) bool { return t.Kind == engine.KindJSON && t.Own != "" }
 
 // asMade is the target whose every column made is compared, one that no update could set among them.
 type asMade struct {

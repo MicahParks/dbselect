@@ -136,6 +136,7 @@ Every column has a `name`, and a `type` unless SQLite has none for it.
 | `comment`      | its comment                                         |
 | `collation`    | its collation or character set, if it has its own   |
 | `beyond`       | its other clauses, such as `SPARSE`                 |
+| `invisible`    | true if `SELECT *` leaves it out, on Oracle         |
 
 ### Constraints, indexes, and triggers
 
@@ -143,7 +144,7 @@ Each has a `name` and its `definition`, the database's own SQL.
 
 - **A constraint** has a `kind`: `primary_key`, `unique`, `foreign_key`, `check`, or `exclusion`. It has its `columns`, and a check its `check`. `beyond` holds its other clauses, such as `DEFERRABLE`.
 - **A foreign key** also has `references`, with a `schema`, a `table`, and `columns`, and what it does in `on_delete` and `on_update`.
-- **An index** has its `columns`, those it only holds in `include`, and its `method`. `unique` and `primary` are true if it's one.
+- **An index** has its `columns`, those it only holds in `include`, and its `method`. `unique` and `primary` are true if it's one. On SQL Server and Oracle, `settings` holds what a compare leaves alone, such as `FILLFACTOR = 70` or `COMPRESS 1`.
 - **A trigger** has `disabled`, true if it's off.
 
 ## Sequences, enums, and routines

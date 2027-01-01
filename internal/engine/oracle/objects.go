@@ -65,15 +65,15 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if found.kind != "VIEW" {
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops it")
 		}
-		triggers, err := d.viewTriggers(ctx, a, schema, name)
+		lost, err := d.goneWithQuery(ctx, a, schema, name)
 		if err != nil {
 			return nil, err
 		}
 		if kept != nil {
-			return append([]string{"CREATE OR REPLACE VIEW " + rel + dialect.ViewColumns(kept.GetColumns()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, triggers...), nil
+			return append([]string{"CREATE OR REPLACE VIEW " + rel + viewColumns(kept.GetColumns(), kept.GetOptions()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, lost...), nil
 		}
 		if d.plan != nil {
-			return append([]string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, triggers...), nil
+			return append([]string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, lost...), nil
 		}
 		ddl, err := d.metadata(ctx, viewDDLSQL, name, schema)
 		if err != nil {
@@ -88,14 +88,14 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			head = before + after
 		}
 		// It names every view's columns, whose new query may have others.
-		named, err := d.viewColumns(ctx, schema, name)
+		named, err := d.namedColumns(ctx, schema, name)
 		if err != nil {
 			return nil, err
 		}
 		if len(named) == 0 {
 			head = withoutColumns(head)
 		}
-		return append([]string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, triggers...), nil
+		return append([]string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, lost...), nil
 	}
 	a.DropTrigger = func(trigger string) string { return dropTrigger(quote(schema, trigger)) }
 	a.EnableTrigger = func(trigger string, enabled bool) string {
@@ -106,17 +106,24 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 	}
 	// A trigger that does not compile is made anyway, invalid, and every write to its table fails until it is
 	// fixed: so a new trigger is checked, and dropped with its errors named where it did not compile.
-	a.ReplaceTrigger = func(trigger, definition string) []string {
+	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
+		was, err := d.triggerNow(ctx, schema, name, trigger)
+		if err != nil {
+			return nil, err
+		}
+		if block, ok := replaceTrigger(schema, was, definition); ok {
+			return []string{block}, nil
+		}
 		stmts := []string{dropTrigger(quote(schema, trigger)), definition}
-		return append(stmts, compiled(schema, definition)...)
+		return append(stmts, compiled(schema, definition)...), nil
 	}
-	a.AddTrigger = func(definition string) []string {
-		return append([]string{definition}, compiled(schema, definition)...)
+	a.AddTrigger = func(definition string) ([]string, error) {
+		return append([]string{definition}, compiled(schema, definition)...), nil
 	}
 }
 
-// viewTriggers are the statements that make a view's triggers again, which go with its old query.
-func (d *DB) viewTriggers(ctx context.Context, a *engine.Alterer, schema, name string) ([]string, error) {
+// goneWithQuery are the statements that make a view's comments and triggers again, which go with its old query.
+func (d *DB) goneWithQuery(ctx context.Context, a *engine.Alterer, schema, name string) ([]string, error) {
 	r := d.plan.Relation(name)
 	if d.plan == nil {
 		var err error
@@ -125,11 +132,23 @@ func (d *DB) viewTriggers(ctx context.Context, a *engine.Alterer, schema, name s
 		}
 	}
 	var out []string
+	if r.GetComment() != "" {
+		out = append(out, "COMMENT ON TABLE "+a.Rel+" IS "+engine.Literal(r.GetComment()))
+	}
+	for _, c := range r.GetColumns() {
+		if c.GetComment() != "" {
+			out = append(out, commentAgain(a.Rel, c))
+		}
+	}
 	for _, t := range r.GetTriggers() {
 		if !engine.Remains(ctx, name, t.GetName()) {
 			continue
 		}
-		out = append(out, a.AddTrigger(t.GetDefinition())...)
+		made, err := a.AddTrigger(t.GetDefinition())
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, made...)
 		if !t.GetEnabled() {
 			out = append(out, a.EnableTrigger(t.GetName(), false))
 		}
@@ -137,25 +156,60 @@ func (d *DB) viewTriggers(ctx context.Context, a *engine.Alterer, schema, name s
 	return out, nil
 }
 
-// viewColumns are the names a view gives its columns apart from its query, none where its query does.
-func (d *DB) viewColumns(ctx context.Context, schema, name string) ([]string, error) {
+// commentAgain gives a view's column its comment, where the new query still has the column.
+func commentAgain(rel string, c *dbselectv1.ColumnDetails) string {
+	return "BEGIN\n  EXECUTE IMMEDIATE " + engine.Literal("COMMENT ON COLUMN "+rel+"."+quote(c.GetName())+" IS "+engine.Literal(c.GetComment())) +
+		";\nEXCEPTION WHEN OTHERS THEN\n  IF SQLCODE != -904 THEN RAISE; END IF;\nEND;"
+}
+
+// namedColumns are the names a view gives its columns apart from its query, none where its query does.
+func (d *DB) namedColumns(ctx context.Context, schema, name string) ([]string, error) {
 	var text sql.NullString
-	if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&text); err != nil {
+	if err := d.one(ctx, viewSQL, schema, name).Scan(&text); err != nil {
 		return nil, fmt.Errorf("failed to read the view's query: %w", err)
 	}
 	columns, err := d.describeColumns(ctx, schema, name)
 	if err != nil {
 		return nil, err
 	}
-	return namedApart(text.String, columns), nil
+	names, err := d.queryOrder(ctx, schema, name, columns)
+	if err != nil {
+		return nil, err
+	}
+	return namedApart(text.String, names, invisibleOf(columns) != ""), nil
 }
 
-func namedApart(query string, columns []*dbselectv1.ColumnDetails) []string {
-	has := make([]string, len(columns))
+const queryOrderSQL = `
+SELECT column_name FROM all_tab_cols WHERE owner = :1 AND table_name = :2 AND (hidden_column = 'NO' OR user_generated = 'YES')
+ORDER BY internal_column_id`
+
+// queryOrder are the names of a view's columns in the order its query gives them, where columns has the invisible last.
+func (d *DB) queryOrder(ctx context.Context, schema, name string, columns []*dbselectv1.ColumnDetails) ([]string, error) {
+	names := make([]string, len(columns))
 	for i, c := range columns {
-		has[i] = c.GetName()
+		names[i] = c.GetName()
 	}
-	if names, named := queryNames(query); named && (names == nil || slices.Equal(names, has)) {
+	if invisibleOf(columns) == "" {
+		return names, nil
+	}
+	names = names[:0]
+	err := d.each(ctx, queryOrderSQL, []any{schema, name}, func(rows *sql.Rows) error {
+		var column string
+		if err := rows.Scan(&column); err != nil {
+			return err
+		}
+		names = append(names, column)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the order of the view's columns: %w", err)
+	}
+	return names, nil
+}
+
+// namedApart is has, the names of a view's columns, where its query does not give them or one is invisible.
+func namedApart(query string, has []string, hidden bool) []string {
+	if names, named := queryNames(query); !hidden && named && (names == nil || slices.Equal(names, has)) {
 		return nil
 	}
 	return has
@@ -172,6 +226,66 @@ func withoutColumns(head string) string {
 		return head
 	}
 	return string(runes[:tokens[from].Offset]) + string(runes[tokens[to].End:])
+}
+
+// triggerNow is a trigger as its table has it, nil where it is not there.
+func (d *DB) triggerNow(ctx context.Context, schema, table, trigger string) (*dbselectv1.Trigger, error) {
+	r := d.plan.Relation(table)
+	if d.plan == nil {
+		var err error
+		if r, err = d.Relation(ctx, schema, table); err != nil {
+			return nil, err
+		}
+	}
+	for _, t := range r.GetTriggers() {
+		if t.GetName() == trigger {
+			return t, nil
+		}
+	}
+	return nil, nil
+}
+
+// replacesTrigger begins the block of a trigger that takes another's place, which is not cut short.
+const replacesTrigger = "DECLARE\n  errors VARCHAR2(4000);\n  uncompiled EXCEPTION;\n  PRAGMA EXCEPTION_INIT(uncompiled, -24344);\nBEGIN\n  "
+
+// replaceTrigger is a block that replaces a trigger, and makes the old one again where the new one is refused or does
+// not compile. ok is false where either is longer than a literal.
+func replaceTrigger(schema string, was *dbselectv1.Trigger, definition string) (block string, ok bool) {
+	const longest = 32000
+	owner, trigger, named := triggerName(definition)
+	if owner == "" {
+		owner = schema
+	}
+	create, again := engine.Literal(definition), engine.Literal(was.GetDefinition())
+	if was == nil || !named || len(create) > longest || len(again) > longest {
+		return "", false
+	}
+	made := func(sql, indent string) string {
+		return "BEGIN\n" + indent + "  EXECUTE IMMEDIATE " + sql + ";\n" + indent + "EXCEPTION WHEN uncompiled THEN NULL;\n" + indent + "END"
+	}
+	back := ""
+	if !was.GetEnabled() {
+		back = "\n    EXECUTE IMMEDIATE " + engine.Literal("ALTER TRIGGER "+quote(schema, was.GetName())+" DISABLE") + ";"
+	}
+	return replacesTrigger + strings.ReplaceAll(dropTrigger(quote(schema, was.GetName())), "\n", "\n  ") + `
+  BEGIN
+    ` + made(create, "    ") + `;
+    ` + triggerErrors(owner, trigger) + `
+    IF errors IS NOT NULL THEN
+      RAISE_APPLICATION_ERROR(-20000, SUBSTR('The new trigger did not compile, so the one it replaces is still there: ' || errors, 1, 2000));
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    ` + strings.ReplaceAll(dropTrigger(quote(owner, trigger)), "\n", "\n    ") + `
+    ` + made(again, "    ") + ";" + back + `
+    RAISE;
+  END;
+END;`, true
+}
+
+// triggerErrors reads what the compiler says of a trigger.
+func triggerErrors(owner, trigger string) string {
+	return `SELECT LISTAGG('line ' || line || ': ' || text, '; ') WITHIN GROUP (ORDER BY sequence) INTO errors
+  FROM all_errors WHERE owner = ` + engine.Literal(owner) + ` AND name = ` + engine.Literal(trigger) + ` AND type = 'TRIGGER';`
 }
 
 // dropTrigger drops a trigger, and finds no refusal in one that is not there.
@@ -192,8 +306,7 @@ func compiled(schema, definition string) []string {
 	return []string{`DECLARE
   errors VARCHAR2(4000);
 BEGIN
-  SELECT LISTAGG('line ' || line || ': ' || text, '; ') WITHIN GROUP (ORDER BY sequence) INTO errors
-  FROM all_errors WHERE owner = ` + engine.Literal(owner) + ` AND name = ` + engine.Literal(trigger) + ` AND type = 'TRIGGER';
+  ` + triggerErrors(owner, trigger) + `
   IF errors IS NOT NULL THEN
     EXECUTE IMMEDIATE ` + engine.Literal("DROP TRIGGER "+quote(owner, trigger)) + `;
     RAISE_APPLICATION_ERROR(-20000, SUBSTR(` + engine.Literal(uncompiled) + ` || errors, 1, 2000));
@@ -275,11 +388,11 @@ func triggerName(definition string) (string, string, bool) {
 
 // metadata reads DBMS_METADATA's DDL on a connection that leaves out the storage and the terminator.
 func (d *DB) metadata(ctx context.Context, query string, args ...any) (string, error) {
-	conn, err := d.db.Conn(ctx)
+	conn, release, err := d.catalogConn(ctx)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = conn.Close() }()
+	defer release()
 	if _, err := conn.ExecContext(ctx, metadataTransforms); err != nil {
 		return "", err
 	}
@@ -311,7 +424,7 @@ WHERE s.sequence_owner = :1 AND s.sequence_name = :2`
 func (d *DB) Sequence(ctx context.Context, schema, name string) (*dbselectv1.SequenceDetails, error) {
 	var minValue, maxValue, increment, cycleFlag, cache, last string
 	var ownedBy sql.NullString
-	err := d.db.QueryRowContext(ctx, sequenceSQL, schema, name).Scan(&minValue, &maxValue, &increment, &cycleFlag, &cache, &last, &ownedBy)
+	err := d.one(ctx, sequenceSQL, schema, name).Scan(&minValue, &maxValue, &increment, &cycleFlag, &cache, &last, &ownedBy)
 	// The sequence of a dropped table's identity column goes with the table, which is in the recycle bin.
 	if errors.Is(err, sql.ErrNoRows) || err == nil && recycled(strings.TrimPrefix(ownedBy.String, schema+".")) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrSequenceNotFound, schema, name)
@@ -363,7 +476,7 @@ func (d *DB) PlanSequence(_ context.Context, schema, name string, change *dbsele
 }
 
 func (d *DB) PlanCreateView(schema string, view *dbselectv1.NewView) ([]engine.Statement, error) {
-	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, view.GetName()) + dialect.ViewColumns(view.GetColumns()) + " AS\n" + view.GetQuery())}, nil
+	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, view.GetName()) + viewColumns(view.GetColumns(), view.GetOptions()) + " AS\n" + view.GetQuery())}, nil
 }
 
 // queryNames are the names a query gives its columns, and false where it leaves one to its view: an expression with no

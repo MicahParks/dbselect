@@ -60,6 +60,10 @@ var relationKinds = map[string]dbselectv1.RelationKind{
 var tableFunctions = []string{"IF", "TF", "FT"}
 
 func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Schema, error) {
+	return again(func() ([]*dbselectv1.Schema, error) { return d.catalog(ctx, includeSystem) })
+}
+
+func (d *DB) catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Schema, error) {
 	system := 0
 	if includeSystem {
 		system = 1

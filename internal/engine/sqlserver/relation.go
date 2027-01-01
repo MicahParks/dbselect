@@ -22,13 +22,12 @@ const (
 SELECT o.object_id, RTRIM(o.type),
        COALESCE((SELECT CAST(ep.value AS NVARCHAR(4000)) FROM sys.extended_properties ep
                  WHERE ep.class = 1 AND ep.major_id = o.object_id AND ep.minor_id = 0 AND ep.name = 'MS_Description'), ''),
-       CAST(COALESCE((SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id
-                      WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)), 0) AS BIGINT) * 8192,
-       CAST(COALESCE((SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id
-                      WHERE p.object_id = o.object_id), 0) AS BIGINT) * 8192,
+       COALESCE(s.of_rows, 0) * 8192, COALESCE(s.in_all, 0) * 8192,
        COALESCE((SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)), -1),
-       COALESCE(OBJECT_DEFINITION(o.object_id), '')
+       COALESCE(OBJECT_DEFINITION(o.object_id), ''), COALESCE(OBJECTPROPERTY(o.object_id, 'TableTemporalType'), 0)
 FROM sys.all_objects o
+OUTER APPLY (SELECT SUM(CASE WHEN p.index_id IN (0, 1) THEN a.used_pages END) AS of_rows, SUM(a.used_pages) AS in_all
+             FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = o.object_id) s
 WHERE o.object_id = OBJECT_ID(@p1) AND o.type IN ('U', 'V')`
 
 	// A temporal table and its history, each with the other.
@@ -45,10 +44,6 @@ SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision
        CAST(CASE WHEN c.is_computed = 1 AND cc.definition IS NULL THEN 1 ELSE 0 END AS BIT),
        COALESCE((SELECT CAST(ep.value AS NVARCHAR(4000)) FROM sys.extended_properties ep
                  WHERE ep.class = 1 AND ep.major_id = c.object_id AND ep.minor_id = c.column_id AND ep.name = 'MS_Description'), ''),
-       CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i
-                              JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
-                              WHERE i.object_id = c.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id)
-            THEN 1 ELSE 0 END AS BIT),
        COALESCE(CASE WHEN c.user_type_id = c.system_type_id AND c.collation_name <> CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS SYSNAME)
                      THEN 'COLLATE ' + c.collation_name END, ''),
        CONCAT(CASE WHEN cc.is_persisted = 1 THEN ' PERSISTED' END, CASE WHEN c.is_sparse = 1 THEN ' SPARSE' END,
@@ -131,7 +126,8 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	var id int64
 	var objectType, comment, definition string
 	var dataSize, totalSize, estimate int64
-	err := d.db.QueryRowContext(ctx, relationSQL, quote(schema, name)).Scan(&id, &objectType, &comment, &dataSize, &totalSize, &estimate, &definition)
+	var temporal int
+	err := d.db.QueryRowContext(ctx, relationSQL, quote(schema, name)).Scan(&id, &objectType, &comment, &dataSize, &totalSize, &estimate, &definition, &temporal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
@@ -148,39 +144,40 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		SizeBytes:      proto.Uint64(uint64(dataSize)),
 		TotalSizeBytes: proto.Uint64(uint64(totalSize)),
 		EstimatedRows:  proto.Float64(float64(estimate)),
-		Definition:     proto.String(strings.TrimSpace(definition)),
+		Definition:     proto.String(asNamed(strings.TrimSpace(definition), "VIEW", schema, name)),
 	}.Build()
 	if objectType == "V" {
 		r.SetViewQuery(viewQuery(definition))
 		columns, options := viewParts(definition)
 		r.SetViewColumns(columns)
 		r.SetOptions(options)
-	} else if err := d.temporal(ctx, r, id); err != nil {
-		return nil, fmt.Errorf("failed to read the table's history: %w", err)
+	} else if temporal != 0 {
+		if err := d.temporal(ctx, r, id); err != nil {
+			return nil, fmt.Errorf("failed to read the table's history: %w", err)
+		}
 	}
 
 	err = d.each(ctx, columnsSQL, target, func(rows *sql.Rows) error {
 		var columnName, dataType, defaultValue, defaultName, computed, columnComment, collation, beyond string
 		var ordinal uint32
 		var maxLength, precision, scale int
-		var nullable, identity, primary, defaultHidden, computedHidden bool
+		var nullable, identity, defaultHidden, computedHidden bool
 		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed,
-			&defaultHidden, &computedHidden, &columnComment, &primary, &collation, &beyond); err != nil {
+			&defaultHidden, &computedHidden, &columnComment, &collation, &beyond); err != nil {
 			return err
 		}
 		hidden["defaults"] = hidden["defaults"] || defaultHidden
 		hidden["computed columns"] = hidden["computed columns"] || computedHidden
 		declared := typeName(dataType, maxLength, precision, scale)
 		c := dbselectv1.ColumnDetails_builder{
-			Name:       proto.String(columnName),
-			Ordinal:    proto.Uint32(ordinal),
-			DataType:   proto.String(declared),
-			Category:   categoryOf(declared).Enum(),
-			Nullable:   proto.Bool(nullable),
-			PrimaryKey: proto.Bool(primary),
-			Comment:    proto.String(columnComment),
-			Collation:  proto.String(collation),
-			Beyond:     proto.String(strings.TrimSpace(beyond)),
+			Name:      proto.String(columnName),
+			Ordinal:   proto.Uint32(ordinal),
+			DataType:  proto.String(declared),
+			Category:  categoryOf(declared).Enum(),
+			Nullable:  proto.Bool(nullable),
+			Comment:   proto.String(columnComment),
+			Collation: proto.String(collation),
+			Beyond:    proto.String(strings.TrimSpace(beyond)),
 		}.Build()
 		switch {
 		case computed != "":
@@ -291,7 +288,13 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe indexes: %w", err)
 	}
+	for _, c := range r.GetColumns() {
+		c.SetPrimaryKey(slices.Contains(r.GetPrimaryKey(), c.GetName()))
+	}
 	if parts.Ordered, err = d.columnstoreOrder(ctx, r.GetIndexes(), id); err != nil {
+		return nil, err
+	}
+	if err := d.settle(ctx, r.GetIndexes(), id); err != nil {
 		return nil, err
 	}
 	parts.describe(r)
@@ -304,7 +307,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		}
 		r.SetTriggers(append(r.GetTriggers(), dbselectv1.Trigger_builder{
 			Name:       proto.String(triggerName),
-			Definition: proto.String(strings.TrimSpace(triggerDefinition)),
+			Definition: proto.String(asNamed(strings.TrimSpace(triggerDefinition), "TRIGGER", schema, triggerName)),
 			Enabled:    proto.Bool(!disabled),
 		}.Build()))
 		return nil

@@ -128,7 +128,7 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 			c.Refuse = within(codePage)
 		}
 		if match := c.Match; match != nil && collation != "" {
-			// Converted without it, a character that the database's own code page lacks is a question mark.
+			// Converted without it, a character that the database's own code page lacks is another, and finds another row.
 			c.Match = func(param string) string { return match(param + " COLLATE " + collation) }
 		}
 		columns[column] = c
@@ -296,7 +296,7 @@ func execData(ctx context.Context, conn *sql.Conn, stmts []engine.DataStatement)
 			continue
 		}
 		var n int64
-		if err := lastRow(ctx, conn, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", st.Args, &n); err != nil {
+		if err := countedEdit(ctx, conn, st.SQL+countRows, st.Args, &n); err != nil {
 			return changed, err
 		}
 		changed = append(changed, n)
@@ -329,7 +329,7 @@ func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 func insertRow(ctx context.Context, c *sqldb.EditConn, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
 	var changed int64
 	var id sql.NullString
-	err := lastRow(ctx, c.Conn(), st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT), CONVERT(NVARCHAR(50), SCOPE_IDENTITY())", engine.DataArgs(st), &changed, &id)
+	err := countedEdit(ctx, c.Conn(), st.SQL+countRows+", CONVERT(NVARCHAR(50), SCOPE_IDENTITY())", engine.DataArgs(st), &changed, &id)
 	if err != nil || !id.Valid || len(key) != 1 || !key[0].Identity {
 		return nil, changed, err
 	}

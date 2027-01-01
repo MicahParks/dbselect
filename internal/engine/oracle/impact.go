@@ -66,7 +66,7 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 	var rows sql.NullFloat64
 	var analyzed sql.NullTime
 	var sort sql.NullString
-	err := d.db.QueryRowContext(ctx, impactSQL, schema, name).Scan(&a.kind, &rows, &analyzed, &sort)
+	err := d.one(ctx, impactSQL, schema, name).Scan(&a.kind, &rows, &analyzed, &sort)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
@@ -110,7 +110,7 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 		}
 		if schema == d.info.Username {
 			var size, total int64
-			if err := d.db.QueryRowContext(ctx, sizesSQL, name, name, name, name).Scan(&size, &total); err != nil {
+			if err := d.one(ctx, sizesSQL, name, name, name, name).Scan(&size, &total); err != nil {
 				return nil, fmt.Errorf("failed to read the table's size: %w", err)
 			}
 			// A segment holds its first blocks before it holds a row, and none where nothing was ever written.

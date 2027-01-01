@@ -81,6 +81,11 @@ type Statement struct {
 	Session bool
 	// Alone is a statement the server is to refuse where its text holds another after it.
 	Alone bool
+	// Checks is a statement that changes nothing, and refuses what would keep a later one from its change.
+	Checks bool
+	// Uncut is a statement that runs to its end once begun, whatever becomes of its context: cut short, it would leave
+	// the table without what it replaces.
+	Uncut bool
 }
 
 // ViewColumns are the names a view gives its columns, as they follow its name.
@@ -135,7 +140,14 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 	}
 	for _, f := range filters {
 		col := d.Quote(f.GetColumn())
-		value := func(v string) string { return d.sought(f.GetColumn(), next(d.find(f.GetColumn(), v))) }
+		var refused error
+		value := func(v string) string {
+			text, err := d.find(f.GetColumn(), v)
+			if err != nil {
+				refused = err
+			}
+			return d.sought(f.GetColumn(), next(text))
+		}
 		switch {
 		case f.HasContains():
 			text, contains := d.Text(col), f.GetContains()
@@ -185,6 +197,9 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 		default:
 			return "", nil, errors.New("a column filter needs a match")
 		}
+		if refused != nil {
+			return "", nil, refused
+		}
 	}
 	if strings.TrimSpace(raw) != "" {
 		conds = append(conds, "("+raw+")")
@@ -206,15 +221,20 @@ func (d Dialect) OrderBy(sort []*dbselectv1.SortKey) string {
 	if len(sort) == 0 {
 		return ""
 	}
+	return " ORDER BY " + strings.Join(d.ordered(sort, func(_, expr string) string { return expr }), ", ")
+}
+
+// ordered are sort's columns as ORDER BY takes them, each as by renders it.
+func (d Dialect) ordered(sort []*dbselectv1.SortKey, by func(column, expr string) string) []string {
 	parts := make([]string, len(sort))
 	for i, s := range sort {
 		dir := " ASC"
 		if s.GetDescending() {
 			dir = " DESC"
 		}
-		parts[i] = d.Quote(s.GetColumn()) + dir
+		parts[i] = by(s.GetColumn(), d.Quote(s.GetColumn())) + dir
 	}
-	return " ORDER BY " + strings.Join(parts, ", ")
+	return parts
 }
 
 // Changes is one table's pending changes.
