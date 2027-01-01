@@ -127,6 +127,9 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	if err := i.dialect.CheckBytes(i.columns, rows, i.rows+1); err != nil {
 		return i.end(err)
 	}
+	if err := i.dialect.SendRows(i.columns, rows, i.rows+1); err != nil {
+		return i.end(err)
+	}
 	for len(rows) > 0 {
 		batch := rows[:min(len(rows), i.batch)]
 		if err := i.check(batch); err != nil {

@@ -16,8 +16,17 @@ const estimateSQL = `SELECT SUM(rows) FROM sys.partitions WHERE object_id = OBJE
 
 // columnTypesSQL names a relation's columns and their system types: SQL Server 2025's json, which the server sends
 // go-mssqldb as nvarchar, since the driver does not say it reads the type, and bytes, which the dialect reads from
-// their hex.
-const columnTypesSQL = `SELECT name, COALESCE(TYPE_NAME(system_type_id), TYPE_NAME(user_type_id)) FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
+// their hex. The code page is that of a char, varchar, or text column.
+const columnTypesSQL = `
+SELECT name, COALESCE(TYPE_NAME(system_type_id), TYPE_NAME(user_type_id)),
+       CASE WHEN system_type_id IN (35, 167, 175) THEN COALESCE(CONVERT(INT, COLLATIONPROPERTY(collation_name, 'CodePage')), 0) ELSE 0 END
+FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
+
+// columnType is a column's system type, and the code page its characters are kept in, 0 where they are Unicode.
+type columnType struct {
+	name     string
+	codePage int
+}
 
 func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
 	rel := quote(p.Schema, p.Name)
@@ -75,15 +84,16 @@ func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold
 	return dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
 }
 
-// columnTypes are the system types of rel's columns, by name.
-func (d *DB) columnTypes(ctx context.Context, rel string) (map[string]string, error) {
-	types := map[string]string{}
+// columnTypes are the types of rel's columns, by name.
+func (d *DB) columnTypes(ctx context.Context, rel string) (map[string]columnType, error) {
+	types := map[string]columnType{}
 	err := sqldb.Each(ctx, d.db, columnTypesSQL, []any{rel}, func(rows *sql.Rows) error {
-		var name, typeName string
-		if err := rows.Scan(&name, &typeName); err != nil {
+		var name string
+		var t columnType
+		if err := rows.Scan(&name, &t.name, &t.codePage); err != nil {
 			return err
 		}
-		types[name] = typeName
+		types[name] = t
 		return nil
 	})
 	if err != nil {
@@ -93,9 +103,9 @@ func (d *DB) columnTypes(ctx context.Context, rel string) (map[string]string, er
 }
 
 // typeJSON marks result's columns of the json type as JSON, so the JSON editor opens on their values.
-func typeJSON(types map[string]string, result *dbselectv1.ResultSet) {
+func typeJSON(types map[string]columnType, result *dbselectv1.ResultSet) {
 	for _, c := range result.GetColumns() {
-		if types[c.GetName()] == "json" {
+		if types[c.GetName()].name == "json" {
 			c.SetDataType("json")
 			c.SetCategory(dbselectv1.TypeCategory_TYPE_CATEGORY_JSON)
 		}
@@ -120,9 +130,18 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 	return d.countExact(ctx, quote(schema, name), where, sqldb.TextArgs(params))
 }
 
-// DistinctValues groups by the value as text: a long text type cannot be grouped, so it is cut to 4,000 characters.
+// DistinctValues groups by the value as text: a long text type cannot be grouped, so it is cut to 4,000 characters. A
+// number and a time are grouped as they are, since SQL Server writes a time as text in the login's language.
 func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
+	types, err := d.columnTypes(ctx, quote(schema, name))
+	if err != nil {
+		return nil, false, err
+	}
 	value := "CAST(" + quote(column) + " AS NVARCHAR(4000))"
+	switch categoryOf(types[column].name) {
+	case dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER, dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME:
+		value = quote(column)
+	}
 	query := fmt.Sprintf("SELECT TOP (%d) v, n FROM (SELECT %s AS v, COUNT_BIG(*) AS n FROM %s GROUP BY %s) d ORDER BY n DESC, v",
 		limit+1, value, quote(schema, name), value)
 	result, err := d.ReadAll(ctx, d.db, query)

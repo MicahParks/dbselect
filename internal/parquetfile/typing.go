@@ -192,12 +192,12 @@ func declaredType(engine dbselectv1.Engine, c *dbselectv1.ResultColumn) declared
 		return is(kindDate)
 	case "time", "time without time zone":
 		return is(kindTime)
-	case "timestamp", "timestamp without time zone", "datetime", "datetime2", "datetime64", "smalldatetime", "timestamp with local time zone":
+	case "timestamp", "timestamp without time zone", "datetime", "datetime2", "datetime64", "smalldatetime":
 		if engine == dbselectv1.Engine_ENGINE_SQLSERVER && name == "timestamp" {
 			return is(kindBytes)
 		}
 		return is(kindTimestamp)
-	case "timestamp with time zone", "timestamptz", "datetimeoffset":
+	case "timestamp with time zone", "timestamp with local time zone", "timestamptz", "datetimeoffset":
 		return is(kindInstant)
 	case "uuid", "uniqueidentifier":
 		return is(kindUUID)

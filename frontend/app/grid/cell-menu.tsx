@@ -89,7 +89,7 @@ export function useCellSelect(
         await copy(value ?? "", "the value");
         break;
       case "copy-literal":
-        await copy(sqlLiteral(engine, value), "the value as a SQL literal");
+        await copy(sqlLiteral(engine, value, column.dataType), "the value as a SQL literal");
         break;
       case "copy-json":
         await copy(

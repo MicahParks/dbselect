@@ -82,7 +82,8 @@ FROM sys.triggers t
 WHERE t.parent_id = @p1
 ORDER BY t.name`
 
-	// The primary key, else the unique index of fewest columns, unfiltered, whose every key column cannot be NULL.
+	// The primary key, else the unique index of fewest columns, unfiltered, whose every key column cannot be NULL. None
+	// over a sql_variant: text is sent for a value, and one of '5' matches the text and not the number.
 	rowKeySQL = `
 SELECT COL_NAME(ic.object_id, ic.column_id)
 FROM sys.index_columns ic
@@ -92,7 +93,8 @@ WHERE ic.object_id = OBJECT_ID(@p1) AND ic.is_included_column = 0 AND ic.index_i
   WHERE i.object_id = OBJECT_ID(@p1) AND i.is_unique = 1 AND i.has_filter = 0 AND i.type IN (1, 2)
     AND NOT EXISTS (SELECT 1 FROM sys.index_columns x
                     JOIN sys.columns c ON c.object_id = x.object_id AND c.column_id = x.column_id
-                    WHERE x.object_id = i.object_id AND x.index_id = i.index_id AND x.is_included_column = 0 AND c.is_nullable = 1)
+                    WHERE x.object_id = i.object_id AND x.index_id = i.index_id AND x.is_included_column = 0
+                      AND (c.is_nullable = 1 OR c.system_type_id = 98))
   ORDER BY i.is_primary_key DESC,
            (SELECT COUNT(*) FROM sys.index_columns x WHERE x.object_id = i.object_id AND x.index_id = i.index_id AND x.is_included_column = 0),
            i.name)

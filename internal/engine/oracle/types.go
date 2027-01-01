@@ -70,7 +70,7 @@ func typedFor(columns []columnInfo) engine.Dialect {
 			numbers = append(numbers, c.name)
 		}
 	}
-	return dialect.WithBytes(bytes).WithNumbers(numbers)
+	return withZones(dialect, columns).WithBytes(bytes).WithNumbers(numbers)
 }
 
 // categoryOf classifies a type by its name: the word before any length or qualifier, LONG RAW binary.
@@ -156,15 +156,14 @@ func formatTime(t time.Time, typeName string) string {
 	if typeName == "DATE" {
 		return t.Format(time.DateTime)
 	}
-	text := t.Format("2006-01-02 15:04:05.999999999")
-	if typeName != "TIMESTAMP WITH TIME ZONE" {
-		return text
+	switch typeName {
+	case "TIMESTAMP WITH TIME ZONE":
+		return formatZoned(t)
+	case "TIMESTAMP WITH LOCAL TIME ZONE":
+		// It keeps no zone: UTC, which says the moment whatever the session's zone is.
+		return formatZoned(t.UTC())
 	}
-	// A zone go-ora names by its offset is one; a region keeps its name.
-	if zone := t.Location().String(); zone != "" && zone[0] != '+' && zone[0] != '-' && zone != "UTC" {
-		return text + " " + zone
-	}
-	return text + " " + t.Format("-07:00")
+	return t.Format("2006-01-02 15:04:05.999999999")
 }
 
 // typeName is a column's type as it is declared: NUMBER(10,2), VARCHAR2(20 CHAR), RAW(16). TIMESTAMP and INTERVAL

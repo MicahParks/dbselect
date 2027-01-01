@@ -131,13 +131,23 @@ export function documentKey(name: string): string {
 
 /**
  * sqlLiteral is a value as a string literal of the engine's SQL: MySQL, MariaDB, and ClickHouse take a backslash
- * as an escape, and SQL Server's Unicode literal is N'…'.
+ * as an escape, and SQL Server's Unicode literal is N'…'. type is the column's: SQL Server reads a datetime with a
+ * space by the login's language, and one with a T alike in all, and a TIMESTAMP literal of Oracle's is read whatever the
+ * session's formats are.
  */
-export function sqlLiteral(engine: Engine, value: string | null): string {
+export function sqlLiteral(engine: Engine, value: string | null, type = ""): string {
   if (value === null) {
     return "NULL";
   }
-  const text = backslashes(engine) ? value.replaceAll("\\", "\\\\") : value;
-  const prefix = engine === Engine.SQLSERVER ? "N" : "";
+  let text = backslashes(engine) ? value.replaceAll("\\", "\\\\") : value;
+  let prefix = "";
+  if (engine === Engine.SQLSERVER) {
+    prefix = "N";
+    if (/^(small)?datetime$/i.test(type)) {
+      text = text.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(\.\d{3})?)$/, "$1T$2");
+    }
+  } else if (engine === Engine.ORACLE && / time zone$/i.test(type)) {
+    prefix = "TIMESTAMP ";
+  }
   return `${prefix}'${text.replaceAll("'", "''")}'`;
 }

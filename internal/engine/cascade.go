@@ -167,7 +167,10 @@ func (c Cascader) Walk(ctx context.Context, conn CascadeConn, schema, name strin
 	if err != nil {
 		return w, err
 	}
-	root.seedKey, root.seedRows = key, keys
+	root.seedKey = key
+	if root.seedRows, err = c.Dialect.sendKeys(key, keys); err != nil {
+		return w, err
+	}
 	if _, err := w.rebuild(ctx, root); err != nil {
 		return w, err
 	}

@@ -44,7 +44,7 @@ func TestJulianDates(t *testing.T) {
 			}
 		}
 		const query = `SELECT d, ts, tz, TO_CHAR(d, 'YYYY-MM-DD HH24:MI:SS'), TO_CHAR(ts, 'YYYY-MM-DD HH24:MI:SS') || '.5',
-			TO_CHAR(tz, 'YYYY-MM-DD HH24:MI:SS TZR') FROM `
+			TO_CHAR(tz, 'YYYY-MM-DD HH24:MI:SS') || CASE WHEN TO_CHAR(tz, 'TZR') LIKE '-%' THEN '.0' END || TO_CHAR(tz, ' TZR') FROM `
 		result, err := db.ReadAll(ctx, db.db, query+name)
 		if err != nil {
 			t.Fatal(err)

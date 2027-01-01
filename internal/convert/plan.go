@@ -388,7 +388,7 @@ func (p *Plan) read(ctx context.Context, t *Table, c *Column, data engine.DataCo
 				break
 			}
 		}
-		if data.Exact != nil {
+		if data.Exact != nil && data.Exact.Tagged {
 			c.from.column = *data.Exact
 		}
 		if c.keep, c.Suggested = true, declared; declared == "" {

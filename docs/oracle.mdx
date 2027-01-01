@@ -179,6 +179,12 @@ Values are shown as text that reads back as the same value in a filter or an edi
 | `VECTOR`      | its elements, such as `[1,2.5,3]`                                       |
 | `RAW`, `BLOB` | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))  |
 
+A `TIMESTAMP WITH TIME ZONE` is shown with the zone it holds, a region by its name: `2026-07-04 12:00:00 America/New_York`. In an hour that the region's clocks go through twice, its abbreviation follows, such as `EDT`. A `TIMESTAMP WITH LOCAL TIME ZONE` holds no zone, so it's shown in UTC: `2026-07-04 12:00:00 +00:00`.
+
+In an edit, an import, or a filter, either type takes a zone as an offset, a region, or `Z`. Text with no zone is refused for a `TIMESTAMP WITH TIME ZONE`, and read in UTC for a `TIMESTAMP WITH LOCAL TIME ZONE`. A filter by day takes UTC's days.
+
+If you type such a time as text in a query tab, give it a fraction: `'2026-07-04 12:00:00.0 -05:00'`. Without one, Oracle reads the minus as the space before the zone, and the offset becomes `+05:00`. That's why the grid shows a whole second before a negative offset as `.0`.
+
 Before 15 October 1582, Oracle counts days by the Julian calendar, which has a 29 February in years such as 1500. That day is shown as it is, and a [conversion](/docs/convert) to another database lists its row, since no other database holds it.
 
 A `CLOB` or `BLOB` with an `IS JSON` check is shown as its type is. A query's result shows such a `BLOB` as its JSON text.

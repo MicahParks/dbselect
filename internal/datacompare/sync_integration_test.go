@@ -761,3 +761,43 @@ func resident(t *testing.T, name string) int {
 	}
 	return kb
 }
+
+// TestRegions: a zone named by its region is written as that region, and differs from the offset it has that day.
+func TestRegions(t *testing.T) {
+	for _, s := range servers {
+		if !s.oracle() {
+			continue
+		}
+		t.Run(s.name, func(t *testing.T) {
+			if !s.set() {
+				t.Skipf("%s is not set", s.name)
+			}
+			turn(t, s)
+			source, target := s.place(t, "regions_in"), s.place(t, "regions_out")
+			for _, p := range []place{source, target} {
+				p.run(t, "CREATE TABLE "+p.table("meets")+" (id NUMBER(9) PRIMARY KEY, starts TIMESTAMP(0) WITH TIME ZONE, exact TIMESTAMP(9) WITH TIME ZONE)")
+			}
+			twice := "TO_TIMESTAMP_TZ('2026-11-01 01:30:00.000000001 America/New_York %s', 'YYYY-MM-DD HH24:MI:SS.FF9 TZR TZD')"
+			source.run(t,
+				"INSERT INTO "+source.table("meets")+" VALUES (1, TIMESTAMP '2026-01-15 09:00:00 America/New_York', "+fmt.Sprintf(twice, "EDT")+")",
+				"INSERT INTO "+source.table("meets")+" VALUES (2, TIMESTAMP '2026-01-15 09:00:00 America/New_York', "+fmt.Sprintf(twice, "EST")+")",
+				"INSERT INTO "+source.table("meets")+" VALUES (3, TIMESTAMP '2026-01-15 09:00:00 -05:00', NULL)")
+			target.run(t,
+				"INSERT INTO "+target.table("meets")+" VALUES (2, TIMESTAMP '2026-01-15 09:00:00 -05:00', "+fmt.Sprintf(twice, "EST")+")",
+				"INSERT INTO "+target.table("meets")+" VALUES (3, TIMESTAMP '2026-01-15 09:00:00 -05:00', NULL)")
+			r := compare(t, source, target)
+			if got := tally(t, r.Tables[0]); got != (counts{1, 1, 0, 1}) {
+				t.Errorf("the compare found %v", got)
+			}
+			if _, err := r.Sync(t.Context(), everything(r), nil); err != nil {
+				t.Fatal(err)
+			}
+			content := func(p place) string {
+				return fmt.Sprint(p.values(t, "SELECT id || ' ' || TO_CHAR(starts, 'YYYY-MM-DD HH24:MI:SS TZR TZD') || ' ' || TO_CHAR(exact, 'YYYY-MM-DD HH24:MI:SS.FF9 TZR TZD') FROM "+p.table("meets")+" ORDER BY id"))
+			}
+			if got, want := content(target), content(source); got != want {
+				t.Errorf("after the sync the target holds\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}

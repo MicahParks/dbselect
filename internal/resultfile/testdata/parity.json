@@ -741,6 +741,68 @@
         "FIREBIRD": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
         "COCKROACHDB": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n"
       }
+    },
+    {
+      "name": "times a session's settings would read as others",
+      "table": "shop.visits",
+      "columns": [
+        {
+          "name": "at",
+          "dataType": "datetime",
+          "category": "DATETIME"
+        },
+        {
+          "name": "small",
+          "dataType": "smalldatetime",
+          "category": "DATETIME"
+        },
+        {
+          "name": "at2",
+          "dataType": "datetime2",
+          "category": "DATETIME"
+        },
+        {
+          "name": "zoned",
+          "dataType": "timestamp with time zone",
+          "category": "DATETIME"
+        },
+        {
+          "name": "local",
+          "dataType": "timestamp with local time zone",
+          "category": "DATETIME"
+        }
+      ],
+      "rows": [
+        [
+          "2026-03-04 12:00:00.000",
+          "2026-03-04 12:00:00",
+          "2026-03-04 12:00:00",
+          "2026-07-04 12:00:00.0 -05:00",
+          "2026-07-04 12:00:00 +00:00"
+        ],
+        [
+          "4 March 2026",
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "csv": "at,small,at2,zoned,local\r\n2026-03-04 12:00:00.000,2026-03-04 12:00:00,2026-03-04 12:00:00,2026-07-04 12:00:00.0 -05:00,2026-07-04 12:00:00 +00:00\r\n4 March 2026,,,,\r\n",
+      "json": "[\n  {\n    \"at\": \"2026-03-04 12:00:00.000\",\n    \"small\": \"2026-03-04 12:00:00\",\n    \"at2\": \"2026-03-04 12:00:00\",\n    \"zoned\": \"2026-07-04 12:00:00.0 -05:00\",\n    \"local\": \"2026-07-04 12:00:00 +00:00\"\n  },\n  {\n    \"at\": \"4 March 2026\",\n    \"small\": null,\n    \"at2\": null,\n    \"zoned\": null,\n    \"local\": null\n  }\n]",
+      "documents": "[\n  {\"at\": \"2026-03-04 12:00:00.000\", \"small\": \"2026-03-04 12:00:00\", \"at2\": \"2026-03-04 12:00:00\", \"zoned\": \"2026-07-04 12:00:00.0 -05:00\", \"local\": \"2026-07-04 12:00:00 +00:00\"},\n  {\"at\": \"4 March 2026\", \"small\": null, \"at2\": null, \"zoned\": null, \"local\": null}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "MYSQL": "INSERT INTO shop.visits (`at`, `small`, `at2`, `zoned`, `local`) VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (`at`, `small`, `at2`, `zoned`, `local`) VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "MARIADB": "INSERT INTO shop.visits (`at`, `small`, `at2`, `zoned`, `local`) VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (`at`, `small`, `at2`, `zoned`, `local`) VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "SQLITE": "INSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "SQLSERVER": "INSERT INTO shop.visits ([at], [small], [at2], [zoned], [local]) VALUES (N'2026-03-04T12:00:00.000', N'2026-03-04T12:00:00', N'2026-03-04 12:00:00', N'2026-07-04 12:00:00.0 -05:00', N'2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits ([at], [small], [at2], [zoned], [local]) VALUES (N'4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "ORACLE": "INSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', TIMESTAMP '2026-07-04 12:00:00.0 -05:00', TIMESTAMP '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "CLICKHOUSE": "INSERT INTO shop.visits (`at`, `small`, `at2`, `zoned`, `local`) VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (`at`, `small`, `at2`, `zoned`, `local`) VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "TRINO": "INSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "FIREBIRD": "INSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n",
+        "COCKROACHDB": "INSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('2026-03-04 12:00:00.000', '2026-03-04 12:00:00', '2026-03-04 12:00:00', '2026-07-04 12:00:00.0 -05:00', '2026-07-04 12:00:00 +00:00');\nINSERT INTO shop.visits (\"at\", \"small\", \"at2\", \"zoned\", \"local\") VALUES ('4 March 2026', NULL, NULL, NULL, NULL);\n"
+      }
     }
   ]
 }

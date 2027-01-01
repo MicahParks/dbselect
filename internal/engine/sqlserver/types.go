@@ -57,19 +57,23 @@ func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, er
 	return typedFor(types), nil
 }
 
-// typedFor is the dialect for a relation whose columns have types, their system types by name.
-func typedFor(types map[string]string) engine.Dialect {
+// typedFor is the dialect for a relation whose columns have types, by name.
+func typedFor(types map[string]columnType) engine.Dialect {
 	bytes := map[string]engine.Bytes{}
+	sent := map[string]engine.SentText{}
 	var numbers []string
-	for name, typeName := range types {
-		switch categoryOf(typeName) {
+	for name, t := range types {
+		if s := sentTo(t); s != nil {
+			sent[name] = s
+		}
+		switch categoryOf(t.name) {
 		case dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY:
 			bytes[name] = hexBytes
 		case dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER:
 			numbers = append(numbers, name)
 		}
 	}
-	return dialect.WithBytes(bytes).WithNumbers(numbers)
+	return dialect.WithBytes(bytes).WithNumbers(numbers).WithSent(sent)
 }
 
 // categoryOf classifies a type by its name: the word before any length.

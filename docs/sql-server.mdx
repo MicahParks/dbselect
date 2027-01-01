@@ -125,7 +125,7 @@ On a database without `READ_COMMITTED_SNAPSHOT`, a read waits for any transactio
 
 ## Tables and editing
 
-An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count. A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
+An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count, and neither does a key that includes a `sql_variant`, where the number `5` and the text `5` are two rows that look the same. A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
 
 ### Structure changes
 
@@ -149,6 +149,16 @@ Values are shown as SQL Server's own `CONVERT` writes them:
 | `uniqueidentifier`       | its string                                                                |
 | `binary`, `varbinary`    | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))    |
 | `json` (SQL Server 2025) | its text as SQL Server stores it, with no white space, in the JSON editor |
+
+Dates are written in a form that every language reads alike. A `datetime` of `2026-03-04` stays 4 March for a login whose language puts the day first. A date you type in the login's own order, such as `04/03/2026`, is read in that order.
+
+SQL Server turns some text into another value without an error. An edit or an import refuses such text instead and, for a file, names the row:
+
+- an empty text, or a sign alone, for a number, a `bit`, or a date, which SQL Server would store as `0` or 1 January 1900. For no value, use `NULL`.
+- anything but `0`, `1`, `true`, or `false` for a `bit`
+- a decimal comma in a `money` column, where SQL Server would read `1,5` as `15`
+- text longer than a UUID for a `uniqueidentifier`
+- a character that a `varchar`, `char`, or `text` column's code page lacks, which would be stored as `?` or a similar letter. Columns with a Traditional Chinese code page aren't checked.
 
 A `json` column keeps a number too large for JavaScript whole through an edit. Its filters, distinct values, and imports work as a text column's do.
 

@@ -4,7 +4,7 @@ import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { quoteIdent, sqlLiteral } from "~/lib/syntax";
 import { cellAbsent, cellText, cellValue, field, type GridRow } from "./cells";
 
-type Column = Pick<ResultColumn, "name">;
+type Column = Pick<ResultColumn, "name"> & Partial<Pick<ResultColumn, "dataType">>;
 
 export function csvField(value: string | null): string {
   if (value === null) {
@@ -112,7 +112,7 @@ export function rowCSV(columns: Column[], row: GridRow): string {
 /** rowInsert is a row as an INSERT into table, a name the engine's SQL takes as it is. */
 export function rowInsert(engine: Engine, table: string, columns: Column[], row: GridRow): string {
   const names = columns.map((c) => quoteIdent(engine, c.name)).join(", ");
-  const values = columns.map((_, i) => sqlLiteral(engine, cellText(row, i))).join(", ");
+  const values = columns.map((c, i) => sqlLiteral(engine, cellText(row, i), c.dataType)).join(", ");
   return `INSERT INTO ${table} (${names}) VALUES (${values});`;
 }
 

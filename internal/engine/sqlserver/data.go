@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/text/encoding/charmap"
-
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
@@ -142,29 +140,6 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 		}
 		return out
 	}), nil
-}
-
-// codePages are those of the collations whose characters are one byte each. SQL Server writes one that a column's
-// code page lacks as another like it, or as a question mark.
-var codePages = map[int]*charmap.Charmap{
-	437: charmap.CodePage437, 850: charmap.CodePage850, 874: charmap.Windows874,
-	1250: charmap.Windows1250, 1251: charmap.Windows1251, 1252: charmap.Windows1252, 1253: charmap.Windows1253, 1254: charmap.Windows1254,
-	1255: charmap.Windows1255, 1256: charmap.Windows1256, 1257: charmap.Windows1257, 1258: charmap.Windows1258,
-}
-
-func within(codePage int) func(value []byte) error {
-	page := codePages[codePage]
-	if page == nil {
-		return nil
-	}
-	return func(value []byte) error {
-		for _, r := range string(value) {
-			if _, ok := page.EncodeRune(r); !ok {
-				return fmt.Errorf("its code page, %d, has no %q", codePage, r)
-			}
-		}
-		return nil
-	}
 }
 
 // uuidLength is how long a UUID's text is.

@@ -37,6 +37,8 @@ type Dialect struct {
 	// Day renders a parameter holding a date as that day; NextDay, as the day after it.
 	Day     func(param string) string
 	NextDay func(param string) string
+	// OnDay renders what Day or NextDay made as column is compared with it: as it is where nil.
+	OnDay func(column, day string) string
 	// EmptyInsert follows the relation's name to insert a row of defaults.
 	EmptyInsert string
 	// InsertRows is what follows an insert's columns for rows of parameters: VALUES and a tuple each where nil.
@@ -49,6 +51,8 @@ type Dialect struct {
 	bytes map[string]Bytes
 	// numbers are a relation's columns of numbers (WithNumbers).
 	numbers map[string]bool
+	// sent are a relation's columns whose text is not sent as it is (WithSent).
+	sent map[string]SentText
 }
 
 // Statement is one parameterized statement plus the same text with its values inlined, for display.
@@ -106,7 +110,7 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 	}
 	for _, f := range filters {
 		col := d.Quote(f.GetColumn())
-		value := func(v string) string { return d.value(f.GetColumn(), next(v)) }
+		value := func(v string) string { return d.value(f.GetColumn(), next(d.find(f.GetColumn(), v))) }
 		switch {
 		case f.HasContains():
 			text, contains := d.Text(col), f.GetContains()
@@ -132,10 +136,10 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 		case f.HasDateRange():
 			r := f.GetDateRange()
 			if r.GetFrom() != "" {
-				conds = append(conds, col+" >= "+d.Day(next(r.GetFrom())))
+				conds = append(conds, col+" >= "+d.onDay(f.GetColumn(), d.Day(next(r.GetFrom()))))
 			}
 			if r.GetTo() != "" {
-				conds = append(conds, col+" < "+d.NextDay(next(r.GetTo())))
+				conds = append(conds, col+" < "+d.onDay(f.GetColumn(), d.NextDay(next(r.GetTo()))))
 			}
 		case f.HasIn():
 			set := f.GetIn()
@@ -164,6 +168,13 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 		return "", args, nil
 	}
 	return " WHERE " + strings.Join(conds, " AND "), args, nil
+}
+
+func (d Dialect) onDay(column, day string) string {
+	if d.OnDay == nil {
+		return day
+	}
+	return d.OnDay(column, day)
 }
 
 func (d Dialect) OrderBy(sort []*dbselectv1.SortKey) string {
@@ -394,6 +405,10 @@ func (d Dialect) param(st *Statement, c *dbselectv1.Cell) string {
 // bind adds c to st's parameters, bound for column, and returns the parameter and the value as it is shown.
 func (d Dialect) bind(st *Statement, column string, c *dbselectv1.Cell) (string, string, error) {
 	if err := d.checkBytes(column, c); err != nil {
+		return "", "", err
+	}
+	c, err := d.send(column, c)
+	if err != nil {
 		return "", "", err
 	}
 	return d.value(column, d.param(st, c)), d.value(column, d.shown(column, c)), nil

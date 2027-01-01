@@ -1,0 +1,86 @@
+package engine
+
+import dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+
+// SentText is the text sent for a column's: one the database reads alike under every setting a session may have. Its
+// error says why the column would keep another value.
+type SentText func(text string) (string, error)
+
+// WithSent is d for a relation some of whose columns' text is not sent as it is.
+func (d Dialect) WithSent(columns map[string]SentText) Dialect {
+	d.sent = columns
+	return d
+}
+
+// send is c as it is sent for column: c itself where nothing of it changes.
+func (d Dialect) send(column string, c *dbselectv1.Cell) (*dbselectv1.Cell, error) {
+	sent, ok := d.sent[column]
+	if !ok || c == nil || c.GetIsNull() || !c.HasText() {
+		return c, nil
+	}
+	text, err := sent(c.GetText())
+	switch {
+	case err != nil:
+		return nil, &ValueError{Column: column, Text: c.GetText(), Err: err}
+	case text == c.GetText():
+		return c, nil
+	}
+	return CellOf([]byte(text)), nil
+}
+
+// find is the text a filter on column compares it with. One the column cannot hold is compared as it is.
+func (d Dialect) find(column, text string) string {
+	if sent, ok := d.sent[column]; ok {
+		if out, err := sent(text); err == nil {
+			return out
+		}
+	}
+	return text
+}
+
+// SendRows gives each row's cells the text that is sent for their columns. first is the number of the first row.
+func (d Dialect) SendRows(columns []string, rows []*dbselectv1.Row, first uint64) error {
+	if len(d.sent) == 0 {
+		return nil
+	}
+	for i, row := range rows {
+		cells := row.GetCells()
+		for j, c := range cells {
+			sent, err := d.send(columns[j], c)
+			if err != nil {
+				return &RowError{Row: first + uint64(i), Err: err}
+			}
+			cells[j] = sent
+		}
+	}
+	return nil
+}
+
+// sendKeys is keys with each cell as it is sent for its column.
+func (d Dialect) sendKeys(columns []string, keys []*dbselectv1.RowKey) ([]*dbselectv1.RowKey, error) {
+	if len(d.sent) == 0 {
+		return keys, nil
+	}
+	out := make([]*dbselectv1.RowKey, len(keys))
+	for i, k := range keys {
+		cells := make([]*dbselectv1.Cell, len(columns))
+		for j, column := range columns {
+			var err error
+			if cells[j], err = d.send(column, k.GetCells()[j]); err != nil {
+				return nil, err
+			}
+		}
+		out[i] = dbselectv1.RowKey_builder{Cells: cells}.Build()
+	}
+	return out, nil
+}
+
+// briefText is how much of a refused value an error repeats.
+const briefText = 60
+
+func brief(text string) string {
+	if r := []rune(text); len(r) > briefText {
+		return string(r[:briefText]) + "…"
+	}
+	return text
+}

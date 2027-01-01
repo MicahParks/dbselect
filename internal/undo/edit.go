@@ -195,6 +195,8 @@ func (a *applier) after(ctx context.Context, r *pendingRow, made [][]byte) error
 			r.Why = "held a value dbSelect cannot read, in " + t.unread[0]
 		case len(r.reached) > 0:
 			r.Why = "took rows of " + tables(r.reached) + " along or changed them, through a foreign key"
+		default:
+			r.Why = t.unwritable(r.before, nil)
 		}
 	case Inserted:
 		switch {
@@ -219,6 +221,20 @@ func (a *applier) after(ctx context.Context, r *pendingRow, made [][]byte) error
 	return nil
 }
 
+// unwritable says which of a row's values, of the columns set where that is not nil, the database would not take back as
+// it was.
+func (t *table) unwritable(values [][]byte, set []bool) string {
+	for i, c := range t.columns {
+		if c.Refuse == nil || values[i] == nil || c.Computed != "" || set != nil && !set[i] {
+			continue
+		}
+		if c.Refuse(values[i]) != nil {
+			return "held a value dbSelect cannot write back, in " + c.Name
+		}
+	}
+	return ""
+}
+
 // updated finds what an undo of an update sets: the columns the customer set, and on a table without a trigger those
 // the database changed with them, as MySQL's ON UPDATE does. What a trigger changed it would change again.
 func (a *applier) updated(ctx context.Context, r *pendingRow) error {
@@ -236,6 +252,7 @@ func (a *applier) updated(ctx context.Context, r *pendingRow) error {
 			r.Why = "held a value dbSelect cannot read, in " + name
 		}
 	}
+	r.Why = cmp.Or(r.Why, t.unwritable(r.before, r.back))
 	reached, err := t.reached(ctx, a.tx, r.find, r.args, r.watches)
 	if err == nil && !maps.Equal(reached, r.reached) {
 		for k, n := range reached {

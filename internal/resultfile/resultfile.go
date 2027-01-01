@@ -266,7 +266,7 @@ type inserts struct {
 	engine  dbselectv1.Engine
 	table   string
 	lead    string
-	columns int
+	columns []*dbselectv1.ResultColumn
 }
 
 func (s *inserts) head(_ *out, columns []*dbselectv1.ResultColumn) {
@@ -274,7 +274,7 @@ func (s *inserts) head(_ *out, columns []*dbselectv1.ResultColumn) {
 	for i, column := range columns {
 		names[i] = quoteIdent(s.engine, column.GetName())
 	}
-	s.columns = len(columns)
+	s.columns = columns
 	s.lead = "INSERT INTO " + s.table + " (" + strings.Join(names, ", ") + ") VALUES ("
 }
 
@@ -287,7 +287,7 @@ func (s *inserts) row(o *out, cells []*dbselectv1.Cell) {
 		if text, null, _ := value(cells, i); null {
 			o.str("NULL")
 		} else {
-			sqlLiteral(o, s.engine, text)
+			sqlLiteral(o, s.engine, strings.ToLower(s.columns[i].GetDataType()), text)
 		}
 	}
 	o.str(");\n")

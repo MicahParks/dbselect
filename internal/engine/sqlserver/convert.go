@@ -225,13 +225,7 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 			Bytes: func(value []byte) string { return "0x" + hex.EncodeToString(value) },
 		},
 	}
-	if within(codePage) != nil {
-		page := codePages[codePage]
-		out.Holds = func(r rune) bool {
-			_, ok := page.EncodeRune(r)
-			return ok
-		}
-	}
+	out.Holds = holds(codePage)
 	err := d.each(ctx, takenSQL, []any{schema}, func(rows *sql.Rows) error {
 		var name string
 		var table bool

@@ -29,13 +29,17 @@ type Cutter interface {
 	Cut() []*dbselectv1.CutValues
 }
 
-// ValueError is a value typed for a row that its column would store as another one.
+// ValueError is a value its column would store as another one, where the database says nothing of it. Text is the value,
+// empty where Err says it.
 type ValueError struct {
-	Column string
-	Err    error
+	Column, Text string
+	Err          error
 }
 
 func (e *ValueError) Error() string {
+	if e.Text != "" {
+		return fmt.Sprintf("%q would not keep %q: %v", e.Column, brief(e.Text), e.Err)
+	}
 	return e.Column + ": " + e.Err.Error()
 }
 

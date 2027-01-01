@@ -348,6 +348,7 @@ func hasBooleans(full string) bool {
 // sent as text are read back by, and the read-only session where it is asked for.
 func sessionSetup(readOnly bool) string {
 	statements := []string{
+		"ALTER SESSION SET NLS_CALENDAR = 'GREGORIAN'",
 		"ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS'",
 		"ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF'",
 		"ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZR'",

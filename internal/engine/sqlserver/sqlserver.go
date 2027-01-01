@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -188,9 +189,16 @@ func describe(err error) *dbselectv1.QueryError {
 		Severity: proto.String("ERROR"),
 		Detail:   proto.String(detail),
 		// 547 is also a check constraint's refusal, and a row naming a key that is not there.
-		Referenced: proto.Bool(refused.Number == 547 && strings.Contains(refused.Message, "REFERENCE constraint")),
+		Referenced: proto.Bool(refused.Number == 547 && referencing.MatchString(refused.Message) && !otherKind.MatchString(refused.Message)),
 	}.Build()
 }
+
+// referencing and otherKind are the kinds of constraint 547 names, words no language translates: REFERENCE alone is a
+// row still referenced. A constraint's own name may hold one too.
+var (
+	referencing = regexp.MustCompile(`\bREFERENCE\b`)
+	otherKind   = regexp.MustCompile(`\b(CHECK|FOREIGN KEY)\b`)
+)
 
 // line is the line of the statement an error names: not one inside a procedure it called.
 func line(err error) int {

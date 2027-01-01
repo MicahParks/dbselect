@@ -47,8 +47,8 @@ export function conditionBox(engine: Engine): Condition {
 
 /**
  * narrowed is a condition with a cell's value added to it, in the box's own language: a key pattern of the value
- * alone, a filter document joined by $and, or a WHERE clause joined by AND. type is the column's, which a
- * document's literal follows.
+ * alone, a filter document joined by $and, or a WHERE clause joined by AND. type is the column's, which the
+ * literal follows.
  */
 export function narrowed(
   engine: Engine,
@@ -68,7 +68,8 @@ export function narrowed(
       : added;
   }
   const quoted = quoteIdent(engine, column);
-  const added = value === null ? `${quoted} IS NULL` : `${quoted} = ${sqlLiteral(engine, value)}`;
+  const added =
+    value === null ? `${quoted} IS NULL` : `${quoted} = ${sqlLiteral(engine, value, type)}`;
   return current ? `${current} AND ${added}` : added;
 }
 

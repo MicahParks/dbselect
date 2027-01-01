@@ -154,6 +154,7 @@ func TestRoundTrip(t *testing.T) {
 		"timestamptz":                 {postgres, resultColumn("c", "timestamp with time zone", catTime), []string{"2026-01-31 10:00:00.5+00", "2026-01-31 10:00:00+05:30", "2026-01-31 23:00:00-07", null}, "TIMESTAMP, UTC", []string{"2026-01-31 10:00:00.5 +00:00", "2026-01-31 04:30:00 +00:00", "2026-02-01 06:00:00 +00:00", null}, false, false},
 		"ClickHouse's UTC":            {clickhouse, resultColumn("c", "Nullable(DateTime64(3, 'UTC'))", catTime), []string{"2026-01-31 10:00:00.500", null}, "TIMESTAMP, UTC", []string{"2026-01-31 10:00:00.5 +00:00", null}, false, false},
 		"ClickHouse's own zone":       {clickhouse, resultColumn("c", "DateTime('Europe/Berlin')", catTime), []string{"2026-01-31 10:00:00"}, "TIMESTAMP, no zone", nil, false, false},
+		"a local time zone":           {oracle, resultColumn("c", "timestamp with local time zone", catTime), []string{"2026-01-31 10:00:00.5 +00:00", null}, "TIMESTAMP, UTC", nil, false, false},
 		"a zone's name":               {oracle, resultColumn("c", "timestamp with time zone", catTime), []string{"2026-01-31 10:00:00 Europe/Paris"}, "STRING", nil, true, false},
 		"MongoDB's date":              {mongodb, resultColumn("c", "date", catTime), []string{"2026-01-31T10:00:00.123Z"}, "TIMESTAMP, UTC", []string{"2026-01-31 10:00:00.123 +00:00"}, false, false},
 		"uuid":                        {postgres, resultColumn("c", "uuid", catUUID), []string{"00000000-0000-0000-0000-000000000000", "ffffffff-ffff-ffff-ffff-ffffffffffff", null}, "UUID", nil, false, false},

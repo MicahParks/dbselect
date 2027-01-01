@@ -465,9 +465,9 @@ func typeOf(dataType string, named namedType, schema string) plsqlType {
 	case "TIMESTAMP":
 		t.declare, t.in = "TIMESTAMP(9)", "TO_TIMESTAMP(%s)"
 	case "TIMESTAMP WITH TIME ZONE":
-		t.declare, t.in = "TIMESTAMP(9) WITH TIME ZONE", "TO_TIMESTAMP_TZ(%s)"
+		t.declare, t.in = "TIMESTAMP(9) WITH TIME ZONE", zonedValue("%s", "")
 	case "TIMESTAMP WITH LOCAL TIME ZONE":
-		t.declare, t.in = "TIMESTAMP(9) WITH LOCAL TIME ZONE", "TO_TIMESTAMP(%s)"
+		t.declare, t.in = "TIMESTAMP(9) WITH LOCAL TIME ZONE", zonedValue("%s", "")
 	case "INTERVAL DAY TO SECOND":
 		t.declare, t.in = "INTERVAL DAY(9) TO SECOND(9)", "TO_DSINTERVAL(%s)"
 	case "INTERVAL YEAR TO MONTH":
@@ -784,6 +784,9 @@ func (d *DB) callOf(ctx context.Context, r *dbselectv1.RoutineDetails, args []en
 
 // param is a value's parameter, from its text as a result shows it.
 func (t plsqlType) param(text string) (any, error) {
+	if zone, ok := zoneOf(t.declare); ok {
+		return zonedText(text, zone)
+	}
 	switch t.declare {
 	case "BOOLEAN":
 		switch strings.ToLower(strings.TrimSpace(text)) {
