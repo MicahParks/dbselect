@@ -354,7 +354,11 @@ func (m *marker) read(out int64, text []byte) {
 }
 
 // live is the context of whoever reads a stream now. One kept between two pages has the next one's.
-type live struct{ context.Context }
+type live struct {
+	context.Context
+	// cut is that a read ended with it, which what is between may not have told of yet: it is not to be read on from.
+	cut bool
+}
 
 // until ends a read once its context does.
 type until struct {
@@ -364,6 +368,7 @@ type until struct {
 
 func (u *until) Read(p []byte) (int, error) {
 	if err := u.ctx.Err(); err != nil {
+		u.ctx.cut = true
 		return 0, err
 	}
 	return u.Reader.Read(p)

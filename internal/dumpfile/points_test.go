@@ -220,7 +220,7 @@ func readOut(r io.Reader, rng *rand.Rand) ([]byte, error) {
 func samePlaces(t testing.TB, content []byte, how packing, rng *rand.Rand) (text []byte, kept int, err error) {
 	t.Helper()
 	p := pointsOf(content, how)
-	ctx := &live{t.Context()}
+	ctx := &live{Context: t.Context()}
 	r, err := p.from(ctx, nil)
 	if err != nil {
 		return nil, 0, err
@@ -308,7 +308,7 @@ func TestWrongPoint(t *testing.T) {
 	for name, c := range packings {
 		t.Run(name, func(t *testing.T) {
 			p := pointsOf(c.pack(t, text, 2), c.how)
-			ctx := &live{t.Context()}
+			ctx := &live{Context: t.Context()}
 			r, err := p.from(ctx, nil)
 			if err == nil {
 				_, err = io.Copy(io.Discard, r)
@@ -333,6 +333,55 @@ func TestWrongPoint(t *testing.T) {
 				t.Errorf("no point is right: from %d, %d points, %v", base, len(p.list), err)
 			}
 		})
+	}
+}
+
+// frameOfZstd is a frame of zstd's that ends with an empty block, as one does that is flushed before its end.
+func frameOfZstd(t testing.TB, text []byte, window int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w, err := zstd.NewWriter(&b, zstd.WithWindowSize(window), zstd.WithEncoderConcurrency(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Write(text)
+	if err := errors.Join(w.Flush(), w.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// The decoder goes on from a frame's empty last block into the next frame by itself, whose window may be longer.
+func TestPointsOverFrames(t *testing.T) {
+	closePoints(t)
+	rng := rand.New(rand.NewPCG(1, 7))
+	for size := 1000; size < 8000; size += 250 {
+		one, two := rowsText(uint64(size), size), rowsText(uint64(size)+1, 300_000)
+		for i := range two[:200_000] {
+			two[i] = byte(rng.Uint32())
+		}
+		packed := append(frameOfZstd(t, one, 1<<10), frameOfZstd(t, two, 1<<18)...)
+		got, _, err := samePlaces(t, packed, zstded, rng)
+		if err != nil || !bytes.Equal(got, append(one, two...)) {
+			t.Fatalf("%d: %d bytes: %v", size, len(got), err)
+		}
+	}
+}
+
+// Text that packs to a two thousandth and less is read from a point as it is from the start, which what is before it
+// allows for.
+func TestPointsOfDenseText(t *testing.T) {
+	free := freeUnpacked
+	freeUnpacked = 1 << 20
+	t.Cleanup(func() { freeUnpacked = free })
+	rng := rand.New(rand.NewPCG(1, 8))
+	text := make([]byte, 36<<20)
+	for i := range text[:4<<20] {
+		text[i] = byte(rng.Uint32())
+	}
+	got, kept, err := samePlaces(t, frameOfZstd(t, text, 1<<17), zstded, rng)
+	if err != nil || !bytes.Equal(got, text) || kept < 5 {
+		t.Fatalf("%d bytes, %d points: %v", len(got), kept, err)
 	}
 }
 
@@ -414,7 +463,7 @@ func TestPointsOfBomb(t *testing.T) {
 	content := append([]byte{0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3}, b.Bytes()...)
 	p := pointsOf(content, gzipped)
 	heap(t, 64<<20, func() {
-		r, err := p.from(&live{context.Background()}, nil)
+		r, err := p.from(&live{Context: context.Background()}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

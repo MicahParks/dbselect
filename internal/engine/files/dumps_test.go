@@ -6,12 +6,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/dumpfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -279,6 +283,7 @@ func TestDumpRefused(t *testing.T) {
 		"encrypted":                     {"a.sql.gpg", "\x85\x01", "encrypted"},
 		"mongodump":                     {"a.archive", "\x6d\xe2\x99\x81\x00", "mongodump"},
 		"UTF-16":                        {"a.sql", "\xff\xfe-\x00-\x00", "UTF-16"},
+		"LZ4's legacy format":           {"a.sql.lz4", "\x02\x21\x4c\x18\x6b\x6f\x16\x00\xf6\x6d" + dumpHead, "legacy"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), test.name)
@@ -307,5 +312,104 @@ func TestDumpRefused(t *testing.T) {
 	defer db.Close()
 	if _, unopened := db.(engine.DataFiles).OpenFiles(); len(unopened) != 1 || !strings.Contains(unopened[0].GetReason(), "a connection of its own") {
 		t.Errorf("a dump beside a file: %v", unopened)
+	}
+}
+
+// What is known of a file answers nothing once it is another: not a page, nor what was kept of a query.
+func TestDumpChanged(t *testing.T) {
+	content := func(value string) []byte {
+		b := []byte(dumpHead + "CREATE TABLE public.sales (\n    id integer,\n    note text\n);\n\nCOPY public.sales (id, note) FROM stdin;\n")
+		for i := range 50_000 {
+			b = fmt.Appendf(b, "%d\t%s%d\n", i, value, i*i)
+		}
+		return append(b, "\\.\n\n"+dumpTail...)
+	}
+	path := filepath.Join(t.TempDir(), "a.sql")
+	if err := os.WriteFile(path, content("v"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db := openDumpAt(t, path)
+	filters := []*dbselectv1.ColumnFilter{dbselectv1.ColumnFilter_builder{Column: proto.String("id"), Contains: proto.String("77")}.Build()}
+	sort := []*dbselectv1.SortKey{dbselectv1.SortKey_builder{Column: proto.String("note")}.Build()}
+	rows := func(p engine.RowsParams) func() error {
+		p.Schema, p.Name, p.Limit = "public", "sales", 100
+		return func() error {
+			_, _, err := db.Rows(t.Context(), p)
+			return err
+		}
+	}
+	count := func(filters []*dbselectv1.ColumnFilter) func() error {
+		return func() error {
+			_, err := db.(engine.DB).Count(t.Context(), "public", "sales", filters, "")
+			return err
+		}
+	}
+	asks := map[string]func() error{
+		"a page":                 rows(engine.RowsParams{Offset: 40_000}),
+		"a page past the end":    rows(engine.RowsParams{Offset: 90_000}),
+		"a filter":               rows(engine.RowsParams{Filters: filters}),
+		"a filter, past its end": rows(engine.RowsParams{Filters: filters, Offset: 40_000}),
+		"a sort":                 rows(engine.RowsParams{Sort: sort}),
+		"a count":                count(nil),
+		"a filter's count":       count(filters),
+		"a column's values": func() error {
+			_, _, err := db.DistinctValues(t.Context(), "public", "sales", "note", 10)
+			return err
+		},
+	}
+	for name, ask := range asks {
+		if err := ask(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if err := errors.Join(os.WriteFile(path, content("w"), 0o600), os.Chtimes(path, time.Time{}, time.Now().Add(time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	for name, ask := range asks {
+		if err := ask(); err == nil {
+			t.Errorf("%s is answered", name)
+		}
+	}
+}
+
+// Reads at once hold a row each, and so are fewer where the rows are long.
+func TestDumpReaders(t *testing.T) {
+	held := heldRows
+	heldRows = 2 << 20
+	t.Cleanup(func() { heldRows = held })
+	for name, test := range map[string]struct {
+		length int
+		most   int
+	}{
+		"short rows": {100, fetchers},
+		"long rows":  {3 << 20, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var b strings.Builder
+			b.WriteString(dumpHead + "CREATE TABLE public.files (\n    id integer,\n    note text\n);\n\nCOPY public.files (id, note) FROM stdin;\n")
+			for i := range 8 {
+				fmt.Fprintf(&b, "%d\t%s\n", i, strings.Repeat("x", test.length))
+			}
+			b.WriteString("\\.\n\n" + dumpTail)
+			path := filepath.Join(t.TempDir(), "a.sql")
+			if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			d, err := dumpfile.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer d.Close()
+			if _, err := d.Grown(t.Context(), 0); err != nil {
+				t.Fatal(err)
+			}
+			table := &dumpTable{Table: d.Tables()[0]}
+			if err := table.Ready(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if n := table.readers(); n != min(test.most, runtime.GOMAXPROCS(0)) {
+				t.Errorf("%d read at once", n)
+			}
+		})
 	}
 }

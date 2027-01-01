@@ -473,6 +473,50 @@ func archiveOf(how byte, packed []byte) []byte {
 	return archiveNumber(append(archiveNumber(b, int32(len(packed))), packed...), 0)
 }
 
+// pg_dump of 16 and later writes its list a second time, after the rows, into a file that the shell opened for it.
+func TestArchiveListedAgain(t *testing.T) {
+	file := archiveOf(0, []byte("1\tx\n2\ty\n\\.\n\n\n"))
+	head := len(archiveHead(0, 2)) - 5
+	entries := archiveEntry(nil, 1, "TABLE", "CREATE TABLE a.t (\n    id integer,\n    v text\n);\n", "", false)
+	entries = archiveEntry(entries, 2, "TABLE DATA", "", "COPY a.t (id, v) FROM stdin;\n", true)
+	list := slices.Clone(file[head : head+5+len(entries)])
+	placed := slices.Clone(list)
+	placed[len(placed)-9] = placeSet
+	binary.LittleEndian.PutUint64(placed[len(placed)-8:], uint64(head+len(list)))
+	other := slices.Clone(placed)
+	other[5+1] = 7
+	for name, test := range map[string]struct {
+		after []byte
+		state State
+	}{
+		"nothing":           {nil, Whole},
+		"the list":          {placed, Whole},
+		"the list, cut":     {placed[:len(placed)-20], Cut},
+		"the list and more": {append(slices.Clone(placed), 0), Damaged},
+		"another list":      {other, Damaged},
+		"zeros":             {make([]byte, 100), Damaged},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "a.dump")
+			if err := os.WriteFile(path, append(slices.Clone(file), test.after...), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			d, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer d.Close()
+			_ = d.wait(t.Context(), func() (bool, error) { return d.state != Reading, nil })
+			if s := d.Status(); s.State != test.state {
+				t.Errorf("it is %v, %v", s.State, s.Err)
+			}
+			if got, err := texts(t, d.Tables()[0]); err != nil || !slices.Equal(got, []string{"1|x", "2|y"}) {
+				t.Errorf("it holds %q, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestHostileArchives(t *testing.T) {
 	free := freeUnpacked
 	freeUnpacked = 16 << 20

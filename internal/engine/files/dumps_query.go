@@ -254,7 +254,7 @@ func (t *dumpTable) eachAtOnce(ctx context.Context, begin func() (eachReader, er
 	if err := t.Ready(ctx); err != nil {
 		return err
 	}
-	readers := min(fetchers, runtime.GOMAXPROCS(0))
+	readers := t.readers()
 	spans, all, done := t.Spans(4*readers), t.Count(), progress.Of(ctx)
 	var next, n atomic.Int64
 	group, ctx := errgroup.WithContext(ctx)
@@ -554,6 +554,14 @@ func (f *firstRows) add(row int64) error {
 // fetchers is how many reads at most look up a page's rows.
 const fetchers = 8
 
+// heldRows is the most that the rows in hand of a table's reads take, where more than one reads.
+var heldRows int64 = 256 << 20
+
+// readers is how many read the table at once: each holds a row whole, which may be a document of 100 MB.
+func (t *dumpTable) readers() int {
+	return max(1, int(min(fetchers, int64(runtime.GOMAXPROCS(0)), heldRows/max(1, t.Longest()))))
+}
+
 // fetch reads rows by their numbers, whatever the order of them, in one way through the file, or in several at once
 // where each can begin in the middle of it.
 func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.Row, error) {
@@ -568,7 +576,7 @@ func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.R
 	}
 	readers := 1
 	if t.Apart() {
-		readers = min(fetchers, runtime.GOMAXPROCS(0))
+		readers = t.readers()
 	}
 	group, ctx := errgroup.WithContext(ctx)
 	for some := range slices.Chunk(places, (len(places)+readers-1)/readers) {
@@ -693,7 +701,8 @@ func (t *dumpTable) CountRows(ctx context.Context, q filedb.Query) (uint64, erro
 	if err != nil {
 		return 0, err
 	}
-	return uint64(f.n), nil
+	// What is kept of a query is of the file as it was.
+	return uint64(f.n), t.Changed()
 }
 
 func (t *dumpTable) Distinct(ctx context.Context, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {

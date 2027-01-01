@@ -490,7 +490,7 @@ func (d *Dump) walk(a *archive, entries []entry, byID map[int64]*Table) error {
 		at = last.place
 	}
 	w := *a
-	ctx := &live{d.ctx}
+	ctx := &live{Context: d.ctx}
 	w.r, w.at = bufio.NewReaderSize(&until{ctx, d.source.section(at, nil)}, 256<<10), at
 	left := func(err error) error {
 		d.mu.Lock()
@@ -508,6 +508,12 @@ func (d *Dump) walk(a *archive, entries []entry, byID map[int64]*Table) error {
 			return err
 		}
 		start := w.at
+		if b, _ := w.r.Peek(1); unplaced && len(b) == 1 && b[0] == 0 {
+			if err := w.listAgain(entries); err != nil {
+				return left(err)
+			}
+			break
+		}
 		kind, err := w.byte()
 		if err != nil {
 			return left(err)
@@ -567,6 +573,34 @@ func (d *Dump) walk(a *archive, entries []entry, byID map[int64]*Table) error {
 	return nil
 }
 
+// listAgain reads past the list that pg_dump of 16 and later writes again after the last block, with each place in it,
+// where its output is a file that the shell opened: it goes back to write over the first, but the file is appended to.
+func (a *archive) listAgain(entries []entry) error {
+	start := a.at
+	unknown := fmt.Errorf("a block at byte %d is of a kind dbSelect does not know", start)
+	n, err := a.number()
+	if err != nil {
+		return err
+	}
+	if n != int64(len(entries)) {
+		return unknown
+	}
+	a.held = 0
+	for _, e := range entries {
+		again, err := a.entry()
+		if err != nil {
+			return err
+		}
+		if again.id != e.id || again.what != e.what || again.tag != e.tag {
+			return unknown
+		}
+	}
+	if a.at != a.size {
+		return unknown
+	}
+	return nil
+}
+
 // skipChunks reads past a block's chunks, which end with one of no length.
 func (a *archive) skipChunks(d *Dump) error {
 	for {
@@ -587,7 +621,7 @@ func (a *archive) skipChunks(d *Dump) error {
 		if n > int64(a.r.Buffered()) {
 			// Past what is held, the file is entered again further on.
 			a.at += n
-			a.r.Reset(&until{&live{d.ctx}, d.source.section(a.at, nil)})
+			a.r.Reset(&until{&live{Context: d.ctx}, d.source.section(a.at, nil)})
 		} else if _, err := a.r.Discard(int(n)); err != nil {
 			return err
 		} else {

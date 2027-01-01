@@ -258,6 +258,8 @@ func Open(path string) (*Dump, error) {
 			return nil, refuse("is a pg_dump archive compressed again: unpack it first")
 		case len(text) > 262 && string(text[257:262]) == "ustar":
 			return nil, refuse("is a tar archive: unpack it first")
+		case bytes.HasPrefix(text, []byte(oldLZ4Magic)):
+			return nil, refuse("is packed in LZ4's legacy format, which dbSelect does not read: unpack it first")
 		case bytes.HasPrefix(text, []byte{0xff, 0xfe}), bytes.HasPrefix(text, []byte{0xfe, 0xff}):
 			return nil, refuse("is UTF-16 text, as PowerShell's > writes it: dbSelect reads a dump as its tool wrote it")
 		case !ofPostgres.Match(text) && !ofMySQL.Match(text) && !ofScript.Match(text):

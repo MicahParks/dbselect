@@ -10,6 +10,8 @@ import (
 
 const (
 	lz4Magic = 0x184D2204
+	// oldLZ4Magic begins a file of lz4 -l, whose first block holds the text's first line as it is.
+	oldLZ4Magic = "\x02\x21\x4c\x18"
 	// lz4Back is how far back a block may name what it repeats.
 	lz4Back = 64 << 10
 )

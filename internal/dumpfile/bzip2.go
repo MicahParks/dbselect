@@ -116,12 +116,15 @@ func (b *bzip2Parts) header() error {
 
 // number is the 48 bits at a bit, and the 32 after them.
 func (b *bzip2Parts) number(bit int) (uint64, uint32, error) {
-	if err := b.fill(bit/8 + 11); err != nil {
+	if err := b.fill((bit + 87) / 8); err != nil {
 		return 0, 0, err
 	}
-	at, shift := bit/8, bit%8
-	n := binary.BigEndian.Uint64(b.buf[at:]) << shift >> 16
-	sum := binary.BigEndian.Uint64(b.buf[at+3:]) << shift << 24 >> 32
+	// Those that begin at a whole byte end at one, which may be the file's last.
+	var held [11]byte
+	copy(held[:], b.buf[bit/8:])
+	shift := bit % 8
+	n := binary.BigEndian.Uint64(held[:]) << shift >> 16
+	sum := binary.BigEndian.Uint64(held[3:]) << shift << 24 >> 32
 	return n, uint32(sum), nil
 }
 
@@ -158,9 +161,10 @@ func (b *bzip2Parts) next() (*part, error) {
 			r := bzip2.NewReader(bytes.NewReader(alone))
 			for {
 				text := make([]byte, 256<<10)
-				n, err := io.ReadFull(r, text)
-				if err == io.ErrUnexpectedEOF {
-					err = io.EOF
+				n, err := 0, error(nil)
+				// io.ReadFull tells of a short read as the reader does of a block that is damaged.
+				for more := 0; n < len(text) && err == nil; n += more {
+					more, err = r.Read(text[n:])
 				}
 				if n > 0 {
 					if err := give(text[:n]); err != nil {
@@ -194,7 +198,7 @@ func (b *bzip2Parts) find(bit int) (int, error) {
 		shifts := bzip2Shifts[b.buf[at+1]]
 		for ; shifts != 0; shifts &= shifts - 1 {
 			found := 8*at + bits.TrailingZeros8(shifts)
-			if found < bit || found/8+11 > len(b.buf) {
+			if found < bit || (found+87)/8 > len(b.buf) {
 				continue
 			}
 			switch n, sum, _ := b.number(found); n {
@@ -240,6 +244,9 @@ func bzip2Alone(buf []byte, from, to int, level byte, sum uint32) []byte {
 	for _, c := range tail[:10] {
 		out = append(out, last|c>>rest)
 		last = byte(uint16(c) << (8 - rest))
+	}
+	if rest == 0 {
+		return out
 	}
 	return append(out, last)
 }

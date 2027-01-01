@@ -365,6 +365,9 @@ func (x *xzParts) block(in int64, length byte) (*part, error) {
 			}
 			rest = rest[h.size:]
 		}
+		if !zeros(body[packed : len(body)-sum.size()]) {
+			return errXZ
+		}
 		if sum.add(z.text); len(rest) > 0 || int64(len(z.text)) != text || !sum.is(body[len(body)-sum.size():]) {
 			return errXZSum
 		}
@@ -374,6 +377,9 @@ func (x *xzParts) block(in int64, length byte) (*part, error) {
 		return give(z.text)
 	}}, nil
 }
+
+// zeros reports that what fills a block up to a length of four bytes is as the format has it.
+func zeros(b []byte) bool { return len(bytes.Trim(b, "\x00")) == 0 }
 
 // xzAlong reads a long block by its chunks.
 type xzAlong struct {
@@ -462,6 +468,9 @@ func (x *xzAlong) finish() error {
 	b, err := x.take(int(-x.packed&3) + x.sum.size())
 	if err != nil {
 		return inside(err)
+	}
+	if !zeros(b[:len(b)-x.sum.size()]) {
+		return errXZ
 	}
 	if !x.sum.is(b[len(b)-x.sum.size():]) {
 		return errXZSum

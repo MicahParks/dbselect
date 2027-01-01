@@ -53,9 +53,11 @@ type zstdReader struct {
 	kept    []byte
 	wrote   int64
 	began   int64
-	// left is what the blocks read leave to the next, its distances only where a point may be near.
+	// left is what the blocks read leave to the next, its distances only where a point may be near, and lost that one of
+	// the frame's was not understood, after which it is not known.
 	left zstdLeft
 	near bool
+	lost bool
 }
 
 // zstdState is a point's before a block. A point before a frame has none.
@@ -221,7 +223,7 @@ func (r *zstdReader) look() {
 			r.m.mark(&point{out: r.place, in: here, state: (*zstdState)(nil)})
 		}
 		return
-	case r.step != zstdBlocks || r.window <= 0 || r.window > mostWindow():
+	case r.step != zstdBlocks || r.lost || r.window <= 0 || r.window > mostWindow():
 		return
 	case !r.keeping:
 		if !r.m.wants(r.place, int(r.window)) {
@@ -251,18 +253,21 @@ func (r *zstdReader) pass() {
 	}
 	switch r.step {
 	case zstdHeader:
-		// All the text before is given, and the frames between have none.
+		// All the text before is given, and the frames between have none. look may not have met the last one's end, which
+		// the decoder goes on from by itself where its last block is empty.
 		r.began, r.left = r.place, zstdLeft{offsets: [3]int64{1, 4, 8}}
+		r.lost, r.keeping, r.near, r.kept = false, false, false, nil
 	case zstdBlocks:
 		head, err := r.r.Peek(3)
 		if err != nil {
+			r.lost = true
 			return
 		}
 		if kind, size, _ := zstdBlockHead(head); kind == zstdPacked {
 			at := r.here() + 3
 			block, err := r.r.Peek(3 + size)
 			if err != nil || !r.left.pass(block[3:], at, r.near) {
-				r.left = zstdLeft{}
+				r.lost = true
 			}
 		}
 	}

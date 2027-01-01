@@ -153,7 +153,11 @@ func unpack(raw io.Reader, how packing, pt *point, m *marker) (io.ReadCloser, er
 	if err != nil {
 		return nil, packed(how, err)
 	}
-	return &unpacking{unpacker: out, how: how, from: out.here()}, nil
+	u := &unpacking{unpacker: out, how: how}
+	if pt != nil {
+		u.out = pt.out
+	}
+	return u, nil
 }
 
 type unpacker interface {
@@ -162,17 +166,18 @@ type unpacker interface {
 	here() int64
 }
 
-// unpacking tells an error by the compression's name, and stops one that gives too much for its size.
+// unpacking tells an error by the compression's name, and stops one that gives too much for its size. out is the place in
+// the text, for a read from a point to be stopped only where one from the start is.
 type unpacking struct {
 	unpacker
-	how       packing
-	from, out int64
+	how packing
+	out int64
 }
 
 func (u *unpacking) Read(p []byte) (int, error) {
 	n, err := u.unpacker.Read(p)
 	u.out += int64(n)
-	if u.out > freeUnpacked && u.out/maxRatio > u.here()-u.from {
+	if u.out > freeUnpacked && u.out/maxRatio > u.here() {
 		return 0, errUnpacked
 	}
 	return n, packed(u.how, err)

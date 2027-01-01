@@ -84,6 +84,8 @@ type Table struct {
 	extents                                                   []extent
 	spacing                                                   int64
 	count                                                     int64
+	// longest is less than the longest row by the spacing at most.
+	longest int64
 
 	// lazy is an archive's: its rows are a stream of their own, read through once it is asked for. copied has the
 	// rows of a COPY of the columns in copies, nil where it named none, and state is how they read.
@@ -299,7 +301,7 @@ func (t *Table) Rows(ctx context.Context, from int64) (*Rows, error) {
 	if r != nil {
 		r.ctx.Context = ctx
 	} else {
-		r = &Rows{table: t, ctx: &live{ctx}, parts: slices.Clone(t.Parts), values: make([]Value, len(t.Columns)), next: from}
+		r = &Rows{table: t, ctx: &live{Context: ctx}, parts: slices.Clone(t.Parts), values: make([]Value, len(t.Columns)), next: from}
 	}
 	r.extents = extents
 	own := t.count
@@ -644,7 +646,7 @@ func (r *Rows) Close() {
 		r.inner = nil
 	}
 	d := r.table.dump
-	if r.err == nil && r.reader != nil && r.raw != nil && !r.table.stream.seeks() && r.left > 0 {
+	if r.err == nil && !r.ctx.cut && r.reader != nil && r.raw != nil && !r.table.stream.seeks() && r.left > 0 {
 		d.mu.Lock()
 		if !d.closed {
 			r.ctx.Context = d.ctx
@@ -689,6 +691,17 @@ func (d *Dump) unpark(t *Table, e *extent, from int64) *Rows {
 	r := d.parked[at]
 	d.parked = slices.Delete(d.parked, at, at+1)
 	return r
+}
+
+// Longest is about the bytes of its longest row, and 0 where none is long.
+func (t *Table) Longest() int64 {
+	t.dump.mu.Lock()
+	out, parts := t.longest, slices.Clone(t.Parts)
+	t.dump.mu.Unlock()
+	for _, part := range parts {
+		out = max(out, part.Longest())
+	}
+	return out
 }
 
 // Spans are rows from which the table is read in up to n parts at once, in less time than in one, the first being 0. It

@@ -31,7 +31,7 @@ type extent struct {
 
 // through reads a plain dump from its first byte to its last.
 func (d *Dump) through(from *whole, text []byte) error {
-	raw, err := from.through(&live{d.ctx})
+	raw, err := from.through(&live{Context: d.ctx})
 	if err != nil {
 		return err
 	}
@@ -192,7 +192,10 @@ func (p *pass) rowsOf(t *Table, at, started int64, inside *body) error {
 	// A tool writes a table's rows together; a file put together by hand may not.
 	t.settled = false
 	t.started, t.reached, t.none = true, true, false
-	t.stream = p.stream
+	if t.stream == nil {
+		// A read of the rows known so far may have it in hand.
+		t.stream = p.stream
+	}
 	want := t.takes(b)
 	e := p.extent(t, at, inside)
 	p.mu.Unlock()
@@ -296,6 +299,8 @@ func (p *pass) publish(t *Table, e *extent, end int64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	e.end = max(end, e.start)
+	// Its last row begins within the spacing.
+	t.longest = max(t.longest, e.end-e.start-t.spacing)
 	n := len(t.extents)
 	switch {
 	case n > 0 && t.extents[n-1].start == e.start && t.extents[n-1].first == e.first:
@@ -451,7 +456,7 @@ func (d *Dump) index(t *Table) {
 }
 
 func (d *Dump) entry(ctx context.Context, t *Table) error {
-	raw, _, err := t.stream.open(&live{ctx}, 0)
+	raw, _, err := t.stream.open(&live{Context: ctx}, 0)
 	if err != nil {
 		return err
 	}

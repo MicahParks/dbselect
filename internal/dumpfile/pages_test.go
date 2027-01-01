@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -107,5 +108,55 @@ func TestPackedTables(t *testing.T) {
 				same(t, dumpOf(t, "a.tar", tarOf(t, tarFile{name: "toc.dat", text: string(besideList("1.dat"))}, tarFile{name: "1.dat", text: file})), true)
 			})
 		}
+	}
+}
+
+// endsAfter is a context that has ended once it is asked so many times.
+type endsAfter struct {
+	context.Context
+	left int
+}
+
+func (c *endsAfter) Err() error {
+	if c.left--; c.left < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+// shortReads reads a little at a time, as a file of any length is read in more than one piece.
+type shortReads struct{ io.Reader }
+
+func (r shortReads) Read(p []byte) (int, error) { return r.Reader.Read(p[:min(len(p), 1000)]) }
+
+// A page whose request ends while it is read leaves no read behind that fails the next one's.
+func TestPageAfterCancelled(t *testing.T) {
+	closePoints(t)
+	content := numbered(30_000)
+	files := map[string][]byte{"gzip": packings["gzip"].pack(t, content, 6), "zstd": packings["zstd"].pack(t, content, 6), "lz4": packings["lz4"].pack(t, content, 6)}
+	files["bzip2"], _ = packedRow(t, "parts.sql.bz2")
+	files["xz"], _ = packedRow(t, "blocks.sql.xz")
+	for name, content := range files {
+		t.Run(name, func(t *testing.T) {
+			d := dumpOf(t, "a.sql", content)
+			ended(t, d)
+			table := d.Tables()[0]
+			table.stream.(*whole).points.raw = func(ctx *live, in int64) (io.ReadCloser, error) {
+				return io.NopCloser(&until{ctx, shortReads{bytes.NewReader(content[in:])}}), nil
+			}
+			for asked := range 60 {
+				rows, err := table.Rows(&endsAfter{t.Context(), asked}, 1000)
+				if err != nil {
+					continue
+				}
+				for range 500 {
+					if !rows.Next(t.Context()) {
+						break
+					}
+				}
+				rows.Close()
+				pageOf(t, table, 1500, 2000)
+			}
+		})
 	}
 }
