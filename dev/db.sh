@@ -85,7 +85,21 @@ psql_init() {
         docker compose exec -T "$1" psql -q -U dbselect -d dbselect -v ON_ERROR_STOP=1
 }
 sqlcmd() { docker compose exec -T "$1" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Dbselect-sa-1 -b "${@:2}"; }
+# Oracle takes 200 processes, a connection each, which a few suites at once run out of (ORA-12516). More take a restart.
+oracle_room() {
+    docker compose exec -T "$1" sqlplus -S -L / as sysdba << 'EOF'
+SET FEEDBACK OFF HEADING OFF PAGESIZE 0
+WHENEVER SQLERROR EXIT FAILURE
+SPOOL /tmp/room.sql
+SELECT CASE WHEN TO_NUMBER(value) < 800 THEN 'ALTER SYSTEM SET processes = 800 SCOPE = SPFILE;' || CHR(10) || 'SHUTDOWN IMMEDIATE' || CHR(10) || 'STARTUP'
+            ELSE '-- enough' END
+FROM v$parameter WHERE name = 'processes';
+SPOOL OFF
+@/tmp/room.sql
+EOF
+}
 oracle_init() {
+    oracle_room "$1" > /dev/null
     { echo 'SET FEEDBACK OFF'; printf 'ALTER SYSTEM SET %s SCOPE = MEMORY;\n' 'commit_logging = batch' 'commit_wait = nowait'; sed "s/FREEPDB1/$2/" dev/oracle-init.sql; } |
         docker compose exec -T "$1" sqlplus -S -L / as sysdba
 }
