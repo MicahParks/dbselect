@@ -284,9 +284,34 @@ func Each(ctx context.Context, q Queryer, query string, args []any, fn func(rows
 type reader struct {
 	columns []*dbselectv1.ResultColumn
 	types   []*sql.ColumnType
-	values  []raw
+	cells   []*dbselectv1.Cell
 	dest    []any
 	format  func(any, *sql.ColumnType) string
+	// scratch is what text writes a value in, until the next, and never nil, which is NULL.
+	scratch []byte
+}
+
+// cellAt reads the nth column's value of a row. It is made a cell within Scan: a []byte is the driver's, and a canceled
+// query's rows, which Scan alone holds open, take its memory back at any time.
+type cellAt struct {
+	*reader
+	n int
+}
+
+func (c *cellAt) Scan(v any) error {
+	text, err := c.text(c.n, v)
+	if err != nil {
+		return err
+	}
+	switch {
+	case text == nil:
+		c.cells[c.n] = dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build()
+	case c.columns[c.n].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY || !utf8.Valid(text):
+		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(text))}.Build()
+	default:
+		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
+	}
+	return nil
 }
 
 func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
@@ -297,9 +322,9 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 	out := &reader{
 		columns: make([]*dbselectv1.ResultColumn, len(types)),
 		types:   types,
-		values:  make([]raw, len(types)),
 		dest:    make([]any, len(types)),
 		format:  r.kit.Format,
+		scratch: make([]byte, 0, 64),
 	}
 	if r.kit.ValuesTyped {
 		out.format = func(v any, _ *sql.ColumnType) string {
@@ -311,31 +336,17 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 	}
 	for i, t := range types {
 		out.columns[i] = r.kit.Column(t)
-		out.dest[i] = &out.values[i]
+		out.dest[i] = &cellAt{out, i}
 	}
 	return out, nil
 }
 
 func (r *reader) row(rows *sql.Rows) (*dbselectv1.Row, error) {
+	r.cells = make([]*dbselectv1.Cell, len(r.dest))
 	if err := rows.Scan(r.dest...); err != nil {
 		return nil, fmt.Errorf("failed to read a row: %w", err)
 	}
-	cells := make([]*dbselectv1.Cell, len(r.values))
-	for i, value := range r.values {
-		text, err := r.text(i, value.v)
-		if err != nil {
-			return nil, err
-		}
-		switch {
-		case text == nil:
-			cells[i] = dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build()
-		case r.columns[i].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY || !utf8.Valid(text):
-			cells[i] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(text))}.Build()
-		default:
-			cells[i] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
-		}
-	}
-	return dbselectv1.Row_builder{Cells: cells}.Build(), nil
+	return dbselectv1.Row_builder{Cells: r.cells}.Build(), nil
 }
 
 // text is the nth column's value as a result shows it, nil for NULL alone: sql.RawBytes makes a first row's empty text
@@ -351,16 +362,18 @@ func (r *reader) text(n int, v any) ([]byte, error) {
 		}
 	case string:
 		if r.format == nil {
-			return []byte(v), nil
+			r.scratch = append(r.scratch[:0], v...)
+			return r.scratch, nil
 		}
 	}
 	if r.format != nil {
 		return []byte(r.format(v, r.types[n])), nil
 	}
-	text, ok := appendNumber(nil, v)
+	text, ok := appendNumber(r.scratch[:0], v)
 	if !ok {
 		return nil, fmt.Errorf("the driver handed over a %T", v)
 	}
+	r.scratch = text
 	return text, nil
 }
 

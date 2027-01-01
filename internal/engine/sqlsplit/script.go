@@ -26,7 +26,9 @@ type Item struct {
 	lead, skip int
 	syntax     Syntax
 	vars       variables
-	// next is where the script goes on after the item, and term what then ends a statement, where its syntax has Modes.
+	// script is the whole text, next where it goes on after the item, and term what then ends a statement, where the syntax
+	// has Modes.
+	script []rune
 	next   int
 	term   []rune
 	unsure bool

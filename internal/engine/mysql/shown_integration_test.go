@@ -13,7 +13,7 @@ import (
 
 // TestShownValues writes each value back by the text a result shows of it, and finds it by that text.
 func TestShownValues(t *testing.T) {
-	const mysqlOnly, vectors = "MySQL", "vectors"
+	const mysqlOnly, vectors, mysqlVectors = "MySQL", "vectors", "vectors of MySQL"
 	tests := map[string]struct {
 		declared, value string
 		// exact is the value in full, where its text is not.
@@ -23,23 +23,25 @@ func TestShownValues(t *testing.T) {
 		// unkeyed is a type no key holds.
 		unkeyed bool
 	}{
-		"a float past six digits":   {declared: "float", value: "123456.789", exact: "v + 0E0", shown: "123456.79"},
-		"a float of a fraction":     {declared: "float", value: "0.1", exact: "v + 0E0", shown: "0.1"},
-		"a float of a whole":        {declared: "float", value: "16777216", exact: "v + 0E0", shown: "16777216"},
-		"a small float":             {declared: "float", value: "1.1754944e-38", exact: "v + 0E0", shown: "1.1754944e-38"},
-		"a float with decimals":     {declared: "float(7,3)", value: "1234.567", exact: "v + 0E0", shown: "1234.567"},
-		"the year 0":                {declared: "year", value: "0", shown: "0000"},
-		"a year":                    {declared: "year", value: "2026", shown: "2026"},
-		"a JSON object":             {declared: "json", value: `'{"b": 1.0, "a": [1, null]}'`, shown: `{"a": [1, null], "b": 1.0}`, on: mysqlOnly, unkeyed: true},
-		"a JSON string":             {declared: "json", value: `'"null"'`, shown: `"null"`, on: mysqlOnly, unkeyed: true},
-		"a JSON number":             {declared: "json", value: "'18446744073709551615'", shown: "18446744073709551615", on: mysqlOnly, unkeyed: true},
-		"bits":                      {declared: "bit(8)", value: "0xff", exact: "v + 0", shown: `\xff`},
-		"bytes that are no text":    {declared: "varbinary(4)", value: "0x00ff", shown: `\x00ff`},
-		"bytes that are text":       {declared: "varbinary(4)", value: "'ab'", shown: `\x6162`},
-		"a point":                   {declared: "point", value: "ST_GeomFromText('POINT(1.5 -2)')", shown: `\x000000000101000000000000000000f83f00000000000000c0`, unkeyed: true},
-		"a polygon":                 {declared: "polygon", value: "ST_GeomFromText('POLYGON((0 0,0 1,1 1,0 0))')", unkeyed: true},
-		"a vector":                  {declared: "vector(2)", value: "VEC_FromText('[1,2.5]')", shown: `\x0000803f00002040`, on: vectors, unkeyed: true},
-		"text in letters of a case": {declared: "varchar(4) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin", value: "'aB'", shown: "aB"},
+		"a float past six digits":       {declared: "float", value: "123456.789", exact: "v + 0E0", shown: "123456.79"},
+		"a float of a fraction":         {declared: "float", value: "0.1", exact: "v + 0E0", shown: "0.1"},
+		"a float of a whole":            {declared: "float", value: "16777216", exact: "v + 0E0", shown: "16777216"},
+		"a small float":                 {declared: "float", value: "1.1754944e-38", exact: "v + 0E0", shown: "1.1754944e-38"},
+		"a float with decimals":         {declared: "float(7,3)", value: "1234.567", exact: "v + 0E0", shown: "1234.567"},
+		"the year 0":                    {declared: "year", value: "0", shown: "0000"},
+		"a year":                        {declared: "year", value: "2026", shown: "2026"},
+		"a JSON object":                 {declared: "json", value: `'{"b": 1.0, "a": [1, null]}'`, shown: `{"a": [1, null], "b": 1.0}`, on: mysqlOnly, unkeyed: true},
+		"a JSON string":                 {declared: "json", value: `'"null"'`, shown: `"null"`, on: mysqlOnly, unkeyed: true},
+		"a JSON number":                 {declared: "json", value: "'18446744073709551615'", shown: "18446744073709551615", on: mysqlOnly, unkeyed: true},
+		"bits":                          {declared: "bit(8)", value: "0xff", exact: "v + 0", shown: `\xff`},
+		"bytes that are no text":        {declared: "varbinary(4)", value: "0x00ff", shown: `\x00ff`},
+		"bytes that are text":           {declared: "varbinary(4)", value: "'ab'", shown: `\x6162`},
+		"a point":                       {declared: "point", value: "ST_GeomFromText('POINT(1.5 -2)')", shown: `\x000000000101000000000000000000f83f00000000000000c0`, unkeyed: true},
+		"a polygon":                     {declared: "polygon", value: "ST_GeomFromText('POLYGON((0 0,0 1,1 1,0 0))')", unkeyed: true},
+		"a vector":                      {declared: "vector(2)", value: "VEC_FromText('[1,2.5]')", shown: `\x0000803f00002040`, on: vectors, unkeyed: true},
+		"a vector of MySQL 9":           {declared: "vector(2)", value: "STRING_TO_VECTOR('[1,2.5]')", shown: `\x0000803f00002040`, on: mysqlVectors, unkeyed: true},
+		"a text past the sort's memory": {declared: "longtext", value: "REPEAT('a', 300000)", unkeyed: true},
+		"text in letters of a case":     {declared: "varchar(4) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin", value: "'aB'", shown: "aB"},
 	}
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
@@ -58,7 +60,7 @@ func TestShownValues(t *testing.T) {
 			t.Cleanup(func() { _, _ = db.db.Exec("DROP TABLE IF EXISTS " + table) })
 			for about, tt := range tests {
 				t.Run(about, func(t *testing.T) {
-					if tt.on == mysqlOnly && db.mariaDB() || tt.on == vectors && !strings.HasPrefix(db.info.ServerVersion, "11.8") {
+					if tt.on == mysqlOnly && db.mariaDB() || tt.on == mysqlVectors && (db.mariaDB() || !strings.HasPrefix(db.info.ServerVersion, "9")) || tt.on == vectors && !strings.HasPrefix(db.info.ServerVersion, "11.8") {
 						t.Skip("the server has no such type")
 					}
 					exact := tt.exact
@@ -139,6 +141,41 @@ func TestShownValues(t *testing.T) {
 				values, _, err := db.DistinctValues(ctx, schema, table, "v", 10)
 				if err != nil || len(values) != 2 || values[0].GetCount() != 2 {
 					t.Errorf("distinct values %v, err = %v, want a twice and A", values, err)
+				}
+			})
+			t.Run("dates with a zero", func(t *testing.T) {
+				do(t, "DROP TABLE IF EXISTS "+table)
+				conn, err := db.db.Conn(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer conn.Close()
+				for _, statement := range []string{
+					"SET SESSION sql_mode = ''",
+					"CREATE TABLE " + table + " (v date PRIMARY KEY, n int)",
+					"INSERT INTO " + table + " VALUES ('0000-00-00', 1), ('2026-00-00', 1), ('2026-02-00', 1), ('2026-02-01', 1)",
+					"SET SESSION sql_mode = DEFAULT",
+				} {
+					if _, err := conn.ExecContext(ctx, statement); err != nil {
+						t.Fatalf("%s: %v", statement, err)
+					}
+				}
+				for _, date := range []string{"0000-00-00", "2026-00-00", "2026-02-00", "2026-02-01"} {
+					f := dbselectv1.ColumnFilter_builder{Column: new("v"), In: dbselectv1.ValueSet_builder{Values: []string{date}}.Build()}.Build()
+					rows, _, err := db.Rows(ctx, engine.RowsParams{Schema: schema, Name: table, Limit: 10, Filters: []*dbselectv1.ColumnFilter{f}})
+					if err != nil || len(rows.GetRows()) != 1 || rows.GetRows()[0].GetCells()[0].GetText() != date {
+						t.Errorf("is one of %s finds %v, err = %v", date, rows.GetRows(), err)
+					}
+					byKey := dbselectv1.RowKey_builder{Cells: []*dbselectv1.Cell{cell(date)}}.Build()
+					if _, shown, err := commit(ctx, db, schema, table, engine.Changes{Updates: []*dbselectv1.RowUpdate{
+						dbselectv1.RowUpdate_builder{Key: byKey, Changes: []*dbselectv1.CellChange{change("n", cell("2"))}}.Build(),
+					}}); err != nil {
+						t.Errorf("found by its key: %s %v", shown, err)
+					}
+				}
+				var n int
+				if err := db.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE n = 2").Scan(&n); err != nil || n != 4 {
+					t.Errorf("%d rows are changed by their keys, want 4, err = %v", n, err)
 				}
 			})
 			t.Run("years in a file", func(t *testing.T) {

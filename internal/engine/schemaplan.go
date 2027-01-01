@@ -20,6 +20,19 @@ type planned struct {
 	views  map[string]bool
 	// dropped are the triggers and the indexes that go, by their relation and name.
 	dropped map[[2]string]bool
+	// foreignKeys are the foreign keys that are added, by their names in lower case.
+	foreignKeys []string
+}
+
+// PlannedForeignKeys are the names, in lower case, of the foreign keys that the schema change being planned adds.
+func PlannedForeignKeys(ctx context.Context) map[string]bool {
+	out := map[string]bool{}
+	if p, _ := ctx.Value(plannedKey{}).(*planned); p != nil {
+		for _, name := range p.foreignKeys {
+			out[name] = true
+		}
+	}
+	return out
 }
 
 // Remains reports a trigger or an index that the schema change being planned drops nowhere.
@@ -125,6 +138,9 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	for _, s := range steps {
 		if name := cmp.Or(s.alter.GetDropTrigger(), s.alter.GetDropIndex()); name != "" {
 			made.dropped[[2]string{s.table, name}] = true
+		}
+		if add := s.alter.GetAddConstraint(); add.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+			made.foreignKeys = append(made.foreignKeys, strings.ToLower(add.GetName()))
 		}
 		switch s.change.WhichChange() {
 		case dbselectv1.SchemaChange_CreateTable_case:

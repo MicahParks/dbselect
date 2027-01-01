@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"regexp"
@@ -183,6 +184,9 @@ type ExecParams struct {
 	ConfirmWrites bool
 	// ConfirmNoWhere refuses, the same way, a run that holds an UPDATE or a DELETE with no WHERE.
 	ConfirmNoWhere bool
+	// Agreed says that the customer answered yes to those of both that are unset here and set in it, of the run as it
+	// reads before it starts. Reread stops a run that comes to hold other writes.
+	Agreed Asked
 	// MayWrite tells a statement that may write, in the engine's language. Nil is the SQL syntax's MayWrite where
 	// Statements splits by one, and else every statement a write.
 	MayWrite func(sql string) bool
@@ -208,6 +212,9 @@ type ExecParams struct {
 	// withoutWhere are a statement's writes with no WHERE, where WithSyntax gave the syntax that says so.
 	withoutWhere func(sql string) []NoWhere
 }
+
+// Asked are the questions that a run is asked before it starts: ConfirmWrites' and ConfirmNoWhere's.
+type Asked struct{ Writes, NoWhere bool }
 
 // Writes reports a statement that may write, by MayWrite.
 func (p ExecParams) Writes(sql string) bool {
@@ -270,6 +277,30 @@ func (e *WritesNeedConfirming) Error() string {
 		return "an UPDATE or DELETE has no WHERE: confirm it to run"
 	}
 	return "this connection confirms writes, and these statements may write: confirm them to run"
+}
+
+// beside is the first statement it asks of that overlaps none that agreed asks the same of, false for none.
+func (e *WritesNeedConfirming) beside(agreed *WritesNeedConfirming) (string, bool) {
+	var writes, noWhere spans
+	if agreed != nil {
+		for _, s := range agreed.Statements {
+			writes.add(s)
+		}
+		for _, n := range agreed.NoWhere {
+			noWhere.add(n.Statement)
+		}
+	}
+	for _, s := range e.Statements {
+		if writes.add(s) {
+			return s.SQL, true
+		}
+	}
+	for _, n := range e.NoWhere {
+		if noWhere.add(n.Statement) {
+			return n.Statement.SQL, true
+		}
+	}
+	return "", false
 }
 
 // NotHeldError refuses an AI client's read-only statement on a server that cannot hold it to reading, for a login that
@@ -355,26 +386,33 @@ func (p ExecParams) judge(items []sqlsplit.Item) error {
 	if needed := p.needed(items); needed != nil {
 		return needed
 	}
+	return p.judgeWrites(items)
+}
+
+func (p ExecParams) judgeWrites(items []sqlsplit.Item) error {
 	if !p.ConfirmWrites && !p.ConfirmNoWhere {
 		return nil
 	}
 	var refusal WritesNeedConfirming
+	var writes, noWhere spans
 	ask := func(it sqlsplit.Item) {
 		if it.Command != nil {
 			return
 		}
 		p := p.As(it)
-		if p.ConfirmWrites && p.Writes(it.SQL) && !overlaps(refusal.Statements, it.Statement) {
+		if p.ConfirmWrites && p.Writes(it.SQL) && writes.add(it.Statement) {
 			refusal.Statements = append(refusal.Statements, it.Statement)
 			refusal.Parameters = append(refusal.Parameters, p.names(it))
 			refusal.Repeats = append(refusal.Repeats, it.Repeat)
 		}
-		if !p.ConfirmNoWhere || p.withoutWhere == nil || slices.ContainsFunc(refusal.NoWhere, func(n NoWhere) bool {
-			return overlaps([]sqlsplit.Statement{n.Statement}, it.Statement)
-		}) {
+		if !p.ConfirmNoWhere || p.withoutWhere == nil {
 			return
 		}
-		for _, found := range p.withoutWhere(it.SQL) {
+		every := p.withoutWhere(it.SQL)
+		if len(every) == 0 || !noWhere.add(it.Statement) {
+			return
+		}
+		for _, found := range every {
 			found.Statement, found.Parameters, found.Repeat = it.Statement, p.names(it), it.Repeat
 			refusal.NoWhere = append(refusal.NoWhere, found)
 		}
@@ -389,28 +427,29 @@ func (p ExecParams) judge(items []sqlsplit.Item) error {
 	return nil
 }
 
-func overlaps(stmts []sqlsplit.Statement, s sqlsplit.Statement) bool {
-	return slices.ContainsFunc(stmts, func(o sqlsplit.Statement) bool {
-		return o.Offset < s.Offset+s.Length && s.Offset < o.Offset+o.Length
-	})
+// spans are the parts of a script that statements hold, in its order, none of which overlap.
+type spans []sqlsplit.Statement
+
+// add takes in a statement that overlaps none taken before, and reports whether it did.
+func (s *spans) add(stmt sqlsplit.Statement) bool {
+	at, found := slices.BinarySearchFunc(*s, stmt, func(a, b sqlsplit.Statement) int { return cmp.Compare(a.Offset, b.Offset) })
+	if found || at > 0 && (*s)[at-1].Offset+(*s)[at-1].Length > stmt.Offset || at < len(*s) && stmt.Offset+stmt.Length > (*s)[at].Offset {
+		return false
+	}
+	*s = slices.Insert(*s, at, stmt)
+	return true
 }
 
 // eachReading calls ask with what a run may hold in place of the items after one that is Unsure: its text is divided
 // again once the session says how it reads, and the customer is asked before that.
 func (p ExecParams) eachReading(items []sqlsplit.Item, ask func(sqlsplit.Item)) {
-	type place struct{ after, reading int }
-	seen := map[place]bool{}
+	seen := sqlsplit.Begun{}
 	left := slices.DeleteFunc(slices.Clone(items), func(it sqlsplit.Item) bool { return !it.Unsure() })
 	for len(left) > 0 {
 		it := left[len(left)-1]
 		left = left[:len(left)-1]
-		for i, reading := range it.Syntax().Readings() {
-			at := place{it.Offset + it.Length, i}
-			if seen[at] {
-				continue
-			}
-			seen[at] = true
-			rest, _ := it.Rest(p.SQL, reading, p.Commands, false)
+		for _, reading := range it.Syntax().Readings() {
+			rest, _ := it.Rest(reading, p.Commands, seen)
 			rest = ended(rest)
 			for _, it := range rest {
 				ask(it)

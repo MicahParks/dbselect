@@ -32,8 +32,14 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		return err
 	}
 	// A plan alone runs nothing, so it asks nothing.
-	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed() && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
-	p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed()) && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
+	if req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN {
+		asked := engine.Asked{Writes: conn.ConfirmWrites, NoWhere: s.asksNoWhere(conn, false)}
+		if req.GetWritesConfirmed() {
+			p.Agreed = asked
+		} else {
+			p.ConfirmWrites, p.ConfirmNoWhere = asked.Writes, asked.NoWhere
+		}
+	}
 	if req.HasCursor() {
 		cursor := int(req.GetCursor())
 		p.Cursor = &cursor

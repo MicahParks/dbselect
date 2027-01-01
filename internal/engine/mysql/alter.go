@@ -194,44 +194,76 @@ var _ engine.TogetherAlterer = (*DB)(nil)
 // PlanTogether joins changes' clauses into one ALTER TABLE. Neither server takes a foreign key in the statement that drops
 // the one of its name: the new one is added there under another, and a second statement gives it its own.
 func (d *DB) PlanTogether(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
-	var drop, add *dbselectv1.TableChange
-	for _, c := range changes {
-		if c.GetDropConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
-			drop = c
-		}
-		if c.GetAddConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
-			add = c
-		}
+	foreign := dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
+	same := func(one, other *dbselectv1.TableChange) bool {
+		drop, add := one.GetDropConstraint(), other.GetAddConstraint()
+		return drop.GetKind() == foreign && add.GetKind() == foreign && strings.EqualFold(drop.GetName(), add.GetName())
 	}
-	if drop == nil || add == nil || !strings.EqualFold(drop.GetDropConstraint().GetName(), add.GetAddConstraint().GetName()) {
-		one, err := d.joined(ctx, schema, name, changes)
+	var first, last, second []*dbselectv1.TableChange
+	var taken map[string]bool
+	for _, c := range changes {
+		drop := slices.IndexFunc(changes, func(other *dbselectv1.TableChange) bool { return same(other, c) })
+		if drop < 0 {
+			first = append(first, c)
+			continue
+		}
+		if taken == nil {
+			var err error
+			if taken, err = d.foreignKeyNames(ctx, schema); err != nil {
+				return nil, err
+			}
+		}
+		between := proto.CloneOf(c)
+		free := freeName(c.GetAddConstraint().GetName(), taken)
+		taken[strings.ToLower(free)] = true
+		between.GetAddConstraint().SetName(free)
+		away := proto.CloneOf(changes[drop])
+		away.GetDropConstraint().SetName(free)
+		last, second = append(last, between), append(second, away, c)
+	}
+	one, err := d.joined(ctx, schema, name, append(first, last...))
+	if err != nil || len(second) == 0 {
 		return []engine.Statement{one}, err
 	}
-	var table string
-	if r := d.plan.Relation(name); r != nil {
-		table = r.GetDefinition()
-	} else if err := d.db.QueryRowContext(ctx, "SHOW CREATE TABLE "+quote(schema, name)).Scan(new(string), &table); err != nil {
-		return nil, fmt.Errorf("failed to read the table's definition: %w", err)
-	}
-	between := proto.CloneOf(add)
-	between.GetAddConstraint().SetName(freeName(add.GetAddConstraint().GetName(), table))
-	away := proto.CloneOf(drop)
-	away.GetDropConstraint().SetName(between.GetAddConstraint().GetName())
-	first, err := d.joined(ctx, schema, name, slices.Insert(slices.DeleteFunc(slices.Clone(changes), func(c *dbselectv1.TableChange) bool { return c == add }), len(changes)-1, between))
-	if err != nil {
-		return nil, err
-	}
-	second, err := d.joined(ctx, schema, name, []*dbselectv1.TableChange{away, add})
-	return []engine.Statement{first, second}, err
+	two, err := d.joined(ctx, schema, name, second)
+	return []engine.Statement{one, two}, err
 }
 
-// freeName is a name for a foreign key until it takes the one given, which the table's definition has nowhere.
-func freeName(name, table string) string {
+// foreignKeyNames are the names, in lower case, of the foreign keys a schema has or is given by the change being planned:
+// two of its tables can have none alike.
+func (d *DB) foreignKeyNames(ctx context.Context, schema string) (map[string]bool, error) {
+	out := engine.PlannedForeignKeys(ctx)
+	if d.plan != nil {
+		for _, r := range d.plan.Now.Relations {
+			for _, c := range r.GetConstraints() {
+				if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+					out[strings.ToLower(c.GetName())] = true
+				}
+			}
+		}
+		return out, nil
+	}
+	err := d.each(ctx, "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = ?", []any{schema}, func(rows *sql.Rows) error {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		out[strings.ToLower(name)] = true
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the names of the foreign keys: %w", err)
+	}
+	return out, nil
+}
+
+// freeName is a name for a foreign key until it takes the one given, which is none of taken.
+func freeName(name string, taken map[string]bool) string {
 	const longest = 64
 	r, suffix := []rune(name), "_new"
 	for n := 2; ; n++ {
 		free := string(r[:min(len(r), longest-len(suffix))]) + suffix
-		if !strings.Contains(strings.ToLower(table), strings.ToLower(quote(free))) {
+		if !taken[strings.ToLower(free)] {
 			return free
 		}
 		suffix = fmt.Sprintf("_new%d", n)

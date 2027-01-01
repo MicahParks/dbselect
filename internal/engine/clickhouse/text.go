@@ -391,9 +391,46 @@ func datetime(t time.Time, typeName string) string {
 	case "Date", "Date32":
 		return t.Format(time.DateOnly)
 	case "DateTime64":
-		return t.Format(time.DateTime) + fraction(t.Nanosecond(), precision(typeName))
+		digits := precision(typeName)
+		t = unwrapped(t, digits)
+		return t.Format(time.DateTime) + fraction(t.Nanosecond(), digits)
 	}
 	return t.Format(time.DateTime)
+}
+
+// unwrapped is a DateTime64 of digits after the second, whose count of ticks the driver multiplies into nanoseconds in 64
+// bits: one past the years 1677 to 2262 is another year's. The product keeps the ticks' lowest bits, which are divided
+// out, and a tick of more than a nanosecond leaves enough of them for the years that ClickHouse holds.
+func unwrapped(t time.Time, digits int) time.Time {
+	zeros := 9 - digits
+	if zeros <= 0 {
+		return t
+	}
+	// 10^zeros is 2^zeros, which is shifted out, and 5^zeros, which has an inverse in 64 bits.
+	five := uint64(1)
+	for range zeros {
+		five *= 5
+	}
+	inverse := five
+	for range 5 {
+		inverse *= 2 - five*inverse
+	}
+	bits := 64 - zeros
+	ticks := uint64(t.UnixNano()) >> zeros * inverse & (1<<bits - 1)
+	// A quarter of them stand for the years before 1970.
+	count := int64(ticks)
+	if ticks >= 3<<(bits-2) {
+		count -= 1 << bits
+	}
+	second := int64(1)
+	for range digits {
+		second *= 10
+	}
+	whole, rest := count/second, count%second
+	if rest < 0 {
+		whole, rest = whole-1, rest+second
+	}
+	return time.Unix(whole, rest*(int64(time.Second)/second)).In(t.Location())
 }
 
 // fraction is the digits of a second's part, as many as the type keeps, after a point; none for none.

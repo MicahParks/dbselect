@@ -2,6 +2,8 @@ package engine
 
 import (
 	"errors"
+	"math/rand/v2"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -261,6 +263,152 @@ func TestScriptConfirmNoWhere(t *testing.T) {
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("refused %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestScriptCost asks of scripts four times as long as others: what it takes to judge one grows as the script does, not
+// as its square, in which a dump of a few thousand routines takes minutes.
+func TestScriptCost(t *testing.T) {
+	routine := "/*!50003 SET @saved_sql_mode = @@sql_mode */ ;\n/*!50003 SET sql_mode = 'NO_ENGINE_SUBSTITUTION' */ ;\nDELIMITER ;;\n" +
+		"CREATE PROCEDURE p()\nBEGIN\n  UPDATE t SET a = 1 WHERE b = 2;\nEND ;;\nDELIMITER ;\n/*!50003 SET sql_mode = @saved_sql_mode */ ;\n"
+	for name, tt := range map[string]struct {
+		part   string
+		syntax sqlsplit.Syntax
+	}{
+		"a dump of routines":      {part: routine, syntax: sqlsplit.MySQL},
+		"blocks that set a mode":  {part: "BEGIN; SET LOCAL standard_conforming_strings = off; SELECT 1; COMMIT;\n", syntax: sqlsplit.PostgreSQL},
+		"statements and no modes": {part: "INSERT INTO t VALUES (1);\n", syntax: sqlsplit.PostgreSQL},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cost := func(parts int) uint64 {
+				p := ExecParams{SQL: strings.Repeat(tt.part, parts), ConfirmNoWhere: true}
+				var before, after runtime.MemStats
+				runtime.ReadMemStats(&before)
+				var asked *WritesNeedConfirming
+				if _, err := p.Script(tt.syntax); err != nil && !errors.As(err, &asked) {
+					t.Fatal(err)
+				}
+				runtime.ReadMemStats(&after)
+				return after.TotalAlloc - before.TotalAlloc
+			}
+			if short, long := cost(50), cost(200); long > 6*short {
+				t.Errorf("%d bytes for 50 parts and %d for 200", short, long)
+			}
+		})
+	}
+}
+
+// TestSpans takes in no two statements that overlap, in whatever order they come.
+func TestSpans(t *testing.T) {
+	var s spans
+	for _, tt := range []struct {
+		offset, length int
+		want           bool
+	}{{10, 5, true}, {20, 5, true}, {0, 10, true}, {15, 5, true}, {10, 5, false}, {12, 1, false}, {24, 3, false}, {8, 30, false}, {25, 1, true}, {10, 1, false}} {
+		if got := s.add(sqlsplit.Statement{Offset: tt.offset, Length: tt.length}); got != tt.want {
+			t.Errorf("%d+%d: %v", tt.offset, tt.length, got)
+		}
+	}
+	if len(s) != 5 || !slices.IsSortedFunc(s, func(a, b sqlsplit.Statement) int { return a.Offset - b.Offset }) {
+		t.Errorf("%v", s)
+	}
+}
+
+// TestReread runs random scripts whose statements change how the session reads the rest, and compares what runs with what
+// does when the rest is divided again after every statement.
+func TestReread(t *testing.T) {
+	kinds := map[string]struct {
+		syntax sqlsplit.Syntax
+		parts  []string
+	}{
+		"PostgreSQL": {sqlsplit.PostgreSQL, []string{
+			"SELECT mode('on');", "SELECT mode('off');", "SET standard_conforming_strings = on;", "SET standard_conforming_strings = off;",
+			"SELECT 'a\\'; SELECT '; SELECT 2; --'\n", "SELECT 'it\\'s; 1';", "SELECT 3;", "\\set v 1\n", "SELECT :v;", "SELECT '",
+		}},
+		"MySQL": {sqlsplit.MySQL, []string{
+			"SET sql_mode = mode('on');", "SET sql_mode = mode('off')//", "SET sql_mode = mode('off');", "SELECT 'a\\'; SELECT '; SELECT 2; -- '\n",
+			"SELECT 'it\\'s; 1';", "SELECT 3;", "\nDELIMITER //\n", "\nDELIMITER ;\n", "SELECT 4//", "SELECT '",
+		}},
+	}
+	for name, tt := range kinds {
+		t.Run(name, func(t *testing.T) {
+			for seed := range uint64(3000) {
+				r := rand.New(rand.NewPCG(seed, 1))
+				var script strings.Builder
+				for range 2 + r.IntN(12) {
+					script.WriteString(tt.parts[r.IntN(len(tt.parts))])
+				}
+				run := func(again bool) (ran []string) {
+					p := ExecParams{SQL: script.String(), Commands: true}
+					items, err := p.Script(tt.syntax)
+					if err != nil {
+						return []string{err.Error()}
+					}
+					session, reread := tt.syntax, p.Reread(items)
+					for len(items) > 0 {
+						it := items[0]
+						items = items[1:]
+						ran = append(ran, it.SQL)
+						switch {
+						case it.Command != nil:
+							continue
+						case strings.Contains(it.SQL, "mode('on')"), strings.HasSuffix(it.SQL, "= on"):
+							session.BackslashEscapes = tt.syntax.BackslashEscapes
+						case strings.Contains(it.SQL, "mode('off')"), strings.HasSuffix(it.SQL, "= off"):
+							session.BackslashEscapes = !tt.syntax.BackslashEscapes
+						}
+						if again && len(items) > 0 {
+							items, err = it.Rest(session, true, nil)
+							items = ended(items)
+						} else {
+							items, err = reread(it, items, session)
+						}
+						if err != nil {
+							return append(ran, err.Error())
+						}
+					}
+					return ran
+				}
+				got, want := run(false), run(true)
+				// A reading that holds what is refused ends the run.
+				if last := len(got) - 1; strings.HasPrefix(got[last], "the run stopped here") {
+					got, want = got[:last], want[:min(last, len(want))]
+				}
+				if !slices.Equal(got, want) {
+					t.Fatalf("%q runs\n%q\nwant\n%q", script.String(), got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestRereadAsks runs on in another reading than the one predicted: a write that overlaps one agreed to was asked about.
+func TestRereadAsks(t *testing.T) {
+	tests := map[string]struct {
+		sql     string
+		asked   Asked
+		stopped string
+	}{
+		"nothing that writes":             {`SELECT f(); SELECT 'a\'; SELECT '; SELECT 2; --'`, Asked{Writes: true, NoWhere: true}, ""},
+		"a write":                         {`SELECT f(); SELECT 'a\'; SELECT '; INSERT INTO t VALUES (1); --'`, Asked{Writes: true}, "INSERT INTO t"},
+		"a write that is not asked about": {`SELECT f(); SELECT 'a\'; SELECT '; INSERT INTO t VALUES (1); --'`, Asked{NoWhere: true}, ""},
+		"a write beside one agreed to":    {`SELECT f(); DELETE FROM u; SELECT 'a\'; SELECT '; DELETE FROM t; --'`, Asked{NoWhere: true}, "DELETE FROM t"},
+		"a write agreed to":               {`SELECT f(); INSERT INTO t VALUES ('it\'s'), ('; 2')`, Asked{Writes: true}, ""},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			p := ExecParams{SQL: tt.sql, Agreed: tt.asked}
+			items, err := p.Script(sqlsplit.PostgreSQL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := sqlsplit.PostgreSQL
+			now.BackslashEscapes = true
+			_, err = p.Reread(items)(items[0], items[1:], now)
+			if (err != nil) != (tt.stopped != "") || err != nil && !strings.Contains(err.Error(), "no one was asked: "+tt.stopped) {
+				t.Errorf("err = %v, want it to stop at %q", err, tt.stopped)
 			}
 		})
 	}

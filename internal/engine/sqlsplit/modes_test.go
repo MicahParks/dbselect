@@ -56,6 +56,12 @@ func TestModesSetMidway(t *testing.T) {
 			syntax: MySQL, sql: `PREPARE s FROM 'SET sql_mode = ""'; EXECUTE s; SELECT 2`, unsure: true,
 			want: []string{`PREPARE s FROM 'SET sql_mode = ""'`, `EXECUTE s`, `SELECT 2`},
 		},
+		"a mode's name in other letters": {
+			syntax: MySQL, sql: `SET sql_móde = ''; SELECT 2`, unsure: true, want: []string{`SET sql_móde = ''`, `SELECT 2`},
+		},
+		"a value in other letters": {
+			syntax: MySQL, sql: `SET @a = 'é'; UPDATE t SET a = 'é'; SELECT 2`, want: []string{`SET @a = 'é'`, `UPDATE t SET a = 'é'`, `SELECT 2`},
+		},
 		"PostgreSQL's backslash escapes": {
 			syntax: PostgreSQL, sql: `SET standard_conforming_strings = off; SELECT 'it\'s; 1'; SET SESSION standard_conforming_strings TO 'on'; SELECT 'C:\'; SELECT 2`,
 			want: []string{`SET standard_conforming_strings = off`, `SELECT 'it\'s; 1'`, `SET SESSION standard_conforming_strings TO 'on'`, `SELECT 'C:\'`, `SELECT 2`},
@@ -99,7 +105,7 @@ func TestRest(t *testing.T) {
 	}
 	itself := MySQL
 	itself.BackslashEscapes = false
-	rest, err := items[0].Rest(sql, itself, false, true)
+	rest, err := items[0].Rest(itself, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +124,7 @@ func TestRest(t *testing.T) {
 	script := Script(sql, PostgreSQL)
 	escapes := PostgreSQL
 	escapes.BackslashEscapes = true
-	if rest, err = script[1].Rest(sql, escapes, true, true); err != nil || len(rest) != 1 {
+	if rest, err = script[1].Rest(escapes, true, nil); err != nil || len(rest) != 1 {
 		t.Fatalf("%v, %v", rest, err)
 	}
 	if value, set := rest[0].Variable("id"); !set || value != "7" || len(rest[0].Placeholders()) != 1 {

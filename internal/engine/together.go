@@ -163,6 +163,9 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 	if steps, err = foreignKeysTogether(steps, groups, relation); err != nil {
 		return nil, err
 	}
+	if err := indexesTogether(steps, relation); err != nil {
+		return nil, err
+	}
 	last = slices.DeleteFunc(last, func(i int) bool { return steps[i].one != 0 })
 	if len(last) == 0 {
 		return steps, nil
@@ -179,6 +182,109 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// indexesTogether makes one statement of the changes of a table's indexes of which one takes the name that another
+// leaves, and of the drop of an index with the addition of one on the same columns and more: MySQL drops by itself the
+// index it made for a foreign key once another serves the key, and then finds none to drop. A statement that changes a
+// foreign key too takes them in.
+func indexesTogether(steps []step, relation func(string) (*dbselectv1.RelationDetails, error)) error {
+	// phases are when the groups of steps run that change nothing but indexes and foreign keys.
+	phases, groups := map[int]int{}, 0
+	for _, s := range steps {
+		groups = max(groups, s.one)
+	}
+	for one := 1; one <= groups; one++ {
+		of := func(test func(*dbselectv1.TableChange) bool) bool {
+			return slices.ContainsFunc(steps, func(s step) bool { return s.one == one && test(s.alter) })
+		}
+		switch {
+		case of(func(c *dbselectv1.TableChange) bool { return !changesIndex(c) && !isForeignKey(c) }):
+		case of(isForeignKey):
+			phases[one] = phaseForeignKeys
+		default:
+			phases[one] = phaseKeys
+		}
+	}
+	free := func(s step) bool { return changesIndex(s.alter) && (s.one == 0 || phases[s.one] != 0) }
+	join := func(i, j int) {
+		one := cmp.Or(steps[i].one, steps[j].one)
+		if one == 0 {
+			groups++
+			one = groups
+		}
+		was := []int{steps[i].one, steps[j].one}
+		phases[one] = max(phases[was[0]], phases[was[1]], phaseKeys)
+		for n := range steps {
+			if n == i || n == j || steps[n].one != 0 && slices.Contains(was, steps[n].one) {
+				steps[n].one, steps[n].phase = one, phases[one]
+			}
+		}
+	}
+	for i, leaves := range steps {
+		if !free(leaves) {
+			continue
+		}
+		r, err := relation(leaves.table)
+		if err != nil {
+			return err
+		}
+		was := indexed(r, leaves.alter)
+		if leaves.alter.HasRenameIndex() {
+			was = nil
+		}
+		if slices.ContainsFunc(steps, func(s step) bool {
+			return s.table == leaves.table && retypesColumn(s.alter) && slices.Contains(was, s.alter.GetAlterColumn().GetName())
+		}) {
+			continue
+		}
+		for j, takes := range steps {
+			if j == i || takes.table != leaves.table || !free(takes) || takes.one != 0 && takes.one == steps[i].one {
+				continue
+			}
+			name, left := leftName(leaves.alter)
+			taken, ok := takenName(takes.alter)
+			if left && ok && strings.EqualFold(name, taken) || len(was) > 0 && leads(addedColumns(takes.alter), was) {
+				join(i, j)
+			}
+		}
+	}
+	// An index that now waits for a foreign key's statement is there for the other keys that need it.
+	for i := range steps {
+		if _, adds := addedName(steps[i].alter); !adds || isForeignKey(steps[i].alter) || phases[steps[i].one] != phaseForeignKeys {
+			continue
+		}
+		for j, key := range steps {
+			if key.alter.GetAddConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY && key.table == steps[i].table &&
+				key.one != steps[i].one && (key.one == 0 || phases[key.one] != 0) && leads(addedColumns(steps[i].alter), addedColumns(key.alter)) {
+				join(i, j)
+			}
+		}
+	}
+	return nil
+}
+
+func changesIndex(c *dbselectv1.TableChange) bool {
+	_, leaves := leftName(c)
+	_, takes := takenName(c)
+	return leaves || takes
+}
+
+// leftName is the name an index has no more once a change is made, and takenName the one it has then.
+func leftName(c *dbselectv1.TableChange) (string, bool) {
+	if c.HasRenameIndex() {
+		return c.GetRenameIndex().GetName(), true
+	}
+	kind := c.GetDropConstraint().GetKind()
+	return cmp.Or(c.GetDropIndex(), c.GetDropConstraint().GetName()), c.HasDropIndex() || kind == dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE
+}
+
+func takenName(c *dbselectv1.TableChange) (string, bool) {
+	if c.HasRenameIndex() {
+		return c.GetRenameIndex().GetNewName(), true
+	}
+	kind := c.GetAddConstraint().GetKind()
+	return cmp.Or(c.GetAddIndex().GetName(), c.GetAddConstraint().GetName()), c.HasAddIndex() || kind == dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE
 }
 
 // foreignKeysTogether is steps with the drop of each foreign key and the addition of the one in its place as one

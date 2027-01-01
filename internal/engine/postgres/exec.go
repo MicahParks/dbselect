@@ -145,6 +145,7 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 	r := engine.NewRunning(cancel)
 	defer d.runs.Add(p.QueryID, r)()
 
+	reread := p.Reread(items)
 	start := time.Now()
 	count, stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
 		if it.Command != nil {
@@ -167,7 +168,7 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 		}
 		return d.runStatement(qctx, pc, index, bound, p, bound.Send(send))
 	}, func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error) {
-		return p.Reread(it, rest, syntaxOf(pc))
+		return reread(it, rest, syntaxOf(pc))
 	})
 	if err != nil {
 		return err

@@ -30,6 +30,14 @@ func TestFindsShown(t *testing.T) {
 		"a NaN":                            {declared: "Float64", value: "nan", shown: "nan", beside: []string{"1", "2.5"}},
 		"a float":                          {declared: "Float32", value: "0.1", shown: "0.1"},
 		"a JSON":                           {declared: "JSON", value: `'{"a":1,"b":["x"]}'`, shown: `{"a":1,"b":["x"]}`},
+		"a time past the year 2262":        {declared: "DateTime64(3, 'UTC')", value: "toDateTime64('2299-12-31 23:59:59.999', 3, 'UTC')", shown: "2299-12-31 23:59:59.999"},
+		"a time before the year 1677":      {declared: "DateTime64(6, 'UTC')", value: "toDateTime64('1653-02-10 06:13:20.000001', 6, 'UTC')", shown: "1653-02-10 06:13:20.000001"},
+		"times in an Array":                {declared: "Array(DateTime64(3, 'UTC'))", value: "[toDateTime64('2299-12-31 23:59:59.999', 3, 'UTC')]", shown: "['2299-12-31 23:59:59.999']"},
+		"an Array":                         {declared: "Array(String)", value: "['a', 'b,c']", shown: "['a','b,c']", beside: []string{"[]", "['a']"}},
+		"a Tuple":                          {declared: "Tuple(Int8, String)", value: "(1, 'a')", shown: "(1,'a')", beside: []string{"(2,'a')", "(3,'a')"}},
+		"a Map":                            {declared: "Map(String, Int8)", value: "map('a', 1)", shown: "{'a':1}", beside: []string{"{}", "{'b':1}"}},
+		"a Dynamic":                        {declared: "Dynamic", value: "'2026-01-01'::Date", shown: "2026-01-01", beside: []string{"1", "b"}},
+		"a Variant":                        {declared: "Variant(Int64, String)", value: "'a'::String", shown: "a", beside: []string{"1", "b"}},
 		"an interval":                      {declared: "IntervalDay", value: "toIntervalDay(-3)", shown: "-3"},
 	}
 	db := open(t, "native")

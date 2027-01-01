@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -48,6 +49,12 @@ func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, er
 			loose[column] = engine.Loose{Equal: equalJSON}
 		case "year":
 			sent[column] = sendYear
+		case "date", "datetime", "timestamp":
+			loose[column] = engine.Loose{Equal: equalDate}
+		case "vector":
+			if !d.mariaDB() {
+				loose[column] = engine.Loose{Equal: equalVector}
+			}
 		}
 		switch {
 		case strings.EqualFold(dataType, "bit"):
@@ -77,6 +84,23 @@ func findFloat(shown string) string {
 // equalJSON compares a JSON by its text: a text given to it is a JSON string, which no object, list, or number equals.
 func equalJSON(column, param, _ string) string {
 	return "CAST(" + column + " AS CHAR) COLLATE utf8mb4_bin = " + param
+}
+
+// withZero is a date with a month or a day of zero.
+var withZero = regexp.MustCompile(`^\d{4}-(00-\d\d|\d\d-00)`)
+
+// equalDate compares a date with a zero in it by its text: a strict session refuses to read one, and in a list takes
+// 2026-00-00 for 0000-00-00.
+func equalDate(column, param, text string) string {
+	if !withZero.MatchString(text) {
+		return ""
+	}
+	return "CAST(" + column + " AS CHAR) = " + param
+}
+
+// equalVector compares a VECTOR by its bytes: MySQL has no = for one.
+func equalVector(column, param, _ string) string {
+	return "CAST(" + column + " AS BINARY) = " + param
 }
 
 const yearZero = "0000"

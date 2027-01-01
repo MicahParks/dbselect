@@ -27,6 +27,12 @@ func TestFindsShown(t *testing.T) {
 		"a path beside one as long":  {declared: "path", value: "'((0,0),(1,1))'", other: "'((5,5),(6,6))'"},
 		"a table's name":             {declared: "regclass", value: "'pg_class'", other: "'pg_type'", keyed: true},
 		"a type's name":              {declared: "regtype", value: "'integer'", other: "'text'", keyed: true},
+		"a segment beside one near":  {declared: "lseg", value: "'[(0,0),(1,1)]'", other: "'[(0,0),(1,1.0000001)]'"},
+		"a list of segments":         {declared: "lseg[]", value: "ARRAY['[(0,0),(1,1)]'::lseg]", other: "'{}'"},
+		"a composite":                {declared: `"Finds Pair"`, value: `ROW(1, 'a, b')`, other: `ROW(1, 'b')`, keyed: true},
+		"a composite with a NULL":    {declared: `"Finds Pair"`, value: `ROW(1, NULL)`, other: `ROW(NULL, NULL)`, keyed: true},
+		"a domain over a composite":  {declared: "finds_domain", value: `ROW(1, 'a')`, other: `ROW(2, 'a')`},
+		"a list of composites":       {declared: `"Finds Pair"[]`, value: `ARRAY[ROW(1, 'a')::"Finds Pair"]`, other: `'{}'`},
 		"a number with zeros at end": {declared: "numeric", value: "1.50", other: "1.51", keyed: true},
 	}
 	eachServer(t, func(t *testing.T, url string) {
@@ -40,7 +46,9 @@ func TestFindsShown(t *testing.T) {
 				}
 			}
 		}
-		t.Cleanup(func() { _, _ = db.pool.Exec(context.WithoutCancel(ctx), "DROP TABLE IF EXISTS "+table) })
+		drop := "DROP TABLE IF EXISTS " + table + `; DROP DOMAIN IF EXISTS finds_domain; DROP TYPE IF EXISTS "Finds Pair"`
+		do(t, drop, `CREATE TYPE "Finds Pair" AS (n int, "a text" text)`, `CREATE DOMAIN finds_domain AS "Finds Pair"`)
+		t.Cleanup(func() { _, _ = db.pool.Exec(context.WithoutCancel(ctx), drop) })
 		for name, tt := range tests {
 			t.Run(name, func(t *testing.T) {
 				key := ""

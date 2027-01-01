@@ -100,7 +100,7 @@ A body written in SQL, between `BEGIN ATOMIC` and `END`, keeps its semicolons to
 
 `psql`'s backslash commands work here too ([psql commands](#psql-commands)).
 
-**Backslashes** in a string are read as the query tab's own session reads them. Up to PostgreSQL 18, a session with `standard_conforming_strings` off takes `\'` for a quote inside the string. **Confirm writes** then does the same, so it sees the same statements the server does.
+**Backslashes** in a string are read as the query tab's own session reads them. Up to PostgreSQL 18, a session with `standard_conforming_strings` off takes `\'` for a quote inside the string. **Confirm writes** then does the same, so it sees the same statements the server does. If a run turns the setting on or off in a way its text doesn't show, such as in a function, and what follows then reads as a write you weren't asked about, the run stops before it.
 
 If a run changes the setting itself, the statements after it are divided by the new value. Each is asked about if it's a write either way.
 

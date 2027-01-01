@@ -169,6 +169,7 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	// The run's first statement finds the connection as the last run left it; one after it, as no one has read.
 	idle := !c.stale && c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_NONE
 	c.stale = true
+	reread := p.Reread(items)
 	start := time.Now()
 	count, stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
 		if it.Command != nil {
@@ -200,7 +201,7 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 		if err != nil {
 			return nil, err
 		}
-		return p.Reread(it, rest, now)
+		return reread(it, rest, now)
 	})
 	if err != nil {
 		return err

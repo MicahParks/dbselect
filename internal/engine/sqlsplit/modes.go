@@ -3,6 +3,7 @@ package sqlsplit
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 const sqlMode = "sql_mode"
@@ -41,7 +42,11 @@ func (s Syntax) SetsModes(sql string) bool {
 	case strings.Contains(lower, s.Modes):
 		return true
 	case s.Modes == sqlMode:
-		return strings.Contains(lower, "execute") && HasWord(sql, s, "EXECUTE")
+		if strings.Contains(lower, "execute") && HasWord(sql, s, "EXECUTE") {
+			return true
+		}
+		// MySQL takes a variable's name in letters that its collation holds equal: sql_móde.
+		return strings.ContainsFunc(sql, func(r rune) bool { return r >= utf8.RuneSelf }) && (slices.Equal(upperWords(sql, s, 1), []string{"SET"}) || HidesCode(sql, s))
 	}
 	words := upperWords(sql, s, 2)
 	return slices.Equal(words, []string{"RESET", "ALL"}) || slices.Equal(words, []string{"DISCARD", "ALL"}) ||
@@ -169,9 +174,27 @@ func (it Item) Unsure() bool { return it.unsure }
 // ReadsAs reports an item that a session of syntax reads as it was divided.
 func (it Item) ReadsAs(syntax Syntax) bool { return it.syntax.readsAlike(syntax) }
 
-// Rest divides what follows it in its script sql by syntax's reading: whole, or to the first statement that is Unsure.
-func (it Item) Rest(sql string, syntax Syntax, commands, whole bool) ([]Item, error) {
+// Begun are the places at which the statements of a script were read, and how.
+type Begun map[begun]bool
+
+type begun struct {
+	at                            int
+	term                          string
+	backslashes, quotes, brackets bool
+}
+
+// before reports a statement that was read at i before, and notes it.
+func (b Begun) before(i int, term []rune, syntax Syntax) bool {
+	at := begun{at: i, term: string(term), backslashes: syntax.BackslashEscapes, quotes: syntax.StringQuotes, brackets: syntax.Brackets}
+	was := b[at]
+	b[at] = true
+	return was
+}
+
+// Rest divides what follows it in its script by syntax's reading: whole, or with seen to the first statement that is
+// Unsure, or that seen has already.
+func (it Item) Rest(syntax Syntax, commands bool, seen Begun) ([]Item, error) {
 	read := it.syntax
 	read.BackslashEscapes, read.StringQuotes, read.Brackets, read.set = syntax.BackslashEscapes, syntax.StringQuotes, syntax.Brackets, true
-	return divideFrom(sql, read, commands, place{at: it.next, term: it.term, vars: it.vars, toUnsure: !whole})
+	return divideFrom(it.script, read, commands, place{at: it.next, term: it.term, vars: it.vars, seen: seen})
 }

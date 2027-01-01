@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -81,23 +82,51 @@ func ended(items []sqlsplit.Item) []sqlsplit.Item {
 	return items
 }
 
-// Reread is what a run has left after it, divided as a session that now reads SQL by syntax reads it: rest itself where
-// it was divided so.
-func (p ExecParams) Reread(it sqlsplit.Item, rest []sqlsplit.Item, syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
-	if len(rest) == 0 || rest[0].ReadsAs(syntax) {
-		return rest, nil
-	}
-	items, err := it.Rest(p.SQL, syntax, p.Commands, true)
-	if err != nil {
-		return nil, err
-	}
-	items = ended(items)
-	for _, it := range items {
-		for _, r := range p.refusals(it) {
-			return nil, fmt.Errorf("the run stopped here: the session now reads the rest of the script in another way, in which it holds %s: %s", r.Name, r.Why)
+// Reread gives what a run of items has left after one of them, divided as a session that now reads SQL by a syntax reads
+// it: rest itself where it was divided so. It remembers each division, since a script may set a mode and put it back at
+// every other statement.
+func (p ExecParams) Reread(items []sqlsplit.Item) func(it sqlsplit.Item, rest []sqlsplit.Item, syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
+	divisions := [][]sqlsplit.Item{items}
+	return func(it sqlsplit.Item, rest []sqlsplit.Item, syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
+		if len(rest) == 0 || rest[0].ReadsAs(syntax) {
+			return rest, nil
 		}
+		for _, divided := range divisions {
+			at, _ := slices.BinarySearchFunc(divided, it.Offset+it.Length, func(next sqlsplit.Item, end int) int { return cmp.Compare(next.Offset, end) })
+			if at > 0 && at < len(divided) && divided[at-1].Offset == it.Offset && divided[at-1].Length == it.Length && divided[at].ReadsAs(syntax) {
+				return divided[at:], nil
+			}
+		}
+		left, err := it.Rest(syntax, p.Commands, nil)
+		if err != nil {
+			return nil, err
+		}
+		left = ended(left)
+		const stopped = "the run stopped here: the session now reads the rest of the script in another way, in which it "
+		for _, it := range left {
+			for _, r := range p.refusals(it) {
+				return nil, fmt.Errorf(stopped+"holds %s: %s", r.Name, r.Why)
+			}
+		}
+		if sql, found := p.unasked(items, left, syntax); found {
+			return nil, fmt.Errorf(stopped+"may write, which no one was asked: %s. Run the rest on its own", Clip(sql))
+		}
+		divisions = append(divisions, append([]sqlsplit.Item{it}, left...))
+		return left, nil
 	}
-	return items, nil
+}
+
+// unasked is the first write in what a run of items has left that the customer was not asked about: they were, before the
+// run, about those of every reading that its text tells of.
+func (p ExecParams) unasked(items, left []sqlsplit.Item, syntax sqlsplit.Syntax) (string, bool) {
+	p.ConfirmWrites, p.ConfirmNoWhere = p.ConfirmWrites || p.Agreed.Writes, p.ConfirmNoWhere || p.Agreed.NoWhere
+	p.divided = false
+	var asks, agreed *WritesNeedConfirming
+	if !errors.As(p.WithSyntax(syntax).judgeWrites(left), &asks) {
+		return "", false
+	}
+	_ = errors.As(p.WithSyntax(items[0].Syntax()).judgeWrites(items), &agreed)
+	return asks.beside(agreed)
 }
 
 // refusals are why a run cannot hold it.

@@ -158,3 +158,78 @@ func TestBackslashComments(t *testing.T) {
 		}
 	})
 }
+
+// A session may come to read a script in another way by what the script's text does not tell. A write that only that
+// reading holds is one that the customer was not asked about, and is not run.
+func TestBackslashStringsUnasked(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		sessionless(t, url)
+		db := openDB(t, url)
+		if strings.HasPrefix(db.Info().ServerVersion, "19") {
+			t.Skip("the setting is gone")
+		}
+		ctx := t.Context()
+		do := func(sql string) {
+			t.Helper()
+			if _, err := db.pool.Exec(ctx, sql); err != nil {
+				t.Fatalf("%s: %v", sql, err)
+			}
+		}
+		const off, on = `SET standard_conforming_strings = off`, `SET standard_conforming_strings = on`
+		const hidden = `SELECT 'a\'; SELECT '; DELETE FROM unasked; --'`
+		do(`CREATE OR REPLACE FUNCTION unasked_mode() RETURNS text LANGUAGE sql AS $$ SELECT set_config('standard_' || 'conforming_strings', 'off', false) $$`)
+		defer do(`DROP TABLE IF EXISTS unasked; DROP FUNCTION unasked_mode`)
+		for name, runs := range map[string][]string{
+			"by a function":      {`SELECT unasked_mode(); ` + hidden},
+			"by a name in parts": {`SELECT set_config('standard_' || 'conforming_strings', 'off', false); ` + hidden},
+			"by a DO block":      {`DO $$ BEGIN PERFORM set_config('standard_' || 'conforming_strings', 'off', false); END $$; ` + hidden},
+			"by an escaped name": {`SET U&"standard\005fconforming_strings" = off; ` + hidden},
+			"by a rollback":      {off, `BEGIN`, on, `ROLLBACK; ` + hidden},
+			"by a rollback to":   {off, `BEGIN`, `SAVEPOINT a; ` + on, `ROLLBACK TO a; ` + hidden},
+			"by a commit":        {off, `BEGIN; SET LOCAL standard_conforming_strings = on`, `COMMIT; ` + hidden},
+		} {
+			t.Run(name, func(t *testing.T) {
+				do(`DROP TABLE IF EXISTS unasked; CREATE TABLE unasked AS SELECT 1 AS a`)
+				console, err := db.Console(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer console.Close()
+				for what, p := range map[string]engine.ExecParams{
+					"every write": {ConfirmWrites: true}, "a write with no WHERE": {ConfirmNoWhere: true}, "the writes it shows": {Agreed: engine.Asked{Writes: true, NoWhere: true}},
+				} {
+					for i, sql := range runs {
+						if i == len(runs)-1 && p.Agreed.Writes {
+							sql = `INSERT INTO unasked SELECT 1 WHERE false; ` + sql
+						}
+						p.SQL, p.MaxRows = sql, 10
+						err = console.Execute(ctx, p, func(*dbselectv1.ExecuteQueryResponse) error { return nil })
+					}
+					var asked *engine.WritesNeedConfirming
+					if !errors.As(err, &asked) && (err == nil || !strings.Contains(err.Error(), "DELETE FROM unasked")) {
+						t.Errorf("who confirms %s is not told of one, err = %v", what, err)
+					}
+					var left int
+					if err := db.pool.QueryRow(ctx, `SELECT count(*) FROM unasked`).Scan(&left); err != nil || left != 1 {
+						t.Errorf("%d rows are left to who confirms %s, want 1, err = %v", left, what, err)
+					}
+					_ = console.Execute(ctx, engine.ExecParams{SQL: "ROLLBACK; " + on, MaxRows: 1}, func(*dbselectv1.ExecuteQueryResponse) error { return nil })
+				}
+			})
+		}
+		t.Run("a read", func(t *testing.T) {
+			console, err := db.Console(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer console.Close()
+			ran := 0
+			if err := console.Execute(ctx, engine.ExecParams{SQL: `SELECT unasked_mode(); SELECT 'it\'s; 1'; SELECT 2`, MaxRows: 10, ConfirmWrites: true, ConfirmNoWhere: true}, func(e *dbselectv1.ExecuteQueryResponse) error {
+				ran += len(e.GetRows().GetRows())
+				return nil
+			}); err != nil || ran != 3 {
+				t.Errorf("%d statements ran, want 3, err = %v", ran, err)
+			}
+		})
+	})
+}

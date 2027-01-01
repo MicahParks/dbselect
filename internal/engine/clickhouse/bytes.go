@@ -43,6 +43,9 @@ func fills(typeName, digits string) bool {
 	return err == nil && len(digits)/2 <= size && len(digits)+len(`\x`) > size
 }
 
+// composed are the types whose values hold others.
+var composed = []string{"Array", "Tuple", "Map", "Nested", "Point", "Ring", "LineString", "MultiLineString", "Polygon", "MultiPolygon"}
+
 // Filtered is the dialect for filters that compare whole values of the table's columns.
 func (d *DB) Filtered(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter) (engine.Dialect, error) {
 	if !slices.ContainsFunc(filters, func(f *dbselectv1.ColumnFilter) bool { return f.HasEquals() || f.HasIn() }) {
@@ -64,7 +67,10 @@ func (d *DB) Filtered(ctx context.Context, schema, name string, filters []*dbsel
 			}}
 		case f == "Float32", f == "Float64", f == "BFloat16":
 			loose[c.name] = engine.Loose{Equal: equalFloat}
-		case f == "JSON", strings.HasPrefix(f, "Interval"):
+		case slices.Contains(composed, f):
+			// IN reads each text as one of a tuple's parts, and the server makes an IN of three plain equals.
+			loose[c.name] = engine.Loose{Equal: func(column, param, _ string) string { return "(" + column + " = " + param + ") = 1" }}
+		case f == "JSON", f == "Variant", f == "Dynamic", strings.HasPrefix(f, "Interval"):
 			loose[c.name] = engine.Loose{Equal: func(column, param, _ string) string { return "toString(" + column + ") = " + param }}
 		}
 	}

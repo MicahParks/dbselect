@@ -141,7 +141,7 @@ func Divide(sql string, syntax Syntax) ([]Item, error) {
 // divide splits sql into statements and, with commands, the commands of the engine's own client: without, a command
 // of psql's is ErrMetaCommand, and any other is its statement's text.
 func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
-	return divideFrom(sql, syntax, commands, place{term: []rune{';'}})
+	return divideFrom([]rune(sql), syntax, commands, place{term: []rune{';'}})
 }
 
 // place is where in a script divideFrom begins, as what stands above it left its client.
@@ -149,12 +149,11 @@ type place struct {
 	at   int
 	term []rune
 	vars variables
-	// toUnsure ends the division after the first statement that is Unsure.
-	toUnsure bool
+	// seen, where it is set, ends the division after the first statement that is Unsure, and before one it has.
+	seen Begun
 }
 
-func divideFrom(sql string, syntax Syntax, commands bool, from place) ([]Item, error) {
-	r := []rune(sql)
+func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, error) {
 	read := &client{r: r, syntax: syntax, vars: from.vars}
 	term := from.term
 	i := from.at
@@ -162,7 +161,7 @@ func divideFrom(sql string, syntax Syntax, commands bool, from place) ([]Item, e
 		for i < len(r) && unicode.IsSpace(r[i]) {
 			i++
 		}
-		if i == len(r) {
+		if i == len(r) || from.seen != nil && from.seen.before(i, term, syntax) {
 			break
 		}
 		start := i
@@ -341,8 +340,8 @@ func divideFrom(sql string, syntax Syntax, commands bool, from place) ([]Item, e
 			i = read.statement(Item{Statement: Statement{SQL: text, Offset: start, Length: len([]rune(text))}}, i, commands)
 			if last := &read.out[len(read.out)-1]; syntax.Modes != "" && last.Command == nil {
 				next, sure := syntax.After(text)
-				last.next, last.term, last.unsure = i, term, !sure
-				if !sure && from.toUnsure {
+				last.script, last.next, last.term, last.unsure = r, i, term, !sure
+				if !sure && from.seen != nil {
 					break
 				}
 				syntax = next

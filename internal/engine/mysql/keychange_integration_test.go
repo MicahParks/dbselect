@@ -103,6 +103,39 @@ func TestKeyChanges(t *testing.T) {
 					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_to_p FOREIGN KEY (a) REFERENCES {schema}.p (id))"},
 					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
 				},
+				"a foreign key whose next name another table's has": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id) ON DELETE CASCADE)", "CREATE TABLE {schema}.u (a int, CONSTRAINT t_p_new FOREIGN KEY (a) REFERENCES {schema}.p (id))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.q (id))", "CREATE TABLE {schema}.u (a int, CONSTRAINT t_p_new FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"an index that the server made for a foreign key, beside a wider one that is new": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY wide (a, b), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"the same of a foreign key that changes": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY wide (a, b), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id) ON DELETE CASCADE)"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"the same of two foreign keys that change": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY wide (a, b), KEY broad (b, a), CONSTRAINT one FOREIGN KEY (a) REFERENCES {schema}.p (id) ON DELETE CASCADE, CONSTRAINT two FOREIGN KEY (b) REFERENCES {schema}.q (id) ON DELETE CASCADE)"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT one FOREIGN KEY (a) REFERENCES {schema}.p (id), CONSTRAINT two FOREIGN KEY (b) REFERENCES {schema}.q (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"indexes that trade names": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY i (b), KEY j (a))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY i (a), KEY j (b))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"an index that takes the name of one that goes": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY i (b))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY i (a), KEY j (b))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"an index that takes the name that a foreign key's leaves": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT one FOREIGN KEY (b) REFERENCES {schema}.p (id), CONSTRAINT two FOREIGN KEY (a) REFERENCES {schema}.q (id))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT one FOREIGN KEY (a) REFERENCES {schema}.q (id), KEY more (b, a), CONSTRAINT two FOREIGN KEY (b) REFERENCES {schema}.p (id) ON DELETE CASCADE)", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.q VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"foreign keys that change, each with an index of a name that another's has": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, c int, CONSTRAINT one FOREIGN KEY (b) REFERENCES {schema}.p (id), CONSTRAINT two FOREIGN KEY (c) REFERENCES {schema}.p (id))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, c int, KEY more (b, a), CONSTRAINT two FOREIGN KEY (a) REFERENCES {schema}.p (id), CONSTRAINT one FOREIGN KEY (c) REFERENCES {schema}.q (id))",
+						"INSERT INTO {schema}.p VALUES (1), (2), (3)", "INSERT INTO {schema}.q VALUES (1), (2), (3)", "INSERT INTO {schema}.t VALUES (1, 2, 3)"},
+				},
 				"a foreign key to a key that is new": {
 					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, c int, UNIQUE KEY c (c))", "CREATE TABLE {schema}.t (a int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (c))"},
 					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, c int)", "CREATE TABLE {schema}.t (a int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1, 1)", "INSERT INTO {schema}.t VALUES (1)"},
