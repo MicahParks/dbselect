@@ -26,6 +26,7 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, startTransition, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -222,15 +223,19 @@ export function Catalog() {
           )}
         </wa-dropdown>
         <wa-tooltip for="catalog-options">Catalog options</wa-tooltip>
-        <NewTableDialog
-          open={creating}
-          file={byFile}
-          schemas={creatable}
-          onClose={() => setCreating(false)}
-          onCreated={(schema, name) =>
-            void navigate(tabHref(connection.id, store.openTable(schema, name)))
-          }
-        />
+        {/* Outside the sidebar, which clips what it holds: a checker takes a label past its edge for a hidden one. */}
+        {createPortal(
+          <NewTableDialog
+            open={creating}
+            file={byFile}
+            schemas={creatable}
+            onClose={() => setCreating(false)}
+            onCreated={(schema, name) =>
+              void navigate(tabHref(connection.id, store.openTable(schema, name)))
+            }
+          />,
+          document.body,
+        )}
       </div>
       <div className="sidebar-scroll">
         <nav className="catalog" aria-label="Database catalog">

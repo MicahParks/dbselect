@@ -244,7 +244,7 @@ const (
 	byHandStart      = "a sequence's start is changed by hand"
 	byHandQuery      = "this view's query is not one the app reads to replace"
 	byHandIdentities = "a table with an identity column of this kind is made by hand"
-	byHandClauses    = "a key, a check, or an index with a clause the app does not write is made by hand"
+	byHandClauses    = "a key, a check, or an index with a clause dbSelect does not write is made by hand"
 	byHandBeyond     = "this property of a column is set by hand"
 	byHandCollation  = "a column's collation or character set is changed by hand"
 	byHandViewIndex  = "an index of a view is made and dropped by hand, and one to drop goes before the view's query changes"

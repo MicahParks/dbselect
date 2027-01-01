@@ -23,8 +23,12 @@
   flex: none;
 }
 
+/*
+ * The comment gives way before the name does. Its shrink is this large because a share of a pixel taken from the
+ * name is enough to cut it to an ellipsis.
+ */
 .table-comment {
-  flex: 0 100 auto;
+  flex: 0 1000000 auto;
   min-width: 0;
   max-width: 24rem;
   color: var(--wa-color-text-quiet);
@@ -297,6 +301,17 @@
 .changes-note {
   margin: 0;
   color: var(--wa-color-text-quiet);
+}
+
+/* What a delete reaches can be long: the buttons that run it stay in sight under it, and the list scrolls. */
+.changes-body .cascade > .form-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--wa-space-s));
+  margin-block-end: calc(-1 * var(--wa-space-s));
+  padding-block: var(--wa-space-xs) var(--wa-space-s);
+  border-top: var(--db-rule);
+  background-color: var(--wa-color-surface-default);
 }
 
 /* What can be done about a refusal, said before the button that does it. */
