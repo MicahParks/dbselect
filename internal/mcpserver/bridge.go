@@ -99,6 +99,10 @@ func (b *Bridge) call(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallT
 	if errors.Is(err, ErrOff) {
 		return b.unanswered(ctx, "", err.Error()+"."), nil
 	}
+	// A client keeps the bridge it started, so an update of the app leaves it the old one.
+	if later, ok := errors.AsType[*config.LaterError](err); ok {
+		return b.unanswered(ctx, "", fmt.Sprintf("dbSelect is now %s, and this AI client still runs the bridge of %s: restart the AI client.", later.Version, later.Build)), nil
+	}
 	if err != nil {
 		return b.unanswered(ctx, "", fmt.Sprintf("dbSelect's address could not be read: %v.", err)), nil
 	}

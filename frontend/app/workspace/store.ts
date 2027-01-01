@@ -715,7 +715,8 @@ function load(key: string): Persisted {
   try {
     const kept = keptTabs(key);
     if (isPersisted(kept)) {
-      return kept;
+      // A tab only a later version opens is left out alone: the text in the others is the customer's work.
+      return { ...kept, tabs: kept.tabs.filter(isTab) };
     }
   } catch {
     // Fall through to an empty workspace.
@@ -728,7 +729,7 @@ function isPersisted(v: unknown): v is Persisted {
     return false;
   }
   const p = v as Partial<Persisted>;
-  return Array.isArray(p.tabs) && typeof p.counter === "number" && p.tabs.every(isTab);
+  return Array.isArray(p.tabs) && typeof p.counter === "number";
 }
 
 function isOn(v: unknown): boolean {

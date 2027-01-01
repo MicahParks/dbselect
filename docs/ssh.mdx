@@ -37,7 +37,9 @@ The first jump host's own `ProxyJump` is followed, so a route your `~/.ssh/confi
 
 A `ProxyCommand` runs as `ssh` would run it, and dbSelect speaks SSH over what it prints and reads. dbSelect is tested with `ssh -W %h:%p bastion`. A cloud provider's command, such as `cloudflared access ssh --hostname %h` or AWS Systems Manager's `aws ssm start-session`, isn't tested.
 
-A command may hand these to a shell. So dbSelect doesn't run one for a host name, an alias, or a user that holds a character a shell acts on, such as `;`, `$`, or a quote.
+A command may hand these to a shell. So dbSelect doesn't run one for a host name, an alias, or a user that holds a character a shell acts on, such as `;`, `$`, `\`, or a quote. The connection stays saved, and says so each time you connect.
+
+A Windows domain's user, such as `CORP\jane`, holds one too. If the command names the user with `%r`, write the user into the command instead, in single quotes.
 
 dbSelect fills in these tokens as `ssh` fills them:
 

@@ -145,6 +145,8 @@ The entry carries no token. At each call, the bridge reads dbSelect's address an
 
 dbSelect needn't be running when Claude Desktop starts. A call made while dbSelect is closed answers that dbSelect is not running at its address, so open dbSelect and ask again. A call made while the MCP server is off says to turn it on.
 
+After you update dbSelect, restart Claude Desktop, and any other client that runs the bridge. Until then it keeps the old version's bridge, which answers each call by naming both versions.
+
 <Note>
   claude.ai, and a connector given to Claude Desktop as a URL, call from Anthropic's servers. Those
   can't reach an address on your machine, so use the bridge instead.

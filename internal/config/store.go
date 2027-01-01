@@ -45,7 +45,7 @@ func Open(explicitPath, build string) (*Store, error) {
 		return nil, fmt.Errorf("failed to read config file %q: %w", path, err)
 	}
 	if v := laterThan(data, build); v != "" {
-		return nil, fmt.Errorf("this is dbSelect %s, and the newer %s last used its config file, %s. Install %s or later, or move the file away to start without the connections and settings it holds", build, v, path, v)
+		return nil, &LaterError{Version: v, Build: build, Path: path}
 	}
 	cfg, err := parse(data)
 	if err != nil {

@@ -1,6 +1,9 @@
 package config
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -421,6 +424,32 @@ func TestValidateSSH(t *testing.T) {
 				t.Fatalf("err = %v, want %s", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// TestOpenWithARefusedSSHUser holds the app to starting on an entry that only its own connect refuses: 1.2.0 took such a
+// user, a Windows domain's among them.
+func TestOpenWithARefusedSSHUser(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.Mkdir(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "config"), []byte("Host *\n\tProxyCommand nc -u %r gate %p\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(writeConfig(t, `{"version": "1.2.0", "connections": [
+		{"name": "one", "host": "h", "database": "d", "username": "u", "ssh": {"host": "gate", "user": "CORP\\jane"}},
+		{"name": "two", "host": "h", "database": "d", "username": "u"}]}`), "1.3.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(store.Config().Connections); got != 2 {
+		t.Errorf("%d connections, want 2", got)
+	}
+	if _, err := sshtunnel.Resolve(*store.Config().Connections[0].SSH.Params()); !errors.Is(err, sshtunnel.ErrProxyCommand) {
+		t.Errorf("err = %v, want the user refused at a connect", err)
 	}
 }
 

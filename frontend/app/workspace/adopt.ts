@@ -51,9 +51,16 @@ export async function adopt(
     entries !== undefined &&
     !entries.some((e) => e.name !== connection.savedName && sharesAddress(e, connection)) &&
     !opened.some((c) => address(c) === from && identity(c) !== to);
+  // What moves leaves its old place first: a value over half of what the storage takes has no room there twice.
   const move = (old: string, next: string, value: string | null, all: boolean) => {
-    if (value !== null && persist(next, value) && all) {
+    if (value === null) {
+      return;
+    }
+    if (all) {
       persist(old, null);
+    }
+    if (!persist(next, value) && all) {
+      persist(old, value);
     }
   };
   move(tabsKey(from), tabsKey(to), tabs, alone);

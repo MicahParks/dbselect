@@ -298,8 +298,10 @@ func (c *Connection) validateSSH() error {
 		}
 	}
 	// Resolving now turns an unusable SSH host or route into a startup error. A key's availability is
-	// deliberately not checked, since an agent or a key file may appear later.
-	if _, err := sshtunnel.Resolve(*c.SSH.Params()); err != nil {
+	// deliberately not checked, since an agent or a key file may appear later. A ProxyCommand that does not take the
+	// entry's names is refused at each connect instead: an entry an earlier version took must not keep the app, and
+	// every other connection, from opening.
+	if _, err := sshtunnel.Resolve(*c.SSH.Params()); err != nil && !errors.Is(err, sshtunnel.ErrProxyCommand) {
 		return fmt.Errorf("ssh: %w", err)
 	}
 	return nil

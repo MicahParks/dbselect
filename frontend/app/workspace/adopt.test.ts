@@ -57,6 +57,25 @@ describe("adopt", () => {
       [over("staging").history]: "history",
     });
   });
+  it("moves tabs that the storage has no room for twice", async () => {
+    keep();
+    const room = [...storage].reduce((n, [key, value]) => n + key.length + value.length, 0) + 40;
+    const full = new Map(storage);
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => full.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        const held = [...full].reduce((n, [k, v]) => n + (k === key ? 0 : k.length + v.length), 0);
+        if (held + key.length + value.length > room) throw new Error("QuotaExceededError");
+        full.set(key, value);
+      },
+      removeItem: (key: string) => full.delete(key),
+    });
+    await adopt(opened("staging"), [opened("staging")], () => Promise.resolve([entry("staging")]));
+    expect(Object.fromEntries(full)).toEqual({
+      [over("staging").tabs]: "tabs",
+      [over("staging").history]: "history",
+    });
+  });
   it("copies the tabs alone where another connection may go to the address", async () => {
     const others = [entry("prod"), entry("prod", { port: 0, username: "" })];
     for (const other of others) {

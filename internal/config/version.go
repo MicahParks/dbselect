@@ -11,6 +11,16 @@ import (
 // since only a later build knows what that file's keys mean, and a file is migrated forward alone.
 const keyVersion = "version"
 
+// LaterError refuses, at Open, a file that a later version last used.
+type LaterError struct {
+	// Version last used the file at Path, and Build is this dbSelect.
+	Version, Build, Path string
+}
+
+func (e *LaterError) Error() string {
+	return fmt.Sprintf("this is dbSelect %s, and the newer %s last used its config file, %s. Install %s or later, or move the file away to start without the connections and settings it holds", e.Build, e.Version, e.Path, e.Version)
+}
+
 // fileVersion is the version a file names, read alone, before the keys a later build may have written.
 func fileVersion(data []byte) string {
 	var head struct {

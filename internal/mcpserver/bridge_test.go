@@ -193,6 +193,12 @@ func TestBridgeTellsWhatItCouldNotReach(t *testing.T) {
 			target: func() (Target, error) { return Target{}, errors.New("invalid config file") },
 			want:   "dbSelect's address could not be read: invalid config file.",
 		},
+		"a config file that a later version uses": {
+			target: func() (Target, error) {
+				return Target{}, &config.LaterError{Version: "1.4.0", Build: "1.3.0", Path: "config.json"}
+			},
+			want: "dbSelect is now 1.4.0, and this AI client still runs the bridge of 1.3.0: restart the AI client.",
+		},
 		"the MCP server turned off": {
 			target: func() (Target, error) { return Target{}, ErrOff },
 			want:   "dbSelect's MCP server is off: turn it on in dbSelect's settings, under AI clients.",

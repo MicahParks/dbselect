@@ -252,6 +252,16 @@ describe("WorkspaceStore", () => {
     expect(new WorkspaceStore("other").snapshot()).toEqual([]);
   });
 
+  it("keeps the tabs it can read beside one of a later version's", () => {
+    const query = { id: "q1", kind: "query", title: "Query 1", sql: "SELECT 1" };
+    const later = { id: "x", kind: "from-a-later-version" };
+    storage.set(
+      "dbselect.workspace.db",
+      JSON.stringify({ tabs: [later, query, null], counter: 1 }),
+    );
+    expect(new WorkspaceStore("db").snapshot()).toEqual([query]);
+  });
+
   it("starts empty from a saved workspace it cannot read", () => {
     const saved: Record<string, string> = {
       "not JSON": "{",
