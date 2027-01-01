@@ -410,9 +410,11 @@ func (d *DB) IndexSpelling() engine.IndexSpelling {
 	return engine.IndexSpelling{
 		Forms:     []dbselectv1.IndexStatementForm{engine.PlainForm, engine.OnlineForm, engine.HideForm},
 		NameLimit: 128,
+		KeyLimit:  keyLimit,
+		LooksUp:   true,
 		Create: func(x engine.NewIndex) []*dbselectv1.IndexStatement {
 			name := quote(x.Schema, x.Name)
-			make := "CREATE INDEX " + name + " ON " + quote(x.Schema, x.Table) + " (" + dialect.Columns(x.Columns) + ")"
+			make := "CREATE INDEX " + name + " ON " + quote(x.Schema, x.Table) + " (" + x.Key(dialect) + ")"
 			return []*dbselectv1.IndexStatement{
 				engine.CreatesIndex(engine.PlainForm, make+";", "DROP INDEX "+name+";"),
 				engine.CreatesIndex(engine.OnlineForm, make+" ONLINE;", "DROP INDEX "+name+" ONLINE;"),

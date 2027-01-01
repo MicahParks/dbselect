@@ -59,6 +59,16 @@ message IndexUse {
   string held = 6;
   // young is counters too young to call an index unused by.
   bool young = 7;
+  // log_readers are what reads the server's log of changes and is taken for a replica, or was said to be none.
+  repeated LogReader log_readers = 8;
+}
+
+// LogReader is a session that reads the server's log of changes, as a replica, a backup, or a copier of changes does.
+message LogReader {
+  // name is its login, its host, and its program where it gave one: RunIndexReportRequest.not_replicas takes it.
+  string name = 1;
+  // replica is unset where the customer said that it is none.
+  bool replica = 2;
 }
 
 // ReportGap is a part of an index report that could not be read.
@@ -86,10 +96,12 @@ enum IndexFindingKind {
   INDEX_FINDING_KIND_REDUNDANT = 3;
   // A foreign key whose columns begin no index.
   INDEX_FINDING_KIND_FOREIGN_KEY = 4;
-  // An index the server itself suggests.
+  // An index the server itself suggests, or that a query's plan shows is missing: an untested candidate either way.
   INDEX_FINDING_KIND_MISSING = 5;
   // An index that cannot be read, its build unfinished or disabled.
   INDEX_FINDING_KIND_INVALID = 6;
+  // A query that compares a column as another type or collation, so no index on it can serve: it has no statement.
+  INDEX_FINDING_KIND_MISMATCH = 7;
 }
 
 message IndexFinding {
@@ -135,6 +147,62 @@ message IndexFinding {
   repeated string cautions = 24;
   // statements is one for each form that applies, the plain one first.
   repeated IndexStatement statements = 25;
+  // queries are the ones whose plans the finding came from, the one that took the most time first.
+  repeated CandidateQuery queries = 26;
+  // reasons say why each column of an index to make is in it, and where, a sentence each in the key's order.
+  repeated string reasons = 27;
+  // widens_index is an index of the table whose whole key begins the one to make, with its definition.
+  string widens_index = 28;
+  string widens_definition = 29;
+  // tried_with is what planned the queries with the index though it is not there, empty where nothing could.
+  string tried_with = 30;
+  // table_writes is how often a change of the table's rows would have kept the index up to date, unset where it is not
+  // counted.
+  uint64 table_writes = 31;
+}
+
+// CandidateQuery is a query that an index to make is for, and what its plan says now.
+message CandidateQuery {
+  QueryStatistic query = 1;
+  // operation is the step of the plan the index would replace, in the engine's words.
+  string operation = 2;
+  // rows_read is how many rows that step reads each time it runs, rows_found how many it would read with the index, and
+  // loops how often it runs in one call: estimates, each unset where there is none.
+  double rows_read = 3;
+  double rows_found = 4;
+  double loops = 5;
+  // cost_before and cost_after are the planner's own estimates of the query without the index and with it, unset where
+  // nothing could plan it with one.
+  double cost_before = 6;
+  double cost_after = 7;
+}
+
+// IndexSuggestions are the indexes that the plans of some queries show are missing. None was made, and no query was
+// run: each is an untested candidate.
+message IndexSuggestions {
+  google.protobuf.Timestamp read_time = 1;
+  repeated IndexFinding findings = 2;
+  // planned is how many queries were planned.
+  uint32 planned = 3;
+  // passed are the queries that no finding came from, a row a reason.
+  repeated PassedQueries passed = 4;
+  repeated ReportGap gaps = 5;
+  repeated string notes = 6;
+  repeated IndexStatementForm forms = 7;
+}
+
+message PassedQueries {
+  // reason is why, a sentence.
+  string reason = 1;
+  // remedy is a statement that would let them be judged, which dbSelect never runs, empty where none is known.
+  string remedy = 2;
+  repeated QueryStatistic queries = 3;
+}
+
+// SuggestIndexesProgress is how many of the queries have been planned.
+message SuggestIndexesProgress {
+  uint32 planned = 1;
+  uint32 total = 2;
 }
 
 enum IndexStatementForm {
@@ -182,6 +250,8 @@ message QueryStatistics {
   string source = 6;
   // whole_server is a list of every database's statements.
   bool whole_server = 7;
+  // all_millis is the time of every statement the server counts, the ones not listed too.
+  double all_millis = 8;
 }
 
 message QueryStatistic {

@@ -222,6 +222,9 @@ service DbSelectService {
   // MeasureQueries reads the counters of the statements the server has run twice, an interval apart, and returns
   // what ran between (AIP-136). Closing the request stops it.
   rpc MeasureQueries(MeasureQueriesRequest) returns (MeasureQueriesResponse);
+  // SuggestIndexes plans queries, runs none, and returns the indexes their plans show are missing (AIP-136). It makes
+  // no index and changes nothing. Closing the stream stops it.
+  rpc SuggestIndexes(SuggestIndexesRequest) returns (stream SuggestIndexesResponse);
   // GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
   // nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
   rpc GenerateReadOnlyLoginScript(GenerateReadOnlyLoginScriptRequest) returns (GenerateReadOnlyLoginScriptResponse);
@@ -1801,6 +1804,9 @@ message RunIndexReportRequest {
   repeated string schemas = 2;
   // replicas are saved connections to the server's replicas, by name, whose index use is counted too.
   repeated string replicas = 3;
+  // not_replicas are the readers of the server's log of changes that the customer says are no replicas, by
+  // LogReader.name: an unused index is not held back for them.
+  repeated string not_replicas = 4;
 }
 
 message RunIndexReportResponse {
@@ -1818,6 +1824,22 @@ message MeasureQueriesRequest {
 
 message MeasureQueriesResponse {
   QueryStatistics queries = 1;
+}
+
+message SuggestIndexesRequest {
+  string connection_id = 1;
+  // queries are some of the server's own list, as QueryStatistics gave them. One that is not a read, or a plain UPDATE
+  // or DELETE with a WHERE, is passed over.
+  repeated QueryStatistic queries = 2;
+  // statement is one the customer typed, planned as the queries are.
+  string statement = 3;
+}
+
+message SuggestIndexesResponse {
+  oneof event {
+    SuggestIndexesProgress progress = 1;
+    IndexSuggestions suggestions = 2;
+  }
 }
 
 message CancelBackendRequest {

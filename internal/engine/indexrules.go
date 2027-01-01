@@ -74,6 +74,9 @@ func ReportIndexes(ctx context.Context, db IndexReporter, facts *IndexFacts, sch
 		Counted:  new(uint32(facts.counted)),
 		Replicas: new(uint32(facts.attached)),
 	}
+	for _, r := range facts.LogReaders {
+		use.LogReaders = append(use.LogReaders, dbselectv1.LogReader_builder{Name: new(r.Name), Replica: new(r.Replica)}.Build())
+	}
 	if facts.UseKept && facts.UseRead {
 		if !facts.UseSince.IsZero() {
 			use.SinceTime = timestamppb.New(facts.UseSince)

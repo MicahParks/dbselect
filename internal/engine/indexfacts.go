@@ -30,8 +30,10 @@ type IndexReporter interface {
 type IndexSpelling struct {
 	// Forms are the forms an engine's statements come in.
 	Forms []dbselectv1.IndexStatementForm
-	// NameLimit is the most bytes an index's name may hold.
-	NameLimit int
+	// NameLimit is the most bytes an index's name may hold, and KeyLimit its key's, zero for no limit worth a check.
+	NameLimit, KeyLimit int
+	// LooksUp is an engine that reads the table a page for each row an index finds, in the index's order.
+	LooksUp bool
 	// Create makes a new index of plain columns.
 	Create func(NewIndex) []*dbselectv1.IndexStatement
 	// Drop drops an index whose Definition is set, its undo that definition.
@@ -82,8 +84,22 @@ func UnreadPart(db DB, step dbselectv1.IndexReportStep, err error) *dbselectv1.R
 type NewIndex struct {
 	Schema, Table, Name string
 	Columns, Include    []string
+	// Orders are the words that follow each column where its direction is not the engine's default, none where nil.
+	Orders []string
 	// Partitioned is an index of a partitioned table.
 	Partitioned bool
+}
+
+// Key is the index's columns as d spells them, each with its direction.
+func (x NewIndex) Key(d Dialect) string {
+	out := make([]string, len(x.Columns))
+	for i, c := range x.Columns {
+		out[i] = d.Quote(c)
+		if i < len(x.Orders) && x.Orders[i] != "" {
+			out[i] += " " + x.Orders[i]
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // IndexShape is what an index's structure can serve.
@@ -177,8 +193,8 @@ type TableFact struct {
 	Rows, Bytes  *uint64
 	// Reads is how often anything read the table since the counters began.
 	Reads *uint64
-	// Deletes is how many rows were deleted from it since then.
-	Deletes *uint64
+	// Deletes is how many rows were deleted from it since then, and Writes how many changes an index of it was kept for.
+	Deletes, Writes *uint64
 	// Partitioned is a partitioned table, its numbers its partitions' together.
 	Partitioned bool
 }
@@ -229,14 +245,32 @@ type IndexFacts struct {
 	// Standby is a replica, and Replicas how many are attached.
 	Standby  bool
 	Replicas int
-	Gaps     []*dbselectv1.ReportGap
-	Notes    []string
+	// LogReaders are what the server took for its replicas, by name, where it can say. Each it names is one of Replicas.
+	LogReaders []LogReader
+	Gaps       []*dbselectv1.ReportGap
+	Notes      []string
 
 	counted  int
 	primary  bool
 	attached int
 	// missed says a replica that was asked for could not be counted.
 	missed string
+}
+
+// LogReader is a session that reads the server's log of changes, as a replica does.
+type LogReader struct {
+	Name    string
+	Replica bool
+}
+
+// NotReplicas takes the customer's word that the readers named are no replicas, before any other server is counted.
+func (f *IndexFacts) NotReplicas(names []string) {
+	for i, r := range f.LogReaders {
+		if r.Replica && slices.Contains(names, r.Name) {
+			f.LogReaders[i].Replica = false
+			f.Replicas = max(0, f.Replicas-1)
+		}
+	}
 }
 
 // ErrNotReplica is a saved connection chosen as a replica of a server it does not follow.
@@ -359,7 +393,9 @@ type QueryCounters struct {
 	Source            string
 	// WholeServer is a list of every database's statements.
 	WholeServer bool
-	Gaps        []*dbselectv1.ReportGap
+	// All is the milliseconds that every statement counted took, the ones not kept too.
+	All  float64
+	Gaps []*dbselectv1.ReportGap
 }
 
 // QueryCounter is one statement's counters.
@@ -385,6 +421,7 @@ func (c *QueryCounters) Statistics() *dbselectv1.QueryStatistics {
 		Unlisted:    new(c.Unlisted),
 		Source:      new(c.Source),
 		WholeServer: new(c.WholeServer),
+		AllMillis:   new(c.All),
 	}
 	if !c.Since.IsZero() {
 		b.SinceTime = timestamppb.New(c.Since)

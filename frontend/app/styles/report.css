@@ -75,10 +75,195 @@
   font-size: var(--db-font-size-data);
 }
 
+/* A suggested index: its name, what it is, and what is done with it on one line; what it rests on beneath. */
+.finding[data-planned] > .finding-actions {
+  order: 0;
+}
+
+/* What a suggestion rests on, each fact under its name: a sheet read down its left edge. */
+.finding-plan {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  order: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: var(--wa-space-3xs) var(--wa-space-2xs);
+  padding-inline-start: 1.6rem;
+}
+
+.finding[data-planned] > .diff-detail {
+  order: 2;
+}
+
+.finding-plan > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+/* A name is smaller than what it names: it is set down to the first line's own height. */
+.finding-plan dt {
+  line-height: calc(var(--wa-font-size-s) * var(--wa-line-height-normal));
+}
+
+.finding-plan dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.finding-plan dd .mono {
+  font-size: var(--db-font-size-data);
+}
+
+/* The query a suggestion is for, on one line: all of it is under Show SQL. */
+.finding-query {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The cost a planner gave with the index and without, the one fact here that was tried: two bars to one scale. */
+.finding-cost {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: max-content minmax(2rem, 14rem) max-content;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  padding-block-end: var(--wa-space-3xs);
+}
+
+.finding-cost > .mono {
+  font-weight: var(--wa-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.finding-cost-bar {
+  box-sizing: border-box;
+  width: max(var(--wa-border-width-s), calc(var(--part, 1) * 100%));
+  height: 0.625rem;
+  background-color: var(--wa-color-text-normal);
+}
+
+.finding-cost-bar[data-now] {
+  border: var(--db-frame);
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
 .finding-actions {
   display: inline-flex;
   flex: none;
   margin-inline-start: auto;
+}
+
+/* Why a suggested index has its columns, and the queries it is for, under its statements. */
+.finding-why {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.finding-why :is(ol, ul) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding-inline-start: var(--wa-space-m);
+}
+
+.finding-why ul {
+  padding: 0;
+  list-style: none;
+}
+
+.finding-why li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.finding-why .ddl {
+  max-height: 10rem;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* A query of the customer's own to plan, and beneath it what is done with it. */
+.plan-own {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+/*
+ * A text area here is white on a white pane. The theme draws a field's start and end edges alone, which says where it
+ * is only on paper: here it takes all four, or a statement scrolls under an edge that is not drawn.
+ */
+.report-section wa-textarea::part(textarea-wrapper) {
+  border-width: var(--wa-form-control-border-width);
+}
+
+/* A long statement scrolls in its box: what was found stays in sight beneath it. */
+.plan-own wa-textarea::part(textarea),
+.plan-own wa-textarea::part(textarea-adjuster) {
+  max-height: 11rem;
+}
+
+.plan-own wa-textarea::part(textarea) {
+  overflow-y: auto;
+}
+
+.plan-own-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+}
+
+.passed-over {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passed-over li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.passed-over li + li {
+  padding-block-start: var(--wa-space-s);
+  border-top: var(--db-rule);
+}
+
+.passed-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+}
+
+.passed-query {
+  overflow: hidden;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--db-font-size-data);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The slowest statements: three figures, the statement on one line, and the way to its plan. */
@@ -123,6 +308,11 @@
 
 .slow-figure .mono {
   font-size: var(--db-font-size-data);
+}
+
+.slow-open {
+  justify-content: flex-end;
+  gap: var(--wa-space-2xs);
 }
 
 .slow-label,
@@ -200,6 +390,8 @@
   }
 
   .slow-open {
+    flex-wrap: wrap;
+    justify-content: flex-start;
     grid-area: open;
   }
 
@@ -228,6 +420,16 @@
 
   .finding-actions {
     margin-inline-start: 0;
+  }
+
+  /* Each fact's name goes over it, and the sheet takes the row's whole width. */
+  .finding-plan {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: 0;
+  }
+
+  .finding-plan > div {
+    gap: 0;
   }
 
   .report-bar wa-button.cta {

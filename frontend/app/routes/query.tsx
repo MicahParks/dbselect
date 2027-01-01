@@ -14,6 +14,7 @@ import { faHashtag } from "@fortawesome/sharp-solid-svg-icons/faHashtag";
 import { faIndent } from "@fortawesome/sharp-solid-svg-icons/faIndent";
 import { faKeyboard } from "@fortawesome/sharp-solid-svg-icons/faKeyboard";
 import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
+import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
 import { faStop } from "@fortawesome/sharp-solid-svg-icons/faStop";
 import { faTableColumns } from "@fortawesome/sharp-solid-svg-icons/faTableColumns";
@@ -43,6 +44,8 @@ import { identity } from "~/lib/session";
 import { countOf } from "~/lib/text";
 import { shownAt } from "~/pipeline/model";
 import { PipelineView } from "~/pipeline/pipeline-view";
+import { plans } from "~/report/model";
+import { reportStore } from "~/report/store";
 import { SnippetDrawer } from "~/settings/snippet-drawer";
 import { openExport } from "~/tools/open";
 import { useAskWrite } from "~/workspace/confirm-writes";
@@ -101,6 +104,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     : `${engineName(connection.engine)}: there is no formatter for this database's ${isSql ? "SQL" : "commands"}.`;
   const explains = can(connection, Capability.EXPLAIN);
   const analyzes = explains && (traits?.explainAnalyze ?? false);
+  const suggests = can(connection, Capability.INDEX_REPORT) && plans(connection.engine);
   const editor = useRef<SqlEditorHandle>(null);
   const pipelines = traits?.editorDialect === "MongoDB";
   const stages = pipelines && (tab.stages ?? false);
@@ -325,6 +329,15 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     }
   };
 
+  // The report plans it and shows what it lacks, and keeps the text to plan again.
+  const suggestIndexes = () => {
+    const statement = editor.current?.statement() ?? "";
+    const report = reportStore(connection.id);
+    report.set({ statement, asked: tab.id });
+    report.plan({ statement });
+    void navigate(tabHref(connection.id, store.openIndexReport()));
+  };
+
   const expandStar = () => {
     const left = editor.current?.expandStar();
     if (left) {
@@ -413,6 +426,19 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
                         },
                       ]
                     : []),
+                ]
+              : []),
+            ...(suggests && !empty
+              ? [
+                  {
+                    id: "query:suggest-indexes",
+                    group,
+                    label: "Suggest indexes",
+                    detail: "from the plan, without running",
+                    icon: faMagnifyingGlassChart,
+                    keywords: "missing index slow explain plan report",
+                    run: suggestIndexes,
+                  },
                 ]
               : []),
             ...(run && !run.countAll ? run.statements : [])
@@ -729,6 +755,19 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             checked: asking,
             why: "off sends the text as written",
             onSelect: turn,
+          },
+        ]
+      : []),
+    ...(suggests
+      ? [
+          {
+            id: "suggest-indexes",
+            label: "Suggest indexes",
+            icon: faMagnifyingGlassChart,
+            place: "more" as const,
+            disabled: empty,
+            why: "from the statement’s plan, without running it",
+            onSelect: suggestIndexes,
           },
         ]
       : []),

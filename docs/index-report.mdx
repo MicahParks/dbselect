@@ -1,6 +1,6 @@
-The index report shows which indexes no query reads, which cover the same columns as another, and which foreign keys have none. It also lists the slowest queries. It writes the statements for the changes you check, and you run them yourself.
+The index report shows which indexes no query reads, which cover the same columns as another, and which foreign keys have none. It also lists the slowest queries, and suggests indexes for them. It writes the statements for the changes you check, and you run them yourself.
 
-The report reads only the catalog and the statistics your database already keeps. It reads no rows of your tables, runs no query plan, and changes nothing, not even a setting.
+The report reads only the catalog and the statistics your database already keeps. It reads no rows of your tables, runs none of your queries, and changes nothing, not even a setting. Queries are planned only when you ask for [missing indexes](#find-missing-indexes).
 
 ## Run a report
 
@@ -23,7 +23,7 @@ Each finding names an index and its table, and says what the database counted.
 | **Unused indexes**                  | Indexes no query has read for 30 days or more.                                                          |
 | **Duplicate and redundant indexes** | Indexes with the same definition as another, or whose columns are the start of another's.               |
 | **Foreign keys without an index**   | Foreign keys whose columns start no index. A delete in the referenced table then scans the whole table. |
-| **Missing indexes** (SQL Server®)   | Indexes SQL Server suggests. No other database here records any.                                        |
+| **Missing indexes**                 | Indexes to try, from the plans of the queries you choose. SQL Server® suggests its own.                 |
 | **Slowest queries**                 | The statements that took the most time in total, by the call, or that ran most often.                   |
 
 <Shot
@@ -59,7 +59,7 @@ Each server counts only its own reads, so an index read only on a replica looks 
 
 dbSelect opens each one, reads its counters, and closes it. It refuses a server that isn't a replica of this one.
 
-On MySQL, a backup or another program that reads the binary log isn't counted as a replica.
+On MySQL and MariaDB, a backup or another program that reads the binary log can look like a replica. Where the server can say which sessions it counted, **What was read** names them. Check those that aren't replicas, and choose **Run again**.
 
 ## Find slow queries
 
@@ -69,6 +69,61 @@ On MySQL, a backup or another program that reads the binary log isn't counted as
 
 SQL Server lists queries from Query Store if the database has it on. Otherwise they come from the plan cache, which forgets queries over time.
 
+## Find missing indexes
+
+dbSelect can ask the database how it would run a query, without running it, and suggest the index the plan lacks.
+
+1. Under **Missing indexes**, choose **Plan the 10 slowest queries**. To plan only one, choose **Suggest indexes** beside it under **Slowest queries**.
+2. To plan a query of your own, write it in **A query to plan** and choose **Suggest indexes**.
+3. Choose **Show SQL** on a finding to read its statement, the reason for each column, and its queries.
+
+In a query tab, **Suggest indexes** under **More** (⋯) plans the statement at the cursor. **Back to**, beside the report's own **Suggest indexes**, returns to the tab.
+
+Each finding names the index, its table, and its columns. Beneath are the query it's for, what **the plan now** reads, and what came of planning the query **with the index**. That line says **Not tried** unless the database could plan the query as if the index were there.
+
+<Note>
+  Every suggestion is an untested candidate. Create it on a copy of the database first, and compare
+  the query's time with and without it.
+</Note>
+
+A suggestion rests on the database's own estimates, which can be wrong. Each index also takes space and makes every write to its table slower, so the finding shows how often the table's rows change.
+
+### What is suggested
+
+An index is suggested if the plan reads many rows of a table and the index would find only a few of them. Its columns follow the order a database can use:
+
+1. Columns the query compares with a value, or joins by.
+2. Then one column it compares with a range, or the columns it sorts by if it wants only the first rows.
+
+A finding can name something better than a new index:
+
+- **An index to widen.** If an index has the first of these columns, the finding names the one to take its place.
+- **A comparison to change.** If the query compares a column with a value of another type or collation, no index serves it. The finding says what to change in the query.
+
+### Queries passed over
+
+Nothing is suggested for a query if its plan can't be read for certain, or if no index would help. These queries are listed under **passed over, and why**, with the statement that would let them be judged, if there is one.
+
+If every query was passed over, the report shows **Nothing is suggested**. That doesn't mean no index is missing.
+
+Only a query that reads, or an **UPDATE** or **DELETE** of one table with a **WHERE**, is planned.
+
+### How each database plans
+
+Planning writes nothing and has a short time limit. **Cancel** stops it sooner.
+
+| Database    | What it plans                                                                                     | What makes a suggestion better                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| PostgreSQL® | The query as `pg_stat_statements` keeps it, with `$1` for each value                              | The HypoPG extension in the database, which plans the query as if the index were there                     |
+| MySQL       | The example `performance_schema` keeps of each query                                              | A histogram of each column the query compares                                                              |
+| MariaDB     | An example from the `performance_schema` statement history, which is off by default               | Statistics from `ANALYZE TABLE … PERSISTENT`, and `SELECT` on `mysql.column_stats` and `mysql.table_stats` |
+| Oracle      | The plan the server holds from the query's last runs. Your own query is planned by `EXPLAIN PLAN` | Statistics from `DBMS_STATS`                                                                               |
+| SQLite      | Your own query, on an empty copy of the tables in memory                                          | Nothing to set up. It reads up to 10,000 rows of each large table to see how many a condition keeps        |
+
+With HypoPG, a finding shows the query's **Estimated cost** now and with the index. That's an estimate, not a run, and the index exists only for dbSelect's own session. An index the planner wouldn't use is left out.
+
+On the other databases, no index is tried, since that would mean creating it.
+
 ## Save the statements
 
 Check findings to gather their statements in one SQL file.
@@ -77,13 +132,13 @@ Check findings to gather their statements in one SQL file.
 2. Open **SQL**, at the foot of the tab, to read the file as it will be saved.
 3. Choose **Save as SQL…**.
 
-The file creates indexes before it drops any. After each statement is the one that takes it back, as a comment. Review the file, try it on a copy of the database, and run it with your own tools.
+The file creates indexes before it drops any, and marks each suggested one as an untested candidate. After each statement is the one that takes it back, as a comment. Review the file, try it on a copy of the database, and run it with your own tools.
 
 Creating or dropping an index can block writes to its table. Under **More** (⋯) > **Statements**, choose a form that doesn't:
 
 | Database           | Form                                                   |
 | ------------------ | ------------------------------------------------------ |
-| PostgreSQL®        | `CONCURRENTLY`, which can't run in a transaction       |
+| PostgreSQL         | `CONCURRENTLY`, which can't run in a transaction       |
 | SQL Server, Oracle | `ONLINE`, which needs Enterprise edition, or Azure SQL |
 
 The text of your queries stays out of the file unless you check a query's box under **Slowest queries**. It can hold values from your data.

@@ -21,10 +21,12 @@ import { CellViewer, movedCell, type ViewerCell } from "~/grid/cell-viewer";
 import { engineName } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { countOf, formatCount } from "~/lib/text";
+import { running } from "~/tools/lifecycle";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import {
   dayText,
+  mayLack,
   millisText,
   openedText,
   queryKey,
@@ -74,10 +76,19 @@ const clock = (at: Timestamp | undefined) =>
   at ? timestampDate(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
 
 /** SlowQueries are the statements that took the server longest, since its counters began or in a measured minute. */
-export function SlowQueries({ report, store }: { report: IndexReport; store: ReportStore }) {
+export function SlowQueries({
+  report,
+  store,
+  onPlan,
+}: {
+  report: IndexReport;
+  store: ReportStore;
+  /** onPlan plans one query for the indexes it lacks, undefined where the engine says them itself. */
+  onPlan?: (q: QueryStatistic) => void;
+}) {
   const { connection, store: tabs } = useWorkspace();
   const navigate = useNavigate();
-  const { sort, needle, withText, measuring } = useReport(store);
+  const { sort, needle, withText, measuring, planning } = useReport(store);
   const [viewer, setViewer] = useState<ViewerCell | null>(null);
   const statistics = measuring.found ?? report.queries;
   const found = useMemo(
@@ -258,6 +269,17 @@ export function SlowQueries({ report, store }: { report: IndexReport; store: Rep
                     </button>
                   </div>
                   <div role="cell" className="slow-cell slow-open">
+                    {onPlan && mayLack(q) && (
+                      <wa-button
+                        size="s"
+                        appearance="outlined"
+                        title="Plan this query, without running it, to see which index it lacks"
+                        disabled={running(planning)}
+                        onClick={() => onPlan(q)}
+                      >
+                        Suggest indexes
+                      </wa-button>
+                    )}
                     <wa-button size="s" appearance="outlined" onClick={() => open(q)}>
                       <span slot="start">
                         <FontAwesomeIcon icon={faTerminal} />

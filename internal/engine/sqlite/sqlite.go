@@ -125,7 +125,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SERVER_JOBS, "a file has no server"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "a file has no server"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
-	engine.Partial(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "duplicate indexes and foreign keys with none: SQLite counts neither what reads an index nor how long a query takes"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "duplicate indexes, foreign keys with none, and an index for a query you write: SQLite counts neither what reads an index nor how long a query takes"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "the file opened read-only"),

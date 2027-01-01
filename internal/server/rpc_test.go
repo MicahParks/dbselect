@@ -1257,6 +1257,10 @@ func TestCoreAlone(t *testing.T) {
 			_, err := b.indexReport(ctx, dbselectv1.RunIndexReportRequest_builder{ConnectionId: conn, Schemas: []string{"main"}}.Build())
 			return err
 		},
+		"SuggestIndexes": func(ctx context.Context) error {
+			_, _, err := b.suggestIndexes(ctx, dbselectv1.SuggestIndexesRequest_builder{ConnectionId: conn, Statement: proto.String("SELECT 1")}.Build())
+			return err
+		},
 		"MeasureQueries": func(ctx context.Context) error {
 			_, err := b.db.MeasureQueries(ctx, dbselectv1.MeasureQueriesRequest_builder{ConnectionId: conn}.Build())
 			return err

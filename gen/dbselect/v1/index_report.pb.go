@@ -91,10 +91,12 @@ const (
 	IndexFindingKind_INDEX_FINDING_KIND_REDUNDANT IndexFindingKind = 3
 	// A foreign key whose columns begin no index.
 	IndexFindingKind_INDEX_FINDING_KIND_FOREIGN_KEY IndexFindingKind = 4
-	// An index the server itself suggests.
+	// An index the server itself suggests, or that a query's plan shows is missing: an untested candidate either way.
 	IndexFindingKind_INDEX_FINDING_KIND_MISSING IndexFindingKind = 5
 	// An index that cannot be read, its build unfinished or disabled.
 	IndexFindingKind_INDEX_FINDING_KIND_INVALID IndexFindingKind = 6
+	// A query that compares a column as another type or collation, so no index on it can serve: it has no statement.
+	IndexFindingKind_INDEX_FINDING_KIND_MISMATCH IndexFindingKind = 7
 )
 
 // Enum value maps for IndexFindingKind.
@@ -107,6 +109,7 @@ var (
 		4: "INDEX_FINDING_KIND_FOREIGN_KEY",
 		5: "INDEX_FINDING_KIND_MISSING",
 		6: "INDEX_FINDING_KIND_INVALID",
+		7: "INDEX_FINDING_KIND_MISMATCH",
 	}
 	IndexFindingKind_value = map[string]int32{
 		"INDEX_FINDING_KIND_UNSPECIFIED": 0,
@@ -116,6 +119,7 @@ var (
 		"INDEX_FINDING_KIND_FOREIGN_KEY": 4,
 		"INDEX_FINDING_KIND_MISSING":     5,
 		"INDEX_FINDING_KIND_INVALID":     6,
+		"INDEX_FINDING_KIND_MISMATCH":    7,
 	}
 )
 
@@ -626,6 +630,7 @@ type IndexUse struct {
 	xxx_hidden_Replicas    uint32                 `protobuf:"varint,5,opt,name=replicas"`
 	xxx_hidden_Held        *string                `protobuf:"bytes,6,opt,name=held"`
 	xxx_hidden_Young       bool                   `protobuf:"varint,7,opt,name=young"`
+	xxx_hidden_LogReaders  *[]*LogReader          `protobuf:"bytes,8,rep,name=log_readers,json=logReaders"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -709,14 +714,23 @@ func (x *IndexUse) GetYoung() bool {
 	return false
 }
 
+func (x *IndexUse) GetLogReaders() []*LogReader {
+	if x != nil {
+		if x.xxx_hidden_LogReaders != nil {
+			return *x.xxx_hidden_LogReaders
+		}
+	}
+	return nil
+}
+
 func (x *IndexUse) SetKept(v bool) {
 	x.xxx_hidden_Kept = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *IndexUse) SetRead(v bool) {
 	x.xxx_hidden_Read = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
 }
 
 func (x *IndexUse) SetSinceTime(v *timestamppb.Timestamp) {
@@ -725,22 +739,26 @@ func (x *IndexUse) SetSinceTime(v *timestamppb.Timestamp) {
 
 func (x *IndexUse) SetCounted(v uint32) {
 	x.xxx_hidden_Counted = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *IndexUse) SetReplicas(v uint32) {
 	x.xxx_hidden_Replicas = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *IndexUse) SetHeld(v string) {
 	x.xxx_hidden_Held = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *IndexUse) SetYoung(v bool) {
 	x.xxx_hidden_Young = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+}
+
+func (x *IndexUse) SetLogReaders(v []*LogReader) {
+	x.xxx_hidden_LogReaders = &v
 }
 
 func (x *IndexUse) HasKept() bool {
@@ -843,6 +861,8 @@ type IndexUse_builder struct {
 	Held *string
 	// young is counters too young to call an index unused by.
 	Young *bool
+	// log_readers are what reads the server's log of changes and is taken for a replica, or was said to be none.
+	LogReaders []*LogReader
 }
 
 func (b0 IndexUse_builder) Build() *IndexUse {
@@ -850,29 +870,141 @@ func (b0 IndexUse_builder) Build() *IndexUse {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Kept != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Kept = *b.Kept
 	}
 	if b.Read != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
 		x.xxx_hidden_Read = *b.Read
 	}
 	x.xxx_hidden_SinceTime = b.SinceTime
 	if b.Counted != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Counted = *b.Counted
 	}
 	if b.Replicas != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_Replicas = *b.Replicas
 	}
 	if b.Held != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_Held = b.Held
 	}
 	if b.Young != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
 		x.xxx_hidden_Young = *b.Young
+	}
+	x.xxx_hidden_LogReaders = &b.LogReaders
+	return m0
+}
+
+// LogReader is a session that reads the server's log of changes, as a replica, a backup, or a copier of changes does.
+type LogReader struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Replica     bool                   `protobuf:"varint,2,opt,name=replica"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *LogReader) Reset() {
+	*x = LogReader{}
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogReader) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogReader) ProtoMessage() {}
+
+func (x *LogReader) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *LogReader) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *LogReader) GetReplica() bool {
+	if x != nil {
+		return x.xxx_hidden_Replica
+	}
+	return false
+}
+
+func (x *LogReader) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *LogReader) SetReplica(v bool) {
+	x.xxx_hidden_Replica = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *LogReader) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *LogReader) HasReplica() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *LogReader) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *LogReader) ClearReplica() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Replica = false
+}
+
+type LogReader_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// name is its login, its host, and its program where it gave one: RunIndexReportRequest.not_replicas takes it.
+	Name *string
+	// replica is unset where the customer said that it is none.
+	Replica *bool
+}
+
+func (b0 LogReader_builder) Build() *LogReader {
+	m0 := &LogReader{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Replica != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Replica = *b.Replica
 	}
 	return m0
 }
@@ -894,7 +1026,7 @@ type ReportGap struct {
 
 func (x *ReportGap) Reset() {
 	*x = ReportGap{}
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[3]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -906,7 +1038,7 @@ func (x *ReportGap) String() string {
 func (*ReportGap) ProtoMessage() {}
 
 func (x *ReportGap) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[3]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,6 +1281,12 @@ type IndexFinding struct {
 	xxx_hidden_Held               *string                `protobuf:"bytes,23,opt,name=held"`
 	xxx_hidden_Cautions           []string               `protobuf:"bytes,24,rep,name=cautions"`
 	xxx_hidden_Statements         *[]*IndexStatement     `protobuf:"bytes,25,rep,name=statements"`
+	xxx_hidden_Queries            *[]*CandidateQuery     `protobuf:"bytes,26,rep,name=queries"`
+	xxx_hidden_Reasons            []string               `protobuf:"bytes,27,rep,name=reasons"`
+	xxx_hidden_WidensIndex        *string                `protobuf:"bytes,28,opt,name=widens_index,json=widensIndex"`
+	xxx_hidden_WidensDefinition   *string                `protobuf:"bytes,29,opt,name=widens_definition,json=widensDefinition"`
+	xxx_hidden_TriedWith          *string                `protobuf:"bytes,30,opt,name=tried_with,json=triedWith"`
+	xxx_hidden_TableWrites        uint64                 `protobuf:"varint,31,opt,name=table_writes,json=tableWrites"`
 	XXX_raceDetectHookData        protoimpl.RaceDetectHookData
 	XXX_presence                  [1]uint32
 	unknownFields                 protoimpl.UnknownFields
@@ -1157,7 +1295,7 @@ type IndexFinding struct {
 
 func (x *IndexFinding) Reset() {
 	*x = IndexFinding{}
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[4]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1169,7 +1307,7 @@ func (x *IndexFinding) String() string {
 func (*IndexFinding) ProtoMessage() {}
 
 func (x *IndexFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[4]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1386,24 +1524,77 @@ func (x *IndexFinding) GetStatements() []*IndexStatement {
 	return nil
 }
 
+func (x *IndexFinding) GetQueries() []*CandidateQuery {
+	if x != nil {
+		if x.xxx_hidden_Queries != nil {
+			return *x.xxx_hidden_Queries
+		}
+	}
+	return nil
+}
+
+func (x *IndexFinding) GetReasons() []string {
+	if x != nil {
+		return x.xxx_hidden_Reasons
+	}
+	return nil
+}
+
+func (x *IndexFinding) GetWidensIndex() string {
+	if x != nil {
+		if x.xxx_hidden_WidensIndex != nil {
+			return *x.xxx_hidden_WidensIndex
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *IndexFinding) GetWidensDefinition() string {
+	if x != nil {
+		if x.xxx_hidden_WidensDefinition != nil {
+			return *x.xxx_hidden_WidensDefinition
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *IndexFinding) GetTriedWith() string {
+	if x != nil {
+		if x.xxx_hidden_TriedWith != nil {
+			return *x.xxx_hidden_TriedWith
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *IndexFinding) GetTableWrites() uint64 {
+	if x != nil {
+		return x.xxx_hidden_TableWrites
+	}
+	return 0
+}
+
 func (x *IndexFinding) SetKind(v IndexFindingKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 31)
 }
 
 func (x *IndexFinding) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 31)
 }
 
 func (x *IndexFinding) SetTable(v string) {
 	x.xxx_hidden_Table = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 31)
 }
 
 func (x *IndexFinding) SetIndex(v string) {
 	x.xxx_hidden_Index = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 31)
 }
 
 func (x *IndexFinding) SetColumns(v []string) {
@@ -1412,27 +1603,27 @@ func (x *IndexFinding) SetColumns(v []string) {
 
 func (x *IndexFinding) SetSizeBytes(v uint64) {
 	x.xxx_hidden_SizeBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 31)
 }
 
 func (x *IndexFinding) SetTableRows(v uint64) {
 	x.xxx_hidden_TableRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 31)
 }
 
 func (x *IndexFinding) SetTableBytes(v uint64) {
 	x.xxx_hidden_TableBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 31)
 }
 
 func (x *IndexFinding) SetUses(v uint64) {
 	x.xxx_hidden_Uses = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 31)
 }
 
 func (x *IndexFinding) SetWrites(v uint64) {
 	x.xxx_hidden_Writes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 31)
 }
 
 func (x *IndexFinding) SetLastUseTime(v *timestamppb.Timestamp) {
@@ -1441,17 +1632,17 @@ func (x *IndexFinding) SetLastUseTime(v *timestamppb.Timestamp) {
 
 func (x *IndexFinding) SetDefinition(v string) {
 	x.xxx_hidden_Definition = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 31)
 }
 
 func (x *IndexFinding) SetCoveringIndex(v string) {
 	x.xxx_hidden_CoveringIndex = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 31)
 }
 
 func (x *IndexFinding) SetCoveringDefinition(v string) {
 	x.xxx_hidden_CoveringDefinition = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 31)
 }
 
 func (x *IndexFinding) SetForeignKeys(v []string) {
@@ -1460,27 +1651,27 @@ func (x *IndexFinding) SetForeignKeys(v []string) {
 
 func (x *IndexFinding) SetReferencedSchema(v string) {
 	x.xxx_hidden_ReferencedSchema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 31)
 }
 
 func (x *IndexFinding) SetReferencedTable(v string) {
 	x.xxx_hidden_ReferencedTable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 31)
 }
 
 func (x *IndexFinding) SetParentDeletes(v uint64) {
 	x.xxx_hidden_ParentDeletes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 31)
 }
 
 func (x *IndexFinding) SetSeeks(v uint64) {
 	x.xxx_hidden_Seeks = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 31)
 }
 
 func (x *IndexFinding) SetBenefit(v float64) {
 	x.xxx_hidden_Benefit = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 31)
 }
 
 func (x *IndexFinding) SetIncluded(v []string) {
@@ -1489,12 +1680,12 @@ func (x *IndexFinding) SetIncluded(v []string) {
 
 func (x *IndexFinding) SetEarly(v bool) {
 	x.xxx_hidden_Early = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 31)
 }
 
 func (x *IndexFinding) SetHeld(v string) {
 	x.xxx_hidden_Held = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 25)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 31)
 }
 
 func (x *IndexFinding) SetCautions(v []string) {
@@ -1503,6 +1694,34 @@ func (x *IndexFinding) SetCautions(v []string) {
 
 func (x *IndexFinding) SetStatements(v []*IndexStatement) {
 	x.xxx_hidden_Statements = &v
+}
+
+func (x *IndexFinding) SetQueries(v []*CandidateQuery) {
+	x.xxx_hidden_Queries = &v
+}
+
+func (x *IndexFinding) SetReasons(v []string) {
+	x.xxx_hidden_Reasons = v
+}
+
+func (x *IndexFinding) SetWidensIndex(v string) {
+	x.xxx_hidden_WidensIndex = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 27, 31)
+}
+
+func (x *IndexFinding) SetWidensDefinition(v string) {
+	x.xxx_hidden_WidensDefinition = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 28, 31)
+}
+
+func (x *IndexFinding) SetTriedWith(v string) {
+	x.xxx_hidden_TriedWith = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 29, 31)
+}
+
+func (x *IndexFinding) SetTableWrites(v uint64) {
+	x.xxx_hidden_TableWrites = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 30, 31)
 }
 
 func (x *IndexFinding) HasKind() bool {
@@ -1645,6 +1864,34 @@ func (x *IndexFinding) HasHeld() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 22)
 }
 
+func (x *IndexFinding) HasWidensIndex() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 27)
+}
+
+func (x *IndexFinding) HasWidensDefinition() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 28)
+}
+
+func (x *IndexFinding) HasTriedWith() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 29)
+}
+
+func (x *IndexFinding) HasTableWrites() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 30)
+}
+
 func (x *IndexFinding) ClearKind() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Kind = IndexFindingKind_INDEX_FINDING_KIND_UNSPECIFIED
@@ -1744,6 +1991,26 @@ func (x *IndexFinding) ClearHeld() {
 	x.xxx_hidden_Held = nil
 }
 
+func (x *IndexFinding) ClearWidensIndex() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 27)
+	x.xxx_hidden_WidensIndex = nil
+}
+
+func (x *IndexFinding) ClearWidensDefinition() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 28)
+	x.xxx_hidden_WidensDefinition = nil
+}
+
+func (x *IndexFinding) ClearTriedWith() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 29)
+	x.xxx_hidden_TriedWith = nil
+}
+
+func (x *IndexFinding) ClearTableWrites() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 30)
+	x.xxx_hidden_TableWrites = 0
+}
+
 type IndexFinding_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1789,6 +2056,18 @@ type IndexFinding_builder struct {
 	Cautions []string
 	// statements is one for each form that applies, the plain one first.
 	Statements []*IndexStatement
+	// queries are the ones whose plans the finding came from, the one that took the most time first.
+	Queries []*CandidateQuery
+	// reasons say why each column of an index to make is in it, and where, a sentence each in the key's order.
+	Reasons []string
+	// widens_index is an index of the table whose whole key begins the one to make, with its definition.
+	WidensIndex      *string
+	WidensDefinition *string
+	// tried_with is what planned the queries with the index though it is not there, empty where nothing could.
+	TriedWith *string
+	// table_writes is how often a change of the table's rows would have kept the index up to date, unset where it is not
+	// counted.
+	TableWrites *uint64
 }
 
 func (b0 IndexFinding_builder) Build() *IndexFinding {
@@ -1796,87 +2075,779 @@ func (b0 IndexFinding_builder) Build() *IndexFinding {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 31)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 31)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	if b.Table != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 31)
 		x.xxx_hidden_Table = b.Table
 	}
 	if b.Index != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 31)
 		x.xxx_hidden_Index = b.Index
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.SizeBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 31)
 		x.xxx_hidden_SizeBytes = *b.SizeBytes
 	}
 	if b.TableRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 31)
 		x.xxx_hidden_TableRows = *b.TableRows
 	}
 	if b.TableBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 31)
 		x.xxx_hidden_TableBytes = *b.TableBytes
 	}
 	if b.Uses != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 31)
 		x.xxx_hidden_Uses = *b.Uses
 	}
 	if b.Writes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 31)
 		x.xxx_hidden_Writes = *b.Writes
 	}
 	x.xxx_hidden_LastUseTime = b.LastUseTime
 	if b.Definition != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 31)
 		x.xxx_hidden_Definition = b.Definition
 	}
 	if b.CoveringIndex != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 31)
 		x.xxx_hidden_CoveringIndex = b.CoveringIndex
 	}
 	if b.CoveringDefinition != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 31)
 		x.xxx_hidden_CoveringDefinition = b.CoveringDefinition
 	}
 	x.xxx_hidden_ForeignKeys = b.ForeignKeys
 	if b.ReferencedSchema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 31)
 		x.xxx_hidden_ReferencedSchema = b.ReferencedSchema
 	}
 	if b.ReferencedTable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 31)
 		x.xxx_hidden_ReferencedTable = b.ReferencedTable
 	}
 	if b.ParentDeletes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 31)
 		x.xxx_hidden_ParentDeletes = *b.ParentDeletes
 	}
 	if b.Seeks != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 31)
 		x.xxx_hidden_Seeks = *b.Seeks
 	}
 	if b.Benefit != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 31)
 		x.xxx_hidden_Benefit = *b.Benefit
 	}
 	x.xxx_hidden_Included = b.Included
 	if b.Early != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 31)
 		x.xxx_hidden_Early = *b.Early
 	}
 	if b.Held != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 25)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 31)
 		x.xxx_hidden_Held = b.Held
 	}
 	x.xxx_hidden_Cautions = b.Cautions
 	x.xxx_hidden_Statements = &b.Statements
+	x.xxx_hidden_Queries = &b.Queries
+	x.xxx_hidden_Reasons = b.Reasons
+	if b.WidensIndex != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 27, 31)
+		x.xxx_hidden_WidensIndex = b.WidensIndex
+	}
+	if b.WidensDefinition != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 28, 31)
+		x.xxx_hidden_WidensDefinition = b.WidensDefinition
+	}
+	if b.TriedWith != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 29, 31)
+		x.xxx_hidden_TriedWith = b.TriedWith
+	}
+	if b.TableWrites != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 30, 31)
+		x.xxx_hidden_TableWrites = *b.TableWrites
+	}
+	return m0
+}
+
+// CandidateQuery is a query that an index to make is for, and what its plan says now.
+type CandidateQuery struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Query       *QueryStatistic        `protobuf:"bytes,1,opt,name=query"`
+	xxx_hidden_Operation   *string                `protobuf:"bytes,2,opt,name=operation"`
+	xxx_hidden_RowsRead    float64                `protobuf:"fixed64,3,opt,name=rows_read,json=rowsRead"`
+	xxx_hidden_RowsFound   float64                `protobuf:"fixed64,4,opt,name=rows_found,json=rowsFound"`
+	xxx_hidden_Loops       float64                `protobuf:"fixed64,5,opt,name=loops"`
+	xxx_hidden_CostBefore  float64                `protobuf:"fixed64,6,opt,name=cost_before,json=costBefore"`
+	xxx_hidden_CostAfter   float64                `protobuf:"fixed64,7,opt,name=cost_after,json=costAfter"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CandidateQuery) Reset() {
+	*x = CandidateQuery{}
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateQuery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateQuery) ProtoMessage() {}
+
+func (x *CandidateQuery) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *CandidateQuery) GetQuery() *QueryStatistic {
+	if x != nil {
+		return x.xxx_hidden_Query
+	}
+	return nil
+}
+
+func (x *CandidateQuery) GetOperation() string {
+	if x != nil {
+		if x.xxx_hidden_Operation != nil {
+			return *x.xxx_hidden_Operation
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *CandidateQuery) GetRowsRead() float64 {
+	if x != nil {
+		return x.xxx_hidden_RowsRead
+	}
+	return 0
+}
+
+func (x *CandidateQuery) GetRowsFound() float64 {
+	if x != nil {
+		return x.xxx_hidden_RowsFound
+	}
+	return 0
+}
+
+func (x *CandidateQuery) GetLoops() float64 {
+	if x != nil {
+		return x.xxx_hidden_Loops
+	}
+	return 0
+}
+
+func (x *CandidateQuery) GetCostBefore() float64 {
+	if x != nil {
+		return x.xxx_hidden_CostBefore
+	}
+	return 0
+}
+
+func (x *CandidateQuery) GetCostAfter() float64 {
+	if x != nil {
+		return x.xxx_hidden_CostAfter
+	}
+	return 0
+}
+
+func (x *CandidateQuery) SetQuery(v *QueryStatistic) {
+	x.xxx_hidden_Query = v
+}
+
+func (x *CandidateQuery) SetOperation(v string) {
+	x.xxx_hidden_Operation = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+}
+
+func (x *CandidateQuery) SetRowsRead(v float64) {
+	x.xxx_hidden_RowsRead = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+}
+
+func (x *CandidateQuery) SetRowsFound(v float64) {
+	x.xxx_hidden_RowsFound = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+}
+
+func (x *CandidateQuery) SetLoops(v float64) {
+	x.xxx_hidden_Loops = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+}
+
+func (x *CandidateQuery) SetCostBefore(v float64) {
+	x.xxx_hidden_CostBefore = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *CandidateQuery) SetCostAfter(v float64) {
+	x.xxx_hidden_CostAfter = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+}
+
+func (x *CandidateQuery) HasQuery() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Query != nil
+}
+
+func (x *CandidateQuery) HasOperation() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *CandidateQuery) HasRowsRead() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *CandidateQuery) HasRowsFound() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *CandidateQuery) HasLoops() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *CandidateQuery) HasCostBefore() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *CandidateQuery) HasCostAfter() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *CandidateQuery) ClearQuery() {
+	x.xxx_hidden_Query = nil
+}
+
+func (x *CandidateQuery) ClearOperation() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Operation = nil
+}
+
+func (x *CandidateQuery) ClearRowsRead() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_RowsRead = 0
+}
+
+func (x *CandidateQuery) ClearRowsFound() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_RowsFound = 0
+}
+
+func (x *CandidateQuery) ClearLoops() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Loops = 0
+}
+
+func (x *CandidateQuery) ClearCostBefore() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_CostBefore = 0
+}
+
+func (x *CandidateQuery) ClearCostAfter() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_CostAfter = 0
+}
+
+type CandidateQuery_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Query *QueryStatistic
+	// operation is the step of the plan the index would replace, in the engine's words.
+	Operation *string
+	// rows_read is how many rows that step reads each time it runs, rows_found how many it would read with the index, and
+	// loops how often it runs in one call: estimates, each unset where there is none.
+	RowsRead  *float64
+	RowsFound *float64
+	Loops     *float64
+	// cost_before and cost_after are the planner's own estimates of the query without the index and with it, unset where
+	// nothing could plan it with one.
+	CostBefore *float64
+	CostAfter  *float64
+}
+
+func (b0 CandidateQuery_builder) Build() *CandidateQuery {
+	m0 := &CandidateQuery{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Query = b.Query
+	if b.Operation != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		x.xxx_hidden_Operation = b.Operation
+	}
+	if b.RowsRead != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		x.xxx_hidden_RowsRead = *b.RowsRead
+	}
+	if b.RowsFound != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		x.xxx_hidden_RowsFound = *b.RowsFound
+	}
+	if b.Loops != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		x.xxx_hidden_Loops = *b.Loops
+	}
+	if b.CostBefore != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		x.xxx_hidden_CostBefore = *b.CostBefore
+	}
+	if b.CostAfter != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_CostAfter = *b.CostAfter
+	}
+	return m0
+}
+
+// IndexSuggestions are the indexes that the plans of some queries show are missing. None was made, and no query was
+// run: each is an untested candidate.
+type IndexSuggestions struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_ReadTime    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=read_time,json=readTime"`
+	xxx_hidden_Findings    *[]*IndexFinding       `protobuf:"bytes,2,rep,name=findings"`
+	xxx_hidden_Planned     uint32                 `protobuf:"varint,3,opt,name=planned"`
+	xxx_hidden_Passed      *[]*PassedQueries      `protobuf:"bytes,4,rep,name=passed"`
+	xxx_hidden_Gaps        *[]*ReportGap          `protobuf:"bytes,5,rep,name=gaps"`
+	xxx_hidden_Notes       []string               `protobuf:"bytes,6,rep,name=notes"`
+	xxx_hidden_Forms       []IndexStatementForm   `protobuf:"varint,7,rep,packed,name=forms,enum=dbselect.v1.IndexStatementForm"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *IndexSuggestions) Reset() {
+	*x = IndexSuggestions{}
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IndexSuggestions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IndexSuggestions) ProtoMessage() {}
+
+func (x *IndexSuggestions) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *IndexSuggestions) GetReadTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_ReadTime
+	}
+	return nil
+}
+
+func (x *IndexSuggestions) GetFindings() []*IndexFinding {
+	if x != nil {
+		if x.xxx_hidden_Findings != nil {
+			return *x.xxx_hidden_Findings
+		}
+	}
+	return nil
+}
+
+func (x *IndexSuggestions) GetPlanned() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Planned
+	}
+	return 0
+}
+
+func (x *IndexSuggestions) GetPassed() []*PassedQueries {
+	if x != nil {
+		if x.xxx_hidden_Passed != nil {
+			return *x.xxx_hidden_Passed
+		}
+	}
+	return nil
+}
+
+func (x *IndexSuggestions) GetGaps() []*ReportGap {
+	if x != nil {
+		if x.xxx_hidden_Gaps != nil {
+			return *x.xxx_hidden_Gaps
+		}
+	}
+	return nil
+}
+
+func (x *IndexSuggestions) GetNotes() []string {
+	if x != nil {
+		return x.xxx_hidden_Notes
+	}
+	return nil
+}
+
+func (x *IndexSuggestions) GetForms() []IndexStatementForm {
+	if x != nil {
+		return x.xxx_hidden_Forms
+	}
+	return nil
+}
+
+func (x *IndexSuggestions) SetReadTime(v *timestamppb.Timestamp) {
+	x.xxx_hidden_ReadTime = v
+}
+
+func (x *IndexSuggestions) SetFindings(v []*IndexFinding) {
+	x.xxx_hidden_Findings = &v
+}
+
+func (x *IndexSuggestions) SetPlanned(v uint32) {
+	x.xxx_hidden_Planned = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+}
+
+func (x *IndexSuggestions) SetPassed(v []*PassedQueries) {
+	x.xxx_hidden_Passed = &v
+}
+
+func (x *IndexSuggestions) SetGaps(v []*ReportGap) {
+	x.xxx_hidden_Gaps = &v
+}
+
+func (x *IndexSuggestions) SetNotes(v []string) {
+	x.xxx_hidden_Notes = v
+}
+
+func (x *IndexSuggestions) SetForms(v []IndexStatementForm) {
+	x.xxx_hidden_Forms = v
+}
+
+func (x *IndexSuggestions) HasReadTime() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_ReadTime != nil
+}
+
+func (x *IndexSuggestions) HasPlanned() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *IndexSuggestions) ClearReadTime() {
+	x.xxx_hidden_ReadTime = nil
+}
+
+func (x *IndexSuggestions) ClearPlanned() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Planned = 0
+}
+
+type IndexSuggestions_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	ReadTime *timestamppb.Timestamp
+	Findings []*IndexFinding
+	// planned is how many queries were planned.
+	Planned *uint32
+	// passed are the queries that no finding came from, a row a reason.
+	Passed []*PassedQueries
+	Gaps   []*ReportGap
+	Notes  []string
+	Forms  []IndexStatementForm
+}
+
+func (b0 IndexSuggestions_builder) Build() *IndexSuggestions {
+	m0 := &IndexSuggestions{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_ReadTime = b.ReadTime
+	x.xxx_hidden_Findings = &b.Findings
+	if b.Planned != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		x.xxx_hidden_Planned = *b.Planned
+	}
+	x.xxx_hidden_Passed = &b.Passed
+	x.xxx_hidden_Gaps = &b.Gaps
+	x.xxx_hidden_Notes = b.Notes
+	x.xxx_hidden_Forms = b.Forms
+	return m0
+}
+
+type PassedQueries struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Reason      *string                `protobuf:"bytes,1,opt,name=reason"`
+	xxx_hidden_Remedy      *string                `protobuf:"bytes,2,opt,name=remedy"`
+	xxx_hidden_Queries     *[]*QueryStatistic     `protobuf:"bytes,3,rep,name=queries"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *PassedQueries) Reset() {
+	*x = PassedQueries{}
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PassedQueries) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PassedQueries) ProtoMessage() {}
+
+func (x *PassedQueries) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *PassedQueries) GetReason() string {
+	if x != nil {
+		if x.xxx_hidden_Reason != nil {
+			return *x.xxx_hidden_Reason
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *PassedQueries) GetRemedy() string {
+	if x != nil {
+		if x.xxx_hidden_Remedy != nil {
+			return *x.xxx_hidden_Remedy
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *PassedQueries) GetQueries() []*QueryStatistic {
+	if x != nil {
+		if x.xxx_hidden_Queries != nil {
+			return *x.xxx_hidden_Queries
+		}
+	}
+	return nil
+}
+
+func (x *PassedQueries) SetReason(v string) {
+	x.xxx_hidden_Reason = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *PassedQueries) SetRemedy(v string) {
+	x.xxx_hidden_Remedy = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *PassedQueries) SetQueries(v []*QueryStatistic) {
+	x.xxx_hidden_Queries = &v
+}
+
+func (x *PassedQueries) HasReason() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *PassedQueries) HasRemedy() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *PassedQueries) ClearReason() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Reason = nil
+}
+
+func (x *PassedQueries) ClearRemedy() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Remedy = nil
+}
+
+type PassedQueries_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// reason is why, a sentence.
+	Reason *string
+	// remedy is a statement that would let them be judged, which dbSelect never runs, empty where none is known.
+	Remedy  *string
+	Queries []*QueryStatistic
+}
+
+func (b0 PassedQueries_builder) Build() *PassedQueries {
+	m0 := &PassedQueries{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Reason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_Reason = b.Reason
+	}
+	if b.Remedy != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Remedy = b.Remedy
+	}
+	x.xxx_hidden_Queries = &b.Queries
+	return m0
+}
+
+// SuggestIndexesProgress is how many of the queries have been planned.
+type SuggestIndexesProgress struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Planned     uint32                 `protobuf:"varint,1,opt,name=planned"`
+	xxx_hidden_Total       uint32                 `protobuf:"varint,2,opt,name=total"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SuggestIndexesProgress) Reset() {
+	*x = SuggestIndexesProgress{}
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SuggestIndexesProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SuggestIndexesProgress) ProtoMessage() {}
+
+func (x *SuggestIndexesProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SuggestIndexesProgress) GetPlanned() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Planned
+	}
+	return 0
+}
+
+func (x *SuggestIndexesProgress) GetTotal() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Total
+	}
+	return 0
+}
+
+func (x *SuggestIndexesProgress) SetPlanned(v uint32) {
+	x.xxx_hidden_Planned = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *SuggestIndexesProgress) SetTotal(v uint32) {
+	x.xxx_hidden_Total = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *SuggestIndexesProgress) HasPlanned() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *SuggestIndexesProgress) HasTotal() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *SuggestIndexesProgress) ClearPlanned() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Planned = 0
+}
+
+func (x *SuggestIndexesProgress) ClearTotal() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Total = 0
+}
+
+type SuggestIndexesProgress_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Planned *uint32
+	Total   *uint32
+}
+
+func (b0 SuggestIndexesProgress_builder) Build() *SuggestIndexesProgress {
+	m0 := &SuggestIndexesProgress{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Planned != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Planned = *b.Planned
+	}
+	if b.Total != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Total = *b.Total
+	}
 	return m0
 }
 
@@ -1895,7 +2866,7 @@ type IndexStatement struct {
 
 func (x *IndexStatement) Reset() {
 	*x = IndexStatement{}
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[5]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +2878,7 @@ func (x *IndexStatement) String() string {
 func (*IndexStatement) ProtoMessage() {}
 
 func (x *IndexStatement) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[5]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2067,6 +3038,7 @@ type QueryStatistics struct {
 	xxx_hidden_Unlisted    uint64                 `protobuf:"varint,5,opt,name=unlisted"`
 	xxx_hidden_Source      *string                `protobuf:"bytes,6,opt,name=source"`
 	xxx_hidden_WholeServer bool                   `protobuf:"varint,7,opt,name=whole_server,json=wholeServer"`
+	xxx_hidden_AllMillis   float64                `protobuf:"fixed64,8,opt,name=all_millis,json=allMillis"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -2075,7 +3047,7 @@ type QueryStatistics struct {
 
 func (x *QueryStatistics) Reset() {
 	*x = QueryStatistics{}
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[6]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2087,7 +3059,7 @@ func (x *QueryStatistics) String() string {
 func (*QueryStatistics) ProtoMessage() {}
 
 func (x *QueryStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[6]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2152,6 +3124,13 @@ func (x *QueryStatistics) GetWholeServer() bool {
 	return false
 }
 
+func (x *QueryStatistics) GetAllMillis() float64 {
+	if x != nil {
+		return x.xxx_hidden_AllMillis
+	}
+	return 0
+}
+
 func (x *QueryStatistics) SetSinceTime(v *timestamppb.Timestamp) {
 	x.xxx_hidden_SinceTime = v
 }
@@ -2166,22 +3145,27 @@ func (x *QueryStatistics) SetQueries(v []*QueryStatistic) {
 
 func (x *QueryStatistics) SetDropped(v uint64) {
 	x.xxx_hidden_Dropped = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *QueryStatistics) SetUnlisted(v uint64) {
 	x.xxx_hidden_Unlisted = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *QueryStatistics) SetSource(v string) {
 	x.xxx_hidden_Source = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *QueryStatistics) SetWholeServer(v bool) {
 	x.xxx_hidden_WholeServer = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+}
+
+func (x *QueryStatistics) SetAllMillis(v float64) {
+	x.xxx_hidden_AllMillis = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *QueryStatistics) HasSinceTime() bool {
@@ -2226,6 +3210,13 @@ func (x *QueryStatistics) HasWholeServer() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
+func (x *QueryStatistics) HasAllMillis() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *QueryStatistics) ClearSinceTime() {
 	x.xxx_hidden_SinceTime = nil
 }
@@ -2254,6 +3245,11 @@ func (x *QueryStatistics) ClearWholeServer() {
 	x.xxx_hidden_WholeServer = false
 }
 
+func (x *QueryStatistics) ClearAllMillis() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_AllMillis = 0
+}
+
 type QueryStatistics_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2271,6 +3267,8 @@ type QueryStatistics_builder struct {
 	Source *string
 	// whole_server is a list of every database's statements.
 	WholeServer *bool
+	// all_millis is the time of every statement the server counts, the ones not listed too.
+	AllMillis *float64
 }
 
 func (b0 QueryStatistics_builder) Build() *QueryStatistics {
@@ -2281,20 +3279,24 @@ func (b0 QueryStatistics_builder) Build() *QueryStatistics {
 	x.xxx_hidden_ReadTime = b.ReadTime
 	x.xxx_hidden_Queries = &b.Queries
 	if b.Dropped != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Dropped = *b.Dropped
 	}
 	if b.Unlisted != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_Unlisted = *b.Unlisted
 	}
 	if b.Source != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_Source = b.Source
 	}
 	if b.WholeServer != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
 		x.xxx_hidden_WholeServer = *b.WholeServer
+	}
+	if b.AllMillis != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		x.xxx_hidden_AllMillis = *b.AllMillis
 	}
 	return m0
 }
@@ -2320,7 +3322,7 @@ type QueryStatistic struct {
 
 func (x *QueryStatistic) Reset() {
 	*x = QueryStatistic{}
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[7]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2332,7 +3334,7 @@ func (x *QueryStatistic) String() string {
 func (*QueryStatistic) ProtoMessage() {}
 
 func (x *QueryStatistic) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_index_report_proto_msgTypes[7]
+	mi := &file_dbselect_v1_index_report_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2709,7 +3711,7 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\vindex_count\x18\t \x01(\rR\n" +
 	"indexCount\x125\n" +
 	"\x05forms\x18\n" +
-	" \x03(\x0e2\x1f.dbselect.v1.IndexStatementFormR\x05forms\"\xcd\x01\n" +
+	" \x03(\x0e2\x1f.dbselect.v1.IndexStatementFormR\x05forms\"\x86\x02\n" +
 	"\bIndexUse\x12\x12\n" +
 	"\x04kept\x18\x01 \x01(\bR\x04kept\x12\x12\n" +
 	"\x04read\x18\x02 \x01(\bR\x04read\x129\n" +
@@ -2718,14 +3720,19 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\acounted\x18\x04 \x01(\rR\acounted\x12\x1a\n" +
 	"\breplicas\x18\x05 \x01(\rR\breplicas\x12\x12\n" +
 	"\x04held\x18\x06 \x01(\tR\x04held\x12\x14\n" +
-	"\x05young\x18\a \x01(\bR\x05young\"\xb5\x01\n" +
+	"\x05young\x18\a \x01(\bR\x05young\x127\n" +
+	"\vlog_readers\x18\b \x03(\v2\x16.dbselect.v1.LogReaderR\n" +
+	"logReaders\"9\n" +
+	"\tLogReader\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\areplica\x18\x02 \x01(\bR\areplica\"\xb5\x01\n" +
 	"\tReportGap\x120\n" +
 	"\x04step\x18\x01 \x01(\x0e2\x1c.dbselect.v1.IndexReportStepR\x04step\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12\x16\n" +
 	"\x06remedy\x18\x04 \x01(\tR\x06remedy\x12\x18\n" +
 	"\asetting\x18\x05 \x01(\bR\asetting\x12\x12\n" +
-	"\x04cost\x18\x06 \x01(\tR\x04cost\"\xd3\x06\n" +
+	"\x04cost\x18\x06 \x01(\tR\x04cost\"\xb6\b\n" +
 	"\fIndexFinding\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.dbselect.v1.IndexFindingKindR\x04kind\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x14\n" +
@@ -2759,12 +3766,45 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\bcautions\x18\x18 \x03(\tR\bcautions\x12;\n" +
 	"\n" +
 	"statements\x18\x19 \x03(\v2\x1b.dbselect.v1.IndexStatementR\n" +
-	"statements\"\x9d\x01\n" +
+	"statements\x125\n" +
+	"\aqueries\x18\x1a \x03(\v2\x1b.dbselect.v1.CandidateQueryR\aqueries\x12\x18\n" +
+	"\areasons\x18\x1b \x03(\tR\areasons\x12!\n" +
+	"\fwidens_index\x18\x1c \x01(\tR\vwidensIndex\x12+\n" +
+	"\x11widens_definition\x18\x1d \x01(\tR\x10widensDefinition\x12\x1d\n" +
+	"\n" +
+	"tried_with\x18\x1e \x01(\tR\ttriedWith\x12!\n" +
+	"\ftable_writes\x18\x1f \x01(\x04R\vtableWrites\"\xf3\x01\n" +
+	"\x0eCandidateQuery\x121\n" +
+	"\x05query\x18\x01 \x01(\v2\x1b.dbselect.v1.QueryStatisticR\x05query\x12\x1c\n" +
+	"\toperation\x18\x02 \x01(\tR\toperation\x12\x1b\n" +
+	"\trows_read\x18\x03 \x01(\x01R\browsRead\x12\x1d\n" +
+	"\n" +
+	"rows_found\x18\x04 \x01(\x01R\trowsFound\x12\x14\n" +
+	"\x05loops\x18\x05 \x01(\x01R\x05loops\x12\x1f\n" +
+	"\vcost_before\x18\x06 \x01(\x01R\n" +
+	"costBefore\x12\x1d\n" +
+	"\n" +
+	"cost_after\x18\a \x01(\x01R\tcostAfter\"\xc9\x02\n" +
+	"\x10IndexSuggestions\x127\n" +
+	"\tread_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\breadTime\x125\n" +
+	"\bfindings\x18\x02 \x03(\v2\x19.dbselect.v1.IndexFindingR\bfindings\x12\x18\n" +
+	"\aplanned\x18\x03 \x01(\rR\aplanned\x122\n" +
+	"\x06passed\x18\x04 \x03(\v2\x1a.dbselect.v1.PassedQueriesR\x06passed\x12*\n" +
+	"\x04gaps\x18\x05 \x03(\v2\x16.dbselect.v1.ReportGapR\x04gaps\x12\x14\n" +
+	"\x05notes\x18\x06 \x03(\tR\x05notes\x125\n" +
+	"\x05forms\x18\a \x03(\x0e2\x1f.dbselect.v1.IndexStatementFormR\x05forms\"v\n" +
+	"\rPassedQueries\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06remedy\x18\x02 \x01(\tR\x06remedy\x125\n" +
+	"\aqueries\x18\x03 \x03(\v2\x1b.dbselect.v1.QueryStatisticR\aqueries\"H\n" +
+	"\x16SuggestIndexesProgress\x12\x18\n" +
+	"\aplanned\x18\x01 \x01(\rR\aplanned\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\rR\x05total\"\x9d\x01\n" +
 	"\x0eIndexStatement\x123\n" +
 	"\x04form\x18\x01 \x01(\x0e2\x1f.dbselect.v1.IndexStatementFormR\x04form\x120\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x18.dbselect.v1.IndexActionR\x06action\x12\x10\n" +
 	"\x03sql\x18\x03 \x01(\tR\x03sql\x12\x12\n" +
-	"\x04undo\x18\x04 \x01(\tR\x04undo\"\xad\x02\n" +
+	"\x04undo\x18\x04 \x01(\tR\x04undo\"\xcc\x02\n" +
 	"\x0fQueryStatistics\x129\n" +
 	"\n" +
 	"since_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tsinceTime\x127\n" +
@@ -2773,7 +3813,9 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\adropped\x18\x04 \x01(\x04R\adropped\x12\x1a\n" +
 	"\bunlisted\x18\x05 \x01(\x04R\bunlisted\x12\x16\n" +
 	"\x06source\x18\x06 \x01(\tR\x06source\x12!\n" +
-	"\fwhole_server\x18\a \x01(\bR\vwholeServer\"\xd3\x02\n" +
+	"\fwhole_server\x18\a \x01(\bR\vwholeServer\x12\x1d\n" +
+	"\n" +
+	"all_millis\x18\b \x01(\x01R\tallMillis\"\xd3\x02\n" +
 	"\x0eQueryStatistic\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x16\n" +
@@ -2796,7 +3838,7 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\x1eINDEX_REPORT_STEP_FOREIGN_KEYS\x10\x03\x12%\n" +
 	"!INDEX_REPORT_STEP_MISSING_INDEXES\x10\x04\x12\x1d\n" +
 	"\x19INDEX_REPORT_STEP_QUERIES\x10\x05\x12\x1d\n" +
-	"\x19INDEX_REPORT_STEP_REPLICA\x10\x06*\xfd\x01\n" +
+	"\x19INDEX_REPORT_STEP_REPLICA\x10\x06*\x9e\x02\n" +
 	"\x10IndexFindingKind\x12\"\n" +
 	"\x1eINDEX_FINDING_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19INDEX_FINDING_KIND_UNUSED\x10\x01\x12 \n" +
@@ -2804,7 +3846,8 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\x1cINDEX_FINDING_KIND_REDUNDANT\x10\x03\x12\"\n" +
 	"\x1eINDEX_FINDING_KIND_FOREIGN_KEY\x10\x04\x12\x1e\n" +
 	"\x1aINDEX_FINDING_KIND_MISSING\x10\x05\x12\x1e\n" +
-	"\x1aINDEX_FINDING_KIND_INVALID\x10\x06*\xc1\x01\n" +
+	"\x1aINDEX_FINDING_KIND_INVALID\x10\x06\x12\x1f\n" +
+	"\x1bINDEX_FINDING_KIND_MISMATCH\x10\a*\xc1\x01\n" +
 	"\x12IndexStatementForm\x12$\n" +
 	" INDEX_STATEMENT_FORM_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aINDEX_STATEMENT_FORM_PLAIN\x10\x01\x12%\n" +
@@ -2819,46 +3862,60 @@ const file_dbselect_v1_index_report_proto_rawDesc = "" +
 	"\x0fcom.dbselect.v1B\x10IndexReportProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_index_report_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_dbselect_v1_index_report_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_dbselect_v1_index_report_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_dbselect_v1_index_report_proto_goTypes = []any{
-	(IndexReportStep)(0),          // 0: dbselect.v1.IndexReportStep
-	(IndexFindingKind)(0),         // 1: dbselect.v1.IndexFindingKind
-	(IndexStatementForm)(0),       // 2: dbselect.v1.IndexStatementForm
-	(IndexAction)(0),              // 3: dbselect.v1.IndexAction
-	(*IndexReportProgress)(nil),   // 4: dbselect.v1.IndexReportProgress
-	(*IndexReport)(nil),           // 5: dbselect.v1.IndexReport
-	(*IndexUse)(nil),              // 6: dbselect.v1.IndexUse
-	(*ReportGap)(nil),             // 7: dbselect.v1.ReportGap
-	(*IndexFinding)(nil),          // 8: dbselect.v1.IndexFinding
-	(*IndexStatement)(nil),        // 9: dbselect.v1.IndexStatement
-	(*QueryStatistics)(nil),       // 10: dbselect.v1.QueryStatistics
-	(*QueryStatistic)(nil),        // 11: dbselect.v1.QueryStatistic
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(IndexReportStep)(0),           // 0: dbselect.v1.IndexReportStep
+	(IndexFindingKind)(0),          // 1: dbselect.v1.IndexFindingKind
+	(IndexStatementForm)(0),        // 2: dbselect.v1.IndexStatementForm
+	(IndexAction)(0),               // 3: dbselect.v1.IndexAction
+	(*IndexReportProgress)(nil),    // 4: dbselect.v1.IndexReportProgress
+	(*IndexReport)(nil),            // 5: dbselect.v1.IndexReport
+	(*IndexUse)(nil),               // 6: dbselect.v1.IndexUse
+	(*LogReader)(nil),              // 7: dbselect.v1.LogReader
+	(*ReportGap)(nil),              // 8: dbselect.v1.ReportGap
+	(*IndexFinding)(nil),           // 9: dbselect.v1.IndexFinding
+	(*CandidateQuery)(nil),         // 10: dbselect.v1.CandidateQuery
+	(*IndexSuggestions)(nil),       // 11: dbselect.v1.IndexSuggestions
+	(*PassedQueries)(nil),          // 12: dbselect.v1.PassedQueries
+	(*SuggestIndexesProgress)(nil), // 13: dbselect.v1.SuggestIndexesProgress
+	(*IndexStatement)(nil),         // 14: dbselect.v1.IndexStatement
+	(*QueryStatistics)(nil),        // 15: dbselect.v1.QueryStatistics
+	(*QueryStatistic)(nil),         // 16: dbselect.v1.QueryStatistic
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
 }
 var file_dbselect_v1_index_report_proto_depIdxs = []int32{
 	0,  // 0: dbselect.v1.IndexReportProgress.step:type_name -> dbselect.v1.IndexReportStep
-	12, // 1: dbselect.v1.IndexReport.read_time:type_name -> google.protobuf.Timestamp
+	17, // 1: dbselect.v1.IndexReport.read_time:type_name -> google.protobuf.Timestamp
 	6,  // 2: dbselect.v1.IndexReport.index_use:type_name -> dbselect.v1.IndexUse
-	8,  // 3: dbselect.v1.IndexReport.findings:type_name -> dbselect.v1.IndexFinding
-	10, // 4: dbselect.v1.IndexReport.queries:type_name -> dbselect.v1.QueryStatistics
-	7,  // 5: dbselect.v1.IndexReport.gaps:type_name -> dbselect.v1.ReportGap
+	9,  // 3: dbselect.v1.IndexReport.findings:type_name -> dbselect.v1.IndexFinding
+	15, // 4: dbselect.v1.IndexReport.queries:type_name -> dbselect.v1.QueryStatistics
+	8,  // 5: dbselect.v1.IndexReport.gaps:type_name -> dbselect.v1.ReportGap
 	2,  // 6: dbselect.v1.IndexReport.forms:type_name -> dbselect.v1.IndexStatementForm
-	12, // 7: dbselect.v1.IndexUse.since_time:type_name -> google.protobuf.Timestamp
-	0,  // 8: dbselect.v1.ReportGap.step:type_name -> dbselect.v1.IndexReportStep
-	1,  // 9: dbselect.v1.IndexFinding.kind:type_name -> dbselect.v1.IndexFindingKind
-	12, // 10: dbselect.v1.IndexFinding.last_use_time:type_name -> google.protobuf.Timestamp
-	9,  // 11: dbselect.v1.IndexFinding.statements:type_name -> dbselect.v1.IndexStatement
-	2,  // 12: dbselect.v1.IndexStatement.form:type_name -> dbselect.v1.IndexStatementForm
-	3,  // 13: dbselect.v1.IndexStatement.action:type_name -> dbselect.v1.IndexAction
-	12, // 14: dbselect.v1.QueryStatistics.since_time:type_name -> google.protobuf.Timestamp
-	12, // 15: dbselect.v1.QueryStatistics.read_time:type_name -> google.protobuf.Timestamp
-	11, // 16: dbselect.v1.QueryStatistics.queries:type_name -> dbselect.v1.QueryStatistic
-	12, // 17: dbselect.v1.QueryStatistic.last_run_time:type_name -> google.protobuf.Timestamp
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	17, // 7: dbselect.v1.IndexUse.since_time:type_name -> google.protobuf.Timestamp
+	7,  // 8: dbselect.v1.IndexUse.log_readers:type_name -> dbselect.v1.LogReader
+	0,  // 9: dbselect.v1.ReportGap.step:type_name -> dbselect.v1.IndexReportStep
+	1,  // 10: dbselect.v1.IndexFinding.kind:type_name -> dbselect.v1.IndexFindingKind
+	17, // 11: dbselect.v1.IndexFinding.last_use_time:type_name -> google.protobuf.Timestamp
+	14, // 12: dbselect.v1.IndexFinding.statements:type_name -> dbselect.v1.IndexStatement
+	10, // 13: dbselect.v1.IndexFinding.queries:type_name -> dbselect.v1.CandidateQuery
+	16, // 14: dbselect.v1.CandidateQuery.query:type_name -> dbselect.v1.QueryStatistic
+	17, // 15: dbselect.v1.IndexSuggestions.read_time:type_name -> google.protobuf.Timestamp
+	9,  // 16: dbselect.v1.IndexSuggestions.findings:type_name -> dbselect.v1.IndexFinding
+	12, // 17: dbselect.v1.IndexSuggestions.passed:type_name -> dbselect.v1.PassedQueries
+	8,  // 18: dbselect.v1.IndexSuggestions.gaps:type_name -> dbselect.v1.ReportGap
+	2,  // 19: dbselect.v1.IndexSuggestions.forms:type_name -> dbselect.v1.IndexStatementForm
+	16, // 20: dbselect.v1.PassedQueries.queries:type_name -> dbselect.v1.QueryStatistic
+	2,  // 21: dbselect.v1.IndexStatement.form:type_name -> dbselect.v1.IndexStatementForm
+	3,  // 22: dbselect.v1.IndexStatement.action:type_name -> dbselect.v1.IndexAction
+	17, // 23: dbselect.v1.QueryStatistics.since_time:type_name -> google.protobuf.Timestamp
+	17, // 24: dbselect.v1.QueryStatistics.read_time:type_name -> google.protobuf.Timestamp
+	16, // 25: dbselect.v1.QueryStatistics.queries:type_name -> dbselect.v1.QueryStatistic
+	17, // 26: dbselect.v1.QueryStatistic.last_run_time:type_name -> google.protobuf.Timestamp
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_index_report_proto_init() }
@@ -2872,7 +3929,7 @@ func file_dbselect_v1_index_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_index_report_proto_rawDesc), len(file_dbselect_v1_index_report_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   8,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

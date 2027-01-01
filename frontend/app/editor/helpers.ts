@@ -106,6 +106,14 @@ function statementsIn(state: EditorState): Statement[] | undefined {
   return statements;
 }
 
+/** statementText is the statement at a position, or the last one before it, without the semicolon that ends it. */
+export function statementText(state: EditorState, pos: number): string {
+  const statements = statementsIn(state) ?? [];
+  const at = statementAt(statements, pos) ?? statements.findLast((s) => s.from <= pos);
+  const [first, last] = [at?.tokens[0], at?.tokens.at(-1)];
+  return first && last ? state.sliceDoc(first.from, last.to) : state.doc.toString();
+}
+
 /** starIn is the * the cursor is right after, with what is known in the document. */
 function starIn(state: EditorState, pos: number): { star: Star; known: Known } | undefined {
   const helpers = state.facet(helpersOf);

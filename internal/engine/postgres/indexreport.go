@@ -410,8 +410,8 @@ func (d *DB) indexUse(ctx context.Context, schemas []string, version int32, inde
 		var id, reads, deletes, written int64
 		_, err = pgx.ForEachRow(rows, []any{&id, &reads, &deletes, &written}, func() error {
 			if t, ok := tables[id]; ok {
-				t.Reads, t.Deletes = unsigned(reads), unsigned(deletes)
-				writes[engine.TableName{Schema: t.Schema, Name: t.Name}] = unsigned(written)
+				t.Reads, t.Deletes, t.Writes = unsigned(reads), unsigned(deletes), unsigned(written)
+				writes[engine.TableName{Schema: t.Schema, Name: t.Name}] = t.Writes
 			}
 			return nil
 		})
@@ -496,10 +496,11 @@ func (*PostgreSQL) IndexSpelling() engine.IndexSpelling {
 	return engine.IndexSpelling{
 		Forms:             []dbselectv1.IndexStatementForm{engine.PlainForm, engine.ConcurrentlyForm},
 		NameLimit:         63,
+		KeyLimit:          keyLimit,
 		ExpressionCaution: "An index on an expression also gives the planner that expression's statistics.",
 		NoMadeDate:        "PostgreSQL keeps no date an index was made, so one made lately looks the same.",
 		Create: func(x engine.NewIndex) []*dbselectv1.IndexStatement {
-			on := ident(x.Name) + " ON " + ident(x.Schema, x.Table) + " (" + dialect.Columns(x.Columns) + ");"
+			on := ident(x.Name) + " ON " + ident(x.Schema, x.Table) + " (" + x.Key(dialect) + ");"
 			out := []*dbselectv1.IndexStatement{engine.CreatesIndex(engine.PlainForm,
 				"CREATE INDEX "+on, "DROP INDEX "+ident(x.Schema, x.Name)+";")}
 			if x.Partitioned {

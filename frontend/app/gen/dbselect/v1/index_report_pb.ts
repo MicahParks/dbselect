@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/index_report.proto.
  */
 export const file_dbselect_v1_index_report: GenFile = /*@__PURE__*/
-  fileDesc("Ch5kYnNlbGVjdC92MS9pbmRleF9yZXBvcnQucHJvdG8SC2Ric2VsZWN0LnYxIlIKE0luZGV4UmVwb3J0UHJvZ3Jlc3MSKgoEc3RlcBgBIAEoDjIcLmRic2VsZWN0LnYxLkluZGV4UmVwb3J0U3RlcBIPCgdyZXBsaWNhGAIgASgJIuICCgtJbmRleFJlcG9ydBItCglyZWFkX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3NjaGVtYXMYAiADKAkSKAoJaW5kZXhfdXNlGAMgASgLMhUuZGJzZWxlY3QudjEuSW5kZXhVc2USKwoIZmluZGluZ3MYBCADKAsyGS5kYnNlbGVjdC52MS5JbmRleEZpbmRpbmcSLQoHcXVlcmllcxgFIAEoCzIcLmRic2VsZWN0LnYxLlF1ZXJ5U3RhdGlzdGljcxIkCgRnYXBzGAYgAygLMhYuZGJzZWxlY3QudjEuUmVwb3J0R2FwEg0KBW5vdGVzGAcgAygJEhMKC3RhYmxlX2NvdW50GAggASgNEhMKC2luZGV4X2NvdW50GAkgASgNEi4KBWZvcm1zGAogAygOMh8uZGJzZWxlY3QudjEuSW5kZXhTdGF0ZW1lbnRGb3JtIpYBCghJbmRleFVzZRIMCgRrZXB0GAEgASgIEgwKBHJlYWQYAiABKAgSLgoKc2luY2VfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY291bnRlZBgEIAEoDRIQCghyZXBsaWNhcxgFIAEoDRIMCgRoZWxkGAYgASgJEg0KBXlvdW5nGAcgASgIIocBCglSZXBvcnRHYXASKgoEc3RlcBgBIAEoDjIcLmRic2VsZWN0LnYxLkluZGV4UmVwb3J0U3RlcBIOCgZzZXJ2ZXIYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIOCgZyZW1lZHkYBCABKAkSDwoHc2V0dGluZxgFIAEoCBIMCgRjb3N0GAYgASgJIsYECgxJbmRleEZpbmRpbmcSKwoEa2luZBgBIAEoDjIdLmRic2VsZWN0LnYxLkluZGV4RmluZGluZ0tpbmQSDgoGc2NoZW1hGAIgASgJEg0KBXRhYmxlGAMgASgJEg0KBWluZGV4GAQgASgJEg8KB2NvbHVtbnMYBSADKAkSEgoKc2l6ZV9ieXRlcxgGIAEoBBISCgp0YWJsZV9yb3dzGAcgASgEEhMKC3RhYmxlX2J5dGVzGAggASgEEgwKBHVzZXMYCSABKAQSDgoGd3JpdGVzGAogASgEEjEKDWxhc3RfdXNlX3RpbWUYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZmluaXRpb24YDCABKAkSFgoOY292ZXJpbmdfaW5kZXgYDSABKAkSGwoTY292ZXJpbmdfZGVmaW5pdGlvbhgOIAEoCRIUCgxmb3JlaWduX2tleXMYDyADKAkSGQoRcmVmZXJlbmNlZF9zY2hlbWEYECABKAkSGAoQcmVmZXJlbmNlZF90YWJsZRgRIAEoCRIWCg5wYXJlbnRfZGVsZXRlcxgSIAEoBBINCgVzZWVrcxgTIAEoBBIPCgdiZW5lZml0GBQgASgBEhAKCGluY2x1ZGVkGBUgAygJEg0KBWVhcmx5GBYgASgIEgwKBGhlbGQYFyABKAkSEAoIY2F1dGlvbnMYGCADKAkSLwoKc3RhdGVtZW50cxgZIAMoCzIbLmRic2VsZWN0LnYxLkluZGV4U3RhdGVtZW50IoQBCg5JbmRleFN0YXRlbWVudBItCgRmb3JtGAEgASgOMh8uZGJzZWxlY3QudjEuSW5kZXhTdGF0ZW1lbnRGb3JtEigKBmFjdGlvbhgCIAEoDjIYLmRic2VsZWN0LnYxLkluZGV4QWN0aW9uEgsKA3NxbBgDIAEoCRIMCgR1bmRvGAQgASgJIucBCg9RdWVyeVN0YXRpc3RpY3MSLgoKc2luY2VfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcmVhZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgdxdWVyaWVzGAMgAygLMhsuZGJzZWxlY3QudjEuUXVlcnlTdGF0aXN0aWMSDwoHZHJvcHBlZBgEIAEoBBIQCgh1bmxpc3RlZBgFIAEoBBIOCgZzb3VyY2UYBiABKAkSFAoMd2hvbGVfc2VydmVyGAcgASgIIu4BCg5RdWVyeVN0YXRpc3RpYxIKCgJpZBgBIAEoCRINCgVxdWVyeRgCIAEoCRIOCgZzYW1wbGUYAyABKAkSEAoIZGF0YWJhc2UYBCABKAkSEAoIdXNlcm5hbWUYBSABKAkSDQoFY2FsbHMYBiABKAQSFAoMdG90YWxfbWlsbGlzGAcgASgBEhMKC21lYW5fbWlsbGlzGAggASgBEhIKCm1heF9taWxsaXMYCSABKAESDAoEcm93cxgKIAEoBBIxCg1sYXN0X3J1bl90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCr9AQoPSW5kZXhSZXBvcnRTdGVwEiEKHUlOREVYX1JFUE9SVF9TVEVQX1VOU1BFQ0lGSUVEEAASHQoZSU5ERVhfUkVQT1JUX1NURVBfSU5ERVhFUxABEh8KG0lOREVYX1JFUE9SVF9TVEVQX0lOREVYX1VTRRACEiIKHklOREVYX1JFUE9SVF9TVEVQX0ZPUkVJR05fS0VZUxADEiUKIUlOREVYX1JFUE9SVF9TVEVQX01JU1NJTkdfSU5ERVhFUxAEEh0KGUlOREVYX1JFUE9SVF9TVEVQX1FVRVJJRVMQBRIdChlJTkRFWF9SRVBPUlRfU1RFUF9SRVBMSUNBEAYq/QEKEEluZGV4RmluZGluZ0tpbmQSIgoeSU5ERVhfRklORElOR19LSU5EX1VOU1BFQ0lGSUVEEAASHQoZSU5ERVhfRklORElOR19LSU5EX1VOVVNFRBABEiAKHElOREVYX0ZJTkRJTkdfS0lORF9EVVBMSUNBVEUQAhIgChxJTkRFWF9GSU5ESU5HX0tJTkRfUkVEVU5EQU5UEAMSIgoeSU5ERVhfRklORElOR19LSU5EX0ZPUkVJR05fS0VZEAQSHgoaSU5ERVhfRklORElOR19LSU5EX01JU1NJTkcQBRIeChpJTkRFWF9GSU5ESU5HX0tJTkRfSU5WQUxJRBAGKsEBChJJbmRleFN0YXRlbWVudEZvcm0SJAogSU5ERVhfU1RBVEVNRU5UX0ZPUk1fVU5TUEVDSUZJRUQQABIeChpJTkRFWF9TVEFURU1FTlRfRk9STV9QTEFJThABEiUKIUlOREVYX1NUQVRFTUVOVF9GT1JNX0NPTkNVUlJFTlRMWRACEh8KG0lOREVYX1NUQVRFTUVOVF9GT1JNX09OTElORRADEh0KGUlOREVYX1NUQVRFTUVOVF9GT1JNX0hJREUQBCp0CgtJbmRleEFjdGlvbhIcChhJTkRFWF9BQ1RJT05fVU5TUEVDSUZJRUQQABIXChNJTkRFWF9BQ1RJT05fQ1JFQVRFEAESFwoTSU5ERVhfQUNUSU9OX0NIQU5HRRACEhUKEUlOREVYX0FDVElPTl9EUk9QEANiCGVkaXRpb25zcOkH", [file_google_protobuf_timestamp]);
+  fileDesc("Ch5kYnNlbGVjdC92MS9pbmRleF9yZXBvcnQucHJvdG8SC2Ric2VsZWN0LnYxIlIKE0luZGV4UmVwb3J0UHJvZ3Jlc3MSKgoEc3RlcBgBIAEoDjIcLmRic2VsZWN0LnYxLkluZGV4UmVwb3J0U3RlcBIPCgdyZXBsaWNhGAIgASgJIuICCgtJbmRleFJlcG9ydBItCglyZWFkX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3NjaGVtYXMYAiADKAkSKAoJaW5kZXhfdXNlGAMgASgLMhUuZGJzZWxlY3QudjEuSW5kZXhVc2USKwoIZmluZGluZ3MYBCADKAsyGS5kYnNlbGVjdC52MS5JbmRleEZpbmRpbmcSLQoHcXVlcmllcxgFIAEoCzIcLmRic2VsZWN0LnYxLlF1ZXJ5U3RhdGlzdGljcxIkCgRnYXBzGAYgAygLMhYuZGJzZWxlY3QudjEuUmVwb3J0R2FwEg0KBW5vdGVzGAcgAygJEhMKC3RhYmxlX2NvdW50GAggASgNEhMKC2luZGV4X2NvdW50GAkgASgNEi4KBWZvcm1zGAogAygOMh8uZGJzZWxlY3QudjEuSW5kZXhTdGF0ZW1lbnRGb3JtIsMBCghJbmRleFVzZRIMCgRrZXB0GAEgASgIEgwKBHJlYWQYAiABKAgSLgoKc2luY2VfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY291bnRlZBgEIAEoDRIQCghyZXBsaWNhcxgFIAEoDRIMCgRoZWxkGAYgASgJEg0KBXlvdW5nGAcgASgIEisKC2xvZ19yZWFkZXJzGAggAygLMhYuZGJzZWxlY3QudjEuTG9nUmVhZGVyIioKCUxvZ1JlYWRlchIMCgRuYW1lGAEgASgJEg8KB3JlcGxpY2EYAiABKAgihwEKCVJlcG9ydEdhcBIqCgRzdGVwGAEgASgOMhwuZGJzZWxlY3QudjEuSW5kZXhSZXBvcnRTdGVwEg4KBnNlcnZlchgCIAEoCRIPCgdtZXNzYWdlGAMgASgJEg4KBnJlbWVkeRgEIAEoCRIPCgdzZXR0aW5nGAUgASgIEgwKBGNvc3QYBiABKAki4AUKDEluZGV4RmluZGluZxIrCgRraW5kGAEgASgOMh0uZGJzZWxlY3QudjEuSW5kZXhGaW5kaW5nS2luZBIOCgZzY2hlbWEYAiABKAkSDQoFdGFibGUYAyABKAkSDQoFaW5kZXgYBCABKAkSDwoHY29sdW1ucxgFIAMoCRISCgpzaXplX2J5dGVzGAYgASgEEhIKCnRhYmxlX3Jvd3MYByABKAQSEwoLdGFibGVfYnl0ZXMYCCABKAQSDAoEdXNlcxgJIAEoBBIOCgZ3cml0ZXMYCiABKAQSMQoNbGFzdF91c2VfdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKZGVmaW5pdGlvbhgMIAEoCRIWCg5jb3ZlcmluZ19pbmRleBgNIAEoCRIbChNjb3ZlcmluZ19kZWZpbml0aW9uGA4gASgJEhQKDGZvcmVpZ25fa2V5cxgPIAMoCRIZChFyZWZlcmVuY2VkX3NjaGVtYRgQIAEoCRIYChByZWZlcmVuY2VkX3RhYmxlGBEgASgJEhYKDnBhcmVudF9kZWxldGVzGBIgASgEEg0KBXNlZWtzGBMgASgEEg8KB2JlbmVmaXQYFCABKAESEAoIaW5jbHVkZWQYFSADKAkSDQoFZWFybHkYFiABKAgSDAoEaGVsZBgXIAEoCRIQCghjYXV0aW9ucxgYIAMoCRIvCgpzdGF0ZW1lbnRzGBkgAygLMhsuZGJzZWxlY3QudjEuSW5kZXhTdGF0ZW1lbnQSLAoHcXVlcmllcxgaIAMoCzIbLmRic2VsZWN0LnYxLkNhbmRpZGF0ZVF1ZXJ5Eg8KB3JlYXNvbnMYGyADKAkSFAoMd2lkZW5zX2luZGV4GBwgASgJEhkKEXdpZGVuc19kZWZpbml0aW9uGB0gASgJEhIKCnRyaWVkX3dpdGgYHiABKAkSFAoMdGFibGVfd3JpdGVzGB8gASgEIq4BCg5DYW5kaWRhdGVRdWVyeRIqCgVxdWVyeRgBIAEoCzIbLmRic2VsZWN0LnYxLlF1ZXJ5U3RhdGlzdGljEhEKCW9wZXJhdGlvbhgCIAEoCRIRCglyb3dzX3JlYWQYAyABKAESEgoKcm93c19mb3VuZBgEIAEoARINCgVsb29wcxgFIAEoARITCgtjb3N0X2JlZm9yZRgGIAEoARISCgpjb3N0X2FmdGVyGAcgASgBIpACChBJbmRleFN1Z2dlc3Rpb25zEi0KCXJlYWRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoIZmluZGluZ3MYAiADKAsyGS5kYnNlbGVjdC52MS5JbmRleEZpbmRpbmcSDwoHcGxhbm5lZBgDIAEoDRIqCgZwYXNzZWQYBCADKAsyGi5kYnNlbGVjdC52MS5QYXNzZWRRdWVyaWVzEiQKBGdhcHMYBSADKAsyFi5kYnNlbGVjdC52MS5SZXBvcnRHYXASDQoFbm90ZXMYBiADKAkSLgoFZm9ybXMYByADKA4yHy5kYnNlbGVjdC52MS5JbmRleFN0YXRlbWVudEZvcm0iXQoNUGFzc2VkUXVlcmllcxIOCgZyZWFzb24YASABKAkSDgoGcmVtZWR5GAIgASgJEiwKB3F1ZXJpZXMYAyADKAsyGy5kYnNlbGVjdC52MS5RdWVyeVN0YXRpc3RpYyI4ChZTdWdnZXN0SW5kZXhlc1Byb2dyZXNzEg8KB3BsYW5uZWQYASABKA0SDQoFdG90YWwYAiABKA0ihAEKDkluZGV4U3RhdGVtZW50Ei0KBGZvcm0YASABKA4yHy5kYnNlbGVjdC52MS5JbmRleFN0YXRlbWVudEZvcm0SKAoGYWN0aW9uGAIgASgOMhguZGJzZWxlY3QudjEuSW5kZXhBY3Rpb24SCwoDc3FsGAMgASgJEgwKBHVuZG8YBCABKAki+wEKD1F1ZXJ5U3RhdGlzdGljcxIuCgpzaW5jZV90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglyZWFkX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB3F1ZXJpZXMYAyADKAsyGy5kYnNlbGVjdC52MS5RdWVyeVN0YXRpc3RpYxIPCgdkcm9wcGVkGAQgASgEEhAKCHVubGlzdGVkGAUgASgEEg4KBnNvdXJjZRgGIAEoCRIUCgx3aG9sZV9zZXJ2ZXIYByABKAgSEgoKYWxsX21pbGxpcxgIIAEoASLuAQoOUXVlcnlTdGF0aXN0aWMSCgoCaWQYASABKAkSDQoFcXVlcnkYAiABKAkSDgoGc2FtcGxlGAMgASgJEhAKCGRhdGFiYXNlGAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEg0KBWNhbGxzGAYgASgEEhQKDHRvdGFsX21pbGxpcxgHIAEoARITCgttZWFuX21pbGxpcxgIIAEoARISCgptYXhfbWlsbGlzGAkgASgBEgwKBHJvd3MYCiABKAQSMQoNbGFzdF9ydW5fdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAq/QEKD0luZGV4UmVwb3J0U3RlcBIhCh1JTkRFWF9SRVBPUlRfU1RFUF9VTlNQRUNJRklFRBAAEh0KGUlOREVYX1JFUE9SVF9TVEVQX0lOREVYRVMQARIfChtJTkRFWF9SRVBPUlRfU1RFUF9JTkRFWF9VU0UQAhIiCh5JTkRFWF9SRVBPUlRfU1RFUF9GT1JFSUdOX0tFWVMQAxIlCiFJTkRFWF9SRVBPUlRfU1RFUF9NSVNTSU5HX0lOREVYRVMQBBIdChlJTkRFWF9SRVBPUlRfU1RFUF9RVUVSSUVTEAUSHQoZSU5ERVhfUkVQT1JUX1NURVBfUkVQTElDQRAGKp4CChBJbmRleEZpbmRpbmdLaW5kEiIKHklOREVYX0ZJTkRJTkdfS0lORF9VTlNQRUNJRklFRBAAEh0KGUlOREVYX0ZJTkRJTkdfS0lORF9VTlVTRUQQARIgChxJTkRFWF9GSU5ESU5HX0tJTkRfRFVQTElDQVRFEAISIAocSU5ERVhfRklORElOR19LSU5EX1JFRFVOREFOVBADEiIKHklOREVYX0ZJTkRJTkdfS0lORF9GT1JFSUdOX0tFWRAEEh4KGklOREVYX0ZJTkRJTkdfS0lORF9NSVNTSU5HEAUSHgoaSU5ERVhfRklORElOR19LSU5EX0lOVkFMSUQQBhIfChtJTkRFWF9GSU5ESU5HX0tJTkRfTUlTTUFUQ0gQByrBAQoSSW5kZXhTdGF0ZW1lbnRGb3JtEiQKIElOREVYX1NUQVRFTUVOVF9GT1JNX1VOU1BFQ0lGSUVEEAASHgoaSU5ERVhfU1RBVEVNRU5UX0ZPUk1fUExBSU4QARIlCiFJTkRFWF9TVEFURU1FTlRfRk9STV9DT05DVVJSRU5UTFkQAhIfChtJTkRFWF9TVEFURU1FTlRfRk9STV9PTkxJTkUQAxIdChlJTkRFWF9TVEFURU1FTlRfRk9STV9ISURFEAQqdAoLSW5kZXhBY3Rpb24SHAoYSU5ERVhfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTSU5ERVhfQUNUSU9OX0NSRUFURRABEhcKE0lOREVYX0FDVElPTl9DSEFOR0UQAhIVChFJTkRFWF9BQ1RJT05fRFJPUBADYghlZGl0aW9uc3DpBw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dbselect.v1.IndexReportProgress
@@ -170,6 +170,13 @@ export type IndexUse = Message<"dbselect.v1.IndexUse"> & {
    * @generated from field: bool young = 7;
    */
   young: boolean;
+
+  /**
+   * log_readers are what reads the server's log of changes and is taken for a replica, or was said to be none.
+   *
+   * @generated from field: repeated dbselect.v1.LogReader log_readers = 8;
+   */
+  logReaders: LogReader[];
 };
 
 /**
@@ -178,6 +185,34 @@ export type IndexUse = Message<"dbselect.v1.IndexUse"> & {
  */
 export const IndexUseSchema: GenMessage<IndexUse> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_index_report, 2);
+
+/**
+ * LogReader is a session that reads the server's log of changes, as a replica, a backup, or a copier of changes does.
+ *
+ * @generated from message dbselect.v1.LogReader
+ */
+export type LogReader = Message<"dbselect.v1.LogReader"> & {
+  /**
+   * name is its login, its host, and its program where it gave one: RunIndexReportRequest.not_replicas takes it.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * replica is unset where the customer said that it is none.
+   *
+   * @generated from field: bool replica = 2;
+   */
+  replica: boolean;
+};
+
+/**
+ * Describes the message dbselect.v1.LogReader.
+ * Use `create(LogReaderSchema)` to create a new message.
+ */
+export const LogReaderSchema: GenMessage<LogReader> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_index_report, 3);
 
 /**
  * ReportGap is a part of an index report that could not be read.
@@ -231,7 +266,7 @@ export type ReportGap = Message<"dbselect.v1.ReportGap"> & {
  * Use `create(ReportGapSchema)` to create a new message.
  */
 export const ReportGapSchema: GenMessage<ReportGap> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_index_report, 3);
+  messageDesc(file_dbselect_v1_index_report, 4);
 
 /**
  * @generated from message dbselect.v1.IndexFinding
@@ -394,6 +429,47 @@ export type IndexFinding = Message<"dbselect.v1.IndexFinding"> & {
    * @generated from field: repeated dbselect.v1.IndexStatement statements = 25;
    */
   statements: IndexStatement[];
+
+  /**
+   * queries are the ones whose plans the finding came from, the one that took the most time first.
+   *
+   * @generated from field: repeated dbselect.v1.CandidateQuery queries = 26;
+   */
+  queries: CandidateQuery[];
+
+  /**
+   * reasons say why each column of an index to make is in it, and where, a sentence each in the key's order.
+   *
+   * @generated from field: repeated string reasons = 27;
+   */
+  reasons: string[];
+
+  /**
+   * widens_index is an index of the table whose whole key begins the one to make, with its definition.
+   *
+   * @generated from field: string widens_index = 28;
+   */
+  widensIndex: string;
+
+  /**
+   * @generated from field: string widens_definition = 29;
+   */
+  widensDefinition: string;
+
+  /**
+   * tried_with is what planned the queries with the index though it is not there, empty where nothing could.
+   *
+   * @generated from field: string tried_with = 30;
+   */
+  triedWith: string;
+
+  /**
+   * table_writes is how often a change of the table's rows would have kept the index up to date, unset where it is not
+   * counted.
+   *
+   * @generated from field: uint64 table_writes = 31;
+   */
+  tableWrites: bigint;
 };
 
 /**
@@ -401,7 +477,173 @@ export type IndexFinding = Message<"dbselect.v1.IndexFinding"> & {
  * Use `create(IndexFindingSchema)` to create a new message.
  */
 export const IndexFindingSchema: GenMessage<IndexFinding> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_index_report, 4);
+  messageDesc(file_dbselect_v1_index_report, 5);
+
+/**
+ * CandidateQuery is a query that an index to make is for, and what its plan says now.
+ *
+ * @generated from message dbselect.v1.CandidateQuery
+ */
+export type CandidateQuery = Message<"dbselect.v1.CandidateQuery"> & {
+  /**
+   * @generated from field: dbselect.v1.QueryStatistic query = 1;
+   */
+  query?: QueryStatistic | undefined;
+
+  /**
+   * operation is the step of the plan the index would replace, in the engine's words.
+   *
+   * @generated from field: string operation = 2;
+   */
+  operation: string;
+
+  /**
+   * rows_read is how many rows that step reads each time it runs, rows_found how many it would read with the index, and
+   * loops how often it runs in one call: estimates, each unset where there is none.
+   *
+   * @generated from field: double rows_read = 3;
+   */
+  rowsRead: number;
+
+  /**
+   * @generated from field: double rows_found = 4;
+   */
+  rowsFound: number;
+
+  /**
+   * @generated from field: double loops = 5;
+   */
+  loops: number;
+
+  /**
+   * cost_before and cost_after are the planner's own estimates of the query without the index and with it, unset where
+   * nothing could plan it with one.
+   *
+   * @generated from field: double cost_before = 6;
+   */
+  costBefore: number;
+
+  /**
+   * @generated from field: double cost_after = 7;
+   */
+  costAfter: number;
+};
+
+/**
+ * Describes the message dbselect.v1.CandidateQuery.
+ * Use `create(CandidateQuerySchema)` to create a new message.
+ */
+export const CandidateQuerySchema: GenMessage<CandidateQuery> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_index_report, 6);
+
+/**
+ * IndexSuggestions are the indexes that the plans of some queries show are missing. None was made, and no query was
+ * run: each is an untested candidate.
+ *
+ * @generated from message dbselect.v1.IndexSuggestions
+ */
+export type IndexSuggestions = Message<"dbselect.v1.IndexSuggestions"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp read_time = 1;
+   */
+  readTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated dbselect.v1.IndexFinding findings = 2;
+   */
+  findings: IndexFinding[];
+
+  /**
+   * planned is how many queries were planned.
+   *
+   * @generated from field: uint32 planned = 3;
+   */
+  planned: number;
+
+  /**
+   * passed are the queries that no finding came from, a row a reason.
+   *
+   * @generated from field: repeated dbselect.v1.PassedQueries passed = 4;
+   */
+  passed: PassedQueries[];
+
+  /**
+   * @generated from field: repeated dbselect.v1.ReportGap gaps = 5;
+   */
+  gaps: ReportGap[];
+
+  /**
+   * @generated from field: repeated string notes = 6;
+   */
+  notes: string[];
+
+  /**
+   * @generated from field: repeated dbselect.v1.IndexStatementForm forms = 7;
+   */
+  forms: IndexStatementForm[];
+};
+
+/**
+ * Describes the message dbselect.v1.IndexSuggestions.
+ * Use `create(IndexSuggestionsSchema)` to create a new message.
+ */
+export const IndexSuggestionsSchema: GenMessage<IndexSuggestions> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_index_report, 7);
+
+/**
+ * @generated from message dbselect.v1.PassedQueries
+ */
+export type PassedQueries = Message<"dbselect.v1.PassedQueries"> & {
+  /**
+   * reason is why, a sentence.
+   *
+   * @generated from field: string reason = 1;
+   */
+  reason: string;
+
+  /**
+   * remedy is a statement that would let them be judged, which dbSelect never runs, empty where none is known.
+   *
+   * @generated from field: string remedy = 2;
+   */
+  remedy: string;
+
+  /**
+   * @generated from field: repeated dbselect.v1.QueryStatistic queries = 3;
+   */
+  queries: QueryStatistic[];
+};
+
+/**
+ * Describes the message dbselect.v1.PassedQueries.
+ * Use `create(PassedQueriesSchema)` to create a new message.
+ */
+export const PassedQueriesSchema: GenMessage<PassedQueries> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_index_report, 8);
+
+/**
+ * SuggestIndexesProgress is how many of the queries have been planned.
+ *
+ * @generated from message dbselect.v1.SuggestIndexesProgress
+ */
+export type SuggestIndexesProgress = Message<"dbselect.v1.SuggestIndexesProgress"> & {
+  /**
+   * @generated from field: uint32 planned = 1;
+   */
+  planned: number;
+
+  /**
+   * @generated from field: uint32 total = 2;
+   */
+  total: number;
+};
+
+/**
+ * Describes the message dbselect.v1.SuggestIndexesProgress.
+ * Use `create(SuggestIndexesProgressSchema)` to create a new message.
+ */
+export const SuggestIndexesProgressSchema: GenMessage<SuggestIndexesProgress> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_index_report, 9);
 
 /**
  * IndexStatement is a statement for the customer to run: dbSelect runs none.
@@ -437,7 +679,7 @@ export type IndexStatement = Message<"dbselect.v1.IndexStatement"> & {
  * Use `create(IndexStatementSchema)` to create a new message.
  */
 export const IndexStatementSchema: GenMessage<IndexStatement> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_index_report, 5);
+  messageDesc(file_dbselect_v1_index_report, 10);
 
 /**
  * QueryStatistics is what a server's counters say of the statements it has run.
@@ -491,6 +733,13 @@ export type QueryStatistics = Message<"dbselect.v1.QueryStatistics"> & {
    * @generated from field: bool whole_server = 7;
    */
   wholeServer: boolean;
+
+  /**
+   * all_millis is the time of every statement the server counts, the ones not listed too.
+   *
+   * @generated from field: double all_millis = 8;
+   */
+  allMillis: number;
 };
 
 /**
@@ -498,7 +747,7 @@ export type QueryStatistics = Message<"dbselect.v1.QueryStatistics"> & {
  * Use `create(QueryStatisticsSchema)` to create a new message.
  */
 export const QueryStatisticsSchema: GenMessage<QueryStatistics> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_index_report, 6);
+  messageDesc(file_dbselect_v1_index_report, 11);
 
 /**
  * @generated from message dbselect.v1.QueryStatistic
@@ -573,7 +822,7 @@ export type QueryStatistic = Message<"dbselect.v1.QueryStatistic"> & {
  * Use `create(QueryStatisticSchema)` to create a new message.
  */
 export const QueryStatisticSchema: GenMessage<QueryStatistic> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_index_report, 7);
+  messageDesc(file_dbselect_v1_index_report, 12);
 
 /**
  * IndexReportStep is a part of an index report as it is read.
@@ -663,7 +912,7 @@ export enum IndexFindingKind {
   FOREIGN_KEY = 4,
 
   /**
-   * An index the server itself suggests.
+   * An index the server itself suggests, or that a query's plan shows is missing: an untested candidate either way.
    *
    * @generated from enum value: INDEX_FINDING_KIND_MISSING = 5;
    */
@@ -675,6 +924,13 @@ export enum IndexFindingKind {
    * @generated from enum value: INDEX_FINDING_KIND_INVALID = 6;
    */
   INVALID = 6,
+
+  /**
+   * A query that compares a column as another type or collation, so no index on it can serve: it has no statement.
+   *
+   * @generated from enum value: INDEX_FINDING_KIND_MISMATCH = 7;
+   */
+  MISMATCH = 7,
 }
 
 /**

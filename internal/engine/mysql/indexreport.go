@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -85,18 +86,28 @@ WHERE OBJECT_SCHEMA IN (%s)`
 
 // The replicas, and whether the server is one.
 const (
+	mysqlReplicasSQL = `
+SELECT 0, (SELECT COUNT(*) FROM performance_schema.replication_connection_configuration),
+       COALESCE((SELECT MIN(NULLIF(SOURCE_UUID, '')) FROM performance_schema.replication_connection_status), @@server_uuid)`
 	// A backup or a change data capture reads the binary log as a replica does, and serves no query. Only a replica
 	// names its program mysqld, or is MariaDB's. One whose name the server did not keep whole counts as a replica.
-	mysqlReplicasSQL = `
-SELECT (SELECT COUNT(*) FROM performance_schema.threads t
-        WHERE t.PROCESSLIST_COMMAND LIKE 'Binlog Dump%'
-          AND (EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = t.PROCESSLIST_ID
-                       AND (a.ATTR_NAME = 'program_name' AND a.ATTR_VALUE = 'mysqld' OR a.ATTR_NAME = '_truncated'))
-            OR EXISTS (SELECT 1 FROM performance_schema.user_variables_by_thread v WHERE v.THREAD_ID = t.THREAD_ID
-                       AND v.VARIABLE_NAME = 'mariadb_slave_capability')
-            OR NOT EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = CONNECTION_ID()))),
-       (SELECT COUNT(*) FROM performance_schema.replication_connection_configuration),
-       COALESCE((SELECT MIN(NULLIF(SOURCE_UUID, '')) FROM performance_schema.replication_connection_status), @@server_uuid)`
+	mysqlReadersSQL = `
+SELECT COALESCE(t.PROCESSLIST_USER, ''), COALESCE(t.PROCESSLIST_HOST, ''),
+       COALESCE((SELECT a.ATTR_VALUE FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = t.PROCESSLIST_ID AND a.ATTR_NAME = 'program_name'), '')
+FROM performance_schema.threads t
+WHERE t.PROCESSLIST_COMMAND LIKE 'Binlog Dump%'
+  AND (EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = t.PROCESSLIST_ID
+               AND (a.ATTR_NAME = 'program_name' AND a.ATTR_VALUE = 'mysqld' OR a.ATTR_NAME = '_truncated'))
+    OR EXISTS (SELECT 1 FROM performance_schema.user_variables_by_thread v WHERE v.THREAD_ID = t.THREAD_ID
+               AND v.VARIABLE_NAME = 'mariadb_slave_capability')
+    OR NOT EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = CONNECTION_ID()))`
+	// MariaDB counts its replicas itself. A login without PROCESS sees its own sessions alone, which name none of them.
+	mariadbReadersSQL = `
+SELECT COALESCE(USER, ''), COALESCE(HOST, ''), '' FROM information_schema.PROCESSLIST
+WHERE COMMAND LIKE 'Binlog Dump%'
+  AND EXISTS (SELECT 1 FROM information_schema.USER_PRIVILEGES WHERE PRIVILEGE_TYPE = 'PROCESS'
+              AND GRANTEE = CONCAT('''', LEFT(CURRENT_USER(), CHAR_LENGTH(CURRENT_USER()) - LOCATE('@', REVERSE(CURRENT_USER()))),
+                                   '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), ''''))`
 	mariadbReplicasSQL = `
 SELECT COALESCE(SUM(CASE WHEN VARIABLE_NAME = 'SLAVES_CONNECTED' THEN VARIABLE_VALUE END), 0),
        COALESCE(SUM(CASE WHEN VARIABLE_NAME = 'SLAVES_RUNNING' THEN VARIABLE_VALUE END), 0), ''
@@ -402,7 +413,7 @@ func (d *MySQL) indexUse(ctx context.Context, schemas []string, f *engine.IndexF
 	for name, t := range f.Tables {
 		// A table with no row has not been opened since the server started, where the server had room for every row.
 		if c, ok := tables[name]; counted(name) && (ok || lost == 0) {
-			t.Reads, t.Deletes = new(c.reads), new(c.deletes)
+			t.Reads, t.Deletes, t.Writes = new(c.reads), new(c.deletes), new(c.writes)
 		}
 	}
 	for _, x := range f.Indexes {
@@ -465,7 +476,7 @@ func (d *MySQL) userstat(ctx context.Context, schemas []string, f *engine.IndexF
 		f.UseHeld = "userstat was turned on while the server ran, and MariaDB does not say when."
 	}
 	for name, t := range f.Tables {
-		t.Reads = new(tables[name].reads)
+		t.Reads, t.Writes = new(tables[name].reads), new(tables[name].writes)
 	}
 	for _, x := range f.Indexes {
 		x.Uses, x.Writes = new(uses[[3]string{x.Schema, x.Table, x.Name}]), new(tables[engine.TableName{Schema: x.Schema, Name: x.Table}].writes)
@@ -474,9 +485,9 @@ func (d *MySQL) userstat(ctx context.Context, schemas []string, f *engine.IndexF
 }
 
 func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
-	query := mysqlReplicasSQL
+	query, readers := mysqlReplicasSQL, mysqlReadersSQL
 	if d.mariadb() {
-		query = mariadbReplicasSQL
+		query, readers = mariadbReplicasSQL, mariadbReadersSQL
 	}
 	return d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
 		var follows int
@@ -484,8 +495,44 @@ func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
 			return err
 		}
 		f.Standby = follows > 0
+		if err := sqldb.Each(ctx, conn, readers, nil, func(rows *sql.Rows) error {
+			var user, host, program string
+			if err := rows.Scan(&user, &host, &program); err != nil {
+				return err
+			}
+			f.LogReaders = append(f.LogReaders, engine.LogReader{Name: readerName(user, host, program), Replica: true})
+			return nil
+		}); err != nil {
+			return err
+		}
+		if !d.mariadb() {
+			f.Replicas = len(f.LogReaders)
+		}
+		f.LogReaders = ofReplicas(f.LogReaders, f.Replicas)
 		return nil
 	})
+}
+
+// ofReplicas are the readers where each is one of the replicas the server counts. Where others read the log too, which of
+// them the replicas are is not known, and the customer's word on one could let go of another.
+func ofReplicas(readers []engine.LogReader, replicas int) []engine.LogReader {
+	if len(readers) != replicas {
+		return nil
+	}
+	return readers
+}
+
+// readerName is a session as the customer knows it: its login, its host without the port that changes each time, and
+// its program.
+func readerName(user, host, program string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	name := user + "@" + host
+	if program != "" {
+		name += " (" + program + ")"
+	}
+	return name
 }
 
 // schemaOff is a server whose performance schema is off.
@@ -567,11 +614,12 @@ func (d *MySQL) IndexSpelling() engine.IndexSpelling {
 	return engine.IndexSpelling{
 		Forms:      []dbselectv1.IndexStatementForm{engine.PlainForm, engine.HideForm},
 		NameLimit:  64,
+		KeyLimit:   keyLimit,
 		NoMadeDate: d.product() + " keeps no date an index was made, and a change of the table may clear its counters: either looks the same as an index nobody reads.",
 		Create: func(x engine.NewIndex) []*dbselectv1.IndexStatement {
 			rel := quote(x.Schema, x.Table)
 			return []*dbselectv1.IndexStatement{engine.CreatesIndex(engine.PlainForm,
-				"CREATE INDEX "+quote(x.Name)+" ON "+rel+" ("+dialect.Columns(x.Columns)+");", "DROP INDEX "+quote(x.Name)+" ON "+rel+";")}
+				"CREATE INDEX "+quote(x.Name)+" ON "+rel+" ("+x.Key(dialect)+");", "DROP INDEX "+quote(x.Name)+" ON "+rel+";")}
 		},
 		Drop: func(x *engine.IndexFact) []*dbselectv1.IndexStatement {
 			rel := quote(x.Schema, x.Table)

@@ -272,6 +272,9 @@ const (
 	// DbSelectServiceMeasureQueriesProcedure is the procedure name of the DbSelectService's
 	// MeasureQueries RPC.
 	DbSelectServiceMeasureQueriesProcedure = "/dbselect.v1.DbSelectService/MeasureQueries"
+	// DbSelectServiceSuggestIndexesProcedure is the procedure name of the DbSelectService's
+	// SuggestIndexes RPC.
+	DbSelectServiceSuggestIndexesProcedure = "/dbselect.v1.DbSelectService/SuggestIndexes"
 	// DbSelectServiceGenerateReadOnlyLoginScriptProcedure is the procedure name of the
 	// DbSelectService's GenerateReadOnlyLoginScript RPC.
 	DbSelectServiceGenerateReadOnlyLoginScriptProcedure = "/dbselect.v1.DbSelectService/GenerateReadOnlyLoginScript"
@@ -937,6 +940,13 @@ var (
 			Procedure:  DbSelectServiceMeasureQueriesProcedure,
 		}
 	})
+	dbSelectServiceSuggestIndexesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SuggestIndexes"),
+			Procedure:  DbSelectServiceSuggestIndexesProcedure,
+		}
+	})
 	dbSelectServiceGenerateReadOnlyLoginScriptSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1233,6 +1243,9 @@ type DbSelectServiceClient interface {
 	// MeasureQueries reads the counters of the statements the server has run twice, an interval apart, and returns
 	// what ran between (AIP-136). Closing the request stops it.
 	MeasureQueries(context.Context, *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error)
+	// SuggestIndexes plans queries, runs none, and returns the indexes their plans show are missing (AIP-136). It makes
+	// no index and changes nothing. Closing the stream stops it.
+	SuggestIndexes(context.Context, *v1.SuggestIndexesRequest) (DbSelectServiceSuggestIndexesClientStream, error)
 	// GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
 	// nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
 	GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error)
@@ -1696,6 +1709,27 @@ func (s DbSelectServiceRunIndexReportClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// DbSelectServiceSuggestIndexesClientStream is the client stream for the DbSelectService's
+// SuggestIndexes RPC.
+type DbSelectServiceSuggestIndexesClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceSuggestIndexesClientStream) Receive() (*v1.SuggestIndexesResponse, error) {
+	var res v1.SuggestIndexesResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceSuggestIndexesClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // DbSelectServiceHandler is an implementation of the dbselect.v1.DbSelectService service.
 type DbSelectServiceHandler interface {
 	// GetSession lists the session's open connections.
@@ -1884,6 +1918,9 @@ type DbSelectServiceHandler interface {
 	// MeasureQueries reads the counters of the statements the server has run twice, an interval apart, and returns
 	// what ran between (AIP-136). Closing the request stops it.
 	MeasureQueries(context.Context, *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error)
+	// SuggestIndexes plans queries, runs none, and returns the indexes their plans show are missing (AIP-136). It makes
+	// no index and changes nothing. Closing the stream stops it.
+	SuggestIndexes(context.Context, *v1.SuggestIndexesRequest, DbSelectServiceSuggestIndexesServerStream) error
 	// GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
 	// nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
 	GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error)
@@ -2015,6 +2052,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceSetServerJobEnabledSpec(), Handler: adapter.setServerJobEnabled},
 		connect.Method{Spec: dbSelectServiceRunIndexReportSpec(), Handler: adapter.runIndexReport},
 		connect.Method{Spec: dbSelectServiceMeasureQueriesSpec(), Handler: adapter.measureQueries},
+		connect.Method{Spec: dbSelectServiceSuggestIndexesSpec(), Handler: adapter.suggestIndexes},
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
 		connect.Method{Spec: dbSelectServiceCheckAiReadOnlySpec(), Handler: adapter.checkAiReadOnly},
 		connect.Method{Spec: dbSelectServiceListTnsAliasesSpec(), Handler: adapter.listTnsAliases},
@@ -2349,6 +2387,22 @@ func (s DbSelectServiceRunIndexReportServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceRunIndexReportServerStream) Send(res *v1.RunIndexReportResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceSuggestIndexesServerStream is the server stream for the DbSelectService's
+// SuggestIndexes RPC.
+type DbSelectServiceSuggestIndexesServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceSuggestIndexesServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceSuggestIndexesServerStream) Send(res *v1.SuggestIndexesResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -2705,6 +2759,10 @@ func (UnimplementedDbSelectServiceHandler) RunIndexReport(context.Context, *v1.R
 
 func (UnimplementedDbSelectServiceHandler) MeasureQueries(context.Context, *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.MeasureQueries is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SuggestIndexes(context.Context, *v1.SuggestIndexesRequest, DbSelectServiceSuggestIndexesServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SuggestIndexes is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error) {
@@ -3473,6 +3531,14 @@ func (c *dbSelectServiceClient) MeasureQueries(ctx context.Context, req *v1.Meas
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SuggestIndexes(ctx context.Context, req *v1.SuggestIndexesRequest) (DbSelectServiceSuggestIndexesClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceSuggestIndexesSpec(), req)
+	if err != nil {
+		return DbSelectServiceSuggestIndexesClientStream{}, err
+	}
+	return DbSelectServiceSuggestIndexesClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) GenerateReadOnlyLoginScript(ctx context.Context, req *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error) {
@@ -4571,6 +4637,14 @@ func (h dbSelectServiceHandler) measureQueries(ctx context.Context, _ connect.Sp
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) suggestIndexes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SuggestIndexesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.SuggestIndexes(ctx, &req, DbSelectServiceSuggestIndexesServerStream{stream: stream})
 }
 
 func (h dbSelectServiceHandler) generateReadOnlyLoginScript(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

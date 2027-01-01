@@ -8,6 +8,7 @@ import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
 import { faSquare } from "@fortawesome/sharp-solid-svg-icons/faSquare";
 import { faSquareCheck } from "@fortawesome/sharp-solid-svg-icons/faSquareCheck";
 import { faStopwatch } from "@fortawesome/sharp-solid-svg-icons/faStopwatch";
+import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
@@ -20,11 +21,16 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { FilterField } from "~/compare/filter-field";
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
-import type { IndexFinding } from "~/gen/dbselect/v1/index_report_pb";
+import {
+  type IndexFinding,
+  IndexReportSchema,
+  type QueryStatistic,
+} from "~/gen/dbselect/v1/index_report_pb";
 import { downloadFile } from "~/lib/download";
 import { catalogQuery, useSavedConnections } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
 import { FindingItem } from "~/report/finding-item";
+import { PassedOver, PlanSlowest, ToPlan } from "~/report/missing";
 import {
   countsOf,
   fileName,
@@ -34,10 +40,11 @@ import {
   keyOf,
   matches,
   noCounters,
+  pickedOf,
+  plans,
   queryKey,
   sectionsOf,
   sharedCautions,
-  statementOf,
   stepText,
 } from "~/report/model";
 import { ReportBar } from "~/report/report-bar";
@@ -60,7 +67,21 @@ export default function IndexReportTab() {
   }, [tabs]);
   const store = reportStore(connection.id);
   const state = useReport(store);
-  const { run, report, checked, hidden, showHidden, opened, form, needle, measuring } = state;
+  const { run, checked, hidden, showHidden, opened, form, needle, measuring } = state;
+  const { planning, suggested } = state;
+  const read = state.report;
+  // A query may be planned with no report read: what it lacks is then all there is.
+  const report = useMemo(
+    () =>
+      read ??
+      (suggested || planning.phase !== "idle"
+        ? create(IndexReportSchema, {
+            readTime: suggested?.found.readTime,
+            forms: suggested?.found.forms,
+          })
+        : undefined),
+    [read, suggested, planning.phase],
+  );
 
   const title = useRef<HTMLHeadingElement>(null);
   const [drawn, setDrawn] = useState<Partial<Record<string, number>>>({});
@@ -81,7 +102,7 @@ export default function IndexReportTab() {
   const name = connection.savedName || connection.database || connection.host || connection.file;
 
   const start = () => {
-    const first = report === undefined;
+    const first = read === undefined;
     store.start(schemas, (ended) => {
       if (ended.phase === "cancelled") {
         notify("The report was cancelled. Nothing was changed.", "neutral");
@@ -100,12 +121,13 @@ export default function IndexReportTab() {
             report,
             connection.engine,
             (f) => matches(f, needle) && (showHidden || !hidden.has(keyOf(f))),
-          )
+            suggested?.found,
+          ).filter((s) => read !== undefined || s.id === "missing")
         : [],
-    [report, connection.engine, needle, showHidden, hidden],
+    [report, read, connection.engine, needle, showHidden, hidden, suggested],
   );
   const shown = sections.flatMap((s) => s.findings);
-  const findings = report?.findings ?? [];
+  const findings = [...(read?.findings ?? []), ...(suggested?.found.findings ?? [])];
   const picked = findings.filter((f) => checked.has(keyOf(f)));
   const away = findings.filter((f) => hidden.has(keyOf(f))).length;
   const listed = [...(report?.queries?.queries ?? []), ...(measuring.found?.queries ?? [])];
@@ -114,7 +136,7 @@ export default function IndexReportTab() {
       listed.filter((q) => state.withText.has(queryKey(q))).map((q) => [queryKey(q), q]),
     ).values(),
   ];
-  const statements = picked.flatMap((f) => statementOf(f, form) ?? []);
+  const statements = pickedOf(picked, form).map((p) => p.statement);
   const text =
     report && (picked.length > 0 || withText.length > 0)
       ? fileText({ connection: name, report, findings: picked, form, queries: withText })
@@ -136,6 +158,19 @@ export default function IndexReportTab() {
     head?.scrollIntoView({ block: "start" });
     head?.focus({ preventScroll: true });
   };
+  const planOne = (q: QueryStatistic) => {
+    const allMillis = (measuring.found ?? read?.queries)?.allMillis;
+    store.plan({ queries: [q], allMillis });
+    goTo("missing");
+  };
+  // Asked from a query tab, the planning began before there was anything to show it in.
+  const arrived = useRef(running(planning));
+  useEffect(() => {
+    if (arrived.current) {
+      arrived.current = false;
+      goTo("missing");
+    }
+  }, []);
   const hide = (list: readonly IndexFinding[], f: IndexFinding, section: string, on: boolean) => {
     const key = keyOf(f);
     const next = list[list.indexOf(f) + 1];
@@ -157,8 +192,8 @@ export default function IndexReportTab() {
       ? [
           {
             id: "again",
-            label: "Run again",
-            icon: faArrowsRotate,
+            label: read ? "Run again" : "Run report",
+            icon: read ? faArrowsRotate : faPlay,
             place: "pinned" as const,
             loading: busy,
             disabled: schemas.length === 0,
@@ -229,7 +264,9 @@ export default function IndexReportTab() {
             label: "Go to",
             keep: 1,
             choices: [
-              { id: "read", label: "What was read", onSelect: () => goTo("read") },
+              ...(read
+                ? [{ id: "read", label: "What was read", onSelect: () => goTo("read") }]
+                : []),
               ...sections.map((s) => ({
                 id: s.id,
                 label: s.title,
@@ -367,7 +404,7 @@ export default function IndexReportTab() {
         <h1 ref={title} tabIndex={-1} className="pane-title pane-title-fixed">
           Index report
         </h1>
-        {report && (
+        {(read || suggested) && (
           <span className={findings.length === 0 ? "chip chip-quiet" : "chip"}>
             {findings.length === 0 ? "no findings" : countOf(findings.length, "finding")}
           </span>
@@ -413,16 +450,30 @@ export default function IndexReportTab() {
               }
             >
               The report reads the statistics this server already keeps, and its catalog. It reads
-              no table, runs no plan, and changes nothing. It runs only when you press Run report.
+              no table, runs no query, and changes nothing. It runs only when you press Run report.
             </EmptyState>
           </div>
         )
       ) : (
         <>
           <div className="pane-scroll report-scroll" data-busy={busy ? "true" : undefined}>
-            <WhatWasRead report={report} replicas={state.replicas.length} />
+            {read && (
+              <WhatWasRead
+                report={read}
+                replicas={state.replicas.length}
+                notReplicas={state.notReplicas}
+                onSay={(name, replica) =>
+                  store.set({
+                    notReplicas: replica
+                      ? state.notReplicas.filter((x) => x !== name)
+                      : [...state.notReplicas, name],
+                  })
+                }
+              />
+            )}
             {sections.map((section) => {
               const shared = sharedCautions(section.findings);
+              const planned = section.id === "missing" && plans(connection.engine);
               return (
                 <section
                   key={section.id}
@@ -433,12 +484,26 @@ export default function IndexReportTab() {
                     <h2 id={`report-${section.id}`} tabIndex={-1}>
                       {section.title}
                     </h2>
-                    <span className="chip">{formatCount(section.findings.length)}</span>
+                    {(!planned || suggested) && (
+                      <span className="chip">{formatCount(section.findings.length)}</span>
+                    )}
+                    {planned && (
+                      <PlanSlowest store={store} statistics={measuring.found ?? read?.queries} />
+                    )}
                   </div>
+                  {planned && (
+                    <ToPlan
+                      store={store}
+                      statistics={measuring.found ?? read?.queries}
+                      read={read !== undefined}
+                    />
+                  )}
                   {section.findings.length === 0 ? (
-                    <p className="stage-note">
-                      {needle.trim() !== "" ? `None matches “${needle.trim()}”.` : section.none}
-                    </p>
+                    (!planned || (suggested && needle.trim() !== "")) && (
+                      <p className="stage-note">
+                        {needle.trim() !== "" ? `None matches “${needle.trim()}”.` : section.none}
+                      </p>
+                    )
                   ) : (
                     <>
                       {shared.map((said) => (
@@ -446,7 +511,11 @@ export default function IndexReportTab() {
                           {said}
                         </p>
                       ))}
-                      <ul className="diff-list finding-list" aria-label={section.title}>
+                      <ul
+                        className="diff-list finding-list"
+                        aria-label={section.title}
+                        data-busy={planned && running(planning) ? "true" : undefined}
+                      >
                         {section.findings.slice(0, drawn[section.id] ?? DRAWN).map((f) => {
                           const key = keyOf(f);
                           return (
@@ -456,6 +525,7 @@ export default function IndexReportTab() {
                               finding={f}
                               report={report}
                               shared={shared}
+                              allMillis={suggested?.allMillis ?? 0}
                               form={form}
                               checked={checked.has(key)}
                               hidden={hidden.has(key)}
@@ -484,11 +554,22 @@ export default function IndexReportTab() {
                       </wa-button>
                     </p>
                   )}
+                  {planned && suggested && (
+                    <PassedOver
+                      key={planning.startTime}
+                      passed={suggested.found.passed}
+                      open={suggested.found.findings.length === 0}
+                    />
+                  )}
                 </section>
               );
             })}
             {queriesDrawn && noCounters(report, connection.engine) === "" && (
-              <SlowQueries report={report} store={store} />
+              <SlowQueries
+                report={report}
+                store={store}
+                onPlan={plans(connection.engine) ? planOne : undefined}
+              />
             )}
           </div>
           <ReportBar

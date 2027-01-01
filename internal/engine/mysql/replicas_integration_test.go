@@ -24,7 +24,20 @@ func testReplicas(t *testing.T, d *MySQL, raw string) {
 		if err := d.replicas(t.Context(), f); err != nil {
 			t.Fatal(err)
 		}
-		return uint32(f.Replicas)
+		n := f.Replicas
+		if len(f.LogReaders) != n {
+			t.Errorf("%d replicas are named %v", n, f.LogReaders)
+		}
+		for _, r := range f.LogReaders {
+			if !strings.HasPrefix(r.Name, "root@") || strings.Contains(r.Name, ":") || !r.Replica {
+				t.Errorf("a reader is named %q", r.Name)
+			}
+			f.NotReplicas([]string{"another@host", r.Name})
+		}
+		if f.Replicas != 0 {
+			t.Errorf("%d replicas are left of those said to be none", f.Replicas)
+		}
+		return uint32(n)
 	}
 	if n := replicas(t); n != 0 {
 		t.Fatalf("%d replicas before any is attached", n)

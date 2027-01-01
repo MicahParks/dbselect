@@ -49,10 +49,11 @@ func (s *Service) RunIndexReport(ctx context.Context, req *dbselectv1.RunIndexRe
 	if err != nil {
 		return rpcError(conn.DB, err)
 	}
+	facts.NotReplicas(req.GetNotReplicas())
 	if facts.UseRead {
 		for _, name := range slices.Compact(slices.Sorted(slices.Values(req.GetReplicas()))) {
 			step(dbselectv1.IndexReportStep_INDEX_REPORT_STEP_REPLICA, name)
-			if err := s.countReplica(ctx, conn.DB.Info().Engine, name, facts, req.GetSchemas()); err != nil {
+			if err := s.countReplica(ctx, conn.DB.Info().Engine, name, facts, req); err != nil {
 				if ctx.Err() != nil {
 					return rpcError(conn.DB, ctx.Err())
 				}
@@ -88,7 +89,7 @@ func (s *Service) RunIndexReport(ctx context.Context, req *dbselectv1.RunIndexRe
 
 // countReplica opens a saved connection to a replica, read-only where its engine can be, counts what reads the indexes
 // there, and closes it.
-func (s *Service) countReplica(ctx context.Context, kind dbselectv1.Engine, name string, facts *engine.IndexFacts, schemas []string) error {
+func (s *Service) countReplica(ctx context.Context, kind dbselectv1.Engine, name string, facts *engine.IndexFacts, req *dbselectv1.RunIndexReportRequest) error {
 	readOnly := s.drivers.Supports(kind, dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION)
 	params, _, err := connectParams(ctx, s.store.Config(), s.secrets, dbselectv1.ConnectRequest_builder{SavedName: proto.String(name), ReadOnly: proto.Bool(readOnly)}.Build())
 	if err != nil {
@@ -113,15 +114,20 @@ func (s *Service) countReplica(ctx context.Context, kind dbselectv1.Engine, name
 	if err != nil {
 		return err
 	}
-	other, err := reporter.IndexFacts(ctx, schemas, func(dbselectv1.IndexReportStep) {})
+	other, err := reporter.IndexFacts(ctx, req.GetSchemas(), func(dbselectv1.IndexReportStep) {})
 	if err != nil {
 		return rpcError(db, err)
 	}
+	other.NotReplicas(req.GetNotReplicas())
 	return facts.AddServer(name, other)
 }
 
 // readTexts keeps the slowest of the statements counted, with their text.
 func readTexts(ctx context.Context, lister engine.QueryLister, live bool, counters *engine.QueryCounters) error {
+	counters.All = 0
+	for _, q := range counters.Queries {
+		counters.All += q.Total
+	}
 	counters.Queries = counters.Slowest()
 	return lister.QueryTexts(ctx, live, counters.Queries)
 }

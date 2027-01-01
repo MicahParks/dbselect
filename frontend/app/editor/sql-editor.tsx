@@ -47,6 +47,7 @@ import {
   tellStatus,
   type Helpers,
   type HelperStatus,
+  statementText,
 } from "./helpers";
 import { mongodb, type MongoCatalog } from "./mongodb";
 import { redis, redisDialect, type Keyspace } from "./redis";
@@ -65,6 +66,8 @@ export interface RunTarget {
 export interface SqlEditorHandle {
   /** runTarget is the selection, else the statement at the cursor, or with all the whole document. */
   runTarget(all: boolean): RunTarget;
+  /** statement is the selection, else the text of the statement at the cursor. */
+  statement(): string;
   /** format lays out the selection, or the whole document when nothing is selected, as one step to undo. It throws on text that cannot be read. */
   format(): void;
   /** expandStar writes the columns of the * at the cursor, or answers with the table that is not known. */
@@ -277,6 +280,14 @@ export function SqlEditor({
       }
       const text = v.state.doc.toString();
       return all ? { text, offset: 0 } : { text, offset: 0, cursor: codePointIndex(text, head) };
+    },
+    statement() {
+      const state = view.current?.state;
+      if (!state) {
+        return "";
+      }
+      const { from, to, head } = state.selection.main;
+      return from === to ? statementText(state, head) : state.sliceDoc(from, to);
     },
     format() {
       const v = view.current;

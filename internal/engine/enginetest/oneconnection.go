@@ -115,6 +115,16 @@ func OneConnection(t *testing.T, n Narrow) {
 			return err
 		})
 	}
+	if planner, ok := n.DB.(engine.QueryPlanner); ok {
+		within("indexes suggested", func(ctx context.Context) error {
+			query := engine.PlannedQuery{QueryStatistic: dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM one_children WHERE parent_id = 2")}.Build(), Typed: true}
+			if _, err := engine.SuggestIndexes(ctx, n.DB, planner, []engine.PlannedQuery{query}, func(int) {}); err != nil {
+				return err
+			}
+			_, err := planner.ColumnFacts(ctx, map[engine.TableName][]string{{Schema: n.Schema, Name: fold("one_children")}: {fold("parent_id")}})
+			return err
+		})
+	}
 	if reporter, ok := n.DB.(engine.IndexReporter); ok {
 		within("the indexes", func(ctx context.Context) error {
 			_, err := reporter.IndexFacts(ctx, []string{n.Schema}, func(dbselectv1.IndexReportStep) {})

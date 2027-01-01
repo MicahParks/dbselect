@@ -1,12 +1,14 @@
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
+import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
+import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import { faCircleInfo } from "@fortawesome/sharp-solid-svg-icons/faCircleInfo";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 
-import type { IndexReport, ReportGap } from "~/gen/dbselect/v1/index_report_pb";
+import type { IndexReport, LogReader, ReportGap } from "~/gen/dbselect/v1/index_report_pb";
 import { engineName } from "~/lib/engine";
 import { countOf } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
@@ -22,7 +24,7 @@ function Tile({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /** Gap is a part that was not read: the database's words, and what would allow it, which is the customer's to run. */
-function Gap({ gap }: { gap: ReportGap }) {
+export function Gap({ gap }: { gap: ReportGap }) {
   return (
     <wa-callout variant="warning" size="s">
       <span slot="icon">
@@ -33,21 +35,10 @@ function Gap({ gap }: { gap: ReportGap }) {
         <p>{gap.message}</p>
         {gap.remedy !== "" && (
           <>
-            <div className="finding-side-head">
-              <span className="eyebrow">
-                {gap.setting ? "The setting that turns it on" : "The grant that allows it"}
-              </span>
-              <wa-copy-button value={gap.remedy} copy-label="Copy the statement"></wa-copy-button>
-            </div>
-            <wa-textarea
-              className="mono-value label-hidden"
-              label={gap.setting ? "The setting that turns it on" : "The grant that allows it"}
-              size="s"
-              readonly
-              rows={1}
-              resize="auto"
-              value={gap.remedy}
-            ></wa-textarea>
+            <Remedy
+              title={gap.setting ? "The setting that turns it on" : "The grant that allows it"}
+              sql={gap.remedy}
+            />
             <p>{gap.cost !== "" && `${gap.cost} `}dbSelect does not run this.</p>
           </>
         )}
@@ -56,7 +47,28 @@ function Gap({ gap }: { gap: ReportGap }) {
   );
 }
 
-function Note({ warns, children }: { warns?: boolean; children: ReactNode }) {
+/** Remedy is a statement that only the customer runs. */
+export function Remedy({ title, sql }: { title: string; sql: string }) {
+  return (
+    <>
+      <div className="finding-side-head">
+        <span className="eyebrow">{title}</span>
+        <wa-copy-button value={sql} copy-label="Copy the statement"></wa-copy-button>
+      </div>
+      <wa-textarea
+        className="mono-value label-hidden"
+        label={title}
+        size="s"
+        readonly
+        rows={1}
+        resize="auto"
+        value={sql}
+      ></wa-textarea>
+    </>
+  );
+}
+
+export function Note({ warns, children }: { warns?: boolean; children: ReactNode }) {
   return (
     <wa-callout variant={warns ? "warning" : "neutral"} size="s">
       <span slot="icon">
@@ -67,8 +79,58 @@ function Note({ warns, children }: { warns?: boolean; children: ReactNode }) {
   );
 }
 
+/** Readers are what reads the server's log of changes, each of which may be a replica: only the customer knows. */
+function Readers({
+  readers,
+  notReplicas,
+  onSay,
+}: {
+  readers: readonly LogReader[];
+  notReplicas: readonly string[];
+  onSay: (name: string, replica: boolean) => void;
+}) {
+  // A name is a login and its host, so several sessions may share one.
+  const names = [...new Set(readers.map((r) => r.name))];
+  const sessions = (name: string) => readers.filter((r) => r.name === name).length;
+  return (
+    <Note>
+      <div className="report-gap">
+        <strong>Sessions that read this server’s binary log as a replica does</strong>
+        <p>
+          A backup or a copier of changes can do so too. Check the ones that are no replica and run
+          again: no DROP is then held back for them.
+        </p>
+        {names.map((name) => (
+          <wa-checkbox
+            key={name}
+            size="s"
+            checked={notReplicas.includes(name)}
+            onInput={(e) => onSay(name, !(e.target as WaCheckbox).checked)}
+          >
+            <span className="mono">{name}</span>
+            {sessions(name) > 1
+              ? `, ${sessions(name)} sessions, none a replica`
+              : " is not a replica"}
+          </wa-checkbox>
+        ))}
+      </div>
+    </Note>
+  );
+}
+
 /** WhatWasRead is how much the report knows: the server, since when it has counted, and what it would not say. */
-export function WhatWasRead({ report, replicas }: { report: IndexReport; replicas: number }) {
+export function WhatWasRead({
+  report,
+  replicas,
+  notReplicas,
+  onSay,
+}: {
+  report: IndexReport;
+  replicas: number;
+  /** notReplicas are the readers of the server's log that the customer said are none, and onSay says it of one. */
+  notReplicas: readonly string[];
+  onSay: (name: string, replica: boolean) => void;
+}) {
   const { connection } = useWorkspace();
   const engine = engineName(connection.engine);
   const use = report.indexUse;
@@ -142,6 +204,9 @@ export function WhatWasRead({ report, replicas }: { report: IndexReport; replica
         </Note>
       ) : (
         use?.held && !use.young && <Note warns>{use.held} No unused index below has a DROP.</Note>
+      )}
+      {use && use.logReaders.length > 0 && (
+        <Readers readers={use.logReaders} notReplicas={notReplicas} onSay={onSay} />
       )}
       {report.notes.map((note) => (
         <Note key={note}>{note}</Note>

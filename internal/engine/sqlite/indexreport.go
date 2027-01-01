@@ -157,7 +157,7 @@ func (*DB) IndexSpelling() engine.IndexSpelling {
 		Create: func(x engine.NewIndex) []*dbselectv1.IndexStatement {
 			name := quote(x.Schema, x.Name)
 			return []*dbselectv1.IndexStatement{engine.CreatesIndex(engine.PlainForm,
-				"CREATE INDEX "+name+" ON "+quote(x.Table)+" ("+dialect.Columns(x.Columns)+");", "DROP INDEX "+name+";")}
+				"CREATE INDEX "+name+" ON "+quote(x.Table)+" ("+x.Key(dialect)+");", "DROP INDEX "+name+";")}
 		},
 		Drop: func(x *engine.IndexFact) []*dbselectv1.IndexStatement {
 			return []*dbselectv1.IndexStatement{engine.DropsIndex(engine.PlainForm, "DROP INDEX "+quote(x.Schema, x.Name)+";", x.Definition)}

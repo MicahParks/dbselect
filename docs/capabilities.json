@@ -279,7 +279,7 @@
     {
       "id": "index_report",
       "group": "Server",
-      "label": "A report of unused and duplicate indexes, foreign keys without one, and the slowest queries",
+      "label": "A report of unused and duplicate indexes, foreign keys without one, the slowest queries, and indexes to try for them",
       "core": false
     },
     {
@@ -2958,7 +2958,7 @@
       },
       "index_report": {
         "level": "partial",
-        "note": "duplicate indexes and foreign keys with none: SQLite counts neither what reads an index nor how long a query takes"
+        "note": "duplicate indexes, foreign keys with none, and an index for a query you write: SQLite counts neither what reads an index nor how long a query takes"
       },
       "lock_waits": {
         "level": "not_applicable",

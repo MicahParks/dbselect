@@ -1,11 +1,17 @@
 import { useSyncExternalStore } from "react";
 
-import type { RunIndexReportResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type {
+  RunIndexReportResponse,
+  SuggestIndexesResponse,
+} from "~/gen/dbselect/v1/dbselect_service_pb";
 import {
   IndexStatementForm,
   type IndexReport,
   type IndexReportProgress,
+  type IndexSuggestions,
+  type QueryStatistic,
   type QueryStatistics,
+  type SuggestIndexesProgress,
 } from "~/gen/dbselect/v1/index_report_pb";
 import { client } from "~/lib/api";
 import { listenerSet } from "~/lib/listeners";
@@ -36,6 +42,44 @@ const reduceRun = reducer<Run, RunIndexReportResponse>({
   clean: (run) => run.report !== undefined,
 });
 
+/** Planning is one planning of queries for the indexes their plans lack. */
+interface Planning extends Lifecycle {
+  progress?: SuggestIndexesProgress;
+  found?: IndexSuggestions;
+}
+
+const unplanned: Planning = { phase: "idle", startTime: 0, endTime: 0 };
+
+const reducePlanning = reducer<Planning, SuggestIndexesResponse>({
+  idle: unplanned,
+  told: (planning, events) => {
+    let next = planning;
+    for (const { event } of events) {
+      if (event.case === "progress") {
+        next = { ...next, progress: event.value };
+      } else if (event.case === "suggestions") {
+        next = { ...next, found: event.value };
+      }
+    }
+    return next;
+  },
+  clean: (planning) => planning.found !== undefined,
+});
+
+/** Suggested is what the last planning found, and the time of every query of the list its queries are from. */
+interface Suggested {
+  found: IndexSuggestions;
+  /** allMillis is 0 for a statement that was typed. */
+  allMillis: number;
+}
+
+/** ToPlan is what to plan: queries of a server's list, or a statement as it was typed. */
+export interface ToPlan {
+  queries?: readonly QueryStatistic[];
+  allMillis?: number;
+  statement?: string;
+}
+
 /** Measuring is Measure now: under way, what it found, or what stopped it. */
 interface Measuring {
   busy: boolean;
@@ -51,6 +95,8 @@ export interface ReportState {
   /** schemas are the ones to read, undefined until the customer picks: every one of the user's. */
   schemas?: readonly string[];
   replicas: readonly string[];
+  /** notReplicas are the readers of the server's log that the customer says are none. */
+  notReplicas: readonly string[];
   run: Run;
   /** report is the last one read whole, which stays while another is read. */
   report?: IndexReport;
@@ -66,12 +112,20 @@ export interface ReportState {
   /** withText are the statements whose text goes in the file. */
   withText: ReadonlySet<string>;
   measuring: Measuring;
+  planning: Planning;
+  /** suggested stays while other queries are planned. */
+  suggested?: Suggested;
+  /** statement is the one being typed, to plan. */
+  statement: string;
+  /** asked is the query tab the statement came from, to go back to. */
+  asked?: string;
 }
 
 const none: ReadonlySet<string> = new Set();
 
 const initial: ReportState = {
   replicas: [],
+  notReplicas: [],
   run: idle,
   checked: none,
   hidden: none,
@@ -82,6 +136,8 @@ const initial: ReportState = {
   sort: { key: "total", down: true },
   withText: none,
   measuring: { busy: false },
+  planning: unplanned,
+  statement: "",
 };
 
 /** toggled is a set with one thing put in or taken out. */
@@ -104,6 +160,7 @@ export class ReportStore {
   private listeners = listenerSet();
   private reading: AbortController | undefined;
   private measuring: AbortController | undefined;
+  private planning: AbortController | undefined;
 
   constructor(private readonly connectionId: string) {}
 
@@ -130,6 +187,7 @@ export class ReportStore {
           connectionId: this.connectionId,
           schemas: [...schemas],
           replicas: [...this.state.replicas],
+          notReplicas: [...this.state.notReplicas],
         },
         { signal: stop.signal },
       ),
@@ -153,6 +211,10 @@ export class ReportStore {
           run,
           ...(run.phase === "done"
             ? {
+                // An index made since the queries were planned is suggested no more.
+                ...(this.state.report && !running(this.state.planning)
+                  ? { planning: unplanned, suggested: undefined }
+                  : {}),
                 report: run.report,
                 checked: none,
                 opened: none,
@@ -203,11 +265,54 @@ export class ReportStore {
     this.measuring?.abort();
   }
 
+  /** plan asks for the plans of queries and what they lack. Nothing runs, and it happens only when it is asked for. */
+  plan({ queries = [], allMillis = 0, statement = "" }: ToPlan): void {
+    // A query tab may ask while others are planned: the last one asked for is what is wanted.
+    this.planning?.abort();
+    const stop = new AbortController();
+    this.planning = stop;
+    this.set({
+      planning: reducePlanning(this.state.planning, { type: "start", time: Date.now() }),
+    });
+    follow(
+      client.suggestIndexes(
+        { connectionId: this.connectionId, queries: [...queries], statement },
+        { signal: stop.signal },
+      ),
+      (events) => {
+        if (this.planning === stop) {
+          this.set({ planning: reducePlanning(this.state.planning, { type: "events", events }) });
+        }
+      },
+      (error) => {
+        if (this.planning !== stop) {
+          return;
+        }
+        this.planning = undefined;
+        const planning = reducePlanning(this.state.planning, {
+          type: "closed",
+          time: Date.now(),
+          cancelled: stop.signal.aborted,
+          error,
+        });
+        const found = planning.phase === "done" ? planning.found : undefined;
+        this.set({ planning, ...(found ? { suggested: { found, allMillis } } : {}) });
+      },
+    );
+  }
+
+  stopPlanning(): void {
+    this.set({ planning: reducePlanning(this.state.planning, { type: "cancelling" }) });
+    this.planning?.abort();
+  }
+
   /** release stops what runs. */
   release(): void {
     this.reading?.abort();
     this.reading = undefined;
     this.measuring?.abort();
+    this.planning?.abort();
+    this.planning = undefined;
   }
 }
 
