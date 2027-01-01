@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -31,16 +33,23 @@ type FileTarget struct {
 // changes, and drops nothing: what the target has and the file does not say is the target's own, named in the
 // report where DBML could have said it. A column of a type or a default the engine does not take is left out of
 // the compare and named, never guessed at.
-func CompareDBML(file *dbml.File, schema string, target FileTarget) ([]*dbselectv1.SchemaDifference, *dbselectv1.SchemaFileReport) {
+func CompareDBML(ctx context.Context, file *dbml.File, schema string, target FileTarget) ([]*dbselectv1.SchemaDifference, *dbselectv1.SchemaFileReport, error) {
 	f := &fileReader{
 		FileTarget: target, w: target.Words, file: file, schema: schema, report: &dbselectv1.SchemaFileReport{},
 		without: map[string][]string{}, byHand: map[string]bool{}, names: map[string]string{}, relations: map[string]*dbselectv1.RelationDetails{},
+		owned: map[*dbselectv1.RelationDetails]*ownedKeys{}, built: map[*dbselectv1.RelationDetails]*builtKeys{}, took: map[*dbselectv1.Constraint]bool{}, tookIndex: map[*dbselectv1.Index]bool{}, pointed: map[string]bool{},
 	}
 	f.k = &comparer{c: target.Comparison, from: target.Schema.Schema, to: target.Schema.Schema, fromQualified: qualifier(target.Schema.Schema), toQualified: qualifier(target.Schema.Schema)}
 	f.report.SetSchemas(file.Schemas())
 	f.report.SetSchema(schema)
-	source := f.snapshot()
+	source, err := f.snapshot(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	f.k.relations(source.Relations, target.Schema.Relations)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	f.notes()
 	out := f.k.ordered()
 	for _, d := range out {
@@ -53,7 +62,7 @@ func CompareDBML(file *dbml.File, schema string, target FileTarget) ([]*dbselect
 			d.SetReason(byHandLeftOut)
 		}
 	}
-	return out, f.report
+	return out, f.report, nil
 }
 
 type fileReader struct {
@@ -70,6 +79,18 @@ type fileReader struct {
 	without map[string][]string
 	byHand  map[string]bool
 	noted   bool
+	// owned and built are what each of the target's tables and each of the file's has, and took what of the target's
+	// the file's are.
+	owned     map[*dbselectv1.RelationDetails]*ownedKeys
+	built     map[*dbselectv1.RelationDetails]*builtKeys
+	took      map[*dbselectv1.Constraint]bool
+	tookIndex map[*dbselectv1.Index]bool
+	// types are those the target's columns have, by how a file says them, and referenced the unique indexes that a
+	// foreign key of the file's needs as keys.
+	types      map[string]string
+	referenced map[string]bool
+	// pointed are the tables that a table's columns reference as the file has it, and the target does not.
+	pointed map[string]bool
 }
 
 func (f *fileReader) note(line int, format string, args ...any) {
@@ -116,7 +137,7 @@ func columnNames(r *dbselectv1.RelationDetails) []string {
 }
 
 // snapshot is the target as the file would have it.
-func (f *fileReader) snapshot() *SchemaSnapshot {
+func (f *fileReader) snapshot(ctx context.Context) (*SchemaSnapshot, error) {
 	names := make([]string, len(f.Schema.Relations))
 	for i, r := range f.Schema.Relations {
 		names[i] = r.GetName()
@@ -141,11 +162,16 @@ func (f *fileReader) snapshot() *SchemaSnapshot {
 	out := &SchemaSnapshot{Schema: f.Schema.Schema}
 	made := make(map[string]*dbselectv1.RelationDetails, len(tables))
 	for _, t := range tables {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		r := f.table(t, f.names[t.Name])
 		made[r.GetName()] = r
 		out.Relations = append(out.Relations, r)
 	}
-	f.references(made)
+	if err := f.references(ctx, made); err != nil {
+		return nil, err
+	}
 	for _, t := range tables {
 		name := f.names[t.Name]
 		if old := f.relations[name]; old != nil && isTable(old) {
@@ -161,7 +187,7 @@ func (f *fileReader) snapshot() *SchemaSnapshot {
 			f.absent(dbselectv1.SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_TABLE, r.GetName())
 		}
 	}
-	return out
+	return out, nil
 }
 
 // table is a file's table as the target would have it, all but its foreign keys.
@@ -174,6 +200,8 @@ func (f *fileReader) table(t *dbml.Table, name string) *dbselectv1.RelationDetai
 	if old != nil {
 		r.SetKind(old.GetKind())
 		r.SetTriggers(old.GetTriggers())
+		r.SetOptions(old.GetOptions())
+		r.SetAccessMethod(old.GetAccessMethod())
 	}
 	r.SetComment(f.comment(t.Note, old.GetComment(), "comment on "+name))
 	oldColumns := columnNames(old)
@@ -394,12 +422,17 @@ func (f *fileReader) dataType(t dbml.Type, before *dbselectv1.ColumnDetails) (da
 			return before.GetDataType(), false, ""
 		}
 	}
-	for _, r := range f.Schema.Relations {
-		for _, c := range r.GetColumns() {
-			if strings.ToLower(collapse(c.GetDataType())) == key {
-				return c.GetDataType(), false, ""
+	if f.types == nil {
+		f.types = map[string]string{}
+		for _, r := range f.Schema.Relations {
+			for _, c := range r.GetColumns() {
+				said := strings.ToLower(collapse(c.GetDataType()))
+				f.types[said] = cmp.Or(f.types[said], c.GetDataType())
 			}
 		}
+	}
+	if own := f.types[key]; own != "" {
+		return own, false, ""
 	}
 	return "", false, reason
 }
@@ -440,18 +473,6 @@ func (f *fileReader) enums(tables []*dbml.Table) {
 	}
 }
 
-// constraintOn finds the target's constraint of a kind on the same columns that r has not taken yet.
-func constraintOn(r, old *dbselectv1.RelationDetails, same func(*dbselectv1.Constraint) bool) *dbselectv1.Constraint {
-	for _, c := range old.GetConstraints() {
-		if same(c) && !slices.ContainsFunc(r.GetConstraints(), func(taken *dbselectv1.Constraint) bool {
-			return taken.GetKind() == c.GetKind() && taken.GetName() == c.GetName()
-		}) {
-			return c
-		}
-	}
-	return nil
-}
-
 // renamedTo is the target's constraint, under the name the file gives it where it gives one.
 func (f *fileReader) renamedTo(c *dbselectv1.Constraint, name string) *dbselectv1.Constraint {
 	if name == "" || f.k.generated(name) || c.GetName() == name || f.w.Folds && strings.EqualFold(c.GetName(), name) {
@@ -462,72 +483,60 @@ func (f *fileReader) renamedTo(c *dbselectv1.Constraint, name string) *dbselectv
 	return c
 }
 
-func (f *fileReader) add(r *dbselectv1.RelationDetails, c *dbselectv1.Constraint) {
-	if !slices.ContainsFunc(r.GetConstraints(), func(have *dbselectv1.Constraint) bool {
-		return have == c || have.GetName() == c.GetName() && f.k.constraintKey(have, true) == f.k.constraintKey(c, true)
-	}) {
-		r.SetConstraints(append(r.GetConstraints(), c))
-	}
-}
-
 func (f *fileReader) primary(r, old *dbselectv1.RelationDetails, columns []string) {
 	r.SetPrimaryKey(columns)
 	kind := dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY
-	if c := constraintOn(r, old, func(c *dbselectv1.Constraint) bool { return c.GetKind() == kind }); c != nil {
-		if !slices.Equal(c.GetColumns(), columns) {
-			c = proto.CloneOf(c)
-			c.SetColumns(columns)
-			c.SetDefinition("PRIMARY KEY (" + strings.Join(columns, ", ") + ")")
-		}
-		r.SetConstraints(append(r.GetConstraints(), c))
-		return
+	made := dbselectv1.Constraint_builder{Kind: kind.Enum(), Columns: columns, Definition: new("PRIMARY KEY (" + strings.Join(columns, ", ") + ")")}.Build()
+	switch c := f.constraintLike(r, old, made); {
+	case c == nil:
+		f.add(r, made)
+	case slices.Equal(c.GetColumns(), columns):
+		f.add(r, c)
+	default:
+		c = proto.CloneOf(c)
+		c.SetColumns(columns)
+		c.SetDefinition(made.GetDefinition())
+		f.add(r, c)
 	}
-	r.SetConstraints(append(r.GetConstraints(), dbselectv1.Constraint_builder{
-		Kind: kind.Enum(), Columns: columns, Definition: new("PRIMARY KEY (" + strings.Join(columns, ", ") + ")"),
-	}.Build()))
 }
 
 // unique is a unique key on columns: the target's, or a unique index of the target's on them, which DBML writes
 // the same way.
 func (f *fileReader) unique(r, old *dbselectv1.RelationDetails, columns []string, name string) {
-	if c, i := f.uniqueOn(r, old, columns); c != nil {
+	if !f.uniqueLike(r, old, columns, name) {
+		f.add(r, dbselectv1.Constraint_builder{
+			Name: new(name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE.Enum(), Columns: columns,
+			Definition: new("UNIQUE (" + strings.Join(columns, ", ") + ")"),
+		}.Build())
+	}
+}
+
+// uniqueLike gives r the target's unique key or unique index on columns, if it has one.
+func (f *fileReader) uniqueLike(r, old *dbselectv1.RelationDetails, columns []string, name string) bool {
+	like := dbselectv1.Constraint_builder{Name: new(name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE.Enum(), Columns: columns}.Build()
+	if c := f.constraintLike(r, old, like); c != nil {
 		f.add(r, f.renamedTo(c, name))
-		return
-	} else if i != nil {
+		return true
+	}
+	i := f.indexLike(r, f.ownedBy(old).indexes[strings.Join(columns, "\x00")], name, func(i *dbselectv1.Index) bool { return i.GetUnique() && predicate(i) == "" })
+	if i != nil {
 		f.addIndex(r, i, name)
-		return
 	}
-	f.add(r, dbselectv1.Constraint_builder{
-		Name: new(name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE.Enum(), Columns: columns,
-		Definition: new("UNIQUE (" + strings.Join(columns, ", ") + ")"),
-	}.Build())
-}
-
-// uniqueOn is the target's unique key or unique index on columns, in any order for a key.
-func (f *fileReader) uniqueOn(r, old *dbselectv1.RelationDetails, columns []string) (*dbselectv1.Constraint, *dbselectv1.Index) {
-	if c := constraintOn(r, old, func(c *dbselectv1.Constraint) bool {
-		return c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE && slices.Equal(c.GetColumns(), columns)
-	}); c != nil {
-		return c, nil
-	}
-	for _, i := range f.k.indexes(old) {
-		if i.GetUnique() && predicate(i) == "" && slices.EqualFunc(i.GetColumns(), columns, func(a, b string) bool { return unquoted(a) == b }) && !taken(r, i) {
-			return nil, i
-		}
-	}
-	return nil, nil
-}
-
-func taken(r *dbselectv1.RelationDetails, i *dbselectv1.Index) bool {
-	return slices.ContainsFunc(r.GetIndexes(), func(have *dbselectv1.Index) bool { return have.GetName() == i.GetName() })
+	return i != nil
 }
 
 // addIndex adds the target's index, under the name the file gives it where it gives one.
 func (f *fileReader) addIndex(r *dbselectv1.RelationDetails, i *dbselectv1.Index, name string) {
 	if name != "" && name != i.GetName() && (!f.w.Folds || !strings.EqualFold(name, i.GetName())) {
+		f.tookIndex[i] = true
 		i = proto.CloneOf(i)
 		i.SetName(name)
 	}
+	f.putIndex(r, i)
+}
+
+func (f *fileReader) putIndex(r *dbselectv1.RelationDetails, i *dbselectv1.Index) {
+	f.tookIndex[i], f.builtOf(r).indexes[i.GetName()] = true, true
 	r.SetIndexes(append(r.GetIndexes(), i))
 }
 
@@ -559,30 +568,31 @@ func (f *fileReader) index(r, old *dbselectv1.RelationDetails, i *dbml.Index, re
 	if method == "btree" && !strings.EqualFold(f.Comparison.IndexMethod, method) {
 		method = ""
 	}
-	if i.Unique && !expression && method == "" {
-		if c, index := f.uniqueOn(r, old, parts); c != nil {
-			f.add(r, f.renamedTo(c, i.Name))
-			return
-		} else if index != nil {
-			f.addIndex(r, index, i.Name)
-			return
-		}
+	if i.Unique && !expression && method == "" && f.uniqueLike(r, old, parts, i.Name) {
+		return
 	}
 	// A foreign key references a key: not every engine takes an index for one.
-	if i.Unique && !expression && slices.ContainsFunc(f.file.Refs, func(ref *dbml.Ref) bool {
-		return f.names[ref.To.Name] == r.GetName() && ref.To.Schema == f.schema && slices.EqualFunc(ref.ToColumns, parts, strings.EqualFold)
-	}) {
+	if f.referenced == nil {
+		f.referenced = map[string]bool{}
+		for _, ref := range f.file.Refs {
+			if ref.To.Schema == f.schema {
+				f.referenced[f.names[ref.To.Name]+"\x00"+strings.ToLower(strings.Join(ref.ToColumns, "\x00"))] = true
+			}
+		}
+	}
+	if i.Unique && !expression && f.referenced[r.GetName()+"\x00"+strings.ToLower(strings.Join(parts, "\x00"))] {
 		f.unique(r, old, parts, i.Name)
 		return
 	}
-	for _, have := range f.k.indexes(old) {
-		if have.GetUnique() != i.Unique || predicate(have) != "" || taken(r, have) || !f.sameMethod(method, have.GetMethod()) {
-			continue
-		}
-		if slices.EqualFunc(have.GetColumns(), parts, func(a, b string) bool { return unquoted(a) == b || expression && f.w.loose(a) == f.w.loose(b) }) {
-			f.addIndex(r, have, i.Name)
-			return
-		}
+	like := f.ownedBy(old).indexes[strings.Join(parts, "\x00")]
+	if expression && len(like) == 0 {
+		like = f.ownedBy(old).loose[f.looseParts(parts)]
+	}
+	if have := f.indexLike(r, like, i.Name, func(have *dbselectv1.Index) bool {
+		return have.GetUnique() == i.Unique && predicate(have) == "" && f.sameMethod(method, have.GetMethod())
+	}); have != nil {
+		f.addIndex(r, have, i.Name)
+		return
 	}
 	name := i.Name
 	if name == "" {
@@ -604,7 +614,7 @@ func (f *fileReader) index(r, old *dbselectv1.RelationDetails, i *dbml.Index, re
 	if method != f.Comparison.IndexMethod {
 		definition += " USING " + method
 	}
-	r.SetIndexes(append(r.GetIndexes(), dbselectv1.Index_builder{Name: new(name), Columns: parts, Unique: new(i.Unique), Method: new(method), Definition: new(definition)}.Build()))
+	f.putIndex(r, dbselectv1.Index_builder{Name: new(name), Columns: parts, Unique: new(i.Unique), Method: new(method), Definition: new(definition)}.Build())
 }
 
 // sameMethod reports a file's index method as an index's own, the engine's usual one where the file names none.
@@ -617,9 +627,9 @@ func (f *fileReader) sameMethod(method, have string) bool {
 
 // check is a check of the file's: the target's where it says the same, else its own expression where that is one.
 func (f *fileReader) check(r, old *dbselectv1.RelationDetails, check *dbml.Check) {
-	kind := dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK
-	key := f.w.loose(check.Expression)
-	if c := constraintOn(r, old, func(c *dbselectv1.Constraint) bool { return c.GetKind() == kind && f.w.loose(checkOf(c)) == key }); c != nil {
+	made := dbselectv1.Constraint_builder{Name: new(check.Name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum(),
+		Check: new(check.Expression), Definition: new("CHECK (" + check.Expression + ")")}.Build()
+	if c := f.constraintLike(r, old, made); c != nil {
 		f.add(r, f.renamedTo(c, check.Name))
 		return
 	}
@@ -627,12 +637,15 @@ func (f *fileReader) check(r, old *dbselectv1.RelationDetails, check *dbml.Check
 		f.note(check.Line, "a check of %s is left out, since it is not one expression: %s", r.GetName(), err)
 		return
 	}
-	f.add(r, dbselectv1.Constraint_builder{Name: new(check.Name), Kind: kind.Enum(), Check: new(check.Expression), Definition: new("CHECK (" + check.Expression + ")")}.Build())
+	f.add(r, made)
 }
 
 // references are the foreign keys of the file's references between tables.
-func (f *fileReader) references(made map[string]*dbselectv1.RelationDetails) {
+func (f *fileReader) references(ctx context.Context, made map[string]*dbselectv1.RelationDetails) error {
 	for _, ref := range f.file.Refs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if ref.Table.Schema != f.schema {
 			continue
 		}
@@ -661,6 +674,7 @@ func (f *fileReader) references(made map[string]*dbselectv1.RelationDetails) {
 		}
 		f.reference(r, ref, columns, schema, table, toColumns)
 	}
+	return nil
 }
 
 // resolved are a table's columns by the names they have in the target, and the first that is left out.
@@ -690,13 +704,9 @@ func (f *fileReader) reference(r *dbselectv1.RelationDetails, ref *dbml.Ref, col
 		onUpdate = ""
 	}
 	old := f.relations[r.GetName()]
-	have := constraintOn(r, old, func(c *dbselectv1.Constraint) bool {
-		in := c.GetReferencedSchema()
-		if in == "" {
-			in = f.Schema.Schema
-		}
-		return c.GetKind() == kind && slices.Equal(c.GetColumns(), columns) && in == schema && c.GetReferencedTable() == table && slices.Equal(c.GetReferencedColumns(), toColumns)
-	})
+	made := dbselectv1.Constraint_builder{Name: new(ref.Name), Kind: kind.Enum(), Columns: columns, ReferencedSchema: new(schema), ReferencedTable: new(table),
+		ReferencedColumns: toColumns, OnDelete: new(plain(ref.OnDelete)), OnUpdate: new(plain(onUpdate))}.Build()
+	have := f.constraintLike(r, old, made)
 	clause := func(c *dbselectv1.Constraint) string {
 		text := "FOREIGN KEY (" + strings.Join(columns, ", ") + ") REFERENCES " + table + " (" + strings.Join(toColumns, ", ") + ")"
 		if action := onDeleteOf(c); action != "NO ACTION" {
@@ -705,10 +715,9 @@ func (f *fileReader) reference(r *dbselectv1.RelationDetails, ref *dbml.Ref, col
 		return text + OnUpdate(c.GetOnUpdate())
 	}
 	if have == nil {
-		c := dbselectv1.Constraint_builder{Name: new(ref.Name), Kind: kind.Enum(), Columns: columns, ReferencedSchema: new(schema), ReferencedTable: new(table),
-			ReferencedColumns: toColumns, OnDelete: new(plain(ref.OnDelete)), OnUpdate: new(plain(onUpdate))}.Build()
-		c.SetDefinition(clause(c))
-		f.add(r, c)
+		made.SetDefinition(clause(made))
+		f.add(r, made)
+		f.pointed[pointing(r, made)] = true
 		return
 	}
 	next := have
@@ -747,15 +756,12 @@ func (f *fileReader) kept(r, old *dbselectv1.RelationDetails) {
 			f.absent(dbselectv1.SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_COLUMN, table+"."+c.GetName())
 		}
 	}
-	left := slices.Clone(old.GetConstraints())
-	left = slices.DeleteFunc(left, func(c *dbselectv1.Constraint) bool {
-		key := f.k.constraintKey(c, false)
-		return slices.ContainsFunc(r.GetConstraints(), func(have *dbselectv1.Constraint) bool {
-			return have.GetKind() == c.GetKind() && (have.GetName() == c.GetName() || f.k.constraintKey(have, true) == key ||
-				c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY && slices.Equal(have.GetColumns(), c.GetColumns()) && have.GetReferencedTable() == c.GetReferencedTable())
-		})
-	})
-	for _, c := range left {
+	has := f.builtOf(r)
+	for _, c := range old.GetConstraints() {
+		// One the file says in other words: under a name of its own, or as a reference to other columns of that table.
+		if f.took[c] || has.constraints[kindAndName(c)] || f.pointed[pointing(r, c)] {
+			continue
+		}
 		r.SetConstraints(append(r.GetConstraints(), c))
 		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
 			r.SetPrimaryKey(old.GetPrimaryKey())
@@ -764,16 +770,16 @@ func (f *fileReader) kept(r, old *dbselectv1.RelationDetails) {
 			f.other(constraintPart(c) + " on " + table)
 		}
 	}
-	own := f.k.indexes(old)
+	own := map[*dbselectv1.Index]bool{}
+	for _, i := range f.ownedBy(old).all {
+		own[i] = true
+	}
 	for _, i := range old.GetIndexes() {
-		if !slices.Contains(own, i) {
+		if !own[i] {
 			r.SetIndexes(append(r.GetIndexes(), i))
 			continue
 		}
-		key := f.k.indexKey(i, false)
-		if slices.ContainsFunc(r.GetIndexes(), func(have *dbselectv1.Index) bool {
-			return have.GetName() == i.GetName() || f.k.indexKey(have, true) == key
-		}) {
+		if f.tookIndex[i] || has.indexes[i.GetName()] {
 			continue
 		}
 		r.SetIndexes(append(r.GetIndexes(), i))

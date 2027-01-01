@@ -200,17 +200,19 @@ func relationFile(r *dbselectv1.RelationDetails, words SnapshotWords) snapshot.R
 	out := snapshot.Relation{
 		Name: r.GetName(), Kind: relationWords[r.GetKind()], Comment: snapshot.Text(r.GetComment()), PrimaryKey: r.GetPrimaryKey(),
 		Options: r.GetOptions(), AccessMethod: r.GetAccessMethod(), Query: snapshot.Text(r.GetViewQuery()), Definition: snapshot.Text(definition),
+		ViewColumns: r.GetViewColumns(),
 	}
 	for _, c := range r.GetColumns() {
 		out.Columns = append(out.Columns, snapshot.Column{
 			Name: c.GetName(), Type: c.GetDataType(), Nullable: c.GetNullable(), Default: snapshot.Text(c.GetDefaultValue()), DefaultName: c.GetDefaultName(),
 			Identity: c.GetIdentity(), Generated: snapshot.Text(c.GetGenerated()), EnumLabels: c.GetEnumLabels(), Comment: snapshot.Text(c.GetComment()),
+			Collation: c.GetCollation(), Beyond: c.GetBeyond(),
 		})
 	}
 	for _, c := range r.GetConstraints() {
 		saved := snapshot.Constraint{
 			Name: c.GetName(), Kind: keyWords[c.GetKind()], Columns: c.GetColumns(), OnDelete: c.GetOnDelete(), OnUpdate: c.GetOnUpdate(),
-			Check: snapshot.Text(c.GetCheck()), Definition: snapshot.Text(c.GetDefinition()),
+			Check: snapshot.Text(c.GetCheck()), Definition: snapshot.Text(c.GetDefinition()), Beyond: c.GetBeyond(),
 		}
 		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
 			saved.References = &snapshot.Reference{Schema: c.GetReferencedSchema(), Table: c.GetReferencedTable(), Columns: c.GetReferencedColumns()}
@@ -293,17 +295,19 @@ func relationOf(schema string, r snapshot.Relation) *dbselectv1.RelationDetails 
 	out := dbselectv1.RelationDetails_builder{
 		Schema: new(schema), Name: new(r.Name), Kind: kindOf(relationWords, r.Kind).Enum(), Comment: new(string(r.Comment)), PrimaryKey: r.PrimaryKey,
 		Options: new(r.Options), AccessMethod: new(r.AccessMethod), ViewQuery: new(string(r.Query)), Definition: new(string(r.Definition)),
+		ViewColumns: r.ViewColumns,
 	}.Build()
 	for i, c := range r.Columns {
 		out.SetColumns(append(out.GetColumns(), dbselectv1.ColumnDetails_builder{
 			Name: new(c.Name), Ordinal: new(uint32(i + 1)), DataType: new(c.Type), Nullable: new(c.Nullable), DefaultValue: new(string(c.Default)), DefaultName: new(c.DefaultName),
 			Identity: new(c.Identity), Generated: new(string(c.Generated)), EnumLabels: c.EnumLabels, Comment: new(string(c.Comment)), PrimaryKey: new(slices.Contains(r.PrimaryKey, c.Name)),
+			Collation: new(c.Collation), Beyond: new(c.Beyond),
 		}.Build()))
 	}
 	for _, c := range r.Constraints {
 		made := dbselectv1.Constraint_builder{
 			Name: new(c.Name), Kind: kindOf(keyWords, c.Kind).Enum(), Columns: c.Columns, OnDelete: new(c.OnDelete), OnUpdate: new(c.OnUpdate),
-			Check: new(string(c.Check)), Definition: new(string(c.Definition)),
+			Check: new(string(c.Check)), Definition: new(string(c.Definition)), Beyond: new(c.Beyond),
 		}.Build()
 		if c.References != nil {
 			made.SetReferencedSchema(c.References.Schema)
@@ -521,13 +525,13 @@ func (h holder) change(c *dbselectv1.SchemaChange, relations map[string]*dbselec
 			}
 		}
 		for _, then := range create.GetThen() {
-			if err := h.table(then); err != nil {
+			if err := h.table(then, relations[create.GetName()]); err != nil {
 				return err
 			}
 		}
 	case dbselectv1.SchemaChange_AlterTable_case:
 		for _, change := range c.GetAlterTable().GetChanges() {
-			if err := h.table(change); err != nil {
+			if err := h.table(change, relations[c.GetAlterTable().GetName()]); err != nil {
 				return err
 			}
 		}
@@ -543,11 +547,12 @@ func (h holder) change(c *dbselectv1.SchemaChange, relations map[string]*dbselec
 	return nil
 }
 
-func (h holder) table(c *dbselectv1.TableChange) error {
+func (h holder) table(c *dbselectv1.TableChange, source *dbselectv1.RelationDetails) error {
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:
 		add := c.GetAddColumn()
-		return h.column(add.GetName(), add.GetDataType(), add.GetDefaultValue())
+		// What a change has after the type is a clause newType and Identity know.
+		return h.column(add.GetName(), ColumnOf(source, add.GetName()).GetDataType(), add.GetDefaultValue())
 	case dbselectv1.TableChange_AlterColumn_case:
 		alter := c.GetAlterColumn()
 		return h.column(alter.GetName(), alter.GetDataType(), alter.GetDefaultValue())

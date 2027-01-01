@@ -55,6 +55,7 @@ var dialect = engine.Dialect{
 		}
 		return strings.Join(selects, " UNION ALL ")
 	},
+	Clauses: withState,
 }
 
 func quote(parts ...string) string {

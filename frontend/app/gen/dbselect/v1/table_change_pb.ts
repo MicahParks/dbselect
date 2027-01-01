@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/table_change.proto.
  */
 export const file_dbselect_v1_table_change: GenFile = /*@__PURE__*/
-  fileDesc("Ch5kYnNlbGVjdC92MS90YWJsZV9jaGFuZ2UucHJvdG8SC2Ric2VsZWN0LnYxIlYKCkNvbHVtblNwZWMSDAoEbmFtZRgBIAEoCRIRCglkYXRhX3R5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSFQoNZGVmYXVsdF92YWx1ZRgEIAEoCSIuCgxSZW5hbWVDb2x1bW4SDAoEbmFtZRgBIAEoCRIQCghuZXdfbmFtZRgCIAEoCSJXCgtBbHRlckNvbHVtbhIMCgRuYW1lGAEgASgJEhEKCWRhdGFfdHlwZRgCIAEoCRIQCghudWxsYWJsZRgDIAEoCBIVCg1kZWZhdWx0X3ZhbHVlGAQgASgJIuABCg5Db25zdHJhaW50U3BlYxIMCgRuYW1lGAEgASgJEikKBGtpbmQYAiABKA4yGy5kYnNlbGVjdC52MS5Db25zdHJhaW50S2luZBIPCgdjb2x1bW5zGAMgAygJEhkKEXJlZmVyZW5jZWRfc2NoZW1hGAQgASgJEhgKEHJlZmVyZW5jZWRfdGFibGUYBSABKAkSGgoScmVmZXJlbmNlZF9jb2x1bW5zGAYgAygJEhEKCW9uX2RlbGV0ZRgHIAEoCRINCgVjaGVjaxgIIAEoCRIRCglvbl91cGRhdGUYCSABKAkiSQoORHJvcENvbnN0cmFpbnQSDAoEbmFtZRgBIAEoCRIpCgRraW5kGAIgASgOMhsuZGJzZWxlY3QudjEuQ29uc3RyYWludEtpbmQiXwoJSW5kZXhTcGVjEgwKBG5hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRIOCgZ1bmlxdWUYAyABKAgSDwoHaW5jbHVkZRgEIAMoCRISCgpkZXNjZW5kaW5nGAUgAygJIooGCgtUYWJsZUNoYW5nZRItCgphZGRfY29sdW1uGAEgASgLMhcuZGJzZWxlY3QudjEuQ29sdW1uU3BlY0gAEhUKC2Ryb3BfY29sdW1uGAIgASgJSAASMgoNcmVuYW1lX2NvbHVtbhgDIAEoCzIZLmRic2VsZWN0LnYxLlJlbmFtZUNvbHVtbkgAEjAKDGFsdGVyX2NvbHVtbhgEIAEoCzIYLmRic2VsZWN0LnYxLkFsdGVyQ29sdW1uSAASNQoOYWRkX2NvbnN0cmFpbnQYBSABKAsyGy5kYnNlbGVjdC52MS5Db25zdHJhaW50U3BlY0gAEjYKD2Ryb3BfY29uc3RyYWludBgGIAEoCzIbLmRic2VsZWN0LnYxLkRyb3BDb25zdHJhaW50SAASKwoJYWRkX2luZGV4GAcgASgLMhYuZGJzZWxlY3QudjEuSW5kZXhTcGVjSAASFAoKZHJvcF9pbmRleBgIIAEoCUgAEhYKDHJlbmFtZV90YWJsZRgJIAEoCUgAEhUKC3NldF9jb21tZW50GAogASgJSAASOAoSc2V0X2NvbHVtbl9jb21tZW50GAsgASgLMhouZGJzZWxlY3QudjEuQ29sdW1uQ29tbWVudEgAEhgKDnNldF92aWV3X3F1ZXJ5GAwgASgJSAASFQoLYWRkX3RyaWdnZXIYDSABKAlIABI6Cg9yZXBsYWNlX3RyaWdnZXIYDiABKAsyHy5kYnNlbGVjdC52MS5UcmlnZ2VyUmVwbGFjZW1lbnRIABIWCgxkcm9wX3RyaWdnZXIYDyABKAlIABI6ChNzZXRfdHJpZ2dlcl9lbmFibGVkGBAgASgLMhsuZGJzZWxlY3QudjEuVHJpZ2dlckVuYWJsZWRIABIxCgxyZW5hbWVfaW5kZXgYESABKAsyGS5kYnNlbGVjdC52MS5SZW5hbWVPYmplY3RIABI2ChFyZW5hbWVfY29uc3RyYWludBgSIAEoCzIZLmRic2VsZWN0LnYxLlJlbmFtZU9iamVjdEgAQggKBmNoYW5nZSIuCgxSZW5hbWVPYmplY3QSDAoEbmFtZRgBIAEoCRIQCghuZXdfbmFtZRgCIAEoCSIuCg1Db2x1bW5Db21tZW50EgwKBG5hbWUYASABKAkSDwoHY29tbWVudBgCIAEoCSI2ChJUcmlnZ2VyUmVwbGFjZW1lbnQSDAoEbmFtZRgBIAEoCRISCgpkZWZpbml0aW9uGAIgASgJIi8KDlRyaWdnZXJFbmFibGVkEgwKBG5hbWUYASABKAkSDwoHZW5hYmxlZBgCIAEoCCJ9Cg5TZXF1ZW5jZUNoYW5nZRIRCglpbmNyZW1lbnQYASABKAkSEQoJbWluX3ZhbHVlGAIgASgJEhEKCW1heF92YWx1ZRgDIAEoCRINCgVjYWNoZRgEIAEoCRINCgVjeWNsZRgFIAEoCBIUCgxyZXN0YXJ0X3dpdGgYBiABKAkilQEKCVRhYmxlU3BlYxIoCgdjb2x1bW5zGAEgAygLMhcuZGJzZWxlY3QudjEuQ29sdW1uU3BlYxITCgtwcmltYXJ5X2tleRgCIAMoCRIvCgdvcHRpb25zGAMgAygLMh4uZGJzZWxlY3QudjEuQ3JlYXRlT3B0aW9uVmFsdWUSGAoQcHJpbWFyeV9rZXlfbmFtZRgEIAEoCSL9AQoMQ3JlYXRlT3B0aW9uEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEisKBmNob2ljZRgEIAEoCzIZLmRic2VsZWN0LnYxLkNob2ljZU9wdGlvbkgAEicKBHRleHQYBSABKAsyFy5kYnNlbGVjdC52MS5UZXh0T3B0aW9uSAASLQoHY29sdW1ucxgGIAEoCzIaLmRic2VsZWN0LnYxLkNvbHVtbnNPcHRpb25IABIwCgpzaG93bl93aGVuGAcgASgLMhwuZGJzZWxlY3QudjEuT3B0aW9uQ29uZGl0aW9uQgYKBGtpbmQiNAoMQ2hvaWNlT3B0aW9uEiQKB2Nob2ljZXMYASADKAsyEy5kYnNlbGVjdC52MS5DaG9pY2UiagoGQ2hvaWNlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhQKDGtleV9yZXF1aXJlZBgEIAEoCBIaChJub19jb2x1bW5fZGVmYXVsdHMYBSABKAgiNgoKVGV4dE9wdGlvbhITCgtwbGFjZWhvbGRlchgBIAEoCRITCgtzdWdnZXN0aW9ucxgCIAMoCSIcCg1Db2x1bW5zT3B0aW9uEgsKA21heBgBIAEoDSI4Cg9PcHRpb25Db25kaXRpb24SEQoJb3B0aW9uX2lkGAEgASgJEhIKCmNob2ljZV9pZHMYAiADKAkifQoRQ3JlYXRlT3B0aW9uVmFsdWUSEQoJb3B0aW9uX2lkGAEgASgJEhAKBmNob2ljZRgCIAEoCUgAEg4KBHRleHQYAyABKAlIABIqCgdjb2x1bW5zGAQgASgLMhcuZGJzZWxlY3QudjEuQ29sdW1uTGlzdEgAQgcKBXZhbHVlIhsKCkNvbHVtbkxpc3QSDQoFbmFtZXMYASADKAliCGVkaXRpb25zcOkH", [file_dbselect_v1_catalog]);
+  fileDesc("Ch5kYnNlbGVjdC92MS90YWJsZV9jaGFuZ2UucHJvdG8SC2Ric2VsZWN0LnYxIlYKCkNvbHVtblNwZWMSDAoEbmFtZRgBIAEoCRIRCglkYXRhX3R5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSFQoNZGVmYXVsdF92YWx1ZRgEIAEoCSIuCgxSZW5hbWVDb2x1bW4SDAoEbmFtZRgBIAEoCRIQCghuZXdfbmFtZRgCIAEoCSJXCgtBbHRlckNvbHVtbhIMCgRuYW1lGAEgASgJEhEKCWRhdGFfdHlwZRgCIAEoCRIQCghudWxsYWJsZRgDIAEoCBIVCg1kZWZhdWx0X3ZhbHVlGAQgASgJIvABCg5Db25zdHJhaW50U3BlYxIMCgRuYW1lGAEgASgJEikKBGtpbmQYAiABKA4yGy5kYnNlbGVjdC52MS5Db25zdHJhaW50S2luZBIPCgdjb2x1bW5zGAMgAygJEhkKEXJlZmVyZW5jZWRfc2NoZW1hGAQgASgJEhgKEHJlZmVyZW5jZWRfdGFibGUYBSABKAkSGgoScmVmZXJlbmNlZF9jb2x1bW5zGAYgAygJEhEKCW9uX2RlbGV0ZRgHIAEoCRINCgVjaGVjaxgIIAEoCRIRCglvbl91cGRhdGUYCSABKAkSDgoGYmV5b25kGAogASgJIkkKDkRyb3BDb25zdHJhaW50EgwKBG5hbWUYASABKAkSKQoEa2luZBgCIAEoDjIbLmRic2VsZWN0LnYxLkNvbnN0cmFpbnRLaW5kIm8KCUluZGV4U3BlYxIMCgRuYW1lGAEgASgJEg8KB2NvbHVtbnMYAiADKAkSDgoGdW5pcXVlGAMgASgIEg8KB2luY2x1ZGUYBCADKAkSEgoKZGVzY2VuZGluZxgFIAMoCRIOCgZiZXlvbmQYBiABKAkitAYKC1RhYmxlQ2hhbmdlEi0KCmFkZF9jb2x1bW4YASABKAsyFy5kYnNlbGVjdC52MS5Db2x1bW5TcGVjSAASFQoLZHJvcF9jb2x1bW4YAiABKAlIABIyCg1yZW5hbWVfY29sdW1uGAMgASgLMhkuZGJzZWxlY3QudjEuUmVuYW1lQ29sdW1uSAASMAoMYWx0ZXJfY29sdW1uGAQgASgLMhguZGJzZWxlY3QudjEuQWx0ZXJDb2x1bW5IABI1Cg5hZGRfY29uc3RyYWludBgFIAEoCzIbLmRic2VsZWN0LnYxLkNvbnN0cmFpbnRTcGVjSAASNgoPZHJvcF9jb25zdHJhaW50GAYgASgLMhsuZGJzZWxlY3QudjEuRHJvcENvbnN0cmFpbnRIABIrCglhZGRfaW5kZXgYByABKAsyFi5kYnNlbGVjdC52MS5JbmRleFNwZWNIABIUCgpkcm9wX2luZGV4GAggASgJSAASFgoMcmVuYW1lX3RhYmxlGAkgASgJSAASFQoLc2V0X2NvbW1lbnQYCiABKAlIABI4ChJzZXRfY29sdW1uX2NvbW1lbnQYCyABKAsyGi5kYnNlbGVjdC52MS5Db2x1bW5Db21tZW50SAASGAoOc2V0X3ZpZXdfcXVlcnkYDCABKAlIABIVCgthZGRfdHJpZ2dlchgNIAEoCUgAEjoKD3JlcGxhY2VfdHJpZ2dlchgOIAEoCzIfLmRic2VsZWN0LnYxLlRyaWdnZXJSZXBsYWNlbWVudEgAEhYKDGRyb3BfdHJpZ2dlchgPIAEoCUgAEjoKE3NldF90cmlnZ2VyX2VuYWJsZWQYECABKAsyGy5kYnNlbGVjdC52MS5UcmlnZ2VyRW5hYmxlZEgAEjEKDHJlbmFtZV9pbmRleBgRIAEoCzIZLmRic2VsZWN0LnYxLlJlbmFtZU9iamVjdEgAEjYKEXJlbmFtZV9jb25zdHJhaW50GBIgASgLMhkuZGJzZWxlY3QudjEuUmVuYW1lT2JqZWN0SAASKAoJdmlld19oZWFkGBMgASgLMhUuZGJzZWxlY3QudjEuVmlld0hlYWRCCAoGY2hhbmdlIiwKCFZpZXdIZWFkEg8KB2NvbHVtbnMYASADKAkSDwoHb3B0aW9ucxgCIAEoCSIuCgxSZW5hbWVPYmplY3QSDAoEbmFtZRgBIAEoCRIQCghuZXdfbmFtZRgCIAEoCSIuCg1Db2x1bW5Db21tZW50EgwKBG5hbWUYASABKAkSDwoHY29tbWVudBgCIAEoCSI2ChJUcmlnZ2VyUmVwbGFjZW1lbnQSDAoEbmFtZRgBIAEoCRISCgpkZWZpbml0aW9uGAIgASgJIi8KDlRyaWdnZXJFbmFibGVkEgwKBG5hbWUYASABKAkSDwoHZW5hYmxlZBgCIAEoCCJ9Cg5TZXF1ZW5jZUNoYW5nZRIRCglpbmNyZW1lbnQYASABKAkSEQoJbWluX3ZhbHVlGAIgASgJEhEKCW1heF92YWx1ZRgDIAEoCRINCgVjYWNoZRgEIAEoCRINCgVjeWNsZRgFIAEoCBIUCgxyZXN0YXJ0X3dpdGgYBiABKAkiwQEKCVRhYmxlU3BlYxIoCgdjb2x1bW5zGAEgAygLMhcuZGJzZWxlY3QudjEuQ29sdW1uU3BlYxITCgtwcmltYXJ5X2tleRgCIAMoCRIvCgdvcHRpb25zGAMgAygLMh4uZGJzZWxlY3QudjEuQ3JlYXRlT3B0aW9uVmFsdWUSGAoQcHJpbWFyeV9rZXlfbmFtZRgEIAEoCRIOCgZiZXlvbmQYBSABKAkSGgoScHJpbWFyeV9rZXlfYmV5b25kGAYgASgJIv0BCgxDcmVhdGVPcHRpb24SCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSKwoGY2hvaWNlGAQgASgLMhkuZGJzZWxlY3QudjEuQ2hvaWNlT3B0aW9uSAASJwoEdGV4dBgFIAEoCzIXLmRic2VsZWN0LnYxLlRleHRPcHRpb25IABItCgdjb2x1bW5zGAYgASgLMhouZGJzZWxlY3QudjEuQ29sdW1uc09wdGlvbkgAEjAKCnNob3duX3doZW4YByABKAsyHC5kYnNlbGVjdC52MS5PcHRpb25Db25kaXRpb25CBgoEa2luZCI0CgxDaG9pY2VPcHRpb24SJAoHY2hvaWNlcxgBIAMoCzITLmRic2VsZWN0LnYxLkNob2ljZSJqCgZDaG9pY2USCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFAoMa2V5X3JlcXVpcmVkGAQgASgIEhoKEm5vX2NvbHVtbl9kZWZhdWx0cxgFIAEoCCI2CgpUZXh0T3B0aW9uEhMKC3BsYWNlaG9sZGVyGAEgASgJEhMKC3N1Z2dlc3Rpb25zGAIgAygJIhwKDUNvbHVtbnNPcHRpb24SCwoDbWF4GAEgASgNIjgKD09wdGlvbkNvbmRpdGlvbhIRCglvcHRpb25faWQYASABKAkSEgoKY2hvaWNlX2lkcxgCIAMoCSJ9ChFDcmVhdGVPcHRpb25WYWx1ZRIRCglvcHRpb25faWQYASABKAkSEAoGY2hvaWNlGAIgASgJSAASDgoEdGV4dBgDIAEoCUgAEioKB2NvbHVtbnMYBCABKAsyFy5kYnNlbGVjdC52MS5Db2x1bW5MaXN0SABCBwoFdmFsdWUiGwoKQ29sdW1uTGlzdBINCgVuYW1lcxgBIAMoCWIIZWRpdGlvbnNw6Qc", [file_dbselect_v1_catalog]);
 
 /**
  * ColumnSpec is a column as it is defined: by AlterTable's add_column, and by CreateTable.
@@ -168,6 +168,13 @@ export type ConstraintSpec = Message<"dbselect.v1.ConstraintSpec"> & {
    * @generated from field: string on_update = 9;
    */
   onUpdate: string;
+
+  /**
+   * beyond are the constraint's other clauses, as Constraint.beyond has them. One the app does not write is refused.
+   *
+   * @generated from field: string beyond = 10;
+   */
+  beyond: string;
 };
 
 /**
@@ -235,6 +242,14 @@ export type IndexSpec = Message<"dbselect.v1.IndexSpec"> & {
    * @generated from field: repeated string descending = 5;
    */
   descending: string[];
+
+  /**
+   * beyond are the index's other clauses, after its columns: PostgreSQL's NULLS NOT DISTINCT. One the app does not write
+   * is refused.
+   *
+   * @generated from field: string beyond = 6;
+   */
+  beyond: string;
 };
 
 /**
@@ -372,6 +387,13 @@ export type TableChange = Message<"dbselect.v1.TableChange"> & {
     value: RenameObject;
     case: "renameConstraint";
   } | { case: undefined; value?: undefined };
+
+  /**
+   * view_head comes with set_view_query, and is what the view then has before its query in place of what it has.
+   *
+   * @generated from field: dbselect.v1.ViewHead view_head = 19;
+   */
+  viewHead?: ViewHead | undefined;
 };
 
 /**
@@ -380,6 +402,34 @@ export type TableChange = Message<"dbselect.v1.TableChange"> & {
  */
 export const TableChangeSchema: GenMessage<TableChange> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_table_change, 6);
+
+/**
+ * ViewHead is what a view has beside its query.
+ *
+ * @generated from message dbselect.v1.ViewHead
+ */
+export type ViewHead = Message<"dbselect.v1.ViewHead"> & {
+  /**
+   * columns are the names it gives its query's columns, empty where the query names them.
+   *
+   * @generated from field: repeated string columns = 1;
+   */
+  columns: string[];
+
+  /**
+   * options are as RelationDetails.options has them: what the app does not write is refused.
+   *
+   * @generated from field: string options = 2;
+   */
+  options: string;
+};
+
+/**
+ * Describes the message dbselect.v1.ViewHead.
+ * Use `create(ViewHeadSchema)` to create a new message.
+ */
+export const ViewHeadSchema: GenMessage<ViewHead> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_table_change, 7);
 
 /**
  * @generated from message dbselect.v1.RenameObject
@@ -401,7 +451,7 @@ export type RenameObject = Message<"dbselect.v1.RenameObject"> & {
  * Use `create(RenameObjectSchema)` to create a new message.
  */
 export const RenameObjectSchema: GenMessage<RenameObject> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 7);
+  messageDesc(file_dbselect_v1_table_change, 8);
 
 /**
  * ColumnComment is a column's comment; empty drops it. name is the column's after the changes before it.
@@ -425,7 +475,7 @@ export type ColumnComment = Message<"dbselect.v1.ColumnComment"> & {
  * Use `create(ColumnCommentSchema)` to create a new message.
  */
 export const ColumnCommentSchema: GenMessage<ColumnComment> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 8);
+  messageDesc(file_dbselect_v1_table_change, 9);
 
 /**
  * TriggerReplacement drops the trigger named, then runs definition, one CREATE TRIGGER statement.
@@ -449,7 +499,7 @@ export type TriggerReplacement = Message<"dbselect.v1.TriggerReplacement"> & {
  * Use `create(TriggerReplacementSchema)` to create a new message.
  */
 export const TriggerReplacementSchema: GenMessage<TriggerReplacement> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 9);
+  messageDesc(file_dbselect_v1_table_change, 10);
 
 /**
  * @generated from message dbselect.v1.TriggerEnabled
@@ -471,7 +521,7 @@ export type TriggerEnabled = Message<"dbselect.v1.TriggerEnabled"> & {
  * Use `create(TriggerEnabledSchema)` to create a new message.
  */
 export const TriggerEnabledSchema: GenMessage<TriggerEnabled> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 10);
+  messageDesc(file_dbselect_v1_table_change, 11);
 
 /**
  * SequenceChange sets the fields that are set and leaves the rest. Numbers are decimal text.
@@ -523,7 +573,7 @@ export type SequenceChange = Message<"dbselect.v1.SequenceChange"> & {
  * Use `create(SequenceChangeSchema)` to create a new message.
  */
 export const SequenceChangeSchema: GenMessage<SequenceChange> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 11);
+  messageDesc(file_dbselect_v1_table_change, 12);
 
 /**
  * TableSpec is a table to create.
@@ -554,6 +604,21 @@ export type TableSpec = Message<"dbselect.v1.TableSpec"> & {
    * @generated from field: string primary_key_name = 4;
    */
   primaryKeyName: string;
+
+  /**
+   * beyond is what the table is made with beside its columns and keys, as RelationDetails.options has it. What the app
+   * does not write is refused.
+   *
+   * @generated from field: string beyond = 5;
+   */
+  beyond: string;
+
+  /**
+   * primary_key_beyond are the primary key's other clauses, as ConstraintSpec.beyond has them.
+   *
+   * @generated from field: string primary_key_beyond = 6;
+   */
+  primaryKeyBeyond: string;
 };
 
 /**
@@ -561,7 +626,7 @@ export type TableSpec = Message<"dbselect.v1.TableSpec"> & {
  * Use `create(TableSpecSchema)` to create a new message.
  */
 export const TableSpecSchema: GenMessage<TableSpec> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 12);
+  messageDesc(file_dbselect_v1_table_change, 13);
 
 /**
  * CreateOption is one setting of New table beyond its columns and key, as an engine declares it.
@@ -622,7 +687,7 @@ export type CreateOption = Message<"dbselect.v1.CreateOption"> & {
  * Use `create(CreateOptionSchema)` to create a new message.
  */
 export const CreateOptionSchema: GenMessage<CreateOption> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 13);
+  messageDesc(file_dbselect_v1_table_change, 14);
 
 /**
  * ChoiceOption is one of a list; the first choice is the default.
@@ -641,7 +706,7 @@ export type ChoiceOption = Message<"dbselect.v1.ChoiceOption"> & {
  * Use `create(ChoiceOptionSchema)` to create a new message.
  */
 export const ChoiceOptionSchema: GenMessage<ChoiceOption> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 14);
+  messageDesc(file_dbselect_v1_table_change, 15);
 
 /**
  * @generated from message dbselect.v1.Choice
@@ -682,7 +747,7 @@ export type Choice = Message<"dbselect.v1.Choice"> & {
  * Use `create(ChoiceSchema)` to create a new message.
  */
 export const ChoiceSchema: GenMessage<Choice> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 15);
+  messageDesc(file_dbselect_v1_table_change, 16);
 
 /**
  * TextOption is SQL as the database takes it; empty is the default, which the placeholder states.
@@ -708,7 +773,7 @@ export type TextOption = Message<"dbselect.v1.TextOption"> & {
  * Use `create(TextOptionSchema)` to create a new message.
  */
 export const TextOptionSchema: GenMessage<TextOption> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 16);
+  messageDesc(file_dbselect_v1_table_change, 17);
 
 /**
  * ColumnsOption is some of the dialog's columns, in order.
@@ -729,7 +794,7 @@ export type ColumnsOption = Message<"dbselect.v1.ColumnsOption"> & {
  * Use `create(ColumnsOptionSchema)` to create a new message.
  */
 export const ColumnsOptionSchema: GenMessage<ColumnsOption> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 17);
+  messageDesc(file_dbselect_v1_table_change, 18);
 
 /**
  * @generated from message dbselect.v1.OptionCondition
@@ -751,7 +816,7 @@ export type OptionCondition = Message<"dbselect.v1.OptionCondition"> & {
  * Use `create(OptionConditionSchema)` to create a new message.
  */
 export const OptionConditionSchema: GenMessage<OptionCondition> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 18);
+  messageDesc(file_dbselect_v1_table_change, 19);
 
 /**
  * @generated from message dbselect.v1.CreateOptionValue
@@ -791,7 +856,7 @@ export type CreateOptionValue = Message<"dbselect.v1.CreateOptionValue"> & {
  * Use `create(CreateOptionValueSchema)` to create a new message.
  */
 export const CreateOptionValueSchema: GenMessage<CreateOptionValue> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 19);
+  messageDesc(file_dbselect_v1_table_change, 20);
 
 /**
  * @generated from message dbselect.v1.ColumnList
@@ -808,5 +873,5 @@ export type ColumnList = Message<"dbselect.v1.ColumnList"> & {
  * Use `create(ColumnListSchema)` to create a new message.
  */
 export const ColumnListSchema: GenMessage<ColumnList> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_table_change, 20);
+  messageDesc(file_dbselect_v1_table_change, 21);
 

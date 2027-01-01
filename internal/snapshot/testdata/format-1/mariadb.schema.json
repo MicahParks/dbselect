@@ -73,13 +73,15 @@
           "name": "data",
           "type": "longtext",
           "nullable": true,
-          "default": "NULL"
+          "default": "NULL",
+          "collation": "COLLATE utf8mb4_bin"
         },
         {
           "name": "made",
           "type": "timestamp",
           "nullable": true,
-          "default": "current_timestamp()"
+          "default": "current_timestamp()",
+          "beyond": "ON UPDATE current_timestamp()"
         },
         {
           "name": "fixed",
@@ -115,13 +117,15 @@
           "name": "total",
           "type": "int(11)",
           "nullable": true,
-          "generated": "`part` * 2"
+          "generated": "`part` * 2",
+          "beyond": "STORED"
         },
         {
           "name": "hidden",
           "type": "int(11)",
           "nullable": true,
-          "default": "NULL"
+          "default": "NULL",
+          "beyond": "INVISIBLE"
         }
       ],
       "primary_key": [
@@ -259,6 +263,7 @@
           ]
         }
       ],
+      "options": "ENGINE=InnoDB CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
       "definition": [
         "CREATE TABLE `everything` (",
         "  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,",
@@ -305,6 +310,7 @@
           "default": "NULL"
         }
       ],
+      "options": "ENGINE=InnoDB CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
       "definition": [
         "CREATE TABLE `odd `` name.é` (",
         "  `a b` int(11) DEFAULT NULL,",
@@ -368,6 +374,7 @@
           "definition": "UNIQUE KEY `code` (`code`) USING BTREE"
         }
       ],
+      "options": "ENGINE=InnoDB CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
       "definition": [
         "CREATE TABLE `parent` (",
         "  `id` int(11) NOT NULL AUTO_INCREMENT,",
@@ -418,6 +425,7 @@
           "definition": "PRIMARY KEY (`id`) USING BTREE"
         }
       ],
+      "options": "ENGINE=InnoDB CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci WITH SYSTEM VERSIONING",
       "definition": [
         "CREATE TABLE `versioned` (",
         "  `id` int(11) NOT NULL,",
@@ -444,6 +452,7 @@
           "default": "'it''s \\\\ \"one\"'"
         }
       ],
+      "options": "SQL SECURITY INVOKER WITH CASCADED CHECK OPTION",
       "query": "select `dbselect_kept`.`everything`.`id` AS `id`,`dbselect_kept`.`everything`.`note` AS `note` from `dbselect_kept`.`everything` where `dbselect_kept`.`everything`.`note` is not null",
       "definition": "CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `dbselect_kept`.`noted` AS select `dbselect_kept`.`everything`.`id` AS `id`,`dbselect_kept`.`everything`.`note` AS `note` from `dbselect_kept`.`everything` where `dbselect_kept`.`everything`.`note` is not null WITH CASCADED CHECK OPTION;"
     }

@@ -22,7 +22,8 @@
         {
           "name": "id",
           "type": "bigint",
-          "identity": "identity"
+          "identity": "identity",
+          "beyond": "(5, 2)"
         },
         {
           "name": "part",
@@ -51,7 +52,8 @@
         {
           "name": "code",
           "type": "varchar(20)",
-          "nullable": true
+          "nullable": true,
+          "collation": "COLLATE Latin1_General_BIN2"
         },
         {
           "name": "made",
@@ -95,7 +97,8 @@
           "name": "total",
           "type": "int",
           "nullable": true,
-          "generated": "([part]*(2))"
+          "generated": "([part]*(2))",
+          "beyond": "PERSISTED"
         }
       ],
       "primary_key": [
@@ -292,6 +295,7 @@
           "nullable": true
         }
       ],
+      "options": "SCHEMABINDING",
       "query": "SELECT id, note FROM dbselect_kept.everything WHERE note IS NOT NULL",
       "definition": "CREATE VIEW dbselect_kept.noted WITH SCHEMABINDING AS SELECT id, note FROM dbselect_kept.everything WHERE note IS NOT NULL"
     }

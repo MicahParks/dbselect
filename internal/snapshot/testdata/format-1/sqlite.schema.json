@@ -42,7 +42,8 @@
         {
           "name": "code",
           "type": "VARCHAR(20)",
-          "nullable": true
+          "nullable": true,
+          "collation": "COLLATE NOCASE"
         },
         {
           "name": "made",
@@ -65,7 +66,8 @@
           "name": "total",
           "type": "INTEGER",
           "nullable": true,
-          "generated": "stored"
+          "generated": "stored",
+          "beyond": "GENERATED ALWAYS AS (part * 2) STORED"
         }
       ],
       "primary_key": [
@@ -195,6 +197,7 @@
           "nullable": true
         }
       ],
+      "options": "STRICT",
       "definition": "CREATE TABLE exact (a INTEGER, b TEXT) STRICT;"
     },
     {
@@ -255,6 +258,7 @@
           "definition": "PRIMARY KEY (\"a\", \"b\")"
         }
       ],
+      "options": "WITHOUT ROWID",
       "definition": "CREATE TABLE pairs (a INTEGER, b INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID;"
     },
     {
@@ -282,7 +286,8 @@
           "columns": [
             "id"
           ],
-          "definition": "PRIMARY KEY (\"id\")"
+          "definition": "PRIMARY KEY (\"id\" AUTOINCREMENT)",
+          "beyond": "AUTOINCREMENT"
         },
         {
           "name": "sqlite_autoindex_parent_1",

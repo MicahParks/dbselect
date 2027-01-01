@@ -60,7 +60,7 @@ type assessing struct {
 	version                                      string
 	kind, storage, rowFormat, options, collation string
 	schema, name                                 string
-	strict, checksKeys, fulltext, cascades       bool
+	checksKeys, fulltext, cascades               bool
 	columns                                      map[string]impactColumn
 	// versions are the times MySQL has added or dropped a column without writing the rows again.
 	versions int
@@ -93,7 +93,6 @@ func (d *MySQL) Assess(ctx context.Context, schema, name string, changes []*dbse
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the table's size: %w", err)
 	}
-	a.strict = strings.Contains(mode, "STRICT_")
 	if !a.mariaDB && a.at(8, 0, 29) {
 		a.versions = rowVersions(ctx, d.db, schema, name)
 	}
@@ -296,8 +295,6 @@ func (a assessing) alterColumn(c *dbselectv1.AlterColumn) *dbselectv1.ChangeImpa
 	}
 	if c.HasNullable() && c.GetNullable() != column.nullable {
 		switch {
-		case !c.GetNullable() && !a.strict:
-			steps = append(steps, engine.NotKnown("sql_mode is not strict, and dbSelect has not measured setting NOT NULL without it."))
 		case a.fulltext:
 			steps = append(steps, engine.NotKnown("The table has a full-text index, and dbSelect has not measured this change beside one."))
 		default:

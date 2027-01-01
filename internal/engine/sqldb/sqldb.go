@@ -45,6 +45,8 @@ type Kit struct {
 	MaxParams int
 	// TransactionalDDL says a schema change is rolled back with its transaction.
 	TransactionalDDL bool
+	// SaveSession runs before schema changes that hold a statement with Session set, and Restore after them.
+	SaveSession string
 	// NoTransactions is a database that holds no transaction: its consoles are not Transactors, and Transaction
 	// only tells a lost connection.
 	NoTransactions bool

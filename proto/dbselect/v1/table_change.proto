@@ -43,6 +43,8 @@ message ConstraintSpec {
   string check = 8;
   // on_update is a foreign key's action, as on_delete is.
   string on_update = 9;
+  // beyond are the constraint's other clauses, as Constraint.beyond has them. One the app does not write is refused.
+  string beyond = 10;
 }
 
 message DropConstraint {
@@ -60,6 +62,9 @@ message IndexSpec {
   repeated string include = 4;
   // descending are those of columns that the index has in descending order.
   repeated string descending = 5;
+  // beyond are the index's other clauses, after its columns: PostgreSQL's NULLS NOT DISTINCT. One the app does not write
+  // is refused.
+  string beyond = 6;
 }
 
 // TableChange is one change to a table's or a view's structure.
@@ -89,6 +94,16 @@ message TableChange {
     // rename_constraint renames a key, a foreign key, or a check.
     RenameObject rename_constraint = 18;
   }
+  // view_head comes with set_view_query, and is what the view then has before its query in place of what it has.
+  ViewHead view_head = 19;
+}
+
+// ViewHead is what a view has beside its query.
+message ViewHead {
+  // columns are the names it gives its query's columns, empty where the query names them.
+  repeated string columns = 1;
+  // options are as RelationDetails.options has them: what the app does not write is refused.
+  string options = 2;
 }
 
 message RenameObject {
@@ -135,6 +150,11 @@ message TableSpec {
   repeated CreateOptionValue options = 3;
   // primary_key_name is the key's name, empty for one the database gives.
   string primary_key_name = 4;
+  // beyond is what the table is made with beside its columns and keys, as RelationDetails.options has it. What the app
+  // does not write is refused.
+  string beyond = 5;
+  // primary_key_beyond are the primary key's other clauses, as ConstraintSpec.beyond has them.
+  string primary_key_beyond = 6;
 }
 
 // CreateOption is one setting of New table beyond its columns and key, as an engine declares it.

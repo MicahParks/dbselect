@@ -19,7 +19,6 @@ var _ engine.RoutinePlanner = (*PostgreSQL)(nil)
 
 // comparedRoutines leaves bodies unread as they are made: two that call each other have no order.
 var comparedRoutines = &engine.RoutineComparison{
-	Syntax:   sqlsplit.PostgreSQL,
 	Before:   "SET LOCAL check_function_bodies = off",
 	Remade:   remade,
 	Resolves: resolved,

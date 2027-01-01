@@ -57,11 +57,12 @@ type Relation struct {
 	Constraints []Constraint `json:"constraints,omitempty"`
 	Indexes     []Index      `json:"indexes,omitempty"`
 	Triggers    []Trigger    `json:"triggers,omitempty"`
-	// Options and AccessMethod are PostgreSQL's.
+	// Options are what the relation is made with beside its columns and keys, and AccessMethod is PostgreSQL's.
 	Options      string `json:"options,omitempty"`
 	AccessMethod string `json:"access_method,omitempty"`
-	// Query is a view's.
-	Query Text `json:"query,omitempty"`
+	// Query is a view's, and ViewColumns the names it gives its columns apart from it.
+	Query       Text     `json:"query,omitempty"`
+	ViewColumns []string `json:"view_columns,omitempty"`
 	// Definition is the CREATE statement, where the file's other properties do not say all of it.
 	Definition Text `json:"definition,omitempty"`
 }
@@ -78,6 +79,10 @@ type Column struct {
 	Generated   Text     `json:"generated,omitempty"`
 	EnumLabels  []string `json:"enum_labels,omitempty"`
 	Comment     Text     `json:"comment,omitempty"`
+	// Collation is the clause after the type that gives the column another than its table's or its database's, and Beyond
+	// what the column has that nothing else here says.
+	Collation string `json:"collation,omitempty"`
+	Beyond    string `json:"beyond,omitempty"`
 }
 
 type Constraint struct {
@@ -89,6 +94,8 @@ type Constraint struct {
 	OnUpdate   string     `json:"on_update,omitempty"`
 	Check      Text       `json:"check,omitempty"`
 	Definition Text       `json:"definition,omitempty"`
+	// Beyond are its clauses that only the definition says too.
+	Beyond string `json:"beyond,omitempty"`
 }
 
 type Reference struct {

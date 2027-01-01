@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -49,58 +51,37 @@ func (*DB) MigrationWords() engine.MigrationWords {
 		},
 		Last:    true,
 		Names:   engine.GivenName,
-		NotKept: notKept,
 		Refuses: refuses,
 		NotCompared: []string{
-			"a default's name, SPARSE, and a mask", "an index's fill factor and compression", "the ANSI_NULLS and QUOTED_IDENTIFIER a view, a trigger, or a routine was made with, both ON here",
+			"a default's name", "the database's collation", "a table's compression, filegroup, and history", "an index's fill factor and compression, and whether it is disabled",
+			"whether a foreign key's or a check's rows were ever checked", "the ANSI_NULLS and QUOTED_IDENTIFIER a view, a trigger, or a routine was made with, both ON here",
 		},
 	}
 }
 
-func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
-	var out []string
-	key := func(table string, c *dbselectv1.Constraint) {
-		method, usual := "", "nonclustered"
-		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
-			usual = "clustered"
-		}
-		for _, i := range plan.Source(table).GetIndexes() {
-			if i.GetName() == c.GetName() {
-				method = i.GetMethod()
-			}
-		}
-		if method != "" && method != usual {
-			out = append(out, "The key "+c.GetName()+" of "+table+" is made "+usual+", and is "+method+" where it comes from.")
-		}
+var (
+	// madeClauses are the properties a new column is made with, after its type: an identity's first number and step,
+	// SPARSE, and a mask.
+	madeClauses = regexp.MustCompile(`^(?:\(-?\d+, -?\d+\)|SPARSE|(?:SPARSE )?` + maskClause + `)$`)
+	mask        = regexp.MustCompile(maskClause)
+)
+
+const maskClause = `MASKED WITH \(FUNCTION = '((?:[^']|'')+)'\)`
+
+// clustering is whether a key's index holds the table's rows, after the words that make it a key.
+func clustering(clause, beyond string) (string, bool) {
+	if beyond != "CLUSTERED" && beyond != "NONCLUSTERED" {
+		return "", false
 	}
-	for _, c := range changes {
-		table, then := c.GetAlterTable().GetName(), c.GetAlterTable().GetChanges()
-		if c.HasCreateTable() {
-			table = c.GetCreateTable().GetName()
-			for _, has := range plan.Source(table).GetConstraints() {
-				key(table, has)
-			}
-		}
-		for _, change := range then {
-			alter, add := change.GetAlterColumn(), change.GetAddConstraint()
-			if alter.HasDataType() || alter.HasNullable() {
-				out = append(out, "The column "+alter.GetName()+" of "+table+" is declared anew: a collation of its own, SPARSE, and a mask go, if it had them.")
-			}
-			for _, has := range plan.Source(table).GetConstraints() {
-				if add != nil && has.GetKind() == add.GetKind() && slices.Equal(has.GetColumns(), add.GetColumns()) {
-					key(table, has)
-				}
-			}
-		}
-	}
-	return out
+	head, columns, _ := strings.Cut(clause, " (")
+	return head + " " + beyond + " (" + columns, true
 }
 
 // refuses names each view bound to a table whose columns change.
 func refuses(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
 	var out []string
 	for _, r := range plan.Now.Relations {
-		if !sqlsplit.HasWord(viewOptions(r.GetDefinition()), sqlsplit.TSQL, "SCHEMABINDING") {
+		if _, options := viewParts(r.GetDefinition()); !strings.Contains(options, "SCHEMABINDING") {
 			continue
 		}
 		for _, c := range changes {
@@ -116,43 +97,64 @@ func refuses(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []strin
 	return out
 }
 
-// viewOptions are what a view's definition says between its name and its AS: its columns' names, and its options.
-func viewOptions(definition string) string {
+// viewWords are the options of a view.
+var viewWords = []string{"SCHEMABINDING", "VIEW_METADATA", "ENCRYPTION"}
+
+// viewParts are what a view's definition says between its name and its AS: its columns' names, and its options.
+func viewParts(definition string) (columns []string, options string) {
 	head, _, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
 	if !found {
-		return ""
+		return nil, ""
 	}
 	tokens := sqlsplit.Tokens(head, sqlsplit.TSQL)
 	at := slices.IndexFunc(tokens, func(t sqlsplit.Token) bool { return strings.EqualFold(t.Text, "VIEW") })
 	if at < 0 {
-		return ""
+		return nil, ""
 	}
-	runes := []rune(head)
-	columns, options := "", ""
 	for i := at + 1; i < len(tokens); i++ {
 		switch t := tokens[i]; {
-		case t.Text == "(" && t.Kind == sqlsplit.Mark && columns == "":
-			var names []string
+		case t.Text == "(" && t.Kind == sqlsplit.Mark && columns == nil:
 			for i++; i < len(tokens) && tokens[i].Text != ")"; i++ {
 				if tokens[i].Text != "," {
-					names = append(names, string(runes[tokens[i].Offset:tokens[i].End]))
+					columns = append(columns, unquoted(tokens[i].Text))
 				}
 			}
-			columns = " (" + strings.Join(names, ", ") + ")"
 		case strings.EqualFold(t.Text, "WITH"):
 			var words []string
 			for _, option := range tokens[i+1:] {
-				if word := strings.ToUpper(option.Text); slices.Contains([]string{"SCHEMABINDING", "VIEW_METADATA", "ENCRYPTION"}, word) {
+				if word := strings.ToUpper(option.Text); slices.Contains(viewWords, word) {
 					words = append(words, word)
 				}
 			}
-			if len(words) > 0 {
-				options = " WITH " + strings.Join(words, ", ")
-			}
-			return columns + options
+			return columns, strings.Join(words, ", ")
 		}
 	}
-	return columns
+	return columns, ""
+}
+
+// viewHead is what viewParts reads, as a statement has it.
+func viewHead(columns []string, options string) (string, error) {
+	if options == "" {
+		return dialect.ViewColumns(columns), nil
+	}
+	for word := range strings.SplitSeq(options, ", ") {
+		if !slices.Contains(viewWords, word) {
+			return "", fmt.Errorf("%q is not an option of a view's", word)
+		}
+	}
+	return dialect.ViewColumns(columns) + " WITH " + options, nil
+}
+
+// unquoted is a name without its quotes.
+func unquoted(name string) string {
+	switch {
+	case len(name) < 2:
+	case name[0] == '[' && name[len(name)-1] == ']':
+		return strings.ReplaceAll(name[1:len(name)-1], "]]", "]")
+	case name[0] == '"' && name[len(name)-1] == '"':
+		return strings.ReplaceAll(name[1:len(name)-1], `""`, `"`)
+	}
+	return name
 }
 
 // named is the dialect with the names of a table's defaults, where they were given ones.
@@ -180,6 +182,11 @@ func (d *DB) plannedColumn(table, column string) (*alteredColumn, error) {
 		return nil, sql.ErrNoRows
 	}
 	out := &alteredColumn{dataType: c.GetDataType(), nullable: c.GetNullable(), defaultValue: c.GetDefaultValue(), newName: givenDefault(engine.ColumnOf(d.plan.Source(table), column))}
+	out.collation = strings.TrimPrefix(c.GetCollation(), "COLLATE ")
+	out.sparse = strings.HasPrefix(c.GetBeyond(), "SPARSE")
+	if masked := mask.FindStringSubmatch(c.GetBeyond()); masked != nil {
+		out.mask = masked[1]
+	}
 	if out.defaultValue != "" {
 		out.defaultName, out.defaultGenerated = cmp.Or(c.GetDefaultName(), "DF"), true
 	}

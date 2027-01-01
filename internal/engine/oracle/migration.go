@@ -3,7 +3,6 @@ package oracle
 import (
 	"cmp"
 	"context"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -46,20 +45,12 @@ func (*DB) MigrationWords() engine.MigrationWords {
 		},
 		Last:    true,
 		Names:   engine.GivenName,
-		NotKept: notKept,
 		Refuses: refuses,
 		NotCompared: []string{
-			"an invisible column", "a column's collation, and its DEFAULT ON NULL", "a table's partitions, and whether it is temporary or an index",
-			"whether a key is deferrable, or disabled",
+			"how a table is partitioned", "an index's visibility and compression",
 		},
 	}
 }
-
-// attributes is what DBMS_METADATA says of a column that the app does not make it with.
-var attributes = regexp.MustCompile(` (COLLATE "[^"]+"|DEFAULT ON NULL(?: FOR INSERT(?: AND UPDATE| ONLY)?)?)(?: |,|$)`)
-
-// hidden begins a column's line of a table's definition whose column no query shows unless it is named.
-var hidden = regexp.MustCompile(`(?m)^[(\t ]*("[^"\n]+") [^\n]* INVISIBLE\b`)
 
 // columnLine is a column's line of a table's definition.
 func columnLine(definition, column string) string {
@@ -69,52 +60,6 @@ func columnLine(definition, column string) string {
 		}
 	}
 	return ""
-}
-
-// tail is what a table's definition says after its columns and keys, on one line.
-func tail(definition string) string {
-	_, tail, _ := strings.Cut(definition, "\n   )")
-	tail = strings.Join(strings.Fields(strings.TrimSuffix(strings.TrimSpace(tail), ";")), " ")
-	if strings.Contains(definition, "CREATE GLOBAL TEMPORARY") {
-		tail = strings.TrimSpace("GLOBAL TEMPORARY " + tail)
-	}
-	if r := []rune(tail); len(r) > 200 {
-		tail = string(r[:200]) + "…"
-	}
-	return tail
-}
-
-func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
-	var out []string
-	column := func(table, name string) {
-		var has []string
-		for _, found := range attributes.FindAllStringSubmatch(columnLine(plan.Source(table).GetDefinition(), name), -1) {
-			has = append(has, found[1])
-		}
-		if len(has) > 0 {
-			out = append(out, "The column "+name+" of "+table+" is made without what it had beyond its type and its default: "+strings.Join(has, " ")+".")
-		}
-	}
-	for _, c := range changes {
-		if c.HasCreateTable() {
-			table := c.GetCreateTable().GetName()
-			if has := tail(plan.Source(table).GetDefinition()); has != "" {
-				out = append(out, "The table "+table+" is made without: "+has+".")
-			}
-			for _, found := range hidden.FindAllStringSubmatch(plan.Source(table).GetDefinition(), -1) {
-				out = append(out, "The table "+table+" is made without its invisible column "+found[1]+", which is not read.")
-			}
-			for _, spec := range c.GetCreateTable().GetTable().GetColumns() {
-				column(table, spec.GetName())
-			}
-		}
-		for _, change := range c.GetAlterTable().GetChanges() {
-			if change.HasAddColumn() {
-				column(c.GetAlterTable().GetName(), change.GetAddColumn().GetName())
-			}
-		}
-	}
-	return out
 }
 
 func refuses(_ *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {

@@ -1,9 +1,13 @@
 package engine
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/dbml"
@@ -24,7 +28,11 @@ func compareText(t *testing.T, text string, target *SchemaSnapshot, w FileWords)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return CompareDBML(file, "", FileTarget{Schema: target, Listed: &dbselectv1.Schema{}, Comparison: testComparison, Words: w, Comments: true})
+	differences, report, err := CompareDBML(t.Context(), file, "", FileTarget{Schema: target, Listed: &dbselectv1.Schema{}, Comparison: testComparison, Words: w, Comments: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return differences, report
 }
 
 func ids(ds []*dbselectv1.SchemaDifference) []string {
@@ -277,5 +285,87 @@ Table z {
 	}
 	if text, report, err := DBMLText(snapshot, listed, []string{"z"}, testComparison, fileWords); err != nil || !strings.HasPrefix(text, "Table z") || len(report.GetLeftOut()) != 0 {
 		t.Errorf("one table: %v, %s", err, text)
+	}
+}
+
+// TestCompareDBMLKeptKeys has a table with two keys, two references, and two indexes alike but for their names: the file
+// says one of each, and the other is the target's own.
+func TestCompareDBMLKeptKeys(t *testing.T) {
+	foreignKey := func(name string) *dbselectv1.Constraint {
+		return dbselectv1.Constraint_builder{Name: new(name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY.Enum(), Columns: []string{"a"},
+			ReferencedSchema: new("s"), ReferencedTable: new("p"), ReferencedColumns: []string{"id"}}.Build()
+	}
+	check := func(name string) *dbselectv1.Constraint {
+		return dbselectv1.Constraint_builder{Name: new(name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum(), Check: new("a > 0")}.Build()
+	}
+	index := func(name string) *dbselectv1.Index {
+		return dbselectv1.Index_builder{Name: new(name), Columns: []string{"a"}, Method: new("btree"), Definition: new("CREATE INDEX " + name + " ON s.t (a)")}.Build()
+	}
+	table := func(name, column string) *dbselectv1.RelationDetails {
+		return dbselectv1.RelationDetails_builder{Schema: new("s"), Name: new(name), Kind: dbselectv1.RelationKind_RELATION_KIND_TABLE.Enum(), Options: new("WITH (fillfactor=70)"),
+			Columns: []*dbselectv1.ColumnDetails{dbselectv1.ColumnDetails_builder{Name: new(column), DataType: new("integer"), Nullable: new(true), Collation: new("COLLATE x"), Beyond: new("INVISIBLE")}.Build()}}.Build()
+	}
+	held := table("t", "a")
+	held.SetConstraints([]*dbselectv1.Constraint{foreignKey("f1"), foreignKey("f2"), check("c1"), check("c2")})
+	held.SetIndexes([]*dbselectv1.Index{index("i1"), index("i2")})
+	target := &SchemaSnapshot{Schema: "s", Relations: []*dbselectv1.RelationDetails{table("p", "id"), held}}
+	for name, said := range map[string]string{
+		"one of each, unnamed": "Ref: t.a > p.id",
+		"the second of each":   "Ref f2: t.a > p.id",
+		"both of each":         "Ref f2: t.a > p.id\nRef f1: t.a > p.id",
+		"none":                 "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			body := map[string]string{
+				"one of each, unnamed": "checks {\n `a > 0`\n }\n indexes {\n a\n }",
+				"the second of each":   "checks {\n `a > 0` [name: 'c2']\n }\n indexes {\n a [name: 'i2']\n }",
+				"both of each":         "checks {\n `a > 0` [name: 'c2']\n `a > 0` [name: 'c1']\n }\n indexes {\n a [name: 'i2']\n a [name: 'i1']\n }",
+			}[name]
+			differences, _ := compareText(t, "Table p {\n id integer\n}\nTable t {\n a integer\n "+body+"\n}\n"+said, target, fileWords)
+			if len(differences) > 0 {
+				t.Errorf("got %q, want none", ids(differences))
+			}
+		})
+	}
+}
+
+// TestCompareDBMLMany compares four tables of 4,999 checks, as many as a file's may have, with themselves and with
+// nothing: pair by pair, they would take minutes.
+func TestCompareDBMLMany(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	var text strings.Builder
+	var held []*dbselectv1.RelationDetails
+	for n := range 4 {
+		r := dbselectv1.RelationDetails_builder{Schema: new("s"), Name: new(fmt.Sprintf("t%d", n)), Kind: dbselectv1.RelationKind_RELATION_KIND_TABLE.Enum(),
+			Columns: []*dbselectv1.ColumnDetails{dbselectv1.ColumnDetails_builder{Name: new("a"), DataType: new("integer"), Nullable: new(true)}.Build()}}.Build()
+		fmt.Fprintf(&text, "Table t%d {\n a integer\n checks {\n", n)
+		for i := range 4999 {
+			condition := fmt.Sprintf("a <> %d", i)
+			fmt.Fprintf(&text, "  `%s`\n", condition)
+			r.SetConstraints(append(r.GetConstraints(), dbselectv1.Constraint_builder{Name: new(fmt.Sprintf("c%d", i)),
+				Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum(), Check: new(condition), Definition: new("CHECK (" + condition + ")")}.Build()))
+		}
+		text.WriteString(" }\n}\n")
+		held = append(held, r)
+	}
+	file, err := dbml.Parse(ctx, text.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	compare := func(ctx context.Context, relations []*dbselectv1.RelationDetails) ([]*dbselectv1.SchemaDifference, error) {
+		differences, _, err := CompareDBML(ctx, file, "", FileTarget{Schema: &SchemaSnapshot{Schema: "s", Relations: relations}, Listed: &dbselectv1.Schema{}, Comparison: testComparison, Words: fileWords})
+		return differences, err
+	}
+	if differences, err := compare(ctx, held); err != nil || len(differences) > 0 {
+		t.Errorf("with themselves: %d differences, %v", len(differences), err)
+	}
+	if differences, err := compare(ctx, nil); err != nil || len(differences) != len(held) {
+		t.Errorf("with nothing: %d differences, %v", len(differences), err)
+	}
+	stopped, stop := context.WithCancel(ctx)
+	stop()
+	if _, err := compare(stopped, held); !errors.Is(err, context.Canceled) {
+		t.Errorf("stopped: %v", err)
 	}
 }

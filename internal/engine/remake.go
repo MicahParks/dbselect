@@ -107,7 +107,11 @@ func changing(stmts []Statement, place int) []Statement {
 // after the last, so that they follow a column renamed after it.
 func PlanAlterAround(ctx context.Context, alterer TableAlterer, schema, name string, changes []*dbselectv1.TableChange, remake *Remake) ([]Statement, error) {
 	if remake == nil {
-		return alterer.PlanAlter(ctx, schema, name, changes)
+		stmts, err := alterer.PlanAlter(ctx, schema, name, changes)
+		if err != nil {
+			return nil, err
+		}
+		return inSession(ctx, alterer, stmts)
 	}
 	first, last := len(changes), 0
 	for i, c := range changes {
@@ -135,5 +139,5 @@ func PlanAlterAround(ctx context.Context, alterer TableAlterer, schema, name str
 		}
 		out = append(out, stmts...)
 	}
-	return out, nil
+	return inSession(ctx, alterer, out)
 }

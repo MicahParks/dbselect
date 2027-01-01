@@ -2,9 +2,11 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -26,9 +28,9 @@ func (*MySQL) DocumentsSchemas() {}
 
 // Comparison is MySQL's and MariaDB's.
 func (*MySQL) Comparison() engine.Comparison {
-	return engine.Comparison{IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
+	return engine.Comparison{Syntax: sqlsplit.MySQL, IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
 		return "AUTO_INCREMENT", identity == "auto_increment"
-	}, Routines: comparedRoutines}
+	}, Routines: comparedRoutines, Options: dividedOptions, ColumnClause: columnClause, Clauses: notEnforced}
 }
 
 // definitions are a table's columns as the changes planned before leave them: what follows each one's name,
@@ -59,6 +61,11 @@ func (c *definitions) of(column string) (string, error) {
 // PlanAlter plans changes that MySQL and MariaDB run one by one: their DDL commits as it runs. A column declared
 // again by one change is declared again by the next as the first left it.
 func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
+	return d.planAlter(ctx, schema, name, changes, false)
+}
+
+// planAlter is PlanAlter, with each statement an ALTER TABLE of the table's where clauses is set.
+func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange, clauses bool) ([]engine.Statement, error) {
 	rel := quote(schema, name)
 	alter := "ALTER TABLE " + rel + " "
 	// The table as the server declares it, read when a column's definition is first needed, or as the statement
@@ -167,19 +174,104 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			return "", errors.New("a constraint to drop is a primary key, a unique key, a foreign key, or a check")
 		},
 	}
+	if clauses {
+		a.CreateIndex = func(index string, unique bool) string {
+			if unique {
+				return alter + "ADD UNIQUE INDEX " + quote(index)
+			}
+			return alter + "ADD INDEX " + quote(index)
+		}
+		a.DropIndex = func(index string) string { return alter + "DROP INDEX " + quote(index) }
+	}
 	d.objects(ctx, &a, schema, name, columns)
 	return a.Plan(changes)
+}
+
+var _ engine.TogetherAlterer = (*DB)(nil)
+
+// PlanTogether joins changes' clauses into one ALTER TABLE.
+func (d *DB) PlanTogether(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (engine.Statement, error) {
+	stmts, err := d.planAlter(ctx, schema, name, changes, true)
+	if err != nil {
+		return engine.Statement{}, err
+	}
+	alter := "ALTER TABLE " + quote(schema, name)
+	parts := make([]string, len(stmts))
+	for i, st := range stmts {
+		clause, ok := strings.CutPrefix(st.SQL, alter+" ")
+		if !ok {
+			return engine.Statement{}, fmt.Errorf("a change of %s.%s is no clause of ALTER TABLE", schema, name)
+		}
+		parts[i] = "  " + clause
+	}
+	return engine.DDL(alter + "\n" + strings.Join(parts, ",\n")), nil
+}
+
+const keysToSQL = `
+SELECT kcu.TABLE_SCHEMA, kcu.TABLE_NAME, kcu.CONSTRAINT_NAME, kcu.COLUMN_NAME, kcu.REFERENCED_COLUMN_NAME, rc.DELETE_RULE, rc.UPDATE_RULE
+FROM information_schema.KEY_COLUMN_USAGE kcu
+JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
+  ON rc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND rc.TABLE_NAME = kcu.TABLE_NAME
+WHERE kcu.REFERENCED_TABLE_SCHEMA = ? AND kcu.REFERENCED_TABLE_NAME = ?
+ORDER BY kcu.TABLE_SCHEMA, kcu.TABLE_NAME, kcu.CONSTRAINT_NAME, kcu.ORDINAL_POSITION`
+
+func (d *DB) ForeignKeysTo(ctx context.Context, schema, name string) ([]engine.TableKey, error) {
+	var out []engine.TableKey
+	if d.plan != nil {
+		for _, r := range d.plan.Now.Relations {
+			for _, c := range r.GetConstraints() {
+				if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY && c.GetReferencedSchema() == schema && c.GetReferencedTable() == name {
+					out = append(out, engine.TableKey{Schema: schema, Table: r.GetName(), Key: c})
+				}
+			}
+		}
+		return out, nil
+	}
+	err := d.each(ctx, keysToSQL, []any{schema, name}, func(rows *sql.Rows) error {
+		var k engine.TableKey
+		var key, column, referenced, onDelete, onUpdate string
+		if err := rows.Scan(&k.Schema, &k.Table, &key, &column, &referenced, &onDelete, &onUpdate); err != nil {
+			return err
+		}
+		if last := len(out) - 1; last < 0 || out[last].Schema != k.Schema || out[last].Table != k.Table || out[last].Key.GetName() != key {
+			k.Key = dbselectv1.Constraint_builder{
+				Name: &key, Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY.Enum(), OnDelete: &onDelete, OnUpdate: &onUpdate,
+				ReferencedSchema: &schema, ReferencedTable: &name,
+			}.Build()
+			out = append(out, k)
+		}
+		c := out[len(out)-1].Key
+		c.SetColumns(append(c.GetColumns(), column))
+		c.SetReferencedColumns(append(c.GetReferencedColumns(), referenced))
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the foreign keys to %s.%s: %w", schema, name, err)
+	}
+	return out, nil
+}
+
+// sized is the length of a type that a foreign key does not look at: a text's, and an integer's width of display.
+var sized = regexp.MustCompile(`^(varchar|char|varbinary|binary|tinyint|smallint|mediumint|int|integer|bigint)\s*\(\d+\)`)
+
+// Referable is by the type alone: a text's character set and collation must be one too, which the server checks.
+func (*DB) Referable(one, other string) bool {
+	plain := func(dataType string) string {
+		dataType = strings.Join(strings.Fields(strings.ToLower(dataType)), " ")
+		dataType, _, _ = strings.Cut(sized.ReplaceAllString(dataType, "$1"), " character set ")
+		dataType, _, _ = strings.Cut(dataType, " collate ")
+		if rest, ok := strings.CutPrefix(dataType, "integer"); ok {
+			dataType = "int" + rest
+		}
+		return strings.TrimPrefix(dataType, "var")
+	}
+	return plain(one) == plain(other)
 }
 
 func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {
 	st, err := dialect.CreateTable(quote(schema, name), table)
 	if err != nil {
 		return nil, err
-	}
-	if d.plan != nil {
-		if kept, _ := options(d.plan.Source(name).GetDefinition()); len(kept) > 0 {
-			st.SQL += " " + strings.Join(kept, " ")
-		}
 	}
 	return []engine.Statement{st}, nil
 }

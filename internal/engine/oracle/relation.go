@@ -22,7 +22,8 @@ const (
 	relationSQL = `
 SELECT o.object_type, c.comments, NVL(t.num_rows, -1), t.iot_type, t.row_movement, NVL(t.temporary, 'N'),
        CASE WHEN EXISTS (SELECT 1 FROM all_external_tables e WHERE e.owner = o.owner AND e.table_name = o.object_name)
-            THEN 1 ELSE 0 END
+            THEN 1 ELSE 0 END,
+       NVL(t.partitioned, 'NO'), NVL(t.duration, ' ')
 FROM all_objects o
 LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name
 LEFT JOIN all_tab_comments c ON c.owner = o.owner AND c.table_name = o.object_name
@@ -31,21 +32,23 @@ WHERE o.owner = :1 AND o.object_name = :2 AND o.subobject_name IS NULL
 ORDER BY CASE o.object_type WHEN 'MATERIALIZED VIEW' THEN 0 ELSE 1 END
 FETCH FIRST 1 ROWS ONLY`
 
-	// Columns as SELECT * has them: an invisible column is hidden, and so is one Oracle made.
+	// Columns as SELECT * has them, and then the invisible ones: those Oracle made are in neither.
 	columnsSQL = `
-SELECT c.column_name, c.column_id, c.data_type, c.data_length, NVL(c.char_length, 0), c.char_used,
+SELECT c.column_name, NVL(c.column_id, 0), c.data_type, c.data_length, NVL(c.char_length, 0), c.char_used,
        c.data_precision, c.data_scale, c.nullable, c.virtual_column, NVL(c.identity_column, 'NO'), m.comments,
-       c.data_default
+       c.data_default, NVL(c.default_on_null, 'NO'), NVL(c.collation, ' '),
+       CASE WHEN c.identity_column = 'YES' THEN (SELECT i.identity_options FROM all_tab_identity_cols i
+        WHERE i.owner = c.owner AND i.table_name = c.table_name AND i.column_name = c.column_name) END, c.hidden_column
 FROM all_tab_cols c
 LEFT JOIN all_col_comments m ON m.owner = c.owner AND m.table_name = c.table_name AND m.column_name = c.column_name
-WHERE c.owner = :1 AND c.table_name = :2 AND c.hidden_column = 'NO'
-ORDER BY c.column_id`
+WHERE c.owner = :1 AND c.table_name = :2 AND (c.hidden_column = 'NO' OR c.user_generated = 'YES')
+ORDER BY c.column_id NULLS LAST, c.internal_column_id`
 
 	// A check's columns are its rows without a position. The parent's name comes with its columns: a second reading
 	// of all_constraints is of the whole dictionary, seconds long in a pluggable database.
 	constraintsSQL = `
 SELECT c.constraint_name, c.constraint_type, cc.column_name, rc.owner, rc.table_name, rc.column_name, c.delete_rule,
-       c.search_condition_vc, c.generated
+       c.search_condition_vc, c.generated, c.deferrable, c.deferred, c.status, c.validated
 FROM all_constraints c
 LEFT JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
 LEFT JOIN all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
@@ -123,6 +126,8 @@ type relationInfo struct {
 	// keyless is a table whose ROWID may stand in for a key: a heap table, not temporary or external, whose rows
 	// do not move.
 	keyless bool
+	// options are what the table is beside a heap of its columns.
+	options string
 }
 
 type columnInfo struct {
@@ -146,9 +151,9 @@ func (d *DB) lookup(ctx context.Context, schema, name string) (relationInfo, err
 		return r, nil
 	}
 	var comment, iot, movement sql.NullString
-	var temporary string
+	var temporary, partitioned, duration string
 	var external int
-	err := d.db.QueryRowContext(ctx, relationSQL, schema, name).Scan(&r.kind, &comment, &r.estimate, &iot, &movement, &temporary, &external)
+	err := d.db.QueryRowContext(ctx, relationSQL, schema, name).Scan(&r.kind, &comment, &r.estimate, &iot, &movement, &temporary, &external, &partitioned, &duration)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
@@ -156,6 +161,7 @@ func (d *DB) lookup(ctx context.Context, schema, name string) (relationInfo, err
 		return r, fmt.Errorf("failed to look up the relation: %w", err)
 	}
 	r.comment = comment.String
+	r.options = optionsOf(iot.String, temporary == "Y", strings.TrimSpace(duration), partitioned == "YES", external == 1)
 	r.keyless = r.kind == "TABLE" && !iot.Valid && movement.String == "DISABLED" && temporary == "N" && external == 0
 	return r, nil
 }
@@ -167,6 +173,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	var (
 		found       relationInfo
 		details     []*dbselectv1.ColumnDetails
+		invisible   []string
 		constraints []*dbselectv1.Constraint
 		indexes     []*dbselectv1.Index
 		triggers    []*dbselectv1.Trigger
@@ -180,7 +187,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return err
 	})
 	g.Go(func() (err error) {
-		details, err = d.describeColumns(gctx, schema, name)
+		details, invisible, err = d.everyColumn(gctx, schema, name)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -219,6 +226,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		Constraints:   constraints,
 		Indexes:       indexes,
 		Triggers:      triggers,
+		Options:       proto.String(strings.TrimSpace(found.options + invisibleOf(invisible))),
 	}.Build()
 	columns := make([]columnInfo, len(details))
 	for i, c := range details {
@@ -245,6 +253,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		var text sql.NullString
 		if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&text); err == nil {
 			r.SetViewQuery(strings.TrimSpace(text.String))
+			r.SetViewColumns(namedApart(r.GetViewQuery(), details))
 		}
 	}
 	r.SetRowKey(candidates.key(columns, found))
@@ -294,9 +303,9 @@ func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Const
 		}
 	}
 	err := d.each(ctx, constraintsSQL, target, func(rows *sql.Rows) error {
-		var constraintName, constraintType, generated string
+		var constraintName, constraintType, generated, deferrable, deferred, status, validated string
 		var columnName, refSchema, refTable, refColumn, deleteRule, check sql.NullString
-		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &check, &generated); err != nil {
+		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &check, &generated, &deferrable, &deferred, &status, &validated); err != nil {
 			return err
 		}
 		if constraintType == "C" && generated == "GENERATED NAME" && notNullCheck.MatchString(strings.TrimSpace(check.String)) {
@@ -309,6 +318,7 @@ func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Const
 				Kind:             constraintKinds[constraintType].Enum(),
 				ReferencedSchema: proto.String(refSchema.String),
 				ReferencedTable:  proto.String(refTable.String),
+				Beyond:           proto.String(stateOf(deferrable, deferred, status, validated)),
 			}.Build()
 			switch constraintType {
 			case "C":
@@ -335,6 +345,53 @@ func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Const
 	}
 	finish()
 	return out, nil
+}
+
+// stateOf is what a constraint says of when it holds, where it is not always and for every row.
+func stateOf(deferrable, deferred, status, validated string) string {
+	var out []string
+	if deferrable == "DEFERRABLE" {
+		if out = append(out, deferrable); deferred == "DEFERRED" {
+			out = append(out, "INITIALLY DEFERRED")
+		}
+	}
+	switch {
+	case status == "DISABLED" && validated == "VALIDATED":
+		out = append(out, "DISABLE VALIDATE")
+	case status == "DISABLED":
+		out = append(out, "DISABLE")
+	case validated != "VALIDATED":
+		out = append(out, "ENABLE NOVALIDATE")
+	}
+	return strings.Join(out, " ")
+}
+
+func invisibleOf(columns []string) string {
+	if len(columns) == 0 {
+		return ""
+	}
+	return " INVISIBLE (" + strings.Join(columns, ", ") + ")"
+}
+
+// optionsOf are what a table is beside a heap of its columns, as its definition has them where it has a word for each.
+func optionsOf(iot string, temporary bool, duration string, partitioned, external bool) string {
+	var out []string
+	if temporary {
+		out = append(out, "GLOBAL TEMPORARY")
+		if duration == "SYS$SESSION" {
+			out = append(out, "ON COMMIT PRESERVE ROWS")
+		}
+	}
+	if iot != "" {
+		out = append(out, "ORGANIZATION INDEX")
+	}
+	if external {
+		out = append(out, "ORGANIZATION EXTERNAL")
+	}
+	if partitioned {
+		out = append(out, "PARTITIONED")
+	}
+	return strings.Join(out, " ")
 }
 
 func (d *DB) indexes(ctx context.Context, schema, name string, target []any) ([]*dbselectv1.Index, error) {
@@ -441,19 +498,31 @@ func (d *DB) definition(ctx context.Context, schema, name, kind string) string {
 
 // describeColumns are a relation's columns as SELECT * has them, with their declared types.
 func (d *DB) describeColumns(ctx context.Context, schema, name string) ([]*dbselectv1.ColumnDetails, error) {
-	var out []*dbselectv1.ColumnDetails
-	err := d.each(ctx, columnsSQL, []any{schema, name}, func(rows *sql.Rows) error {
-		var columnName, dataType, nullable, virtual, identity string
-		var charUsed, comment, defaultValue sql.NullString
+	out, _, err := d.everyColumn(ctx, schema, name)
+	return out, err
+}
+
+// identitySettings are an identity column's first number and its step, as the catalog has them.
+var identitySettings = regexp.MustCompile(`START WITH: (-?\d+), INCREMENT BY: (-?\d+)`)
+
+// everyColumn is describeColumns, and the invisible ones by name and type.
+func (d *DB) everyColumn(ctx context.Context, schema, name string) (out []*dbselectv1.ColumnDetails, invisible []string, err error) {
+	err = d.each(ctx, columnsSQL, []any{schema, name}, func(rows *sql.Rows) error {
+		var columnName, dataType, nullable, virtual, identity, onNull, collation, hidden string
+		var charUsed, comment, defaultValue, settings sql.NullString
 		var ordinal uint32
 		var length, charLength int
 		var precision, scale sql.NullInt64
 		err := rows.Scan(&columnName, &ordinal, &dataType, &length, &charLength, &charUsed, &precision, &scale,
-			&nullable, &virtual, &identity, &comment, &defaultValue)
+			&nullable, &virtual, &identity, &comment, &defaultValue, &onNull, &collation, &settings, &hidden)
 		if err != nil {
 			return err
 		}
 		declared := typeName(dataType, length, charLength, charUsed.String, precision, scale)
+		if hidden == "YES" {
+			invisible = append(invisible, quote(columnName)+" "+declared)
+			return nil
+		}
 		c := dbselectv1.ColumnDetails_builder{
 			Name:     proto.String(columnName),
 			Ordinal:  proto.Uint32(ordinal),
@@ -466,19 +535,28 @@ func (d *DB) describeColumns(ctx context.Context, schema, name string) ([]*dbsel
 		switch {
 		case identity == "YES":
 			c.SetIdentity("identity")
+			if has := identitySettings.FindStringSubmatch(settings.String); has != nil && (has[1] != "1" || has[2] != "1") {
+				c.SetBeyond("(START WITH " + has[1] + " INCREMENT BY " + has[2] + ")")
+			}
 		case virtual == "YES":
 			c.SetGenerated(expression)
 		// Oracle takes no default away: it is made NULL, as it is where there is none.
 		case expression != "" && !strings.EqualFold(expression, "NULL"):
 			c.SetDefaultValue(expression)
 		}
+		if onNull == "YES" && identity != "YES" {
+			c.SetBeyond("DEFAULT ON NULL")
+		}
+		if collation = strings.TrimSpace(collation); collation != "" && collation != "USING_NLS_COMP" {
+			c.SetCollation("COLLATE " + collation)
+		}
 		out = append(out, c)
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to describe columns: %w", err)
+		return nil, nil, fmt.Errorf("failed to describe columns: %w", err)
 	}
-	return out, nil
+	return out, invisible, nil
 }
 
 // columns are a relation's columns as SELECT * has them, with their declared types.

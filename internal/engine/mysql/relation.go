@@ -282,6 +282,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			return nil, fmt.Errorf("failed to read the view's query: %w", err)
 		}
 		r.SetViewQuery(query)
+		r.SetOptions(viewOptionsOf(algorithmOf(r.GetDefinition()), security, check))
+	} else {
+		beyond(r)
 	}
 	key, err := d.rowKey(ctx, schema, name)
 	if err != nil {

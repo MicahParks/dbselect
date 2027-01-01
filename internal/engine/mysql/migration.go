@@ -46,14 +46,11 @@ func (d *MySQL) MigrationWords() engine.MigrationWords {
 			"The database keeps each statement as it runs: where one is refused, those before it stay, so mend it and run the file from there.",
 			"In the mysql shell, run it with --default-character-set=utf8mb4.",
 		},
-		Statement: statement,
-		Last:      true,
-		Fills:     fills,
-		NotKept:   d.notKept,
-		NotCompared: []string{
-			"a table's storage engine, character set, collation, and partitions", "a column's character set, collation, ON UPDATE, and visibility",
-			"a view's algorithm, SQL SECURITY, and check option",
-		},
+		Statement:   statement,
+		Last:        true,
+		Fills:       fills,
+		NotKept:     d.notKept,
+		NotCompared: []string{"a view's definer", "an index's comment and visibility"},
 	}
 }
 
@@ -82,9 +79,6 @@ func statement(sql string) string {
 var (
 	// tableOption is an option of a table's that names one thing, and is written as it stands.
 	tableOption = regexp.MustCompile(`^(?:ENGINE|CHARSET|COLLATE|ROW_FORMAT|KEY_BLOCK_SIZE)=[A-Za-z0-9_]+$`)
-	// viewHead is what a view's definition says before its query.
-	viewHead = regexp.MustCompile(`^CREATE (?:ALGORITHM=(UNDEFINED|MERGE|TEMPTABLE) )?(?:SQL SECURITY (DEFINER|INVOKER) )?VIEW `)
-	viewTail = regexp.MustCompile(` WITH (CASCADED|LOCAL) CHECK OPTION;?$`)
 )
 
 // options are a table's as SHOW CREATE TABLE has them: the ones a statement repeats, and the rest.
@@ -115,27 +109,31 @@ func options(definition string) (kept, others []string) {
 }
 
 // extras are what a column's definition has that the app's own does not: a character set and a collation other than
-// its table's, an ON UPDATE, INVISIBLE.
-func extras(definition string, table []string) []string {
-	words := attributes(definition)
+// its table's, and an ON UPDATE, INVISIBLE, or STORED.
+func extras(definition string, table []string) (collation string, out []string) {
+	words := attributes(versioned.ReplaceAllString(definition, "$1"))
 	is := func(i int, word string) bool { return i < len(words) && strings.EqualFold(words[i], word) }
-	var out []string
 	for i := 1; i < len(words); i++ {
 		switch {
 		case is(i, "unsigned"), is(i, "zerofill"), is(i, "NULL"), is(i, "AUTO_INCREMENT"):
-		case is(i, "NOT") && is(i+1, "NULL"), is(i, "DEFAULT"), is(i, "COMMENT"):
+		// MariaDB's check of a column is one of the table's constraints too.
+		case is(i, "NOT") && is(i+1, "NULL"), is(i, "DEFAULT"), is(i, "COMMENT"), is(i, "CHECK"):
 			i++
 		case is(i, "GENERATED"):
-			return out
+			if slices.ContainsFunc(words[i:], func(w string) bool { return strings.EqualFold(w, "STORED") || strings.EqualFold(w, "PERSISTENT") }) {
+				out = append(out, "STORED")
+			}
+			return collation, out
 		case is(i, "CHARACTER") && is(i+1, "SET") && i+2 < len(words):
 			i += 2
-			if !slices.Contains(table, "CHARSET="+words[i]) {
-				out = append(out, "CHARACTER SET "+words[i])
+			// A collation the character set has unasked is left out, whatever the table's is.
+			if !slices.Contains(table, "CHARSET="+words[i]) || !is(i+1, "COLLATE") {
+				collation = "CHARACTER SET " + words[i]
 			}
 		case is(i, "COLLATE") && i+1 < len(words):
 			i++
 			if !slices.Contains(table, "COLLATE="+words[i]) {
-				out = append(out, "COLLATE "+words[i])
+				collation = strings.TrimSpace(collation + " COLLATE " + words[i])
 			}
 		case is(i, "ON") && is(i+1, "UPDATE") && i+2 < len(words):
 			i += 2
@@ -144,36 +142,84 @@ func extras(definition string, table []string) []string {
 			out = append(out, words[i])
 		}
 	}
-	return out
+	return collation, out
 }
 
-func (d *MySQL) notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
-	var out, made []string
-	column := func(table, name, line string, options []string) {
-		if has := extras(line, options); len(has) > 0 {
-			out = append(out, "The column "+name+" of "+table+" is made without what it had beyond its type and its default: "+strings.Join(has, " ")+".")
+// beyond fills in what only the table's definition says: its options, its columns' collations and other attributes, the
+// parts of a column that a key is on, and a check that is not enforced.
+func beyond(r *dbselectv1.RelationDetails) {
+	definition := r.GetDefinition()
+	kept, others := options(definition)
+	r.SetOptions(strings.Join(slices.Concat(kept, others), " "))
+	for _, c := range r.GetColumns() {
+		line, _ := columnDefinition(definition, c.GetName())
+		collation, rest := extras(line, kept)
+		c.SetCollation(collation)
+		c.SetBeyond(strings.Join(rest, " "))
+	}
+	for _, c := range r.GetConstraints() {
+		switch c.GetKind() {
+		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
+			for line := range strings.Lines(definition) {
+				if strings.HasPrefix(line, "  CONSTRAINT "+quote(c.GetName())+" CHECK ") && strings.HasSuffix(strings.TrimRight(line, ",\n"), " /*!80016 NOT ENFORCED */") {
+					c.SetBeyond(unenforced)
+				}
+			}
+		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
+			for _, i := range r.GetIndexes() {
+				parts := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(i.GetDefinition(), "PRIMARY KEY "), "UNIQUE KEY "), quote(i.GetName())+" ")
+				if parts, _, _ = strings.Cut(parts, " USING "); i.GetName() == c.GetName() && partOfColumn.MatchString(parts) {
+					c.SetBeyond("ON " + parts)
+				}
+			}
 		}
 	}
+}
+
+// partOfColumn matches a part of an index that is not a column alone in ascending order.
+var partOfColumn = regexp.MustCompile("`(?:\\(\\d+\\)| DESC)")
+
+const unenforced = "NOT ENFORCED"
+
+// notEnforced is MySQL's one clause of a check's.
+func notEnforced(clause, beyond string) (string, bool) {
+	return strings.TrimSpace(clause + " " + unenforced), beyond == unenforced
+}
+
+// madeClauses are the attributes of a column that a new one is made with, after its type.
+var madeClauses = regexp.MustCompile(`^(?i:(?:^| )(?:ON UPDATE CURRENT_TIMESTAMP(?:\(\d?\))?|INVISIBLE))+$`)
+
+func columnClause(beyond string) (string, bool) { return beyond, madeClauses.MatchString(beyond) }
+
+// dividedOptions are the options of a table's that a statement repeats, and the rest.
+func dividedOptions(options string) (made, left string) {
+	var kept, others []string
+	for _, word := range attributes(options) {
+		if tableOption.MatchString(word) {
+			kept = append(kept, word)
+		} else {
+			others = append(others, word)
+		}
+	}
+	return strings.Join(kept, " "), strings.Join(others, " ")
+}
+
+func tableOptions(options string) (string, error) {
+	if _, left := dividedOptions(options); left != "" {
+		return "", fmt.Errorf("%q is not an option a table is made with", left)
+	}
+	return options, nil
+}
+
+func (d *MySQL) notKept(_ *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+	var out, made []string
 	for _, c := range changes {
 		table, then := c.GetAlterTable().GetName(), c.GetAlterTable().GetChanges()
 		if c.HasCreateTable() {
 			table, then = c.GetCreateTable().GetName(), c.GetCreateTable().GetThen()
-			definition := plan.Source(table).GetDefinition()
-			kept, others := options(definition)
-			if len(others) > 0 {
-				out = append(out, "The table "+table+" is made without: "+strings.Join(others, " ")+".")
-			}
-			for _, spec := range c.GetCreateTable().GetTable().GetColumns() {
-				line, _ := columnDefinition(definition, spec.GetName())
-				column(table, spec.GetName(), line, kept)
-			}
 		}
 		for _, change := range then {
 			switch {
-			case change.HasAddColumn():
-				line, _ := columnDefinition(plan.Source(table).GetDefinition(), change.GetAddColumn().GetName())
-				kept, _ := options(plan.Relation(table).GetDefinition())
-				column(table, change.GetAddColumn().GetName(), line, kept)
 			case change.HasSetViewQuery():
 				made = append(made, "the view "+table)
 			case change.HasAddTrigger(), change.HasReplaceTrigger():
@@ -199,27 +245,46 @@ func (d *MySQL) notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChan
 	return out
 }
 
-// viewStatement makes a view as the schema the changes come from has it, but for its definer.
-func (d *DB) viewStatement(create, schema, name, query string) string {
-	definition := d.plan.Source(name).GetDefinition()
-	head := viewHead.FindStringSubmatch(definition)
-	if head != nil {
-		if head[1] != "" {
-			create += "ALGORITHM = " + head[1] + " "
-		}
-		if head[2] != "" {
-			create += "SQL SECURITY " + head[2] + " "
-		}
+// viewOptions are what a view's definition says beside its name, its definer, and its query, where that is not what a
+// view has that says nothing: its algorithm, whose rights it runs with, and its check option.
+var viewOptions = regexp.MustCompile(`^(?:ALGORITHM=(MERGE|TEMPTABLE))?(?:(?:^| )SQL SECURITY (INVOKER))?(?:(?:^| )WITH (CASCADED|LOCAL) CHECK OPTION)?$`)
+
+// viewOptionsOf reads a view's options as viewOptions has them.
+func viewOptionsOf(algorithm, security, check string) string {
+	var out []string
+	if algorithm == "MERGE" || algorithm == "TEMPTABLE" {
+		out = append(out, "ALGORITHM="+algorithm)
 	}
-	statement := create + "VIEW " + quote(schema, name) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")
-	if tail := viewTail.FindStringSubmatch(definition); tail != nil {
-		statement += "\nWITH " + tail[1] + " CHECK OPTION"
+	if security == "INVOKER" {
+		out = append(out, "SQL SECURITY INVOKER")
 	}
-	return statement
+	if check == "CASCADED" || check == "LOCAL" {
+		out = append(out, "WITH "+check+" CHECK OPTION")
+	}
+	return strings.Join(out, " ")
+}
+
+// viewStatement makes a view with its options.
+func viewStatement(create, options, view, query string) (string, error) {
+	has := viewOptions.FindStringSubmatch(options)
+	if has == nil {
+		return "", fmt.Errorf("%q are not a view's options", options)
+	}
+	if has[1] != "" {
+		create += "ALGORITHM = " + has[1] + " "
+	}
+	if has[2] != "" {
+		create += "SQL SECURITY INVOKER "
+	}
+	statement := create + "VIEW " + view + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")
+	if has[3] != "" {
+		statement += "\nWITH " + has[3] + " CHECK OPTION"
+	}
+	return statement, nil
 }
 
 // versioned is an attribute SHOW CREATE TABLE writes for the servers that know it.
-var versioned = regexp.MustCompile(`/\*M?!\d+ [A-Za-z0-9_ =]+\*/`)
+var versioned = regexp.MustCompile(`/\*M?!\d+ ([A-Za-z0-9_ =]+?) ?\*/`)
 
 // oneColumn is an error for a column's definition that says more than one column's: a file's may.
 func oneColumn(definition string) error {

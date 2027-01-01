@@ -22,6 +22,7 @@ func TestCompare(t *testing.T) {
 			}
 			db := enginetest.OpenURL(t, Driver{}, enginetest.As(t, raw, "root", "dbselect"))
 			enginetest.CompareSuite(t, comparing(db))
+			t.Run("clauses", func(t *testing.T) { enginetest.ClausesSuite(t, comparing(db), clausesIn(db)) })
 			t.Run("kept snapshot", func(t *testing.T) {
 				enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{"DROP DATABASE IF EXISTS {schema}"})
 			})
@@ -94,5 +95,33 @@ func comparing(db engine.DB) enginetest.Comparing {
 			"CREATE TABLE {schema}.cmp_old (id int)",
 			"CREATE VIEW {schema}.cmp_old_v AS SELECT id FROM {schema}.cmp_old",
 		}, target...),
+	}
+}
+
+func clausesIn(db engine.DB) enginetest.Clauses {
+	// MariaDB enforces every check.
+	check, made := " NOT ENFORCED", []string{"table:made", "view:made_v", "table:alike/column:added", "view:alike_v/query"}
+	if db.Info().Engine == dbselectv1.Engine_ENGINE_MARIADB {
+		check = ""
+	} else {
+		made = append(made, "table:alike/check:alike_n")
+	}
+	return enginetest.Clauses{
+		Source: []string{
+			`CREATE TABLE {schema}.made (id int AUTO_INCREMENT PRIMARY KEY, c varchar(20) CHARACTER SET latin1 COLLATE latin1_bin DEFAULT 'a', hid int INVISIBLE,
+				at timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, n int, j json, CONSTRAINT made_n CHECK (n > 0)` + check + `, KEY made_c (c(5)))
+				ROW_FORMAT=DYNAMIC DEFAULT CHARSET=latin1 COLLATE=latin1_bin`,
+			"CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW {schema}.made_v (a, b) AS SELECT id, c FROM {schema}.made WHERE id > 1 WITH LOCAL CHECK OPTION",
+			`CREATE TABLE {schema}.alike (id int AUTO_INCREMENT PRIMARY KEY, c varchar(20) CHARACTER SET latin1 COLLATE latin1_bin, n int INVISIBLE, added varchar(5) CHARACTER SET latin1 COLLATE latin1_bin,
+				at timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT alike_n CHECK (n > 0)` + check + `, KEY alike_c (c(5))) ENGINE=MyISAM`,
+			"CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW {schema}.alike_v (a, b) AS SELECT id, c FROM {schema}.alike WHERE id > 1 WITH LOCAL CHECK OPTION",
+		},
+		Target: []string{
+			`CREATE TABLE {schema}.alike (id int AUTO_INCREMENT PRIMARY KEY, c varchar(20), n int,
+				at timestamp NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT alike_n CHECK (n > 0), KEY alike_c (c))`,
+			"CREATE VIEW {schema}.alike_v (b, a) AS SELECT id, c FROM {schema}.alike WHERE id > 1",
+		},
+		Made: made,
+		Hand: []string{"table:made/index:made_c", "table:alike/index:alike_c", "table:alike/column:c/collation", "table:alike/column:n/beyond", "table:alike/column:at/beyond", "table:alike/options"},
 	}
 }

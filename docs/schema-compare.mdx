@@ -141,21 +141,32 @@ The files hold the SQL text of what they make, as a snapshot does. They name nei
 
 Schema compare covers what a table's **Structure** tab [can change](/docs/schema#change-a-table-s-structure), on both sides:
 
-- a table's columns, with their types, NULL, and defaults
+- a table's columns, with their types, collations, NULL, and defaults
 - its primary key, unique keys, foreign keys with what they do on delete and on update, and checks
 - its indexes
+- its options, and the clauses of its columns, keys, and checks, such as `DEFERRABLE`, `ON UPDATE CURRENT_TIMESTAMP`, or `WITHOUT ROWID`
 - its comment and its columns' comments
 - its triggers
-- a view's query
-- a sequence's settings
+- a view's query, the names it gives its columns, and its options
+- a sequence's settings, and the column that owns it
 - PostgreSQL's enum types, made or dropped
 - the source of its functions and procedures, and of Oracle®'s packages
 
-What the target lacks is made. Schema compare leaves out grants, owners, and the other types you make yourself.
+What the target lacks is made. Schema compare leaves out grants, owners, and the other types you make yourself. It doesn't look at these either, so two schemas can differ in them and show no difference:
+
+| Database   | Not compared                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| PostgreSQL | Whether a table is unlogged, a column's storage and compression, and the fill factor of a key's index              |
+| MySQL      | A view's definer, and an index's comment and visibility                                                            |
+| MariaDB    | As MySQL                                                                                                           |
+| SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, and a temporal history |
+| Oracle     | How a table is partitioned, and an index's visibility and compression                                              |
 
 Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
 
 A renamed table or column isn't detected: it shows as one dropped and one added. To keep its rows, leave the drop unchecked and rename it yourself from its **Structure** tab.
+
+If the two schemas have different names, the source's name becomes the target's in the SQL of a default, a check, a view, a trigger, or a function. It's left as it is inside a string, such as `'https://staging.example.com/'`.
 
 Types, defaults, checks, and queries are compared as the database writes them. Two versions of a database that write one thing two ways, such as `numeric(10,2)` and `decimal(10,2)`, show a difference.
 
@@ -209,6 +220,9 @@ On a read-only connection the tab compares but has no **Apply**. On some databas
 Some differences are marked **by hand**, can't be checked, and give the reason. Make them yourself in the SQL editor:
 
 - a change to an identity or a generated column
+- a change to a column's collation, or to a clause such as `ON UPDATE`, `SPARSE`, or `MASKED`
+- a change to a table's options, such as its engine, its fill factor, or `STRICT`
+- a key, a check, or an index with a clause dbSelect doesn't write, such as a disabled check on SQL Server
 - an index on an expression, a partial index, or one of part of a column
 - an index of a method, a collation, an operator class, or an order of NULLs other than the default
 - an enum type whose labels differ
@@ -217,7 +231,8 @@ Some differences are marked **by hand**, can't be checked, and give the reason. 
 - a materialized view
 - a view whose query dbSelect can't read to replace
 - a partitioned or a foreign table, made or dropped
-- a sequence's type or start
+- a table that is partitioned on one side only
+- a sequence's type or start, or the column that owns it
 - a table on one side that is a view on the other
 - a function on one side that is a procedure of the same name on the other, except on MySQL and MariaDB, where the two are separate
 - on SQL Server, a function that returns something else on each side: one value, the rows of one query, or a table it fills
@@ -240,6 +255,8 @@ Schema compare works on six databases, which differ in how **Apply** and a migra
 | ------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
 | PostgreSQL, SQLite, SQL Server | in one transaction                       | None is applied.                                        |
 | MySQL, MariaDB, Oracle         | one at a time, each committed as it runs | The rest stop, and dbSelect says how many stay applied. |
+
+On MySQL and MariaDB, a changed key or index is dropped and made in one statement, so a refusal leaves the old one in place. Where their `sql_mode` isn't strict, the statements begin by [making it strict](/docs/mysql#structure-changes).
 
 Functions differ too:
 

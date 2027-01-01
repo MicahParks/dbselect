@@ -14,6 +14,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 func (*DB) RollsBackDDL() {}
@@ -39,10 +40,13 @@ func (*DB) DocumentsSchemas() {}
 // a unique key's index named by SQLite where the key names none.
 func (*DB) Comparison() engine.Comparison {
 	return engine.Comparison{
+		Syntax:      sqlsplit.SQLite,
 		IndexMethod: "btree",
 		Identity:    func(identity string) (string, bool) { return "", identity == "rowid" },
 		Generated:   func(name string) bool { return strings.HasPrefix(name, "sqlite_autoindex_") },
 		Whole:       true,
+		Clauses:     withClauses,
+		Options:     func(options string) (string, string) { return options, "" },
 	}
 }
 

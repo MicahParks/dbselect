@@ -37,21 +37,26 @@ var TLSModes = []string{"disabled", "preferred", "required", "verify-identity"}
 var errSettings = errors.New("the connection settings are not valid")
 
 var dialect = engine.Dialect{
-	Quote:       quote,
-	SaysNull:    saysNull,
-	Param:       func(int) string { return "?" },
-	Text:        func(expr string) string { return "CAST(" + expr + " AS CHAR)" },
-	Like:        "LIKE",
-	Day:         func(param string) string { return "DATE(" + param + ")" },
-	NextDay:     func(param string) string { return "DATE(" + param + ") + INTERVAL 1 DAY" },
-	EmptyInsert: "() VALUES ()",
+	Quote:          quote,
+	SaysNull:       saysNull,
+	PrimaryUnnamed: true,
+	Clauses:        notEnforced,
+	TableOptions:   tableOptions,
+	Param:          func(int) string { return "?" },
+	Text:           func(expr string) string { return "CAST(" + expr + " AS CHAR)" },
+	Like:           "LIKE",
+	Day:            func(param string) string { return "DATE(" + param + ")" },
+	NextDay:        func(param string) string { return "DATE(" + param + ") + INTERVAL 1 DAY" },
+	EmptyInsert:    "() VALUES ()",
 }
 
 // saysNull reports a timestamp: with explicit_defaults_for_timestamp off, as it is before MariaDB 10.10, one that does not
 // say NULL takes none.
 func saysNull(dataType string) bool {
-	name, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(dataType)), "(")
-	return strings.TrimSpace(name) == "timestamp"
+	// An attribute may follow the type.
+	name, _, _ := strings.Cut(strings.ToLower(dataType), "(")
+	words := strings.Fields(name)
+	return len(words) > 0 && words[0] == "timestamp"
 }
 
 func quote(parts ...string) string {
@@ -305,6 +310,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		Affected:      affected,
 		Transaction:   transaction,
 		Describe:      describe,
+		SaveSession:   saveModes,
 		// The protocol counts a prepared statement's parameters in two bytes.
 		MaxParams: 65535,
 		Explain:   d.explain,
@@ -315,10 +321,10 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		RowKey:    d.rowKey,
 		Cascade:   d.cascader,
 		Session: []string{
-			"SET @dbselect_modes = @@SESSION.sql_mode",
+			saveModes,
 			"SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, '," + dataModes + "')",
 		},
-		Restore: []string{"SET SESSION sql_mode = @dbselect_modes"},
+		Restore: []string{restoreModes},
 		Keeps:   d.keeps,
 	})
 	return d.wrap(), nil

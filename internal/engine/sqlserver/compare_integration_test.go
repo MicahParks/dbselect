@@ -12,6 +12,7 @@ func TestCompare(t *testing.T) { eachOwned(t, testCompare) }
 func testCompare(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")
 	enginetest.CompareSuite(t, comparing(db))
+	t.Run("clauses", func(t *testing.T) { enginetest.ClausesSuite(t, comparing(db), clauses) })
 	t.Run("kept snapshot", func(t *testing.T) {
 		enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{
 			"DROP VIEW IF EXISTS {schema}.noted", "DROP TABLE IF EXISTS {schema}.everything", "DROP TABLE IF EXISTS {schema}.parent",
@@ -39,6 +40,7 @@ func comparing(db engine.DB) enginetest.Comparing {
 		Comments:     true,
 		Sequences:    true,
 		Drop: []string{
+			"DROP VIEW IF EXISTS {schema}.made_v", "DROP VIEW IF EXISTS {schema}.alike_v", "DROP TABLE IF EXISTS {schema}.made", "DROP TABLE IF EXISTS {schema}.alike",
 			"DROP VIEW IF EXISTS {schema}.cmp_v", "DROP VIEW IF EXISTS {schema}.cmp_new_v", "DROP VIEW IF EXISTS {schema}.cmp_old_v",
 			"DROP TABLE IF EXISTS {schema}.cmp_new", "DROP TABLE IF EXISTS {schema}.cmp_t", "DROP TABLE IF EXISTS {schema}.cmp_old",
 			"DROP TABLE IF EXISTS {schema}.cmp_types", "DROP TABLE IF EXISTS {schema}.cmp_parent",
@@ -94,4 +96,29 @@ func comparing(db engine.DB) enginetest.Comparing {
 			"CREATE SEQUENCE {schema}.cmp_old_seq AS bigint START WITH 1 INCREMENT BY 1",
 		},
 	}
+}
+
+var clauses = enginetest.Clauses{
+	Source: []string{
+		`CREATE TABLE {schema}.made (id int IDENTITY(1000, 10) CONSTRAINT made_pk PRIMARY KEY NONCLUSTERED, c varchar(20) COLLATE Latin1_General_BIN2 CONSTRAINT made_c DEFAULT 'a',
+			s int SPARSE NULL, m varchar(20) MASKED WITH (FUNCTION = 'partial(1,"x",0)') NOT NULL, u int, n int, p int, t AS (n + 1) PERSISTED,
+			CONSTRAINT made_u UNIQUE CLUSTERED (u), CONSTRAINT made_n CHECK NOT FOR REPLICATION (n > 0), CONSTRAINT made_p FOREIGN KEY (p) REFERENCES {schema}.cmp_parent (id))`,
+		"ALTER TABLE {schema}.made NOCHECK CONSTRAINT made_p",
+		"CREATE VIEW {schema}.made_v (a, b) WITH SCHEMABINDING AS SELECT id, c FROM {schema}.made",
+		`CREATE TABLE {schema}.alike (id int IDENTITY(1000, 10) CONSTRAINT alike_pk PRIMARY KEY NONCLUSTERED, c varchar(20) COLLATE Latin1_General_BIN2,
+			s int SPARSE NULL, m varchar(20) MASKED WITH (FUNCTION = 'default()'), u int, added varchar(5) COLLATE Latin1_General_BIN2 MASKED WITH (FUNCTION = 'default()'), t AS (u + 1) PERSISTED,
+			CONSTRAINT alike_u UNIQUE CLUSTERED (u))`,
+		"CREATE UNIQUE INDEX alike_i ON {schema}.alike (s) WITH (IGNORE_DUP_KEY = ON)",
+		"CREATE VIEW {schema}.alike_v (a, b) WITH SCHEMABINDING AS SELECT id, c FROM {schema}.alike",
+	},
+	Target: []string{
+		`CREATE TABLE {schema}.alike (id int IDENTITY CONSTRAINT alike_pk PRIMARY KEY, c varchar(20), s int, m varchar(20), u int, t AS (u + 1), CONSTRAINT alike_u UNIQUE (u))`,
+		"CREATE UNIQUE INDEX alike_i ON {schema}.alike (s)",
+		"CREATE VIEW {schema}.alike_v (b, a) AS SELECT id, c FROM {schema}.alike",
+	},
+	Made: []string{"table:made", "view:made_v", "table:alike/column:added", "table:alike/key:alike_pk", "table:alike/key:alike_u", "view:alike_v/query"},
+	Hand: []string{
+		"table:made/column:t", "table:made/check:made_n", "table:made/foreign-key:made_p",
+		"table:alike/index:alike_i", "table:alike/column:id/beyond", "table:alike/column:c/collation", "table:alike/column:s/beyond", "table:alike/column:m/beyond", "table:alike/column:t/beyond",
+	},
 }

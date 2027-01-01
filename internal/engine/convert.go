@@ -277,7 +277,9 @@ func (d Dialect) CreateTableWith(rel string, t *dbselectv1.TableSpec, constraint
 func OwnIndexes(c Comparison, r *dbselectv1.RelationDetails) (plain []*dbselectv1.IndexSpec, other []*dbselectv1.Index) {
 	k := &comparer{c: c}
 	for _, i := range k.indexes(r) {
-		if spec := k.indexSpec(r, i); spec != nil {
+		// What a unique index has beside its columns may say which rows it takes: NULLS NOT DISTINCT does.
+		if spec := k.indexSpec(r, i); spec != nil && (spec.GetBeyond() == "" || !spec.GetUnique()) {
+			spec.ClearBeyond()
 			plain = append(plain, spec)
 			continue
 		}

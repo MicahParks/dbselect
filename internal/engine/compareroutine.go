@@ -11,12 +11,10 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // RoutineComparison is what a compare of routines must know of an engine beyond its RoutineReader.
 type RoutineComparison struct {
-	Syntax sqlsplit.Syntax
 	// Before runs once, before the first routine is made.
 	Before string
 	// Remade reports a source that cannot replace the target's where it is, so it is dropped and made again. The
@@ -194,8 +192,8 @@ func (k *comparer) sourceText(text string, source bool) string {
 	if k.c.Routines.Moved != nil {
 		text = k.c.Routines.Moved(text, schema, "")
 	}
-	text = re.ReplaceAllString(text, "${1}")
-	if p, err := ParseRoutine(text, k.c.Routines.Syntax); err == nil {
+	text = k.unqualified(text, re)
+	if p, err := ParseRoutine(text, k.c.Syntax); err == nil {
 		text = p.unnamed()
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")

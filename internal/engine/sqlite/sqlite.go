@@ -31,13 +31,15 @@ const idleFor = 5 * time.Minute
 var errFile = errors.New("the file cannot be opened")
 
 var dialect = engine.Dialect{
-	Quote:       quote,
-	Param:       func(int) string { return "?" },
-	Text:        func(expr string) string { return "CAST(" + expr + " AS TEXT)" },
-	Like:        "LIKE",
-	Day:         func(param string) string { return "date(" + param + ")" },
-	NextDay:     func(param string) string { return "date(" + param + ", '+1 day')" },
-	EmptyInsert: "DEFAULT VALUES",
+	Quote:        quote,
+	Param:        func(int) string { return "?" },
+	Text:         func(expr string) string { return "CAST(" + expr + " AS TEXT)" },
+	Like:         "LIKE",
+	Day:          func(param string) string { return "date(" + param + ")" },
+	NextDay:      func(param string) string { return "date(" + param + ", '+1 day')" },
+	EmptyInsert:  "DEFAULT VALUES",
+	Clauses:      withClauses,
+	TableOptions: tableOptions,
 }
 
 func quote(parts ...string) string {

@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // ErrSchemaNotFound is a schema the database's catalog does not list.
@@ -43,6 +44,16 @@ type Comparison struct {
 	// Whole is an engine whose PlanAlter reads a table as it stands, so PlanSchema plans each table's changes in
 	// one call, after the views and triggers that name it change: SQLite's, which makes a table again.
 	Whole bool
+	// ColumnClause is the clause after a new column's type that makes what the column has beyond it, and false where
+	// the app does not make it. Nil makes nothing.
+	ColumnClause func(beyond string) (string, bool)
+	// Clauses is a constraint's clause with those beyond it, and false where the app does not write one of them. An index's
+	// follow its columns, and the clause is empty. Nil writes none.
+	Clauses func(clause, beyond string) (string, bool)
+	// Options are those of a table's options that a new one is made with, and those it is made without. Nil makes none.
+	Options func(options string) (made, left string)
+	// Syntax divides the SQL of a default, a check, a view, a trigger, or a routine.
+	Syntax sqlsplit.Syntax
 	// Routines is nil on an engine whose routines are not compared.
 	Routines *RoutineComparison
 }
@@ -219,12 +230,18 @@ const (
 	byHandIndex      = "an index on an expression or part of a column, a partial index, or one of a method, a collation, an operator class, or an order of NULLs other than the default is made by hand"
 	byHandMaterial   = "a materialized view is made, changed, and dropped by hand"
 	byHandKind       = "a table on one side and a view on the other is changed by hand"
+	byHandTableKind  = "a table that is partitioned or foreign on one side alone is changed by hand"
 	byHandRelation   = "a partitioned or a foreign table is made and dropped by hand"
 	byHandExclusion  = "an exclusion constraint is made by hand"
 	byHandSequence   = "a sequence's type is changed by hand"
+	byHandOwner      = "the column that owns a sequence is changed by hand"
 	byHandStart      = "a sequence's start is changed by hand"
 	byHandQuery      = "this view's query is not one the app reads to replace"
 	byHandIdentities = "a table with an identity column of this kind is made by hand"
+	byHandClauses    = "a key, a check, or an index with a clause the app does not write is made by hand"
+	byHandBeyond     = "this property of a column is set by hand"
+	byHandCollation  = "a column's collation or character set is changed by hand"
+	byHandOptions    = "a table's options are changed by hand"
 	byHandIncluding  = "a key that includes other columns is made by hand"
 )
 
@@ -290,7 +307,11 @@ func (k *comparer) read(text string, source bool) string {
 	if source {
 		re = k.fromQualified
 	}
-	return collapse(re.ReplaceAllString(text, "${1}"))
+	return collapse(k.unqualified(text, re))
+}
+
+func (k *comparer) unqualified(text string, re *regexp.Regexp) string {
+	return requalified(text, k.c.Syntax, re, func(part string) string { return re.ReplaceAllString(part, "${1}") })
 }
 
 // write is the source's text as the target runs it: a name qualified by the source's schema qualified by the
@@ -299,9 +320,11 @@ func (k *comparer) write(text string) string {
 	if k.from == k.to {
 		return text
 	}
-	return k.fromQualified.ReplaceAllStringFunc(text, func(match string) string {
-		sub := k.fromQualified.FindStringSubmatch(match)
-		return sub[1] + qualified(k.to, sub[2])
+	return requalified(text, k.c.Syntax, k.fromQualified, func(part string) string {
+		return k.fromQualified.ReplaceAllStringFunc(part, func(match string) string {
+			sub := k.fromQualified.FindStringSubmatch(match)
+			return sub[1] + qualified(k.to, sub[2])
+		})
 	})
 }
 
@@ -476,6 +499,10 @@ func (k *comparer) relations(source, target []*dbselectv1.RelationDetails) {
 			k.add(difference{kind: objectKind(s), object: name, id: objectID(s), action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
 				source: kindName(s), target: kindName(t), reason: byHandKind, phase: phaseCreateTables})
 		case isTable(s):
+			if s.GetKind() != t.GetKind() {
+				k.add(difference{kind: objectKind(s), object: name, id: objectID(s) + "/kind", action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
+					source: kindName(s), target: kindName(t), reason: byHandTableKind, phase: phaseCreateTables})
+			}
 			k.table(s, t)
 		default:
 			k.view(s, t)
@@ -520,7 +547,7 @@ func (k *comparer) added(s *dbselectv1.RelationDetails) {
 			return
 		}
 		d.change = dbselectv1.SchemaChange_builder{CreateView: dbselectv1.NewView_builder{
-			Name: new(s.GetName()), Query: new(k.write(s.GetViewQuery())),
+			Name: new(s.GetName()), Query: new(k.write(s.GetViewQuery())), Columns: s.GetViewColumns(), Options: new(s.GetOptions()),
 		}.Build()}.Build()
 		k.add(d)
 		k.comment(s, nil)
@@ -541,15 +568,22 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 	table := s.GetName()
 	d.source = summary(s)
 	spec := dbselectv1.TableSpec_builder{PrimaryKey: s.GetPrimaryKey()}.Build()
+	without := s.GetOptions()
+	if k.c.Options != nil && without != "" {
+		var made string
+		if made, without = k.c.Options(without); made != "" {
+			spec.SetBeyond(made)
+		}
+	}
 	for _, c := range s.GetColumns() {
 		if c.GetGenerated() != "" {
 			k.add(difference{kind: d.kind, object: table, id: d.id + "/column:" + c.GetName(), part: "column " + c.GetName(),
 				action: d.action, source: columnText(c), reason: byHandGenerated, phase: phaseColumns})
 			continue
 		}
-		dataType := k.write(c.GetDataType())
+		clause := ""
 		if c.GetIdentity() != "" {
-			clause, ok := "", false
+			ok := false
 			if k.c.Identity != nil {
 				clause, ok = k.c.Identity(c.GetIdentity())
 			}
@@ -558,9 +592,11 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 				k.add(d)
 				return
 			}
-			if clause != "" {
-				dataType += " " + clause
-			}
+		}
+		dataType, left := k.newType(c, clause)
+		if left != "" {
+			k.add(difference{kind: d.kind, object: table, id: d.id + "/column:" + c.GetName() + "/beyond", part: "column " + c.GetName(),
+				action: d.action, source: left, reason: byHandBeyond, phase: phaseColumns})
 		}
 		spec.SetColumns(append(spec.GetColumns(), dbselectv1.ColumnSpec_builder{
 			Name:         new(c.GetName()),
@@ -571,16 +607,20 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 	}
 	var then []*dbselectv1.TableChange
 	for _, c := range s.GetConstraints() {
-		why := byHandKey(c)
+		why := k.byHandKey(c)
 		switch {
 		case why != "":
+			if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
+				spec.SetPrimaryKey(nil)
+			}
 			k.add(difference{kind: d.kind, object: table, id: d.id + "/" + constraintID(c), part: constraintPart(c),
-				action: d.action, source: c.GetDefinition(), reason: why, phase: phaseKeys})
+				action: d.action, source: withBeyond(c), reason: why, phase: phaseKeys})
 		case c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
 			// A name a database gives the key itself is given again.
 			if name := c.GetName(); !k.generated(name) && name != table+"_pkey" {
 				spec.SetPrimaryKeyName(name)
 			}
+			spec.SetPrimaryKeyBeyond(c.GetBeyond())
 		default:
 			then = append(then, dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(c, c.GetName())}.Build())
 		}
@@ -609,6 +649,58 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 	}
 	d.change = dbselectv1.SchemaChange_builder{CreateTable: dbselectv1.NewTable_builder{Name: new(table), Table: spec, Then: then}.Build()}.Build()
 	k.add(d)
+	if text := optionsText(s.GetAccessMethod(), without); text != "" {
+		k.add(difference{kind: d.kind, object: table, id: d.id + "/options", part: "options", action: d.action, source: text, reason: byHandOptions, phase: phaseComments})
+	}
+}
+
+// newType is a column's type as the target makes it, with the clauses after it, identity the one that makes it count, and
+// what the column has beyond them that the app does not make.
+func (k *comparer) newType(c *dbselectv1.ColumnDetails, identity string) (dataType, left string) {
+	dataType = k.write(c.GetDataType())
+	var without []string
+	switch collation := c.GetCollation(); {
+	case collationClause.MatchString(collation):
+		dataType += " " + k.write(collation)
+	case collation != "":
+		without = append(without, collation)
+	}
+	if identity != "" {
+		dataType += " " + identity
+	}
+	if c.GetBeyond() != "" {
+		clause, ok := "", false
+		if k.c.ColumnClause != nil {
+			clause, ok = k.c.ColumnClause(c.GetBeyond())
+		}
+		if ok {
+			dataType += " " + clause
+		} else {
+			without = append(without, c.GetBeyond())
+		}
+	}
+	return dataType, strings.Join(without, " ")
+}
+
+// collationClause is a collation or a character set named after a type, and nothing else: it may be a file's.
+var collationClause = regexp.MustCompile(`^(?:CHARACTER SET \w+|(?:CHARACTER SET \w+ )?COLLATE (?:\w+|"(?:[^"]|"")+")(?:\.(?:\w+|"(?:[^"]|"")+"))*)$`)
+
+// options are what a relation is made with beside its columns, its keys, and its query, where the target's are not the
+// source's.
+func (k *comparer) options(s, t *dbselectv1.RelationDetails) {
+	if collapse(s.GetOptions()) == collapse(t.GetOptions()) && s.GetAccessMethod() == t.GetAccessMethod() {
+		return
+	}
+	source, target := optionsText(s.GetAccessMethod(), s.GetOptions()), optionsText(t.GetAccessMethod(), t.GetOptions())
+	k.add(difference{kind: objectKind(s), object: s.GetName(), id: objectID(s) + "/options", part: "options", action: textAction(source, target),
+		source: source, target: target, reason: byHandOptions, phase: phaseComments})
+}
+
+func optionsText(accessMethod, options string) string {
+	if accessMethod != "" {
+		options = "USING " + accessMethod + " " + options
+	}
+	return strings.TrimSpace(options)
 }
 
 // dropped is a relation the source lacks.
@@ -620,7 +712,8 @@ func (k *comparer) dropped(t *dbselectv1.RelationDetails) {
 		d.change = dbselectv1.SchemaChange_builder{DropView: new(t.GetName())}.Build()
 	case dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW:
 		d.target, d.reason, d.phase = t.GetDefinition(), byHandMaterial, phaseDropViews
-	case dbselectv1.RelationKind_RELATION_KIND_FOREIGN_TABLE:
+	case dbselectv1.RelationKind_RELATION_KIND_PARTITIONED_TABLE, dbselectv1.RelationKind_RELATION_KIND_FOREIGN_TABLE:
+		// Its drop takes its partitions, which may be tables that the source has.
 		d.target, d.reason, d.phase = summary(t), byHandRelation, phaseDropTables
 	default:
 		d.target = summary(t)
@@ -645,12 +738,35 @@ func (k *comparer) view(s, t *dbselectv1.RelationDetails) {
 			d.source, d.target, d.reason, d.phase = s.GetDefinition(), t.GetDefinition(), reason, phaseViews
 			k.add(d)
 		}
+	case !slices.Equal(s.GetViewColumns(), t.GetViewColumns()) || collapse(s.GetOptions()) != collapse(t.GetOptions()):
+		d.source, d.target, d.query = headed(s), headed(t), s.GetViewQuery()
+		change := dbselectv1.TableChange_builder{
+			SetViewQuery: new(k.write(s.GetViewQuery())),
+			ViewHead:     dbselectv1.ViewHead_builder{Columns: s.GetViewColumns(), Options: new(s.GetOptions())}.Build(),
+		}
+		d.change = alterTable(s.GetName(), change.Build())
+		k.add(d)
 	case k.read(s.GetViewQuery(), true) != k.read(t.GetViewQuery(), false):
 		d.source, d.target, d.query = s.GetViewQuery(), t.GetViewQuery(), s.GetViewQuery()
 		d.change = alterTable(s.GetName(), dbselectv1.TableChange_builder{SetViewQuery: new(k.write(s.GetViewQuery()))}.Build())
 		k.add(d)
 	}
+	if s.GetKind() == t.GetKind() && s.GetViewQuery() == "" {
+		k.options(s, t)
+	}
 	k.comment(s, t)
+}
+
+// headed is a view's query after what the view has beside it.
+func headed(r *dbselectv1.RelationDetails) string {
+	head := r.GetOptions()
+	if names := r.GetViewColumns(); len(names) > 0 {
+		head = strings.TrimSpace("(" + strings.Join(names, ", ") + ") " + head)
+	}
+	if head == "" {
+		return r.GetViewQuery()
+	}
+	return head + " AS\n" + r.GetViewQuery()
 }
 
 // comment is a relation's comment where the target's is not the source's: t is nil for a relation the target
@@ -685,6 +801,9 @@ func columnComment(column, comment string) *dbselectv1.TableChange {
 // columnText is a column as a difference shows it.
 func columnText(c *dbselectv1.ColumnDetails) string {
 	parts := []string{c.GetDataType()}
+	if c.GetCollation() != "" {
+		parts = append(parts, c.GetCollation())
+	}
 	switch {
 	case c.GetGenerated() != "":
 		parts = append(parts, "GENERATED "+c.GetGenerated())
@@ -695,6 +814,9 @@ func columnText(c *dbselectv1.ColumnDetails) string {
 	}
 	if !c.GetNullable() {
 		parts = append(parts, "NOT NULL")
+	}
+	if c.GetBeyond() != "" {
+		parts = append(parts, c.GetBeyond())
 	}
 	return strings.Join(parts, " ")
 }
@@ -723,9 +845,13 @@ func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
 			k.add(d)
 			continue
 		}
+		dataType, left := k.newType(c, "")
+		if left != "" {
+			k.add(difference{kind: kind, object: table, id: d.id + "/beyond", part: d.part, action: d.action, source: left, reason: byHandBeyond, phase: phaseColumns})
+		}
 		d.change = alterTable(table, dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{
 			Name:         new(c.GetName()),
-			DataType:     new(k.write(c.GetDataType())),
+			DataType:     new(dataType),
 			Nullable:     new(c.GetNullable()),
 			DefaultValue: new(k.write(c.GetDefaultValue())),
 		}.Build()}.Build())
@@ -740,6 +866,7 @@ func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
 			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, target: columnText(c), destructive: true,
 			change: alterTable(table, dbselectv1.TableChange_builder{DropColumn: new(c.GetName())}.Build())})
 	}
+	k.options(s, t)
 	k.comment(s, t)
 	k.constraints(s, t)
 	k.indexDifferences(s, t)
@@ -753,6 +880,18 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 	nullable := s.GetNullable() != t.GetNullable()
 	defaulted := k.read(s.GetDefaultValue(), true) != k.read(t.GetDefaultValue(), false)
 	special := s.GetIdentity() != t.GetIdentity() || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
+	apart := func(part, source, target, reason string) {
+		k.add(difference{kind: d.kind, object: d.object, id: d.id + "/" + part, part: d.part, action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
+			source: source, target: target, reason: reason, phase: phaseColumns})
+	}
+	if collapse(s.GetBeyond()) != collapse(t.GetBeyond()) {
+		apart("beyond", s.GetBeyond(), t.GetBeyond(), byHandBeyond)
+	}
+	// A type that holds no text leaves the old one's collation behind.
+	sheds := typed && s.GetCollation() == "" && s.GetCategory() != dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT
+	if !sheds && k.read(s.GetCollation(), true) != k.read(t.GetCollation(), false) {
+		apart("collation", s.GetCollation(), t.GetCollation(), byHandCollation)
+	}
 	if !typed && !nullable && !defaulted && !special {
 		return
 	}
@@ -895,6 +1034,7 @@ func (k *comparer) sequences(source, target *SchemaSnapshot) {
 					MaxValue:   new(s.GetMaxValue()),
 					Cache:      new(cacheOf(s)),
 					Cycle:      new(s.GetCycle()),
+					OwnedBy:    new(ownerIn(s, source.Schema, target.Schema)),
 				}.Build(),
 			}.Build()}.Build()
 			k.add(d)
@@ -904,8 +1044,20 @@ func (k *comparer) sequences(source, target *SchemaSnapshot) {
 			k.add(d)
 		default:
 			k.sequence(d, s, t)
+			if from, to := ownerIn(s, source.Schema, target.Schema), t.GetOwnedBy(); from != to {
+				k.add(difference{kind: kind, object: name, id: d.id + "/owner", part: "owner", action: textAction(from, to),
+					source: from, target: to, reason: byHandOwner, phase: phaseSequences})
+			}
 		}
 	}
+}
+
+// ownerIn is the column that owns a sequence, as it is called in another schema.
+func ownerIn(s *dbselectv1.SequenceDetails, schema, to string) string {
+	if column, ok := strings.CutPrefix(s.GetOwnedBy(), schema+"."); ok {
+		return to + "." + column
+	}
+	return s.GetOwnedBy()
 }
 
 // sequence is a sequence both schemas have: what ALTER SEQUENCE sets changed where it differs, and its type and

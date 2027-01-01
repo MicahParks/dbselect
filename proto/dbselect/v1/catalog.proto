@@ -133,13 +133,17 @@ message RelationDetails {
   uint64 size_bytes = 23;
   uint64 total_size_bytes = 24;
   double estimated_rows = 25;
-  // options are a PostgreSQL relation's storage parameters, as its WITH writes them, and access_method its table
-  // access method where that is not heap.
+  // options are what the relation is made with beside its columns and keys, as the database writes them: PostgreSQL's
+  // storage parameters, a MySQL table's storage engine and collation, SQLite's STRICT. access_method is a PostgreSQL
+  // table's access method where that is not heap.
   string options = 26;
   string access_method = 27;
   // unreadable is a sentence on the parts of the relation the login may not read, which are left blank; empty where it
   // read all of it.
   string unreadable = 28;
+  // view_columns are the names a view gives its columns apart from its query: CREATE VIEW v (a, b) AS …. Empty where its
+  // query names them.
+  repeated string view_columns = 29;
 }
 
 // SequenceDetails is a sequence's settings. Numbers are decimal text: Oracle's reach 28 digits, SQL Server's 38.
@@ -191,6 +195,12 @@ message ColumnDetails {
   repeated string enum_labels = 11;
   // default_name is the constraint that is the default, where the engine keeps it as one: SQL Server's.
   string default_name = 12;
+  // collation is the clause after the column's type that gives it another collation or character set than its table's or
+  // its database's, as the database writes it.
+  string collation = 13;
+  // beyond is what the column has that no other field says, as the database writes it: ON UPDATE CURRENT_TIMESTAMP,
+  // SPARSE.
+  string beyond = 14;
 }
 
 message Constraint {
@@ -207,6 +217,9 @@ message Constraint {
   string definition = 9;
   // on_update is a foreign key's action, as ConstraintSpec.on_update takes it; empty where the engine has none.
   string on_update = 10;
+  // beyond is what the constraint has that no other field but definition says, as ConstraintSpec.beyond takes it:
+  // DEFERRABLE, NULLS NOT DISTINCT, ON CONFLICT REPLACE.
+  string beyond = 11;
 }
 
 message Index {

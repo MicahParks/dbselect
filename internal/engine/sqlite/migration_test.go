@@ -45,8 +45,8 @@ func TestMigration(t *testing.T) {
 				New: []string{"CREATE TABLE other (id INTEGER PRIMARY KEY)"},
 				Says: []string{
 					"down: The rows of the table t are not brought back: the table is made again empty.",
-					"down: The table t is made without AUTOINCREMENT.",
-					"down: The table t is made without COLLATE NOCASE.",
+					`down: "note" TEXT COLLATE NOCASE`,
+					`down: PRIMARY KEY ("id" AUTOINCREMENT)`,
 					"down: The table other is dropped, with every row in it.",
 				},
 			},

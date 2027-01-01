@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -22,6 +23,11 @@ var dialect = engine.Dialect{
 	Day:         func(param string) string { return param + "::date" },
 	NextDay:     func(param string) string { return param + "::date + 1" },
 	EmptyInsert: "DEFAULT VALUES",
+	Clauses:     withClauses,
+	TableOptions: func(options string) (string, error) {
+		with, err := withOptions(options)
+		return strings.TrimSpace(with), err
+	},
 }
 
 func ident(parts ...string) string {

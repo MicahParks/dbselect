@@ -3,6 +3,7 @@ package sqldb
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -18,7 +19,14 @@ func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, e
 		if err != nil {
 			return 0, err
 		}
-		defer func() { _ = conn.Close() }()
+		end := func() { _ = conn.Close() }
+		defer func() { end() }()
+		if slices.ContainsFunc(stmts, func(st engine.Statement) bool { return st.Session }) {
+			if _, err := conn.ExecContext(ctx, r.kit.SaveSession); err != nil {
+				return 0, err
+			}
+			end = func() { r.release(conn) }
+		}
 		for applied, st := range stmts {
 			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
 				return applied, err

@@ -282,7 +282,11 @@ func (f *MigrationFile) plan(ctx context.Context, offline func(*Blueprint) (Migr
 		return nil, err
 	}
 	if f.words.Owns != nil {
-		stmts = append(stmts, ownedAgain(plan, changes, f.words)...)
+		for _, st := range ownedAgain(plan, changes, f.words) {
+			if !slices.ContainsFunc(stmts, func(made Statement) bool { return made.SQL == st.SQL }) {
+				stmts = append(stmts, st)
+			}
+		}
 	}
 	f.Statements = stmts
 	if f.words.NotKept != nil {
@@ -395,7 +399,7 @@ func standAside(plan *Blueprint, changes []*dbselectv1.SchemaChange) ([]*dbselec
 		}
 		drops = append(drops, difference{object: name, query: was.GetViewQuery(), change: dbselectv1.SchemaChange_builder{DropView: new(name)}.Build()})
 		makes = append(makes, difference{object: name, query: r.GetViewQuery(), change: dbselectv1.SchemaChange_builder{
-			CreateView: dbselectv1.NewView_builder{Name: new(name), Query: new(r.GetViewQuery())}.Build(),
+			CreateView: dbselectv1.NewView_builder{Name: new(name), Query: new(r.GetViewQuery()), Columns: r.GetViewColumns(), Options: new(r.GetOptions())}.Build(),
 		}.Build()})
 		var then []*dbselectv1.TableChange
 		if r.GetComment() != "" {

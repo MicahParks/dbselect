@@ -109,6 +109,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}.Build()
 	if found.kind == "view" {
 		r.SetViewQuery(viewQuery(found.definition))
+		r.SetViewColumns(viewColumns(found.definition))
 	}
 
 	columns, err := d.columns(ctx, name)
@@ -122,6 +123,10 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, err
 	}
 	r.SetRowKey(rowKey)
+	def, err := parseDefinition(found.definition)
+	if err == nil && found.kind != "view" {
+		r.SetOptions(def.options())
+	}
 	// An INTEGER PRIMARY KEY is the row's id: left out of an insert, SQLite assigns it.
 	rowID := ""
 	if len(key) == 1 && !found.withoutRowID {
@@ -145,6 +150,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			detail.SetDefaultValue(c.fallback.String)
 		case c.name == rowID && strings.EqualFold(c.declared, "INTEGER"):
 			detail.SetIdentity("rowid")
+		}
+		if def != nil {
+			def.describe(detail)
 		}
 		r.SetColumns(append(r.GetColumns(), detail))
 	}
@@ -220,7 +228,11 @@ func (d *DB) indexes(ctx context.Context, r *dbselectv1.RelationDetails) (map[st
 // read lists no check, and its foreign keys and a key without an index under no name.
 func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, origins map[string]string, text string) error {
 	add := func(c *dbselectv1.Constraint, onDelete string) {
-		c.SetDefinition(dialect.Constraint(c, onDelete) + engine.OnUpdate(c.GetOnUpdate()))
+		definition := dialect.Constraint(c, onDelete) + engine.OnUpdate(c.GetOnUpdate())
+		if c.GetBeyond() != "" {
+			definition, _ = withClauses(definition, c.GetBeyond())
+		}
+		c.SetDefinition(definition)
 		r.SetConstraints(append(r.GetConstraints(), c))
 	}
 	def, err := parseDefinition(text)
@@ -240,9 +252,13 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 			continue
 		}
 		// A key its definition names is listed by that name, and so is its index, as PostgreSQL names a key's.
+		beyond := ""
 		for _, c := range def.constraints(clauses) {
-			if c.name != "" && (clauses == primaryKeyClause || slices.EqualFunc(c.columns, index.GetColumns(), strings.EqualFold)) {
-				index.SetName(c.name)
+			if clauses == primaryKeyClause || slices.EqualFunc(c.columns, index.GetColumns(), strings.EqualFold) {
+				beyond = def.beyond(c)
+				if c.name != "" {
+					index.SetName(c.name)
+				}
 				break
 			}
 		}
@@ -250,6 +266,7 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 			Name:    proto.String(index.GetName()),
 			Kind:    kind.Enum(),
 			Columns: index.GetColumns(),
+			Beyond:  proto.String(beyond),
 		}.Build(), "")
 	}
 	if !keyed && len(r.GetPrimaryKey()) > 0 {
@@ -259,6 +276,7 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 		}.Build()
 		if keys := def.constraints(primaryKeyClause); len(keys) > 0 {
 			key.SetName(keys[0].label)
+			key.SetBeyond(def.beyond(keys[0]))
 		}
 		add(key, "")
 	}
@@ -296,7 +314,7 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 	if err != nil {
 		return err
 	}
-	named := def.foreignKeyNames()
+	written := def.foreignKeysWritten()
 	for i, c := range foreign {
 		// A foreign key that names no columns points at the other table's primary key.
 		if len(c.GetReferencedColumns()) == 0 {
@@ -306,7 +324,10 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 			}
 			c.SetReferencedColumns(primaryKey(columns))
 		}
-		c.SetName(named(c.GetReferencedTable(), c.GetColumns()))
+		if clause := written(c.GetReferencedTable(), c.GetColumns()); clause != nil {
+			c.SetName(clause.label)
+			c.SetBeyond(def.beyond(clause))
+		}
 		add(c, onDelete[i])
 	}
 	for _, c := range def.constraints(checkClause) {

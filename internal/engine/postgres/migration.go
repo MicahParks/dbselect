@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -31,38 +30,25 @@ func (Driver) Offline(_ context.Context, e dbselectv1.Engine, version string, pl
 
 func (d *DB) Blueprint() *engine.Blueprint { return d.plan }
 
-func (*PostgreSQL) MigrationWords() engine.MigrationWords {
+var _ engine.SequenceOwner = (*PostgreSQL)(nil)
+
+func (*PostgreSQL) OwnSequence(schema, sequence, table, column string) string {
+	return "ALTER SEQUENCE " + ident(schema, sequence) + " OWNED BY " + ident(schema, table, column)
+}
+
+func (d *PostgreSQL) MigrationWords() engine.MigrationWords {
 	return engine.MigrationWords{
 		Before:    []string{"BEGIN;"},
 		After:     []string{"COMMIT;"},
 		Runs:      []string{"It runs in one transaction: where the database refuses a statement, nothing of it stays."},
 		ViewsHold: true,
 		Last:      true,
-		Owns: func(schema, sequence, table, column string) string {
-			return "ALTER SEQUENCE " + ident(schema, sequence) + " OWNED BY " + ident(schema, table, column)
-		},
-		NotKept: notKept,
+		Owns:      d.OwnSequence,
+		NotKept:   notKept,
 		NotCompared: []string{
-			"whether a table is unlogged", "whether a key or a foreign key can be deferred, whether one matches in full or was never validated, and an index's storage options",
+			"whether a table is unlogged", "a column's storage and compression", "the storage options of a key's index",
 		},
 	}
-}
-
-// clauses are what a key's or an index's definition says beyond what the app makes one with.
-var clauses = regexp.MustCompile(`NULLS NOT DISTINCT|MATCH FULL|DEFERRABLE(?: INITIALLY DEFERRED)?|NOT VALID|NOT ENFORCED|NO INHERIT|WITH \([^()]*\)`)
-
-// madeWithout says which of its clauses a key or an index of a table is made without.
-func madeWithout(what, table, definition string) []string {
-	said := definition
-	if strings.HasPrefix(definition, "CHECK") {
-		// What a check asks is made as it is, whatever words are in it.
-		said = definition[strings.LastIndex(definition, ")")+1:]
-	}
-	lost := clauses.FindAllString(said, -1)
-	if len(lost) == 0 {
-		return nil
-	}
-	return []string{"The " + what + " of " + table + " is made without: " + strings.Join(lost, ", ") + "."}
 }
 
 func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
@@ -72,38 +58,10 @@ func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []strin
 			out = append(out, "The routine "+r.GetId()+" cannot be replaced where it is, so it is dropped and made again: who may run it, and who owns it, are set back to a new routine's.")
 		}
 		table := c.GetAlterTable()
-		name, made := table.GetName(), table.GetChanges()
-		if c.HasCreateTable() {
-			name, made = c.GetCreateTable().GetName(), c.GetCreateTable().GetThen()
-		}
-		for _, change := range made {
-			for _, key := range plan.Becoming(name).GetConstraints() {
-				if change.HasAddConstraint() && key.GetName() == change.GetAddConstraint().GetName() {
-					out = append(out, madeWithout("constraint "+key.GetName(), name, key.GetDefinition())...)
-				}
-			}
-			for _, index := range plan.Becoming(name).GetIndexes() {
-				if change.HasAddIndex() && index.GetName() == change.GetAddIndex().GetName() {
-					out = append(out, madeWithout("index "+index.GetName(), name, index.GetDefinition())...)
-				}
-			}
-		}
 		for _, change := range table.GetChanges() {
 			alter := change.GetAlterColumn()
 			if was, _ := plan.Column(table.GetName(), alter.GetName()); alter.HasDataType() && familyOf(was.GetDataType()) == "text" {
-				out = append(out, "The column "+alter.GetName()+" of "+table.GetName()+" takes its new type's collation, storage, and compression, if it had others.")
-			}
-		}
-		if r := plan.Becoming(c.GetCreateTable().GetName()); c.HasCreateTable() {
-			if r.GetOptions() != "" {
-				out = append(out, "The table "+r.GetName()+" is made without its options: "+r.GetOptions()+".")
-			}
-			for _, s := range plan.Becomes.Sequences {
-				for _, column := range r.GetColumns() {
-					if column.GetIdentity() != "" && s.GetOwnedBy() == plan.Becomes.Schema+"."+r.GetName()+"."+column.GetName() && (s.GetStartValue() != "1" || s.GetIncrement() != "1") {
-						out = append(out, "The identity column "+column.GetName()+" of "+r.GetName()+" counts from 1 by 1, and not from "+s.GetStartValue()+" by "+s.GetIncrement()+".")
-					}
-				}
+				out = append(out, "The column "+alter.GetName()+" of "+table.GetName()+" takes its new type's storage and compression, if it had others.")
 			}
 		}
 	}
@@ -158,6 +116,14 @@ func familyOf(dataType string) string {
 // type is written as text unasked.
 func (d *DB) plannedType(table, column, dataType string) string {
 	was, _ := d.plan.Column(table, column)
+	says := func(word string) bool {
+		_, _, said := sqlsplit.CutWord(dataType, sqlsplit.PostgreSQL, word)
+		return said
+	}
+	if was.GetCollation() != "" && familyOf(dataType) == "text" && !says("COLLATE") && !says("USING") {
+		// TYPE sets the collation back to the type's own where it does not say one.
+		return dataType + " " + was.GetCollation()
+	}
 	from, to := familyOf(was.GetDataType()), familyOf(dataType)
 	if _, _, cast := sqlsplit.CutWord(dataType, sqlsplit.PostgreSQL, "USING"); cast || to == "text" || from != "" && from == to || bare(was.GetDataType()) == bare(dataType) {
 		return dataType

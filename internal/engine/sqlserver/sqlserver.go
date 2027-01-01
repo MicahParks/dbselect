@@ -51,6 +51,7 @@ var dialect = engine.Dialect{
 	Day:         func(param string) string { return "CAST(" + param + " AS DATE)" },
 	NextDay:     func(param string) string { return "DATEADD(day, 1, CAST(" + param + " AS DATE))" },
 	EmptyInsert: "DEFAULT VALUES",
+	Clauses:     clustering,
 	SaysNull: func(dataType string) bool {
 		name, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(dataType)), " ")
 		return name == "sysname"

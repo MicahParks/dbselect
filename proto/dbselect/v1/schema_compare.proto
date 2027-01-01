@@ -317,6 +317,10 @@ message NewEnum {
 message NewView {
   string name = 1;
   string query = 2;
+  // columns are the names the view gives its query's columns, empty where the query names them.
+  repeated string columns = 3;
+  // options are the view's, as RelationDetails.options has them: what the app does not write is refused.
+  string options = 4;
 }
 
 message NewSequence {

@@ -56,7 +56,11 @@ func compareDBML(t *testing.T, db dbmlDB, schema string, file *dbml.File) ([]*db
 	t.Helper()
 	listed, snapshot := listedSchema(t, db, schema)
 	_, comments := db.(engine.CommentAlterer)
-	return engine.CompareDBML(file, "", engine.FileTarget{Schema: snapshot, Listed: listed, Comparison: db.Comparison(), Words: engine.WordsOf(db), Comments: comments})
+	differences, report, err := engine.CompareDBML(t.Context(), file, "", engine.FileTarget{Schema: snapshot, Listed: listed, Comparison: db.Comparison(), Words: engine.WordsOf(db), Comments: comments})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return differences, report
 }
 
 // DBMLRoundTrip writes a schema as DBML and compares the text with the schema it came from: nothing differs, and

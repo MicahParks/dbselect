@@ -673,18 +673,28 @@ func (d *definition) constraints(kind clauseKind) []*clause {
 	return out
 }
 
-// foreignKeyNames names a table's foreign keys in turn, as its pragma lists them: each takes the label of the
-// first foreign key written on its columns to its table that no earlier one took, else none.
+// foreignKeyNames names a table's foreign keys in turn, as its pragma lists them: each takes the label of its clause.
 func (d *definition) foreignKeyNames() func(references string, columns []string) string {
-	written := d.constraints(foreignKeyClause)
+	written := d.foreignKeysWritten()
 	return func(references string, columns []string) string {
+		if c := written(references, columns); c != nil {
+			return c.label
+		}
+		return ""
+	}
+}
+
+// foreignKeysWritten is the first foreign key written on the columns to the table that no earlier call took, else nil.
+func (d *definition) foreignKeysWritten() func(references string, columns []string) *clause {
+	written := d.constraints(foreignKeyClause)
+	return func(references string, columns []string) *clause {
 		for i, w := range written {
 			if strings.EqualFold(w.references, references) && slices.EqualFunc(w.columns, columns, strings.EqualFold) {
 				written = slices.Delete(written, i, i+1)
-				return w.label
+				return w
 			}
 		}
-		return ""
+		return nil
 	}
 }
 

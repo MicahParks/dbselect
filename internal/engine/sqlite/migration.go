@@ -124,24 +124,6 @@ func isVirtual(r *dbselectv1.RelationDetails) bool {
 
 func (*offline) Blueprint() *engine.Blueprint { return nil }
 
-// PlanCreateKeyed is the table with the options its definition ends in, which a compare does not say.
-func (d *offline) PlanCreateKeyed(schema, name string, table *dbselectv1.TableSpec, keys []*dbselectv1.ConstraintSpec) ([]engine.Statement, error) {
-	stmts, err := d.DB.PlanCreateKeyed(schema, name, table, keys)
-	if def, unread := parseDefinition(d.plan.Becoming(name).GetDefinition()); err == nil && unread == nil {
-		var options []string
-		if def.withoutRowID() {
-			options = append(options, "WITHOUT ROWID")
-		}
-		if def.strict() {
-			options = append(options, "STRICT")
-		}
-		if len(options) > 0 {
-			stmts[0].SQL += " " + strings.Join(options, ", ")
-		}
-	}
-	return stmts, err
-}
-
 // strict reports a definition whose options after its body hold STRICT.
 func (d *definition) strict() bool {
 	tokens, err := tokenize(d.text[d.close:])
@@ -176,7 +158,6 @@ func (*offline) MigrationWords() engine.MigrationWords {
 		Last:      true,
 		Frame:     frame,
 		Statement: written,
-		NotKept:   notKept,
 	}
 }
 
@@ -205,30 +186,4 @@ func written(query string) string {
 	}
 	return "-- An integer overflow here is a row of this table whose foreign key finds no row.\n" +
 		"SELECT abs(-9223372036854775808) FROM pragma_foreign_key_check(" + engine.Literal(tokens[0].name()) + ");\n"
-}
-
-// notKept are the parts of a table's definition that a table made for a compare is without.
-func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
-	var out []string
-	for _, c := range changes {
-		if !c.HasCreateTable() {
-			continue
-		}
-		name := c.GetCreateTable().GetName()
-		tokens, err := tokenize(plan.Becoming(name).GetDefinition())
-		if err != nil {
-			continue
-		}
-		for i, t := range tokens {
-			next := i+1 < len(tokens)
-			switch {
-			case t.is("AUTOINCREMENT"):
-				out = append(out, "The table "+name+" is made without AUTOINCREMENT.")
-			case t.is("COLLATE") && next:
-				out = append(out, "The table "+name+" is made without COLLATE "+tokens[i+1].name()+".")
-			}
-		}
-	}
-	slices.Sort(out)
-	return slices.Compact(out)
 }

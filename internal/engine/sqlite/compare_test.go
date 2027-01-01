@@ -26,6 +26,29 @@ func TestCompare(t *testing.T) {
 	t.Run("kept snapshot", func(t *testing.T) { enginetest.KeptSnapshot(t, empty(t, "kept.db"), Schema, nil) })
 }
 
+func TestCompareClauses(t *testing.T) {
+	enginetest.ClausesSuite(t, comparing(t), enginetest.Clauses{
+		Source: []string{
+			`CREATE TABLE made (id INTEGER PRIMARY KEY AUTOINCREMENT, c TEXT COLLATE NOCASE DEFAULT 'a', u INT, p INT,
+				CONSTRAINT made_u UNIQUE (u) ON CONFLICT REPLACE, CONSTRAINT made_p FOREIGN KEY (p) REFERENCES cmp_parent (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED)`,
+			"CREATE TABLE strict (id INTEGER PRIMARY KEY, c TEXT) STRICT, WITHOUT ROWID",
+			"CREATE VIEW made_v (a, b) AS SELECT id, c FROM made",
+			`CREATE TABLE "both" (id INTEGER PRIMARY KEY AUTOINCREMENT, c TEXT COLLATE NOCASE, n INT NOT NULL ON CONFLICT IGNORE, added TEXT COLLATE RTRIM, u INT, p INT, g INT AS (u + 1),
+				CONSTRAINT both_u UNIQUE (u) ON CONFLICT REPLACE, CONSTRAINT both_p FOREIGN KEY (p) REFERENCES cmp_parent (id) DEFERRABLE INITIALLY DEFERRED)`,
+			`CREATE TABLE loose (id INTEGER PRIMARY KEY, c TEXT) STRICT`,
+			`CREATE VIEW both_v (a, b) AS SELECT id, c FROM "both"`,
+		},
+		Target: []string{
+			`CREATE TABLE "both" (id INTEGER PRIMARY KEY, c TEXT, n INT NOT NULL, u INT, p INT, g INT AS (u + 2),
+				CONSTRAINT both_u UNIQUE (u), CONSTRAINT both_p FOREIGN KEY (p) REFERENCES cmp_parent (id))`,
+			`CREATE TABLE loose (id INTEGER PRIMARY KEY, c TEXT)`,
+			`CREATE VIEW both_v (b, a) AS SELECT id, c FROM "both"`,
+		},
+		Made: []string{"table:made", "table:strict", "view:made_v", "table:both/column:added", "table:both/key:both_pkey", "table:both/key:both_u", "table:both/foreign-key:both_p", "view:both_v/query"},
+		Hand: []string{"table:both/column:c/collation", "table:both/column:g/beyond", "table:both/column:n/beyond", "table:loose/options"},
+	})
+}
+
 func comparing(t *testing.T) enginetest.Comparing {
 	t.Helper()
 	return enginetest.Comparing{

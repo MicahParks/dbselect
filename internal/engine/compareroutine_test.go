@@ -12,8 +12,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/snapshot"
 )
 
-var routineComparison = Comparison{IndexMethod: "btree", Routines: &RoutineComparison{
-	Syntax: sqlsplit.PostgreSQL,
+var routineComparison = Comparison{IndexMethod: "btree", Syntax: sqlsplit.PostgreSQL, Routines: &RoutineComparison{
 	Before: "before",
 	Resolves: func(source string) string {
 		head, _, _ := strings.Cut(source, "$$")
@@ -273,7 +272,7 @@ func TestCompareSnapshotRoutine(t *testing.T) {
 				tt.syntax = sqlsplit.PostgreSQL
 			}
 			c := routineComparison
-			c.Routines = &RoutineComparison{Syntax: tt.syntax}
+			c.Syntax, c.Routines = tt.syntax, &RoutineComparison{}
 			file := &snapshot.File{Schema: "a", Routines: []snapshot.Routine{{ID: "f()", Name: "f", Kind: "function", Source: snapshot.Text(tt.source)}}}
 			ds, _, _ := CompareSnapshot(file, &SchemaSnapshot{Schema: "b"}, c, SnapshotWords{Syntax: tt.syntax}, fileWords)
 			if len(ds) != 1 || ds[0].HasChange() != (tt.reason == "") || !strings.Contains(ds[0].GetReason(), tt.reason) {

@@ -69,7 +69,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		return []string{description(rel, schema, name, objectType == "V", column, comment)}, nil
 	}
-	a.ViewQuery = func(query string) ([]string, error) {
+	a.ViewQuery = func(query string, kept *dbselectv1.ViewHead) ([]string, error) {
 		objectType, definition, err := lookup()
 		if err != nil {
 			return nil, err
@@ -77,8 +77,13 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if objectType != "V" {
 			return nil, errors.New("only a view's query can be replaced")
 		}
-		if d.plan != nil {
-			return []string{"ALTER VIEW " + rel + viewOptions(definition) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
+		if d.plan != nil || kept != nil {
+			if kept == nil {
+				columns, options := viewParts(definition)
+				kept = dbselectv1.ViewHead_builder{Columns: columns, Options: new(options)}.Build()
+			}
+			head, err := viewHead(kept.GetColumns(), kept.GetOptions())
+			return []string{"ALTER VIEW " + rel + head + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, err
 		}
 		head, _, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
 		if !found {
@@ -180,8 +185,12 @@ func (d *DB) PlanSequence(_ context.Context, schema, name string, change *dbsele
 	return []engine.Statement{engine.DDL("ALTER SEQUENCE " + quote(schema, name) + " " + strings.Join(clauses, " "))}, nil
 }
 
-func (d *DB) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
-	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + viewOptions(d.plan.Source(name).GetDefinition()) + " AS\n" + query)}, nil
+func (d *DB) PlanCreateView(schema string, view *dbselectv1.NewView) ([]engine.Statement, error) {
+	head, err := viewHead(view.GetColumns(), view.GetOptions())
+	if err != nil {
+		return nil, fmt.Errorf("view %s: %w", view.GetName(), err)
+	}
+	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, view.GetName()) + head + " AS\n" + view.GetQuery())}, nil
 }
 
 func (d *DB) PlanDropView(schema, name string) ([]engine.Statement, error) {

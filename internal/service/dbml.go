@@ -79,9 +79,12 @@ func (s *Service) compareDBML(ctx context.Context, req *dbselectv1.CompareSchema
 		schema = ""
 	}
 	_, comments := target.DB.(engine.CommentAlterer)
-	differences, report := engine.CompareDBML(file, schema, engine.FileTarget{
+	differences, report, err := engine.CompareDBML(ctx, file, schema, engine.FileTarget{
 		Schema: snapshot, Listed: listed, Comparison: comparer.Comparison(), Words: engine.WordsOf(target.DB), Comments: comments,
 	})
+	if err != nil {
+		return nil, err
+	}
 	return dbselectv1.CompareSchemasResponse_builder{Differences: differences, File: report}.Build(), nil
 }
 

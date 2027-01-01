@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 func columnOf(name, dataType string, nullable bool, defaultValue string) *dbselectv1.ColumnDetails {
@@ -278,6 +279,18 @@ func TestCompare(t *testing.T) {
 			},
 			want: []string{"table:old drop destructive"},
 		},
+		"a partitioned table, whose drop would take its partitions": {
+			change: func(a, b *SchemaSnapshot) {
+				parted := func(schema, name string) *dbselectv1.RelationDetails {
+					r := tableOf(schema, name, columnOf("id", "integer", false, ""))
+					r.SetKind(dbselectv1.RelationKind_RELATION_KIND_PARTITIONED_TABLE)
+					return r
+				}
+				a.Relations = append(a.Relations, tableOf("a", "ev_1", columnOf("id", "integer", false, "")), tableOf("a", "plain", columnOf("id", "integer", false, "")))
+				b.Relations = append(b.Relations, parted("b", "ev"), tableOf("b", "ev_1", columnOf("id", "integer", false, "")), parted("b", "plain"))
+			},
+			want: []string{"table:plain/kind change by hand", "table:ev drop by hand destructive"},
+		},
 		"columns by name": {
 			change: func(a, b *SchemaSnapshot) {
 				at, bt := relationIn(a, "t"), relationIn(b, "t")
@@ -484,6 +497,8 @@ func TestRequalify(t *testing.T) {
 	tests := map[string]struct {
 		text, from, to string
 		written, read  string
+		// syntax is PostgreSQL's where it is not set.
+		syntax sqlsplit.Syntax
 	}{
 		"bare, in any case": {
 			text: "SELECT x FROM Src.t JOIN src.u ON src.u.id = t.id", from: "src", to: "tgt",
@@ -501,6 +516,45 @@ func TestRequalify(t *testing.T) {
 			text: "nextval('src.seq'::regclass)", from: "src", to: "tgt",
 			written: "nextval('tgt.seq'::regclass)", read: "nextval('seq'::regclass)",
 		},
+		"in a literal cast twice": {
+			text: "nextval(('src.seq'::text)::regclass) + f(CAST('src.seq' AS regclass))", from: "src", to: "tgt",
+			written: "nextval(('tgt.seq'::text)::regclass) + f(CAST('tgt.seq' AS regclass))", read: "nextval(('seq'::text)::regclass) + f(CAST('seq' AS regclass))",
+		},
+		"an address in a literal": {
+			text: "src.f('https://src.example.com/'::text, 'src.example.com')", from: "src", to: "tgt",
+			written: "tgt.f('https://src.example.com/'::text, 'src.example.com')", read: "f('https://src.example.com/'::text, 'src.example.com')",
+		},
+		"an address in MySQL's literal": {
+			text: "concat(_utf8mb4'https://src.example.com/', \"src.example.com\", `src`.`f`())", from: "src", to: "tgt", syntax: sqlsplit.MySQL,
+			written: "concat(_utf8mb4'https://src.example.com/', \"src.example.com\", `tgt`.`f`())", read: "concat(_utf8mb4'https://src.example.com/', \"src.example.com\", `f`())",
+		},
+		"a routine's body": {
+			text: "CREATE FUNCTION src.f() RETURNS text AS $body$ SELECT 'see src.example.com' FROM src.t $body$", from: "src", to: "tgt",
+			written: "CREATE FUNCTION tgt.f() RETURNS text AS $body$ SELECT 'see src.example.com' FROM tgt.t $body$",
+			read:    "CREATE FUNCTION f() RETURNS text AS $body$ SELECT 'see src.example.com' FROM t $body$",
+		},
+		"SQL a routine puts together": {
+			text: "CREATE PROCEDURE src.p AS EXEC sp_executesql N'DELETE FROM src.t WHERE url = ''https://src.example.com''' PRINT OBJECT_ID(N'src.t')", from: "src", to: "tgt", syntax: sqlsplit.TSQL,
+			written: "CREATE PROCEDURE tgt.p AS EXEC sp_executesql N'DELETE FROM tgt.t WHERE url = ''https://src.example.com''' PRINT OBJECT_ID(N'tgt.t')",
+			read:    "CREATE PROCEDURE p AS EXEC sp_executesql N'DELETE FROM t WHERE url = ''https://src.example.com''' PRINT OBJECT_ID(N't')",
+		},
+		"SQL in each of Oracle's quotes": {
+			text: "CREATE PROCEDURE p AS BEGIN EXECUTE IMMEDIATE q'[delete from src.t where a = 'src.b']' || 'src.c'; END;", from: "src", to: "tgt", syntax: sqlsplit.Oracle,
+			written: "CREATE PROCEDURE p AS BEGIN EXECUTE IMMEDIATE q'[delete from tgt.t where a = 'src.b']' || 'src.c'; END;",
+			read:    "CREATE PROCEDURE p AS BEGIN EXECUTE IMMEDIATE q'[delete from t where a = 'src.b']' || 'src.c'; END;",
+		},
+		"SQL with a backslash before a quote": {
+			text: `CREATE PROCEDURE p() BEGIN SET @s = 'DELETE FROM src.t WHERE a = \'b\''; END`, from: "src", to: "tgt", syntax: sqlsplit.MySQL,
+			written: `CREATE PROCEDURE p() BEGIN SET @s = 'DELETE FROM tgt.t WHERE a = \'b\''; END`, read: `CREATE PROCEDURE p() BEGIN SET @s = 'DELETE FROM t WHERE a = \'b\''; END`,
+		},
+		"strings that do not end": {
+			text: "CREATE FUNCTION f() AS $$ 'src.t", from: "src", to: "tgt",
+			written: "CREATE FUNCTION f() AS $$ 'src.t", read: "CREATE FUNCTION f() AS $$ 'src.t",
+		},
+		"a default that reads as SQL": {
+			text: "'Update to src.example.com'", from: "src", to: "tgt",
+			written: "'Update to src.example.com'", read: "'Update to src.example.com'",
+		},
 		"a target's name that needs quotes": {
 			text: "src.t", from: "src", to: "my schema",
 			written: `"my schema".t`, read: "t",
@@ -512,7 +566,10 @@ func TestRequalify(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			k := &comparer{from: tt.from, to: tt.to, fromQualified: qualifier(tt.from), toQualified: qualifier(tt.to)}
+			if tt.syntax == (sqlsplit.Syntax{}) {
+				tt.syntax = sqlsplit.PostgreSQL
+			}
+			k := &comparer{c: Comparison{Syntax: tt.syntax}, from: tt.from, to: tt.to, fromQualified: qualifier(tt.from), toQualified: qualifier(tt.to)}
 			if got := k.write(tt.text); got != tt.written {
 				t.Errorf("written %q, want %q", got, tt.written)
 			}
@@ -566,8 +623,8 @@ func (recording) PlanDrop(_, name string) ([]Statement, error) {
 	return []Statement{DDL("drop " + name)}, nil
 }
 
-func (recording) PlanCreateView(_, name, _ string) ([]Statement, error) {
-	return []Statement{DDL("create view " + name)}, nil
+func (recording) PlanCreateView(_ string, view *dbselectv1.NewView) ([]Statement, error) {
+	return []Statement{DDL("create view " + view.GetName())}, nil
 }
 
 func (recording) PlanDropView(_, name string) ([]Statement, error) {

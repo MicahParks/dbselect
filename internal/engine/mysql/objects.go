@@ -71,9 +71,14 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		columns.written[column] = recomment(current, comment)
 		return []string{"ALTER TABLE " + rel + " MODIFY COLUMN " + quote(column) + " " + columns.written[column]}, nil
 	}
-	a.ViewQuery = func(query string) ([]string, error) {
+	a.ViewQuery = func(query string, kept *dbselectv1.ViewHead) ([]string, error) {
+		if kept != nil {
+			statement, err := viewStatement("CREATE OR REPLACE ", kept.GetOptions(), rel+dialect.ViewColumns(kept.GetColumns()), query)
+			return []string{statement}, err
+		}
 		if d.plan != nil {
-			return []string{d.viewStatement("CREATE OR REPLACE ", schema, name, query)}, nil
+			statement, err := viewStatement("CREATE OR REPLACE ", d.plan.Relation(name).GetOptions(), rel, query)
+			return []string{statement}, err
 		}
 		var definition, check, security string
 		if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&definition, &check, &security); err != nil {
@@ -215,11 +220,12 @@ func (d *MariaDB) PlanSequence(_ context.Context, schema, name string, change *d
 	return []engine.Statement{engine.DDL("ALTER SEQUENCE " + quote(schema, name) + " " + strings.Join(clauses, " "))}, nil
 }
 
-func (d *MySQL) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
-	if d.plan != nil {
-		return []engine.Statement{engine.DDL(d.viewStatement("CREATE ", schema, name, query))}, nil
+func (d *MySQL) PlanCreateView(schema string, view *dbselectv1.NewView) ([]engine.Statement, error) {
+	statement, err := viewStatement("CREATE ", view.GetOptions(), quote(schema, view.GetName())+dialect.ViewColumns(view.GetColumns()), view.GetQuery())
+	if err != nil {
+		return nil, fmt.Errorf("view %s: %w", view.GetName(), err)
 	}
-	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + " AS\n" + query)}, nil
+	return []engine.Statement{engine.DDL(statement)}, nil
 }
 
 func (d *MySQL) PlanDropView(schema, name string) ([]engine.Statement, error) {

@@ -17,7 +17,7 @@ var (
 )
 
 // comparedRoutines names nothing a routine cannot be made without: a body is not resolved until it runs.
-var comparedRoutines = &engine.RoutineComparison{Syntax: sqlsplit.MySQL}
+var comparedRoutines = &engine.RoutineComparison{}
 
 // newSource is the source of a change, which must make a routine of its name and kind.
 func newSource(schema string, c *dbselectv1.RoutineChange) (engine.RoutineSource, error) {

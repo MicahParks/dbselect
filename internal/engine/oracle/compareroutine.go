@@ -6,7 +6,6 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 var _ engine.RoutinePlanner = (*DB)(nil)
@@ -14,7 +13,6 @@ var _ engine.RoutinePlanner = (*DB)(nil)
 // comparedRoutines names nothing a routine cannot be made without: Oracle keeps one that does not compile, and it is
 // compiled again once what it names is there.
 var comparedRoutines = &engine.RoutineComparison{
-	Syntax: sqlsplit.Oracle,
 	Compiles: func(schema string, c *dbselectv1.RoutineChange) string {
 		return "ALTER " + kindWord(c.GetKind()) + " " + quote(schema, c.GetName()) + " COMPILE"
 	},

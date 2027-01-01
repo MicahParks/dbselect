@@ -112,9 +112,10 @@ A compare takes what `unread` names as unknown: it's never a difference and neve
 | `constraints`   | its keys, checks, and exclusions                                              |
 | `indexes`       | its indexes, a key's included                                                 |
 | `triggers`      | its triggers                                                                  |
-| `options`       | its storage options or a view's, on PostgreSQL                                |
+| `options`       | its options, or a view's, such as `STRICT` or `WITH (fillfactor=70)`          |
 | `access_method` | its access method, on PostgreSQL                                              |
 | `query`         | a view's query                                                                |
+| `view_columns`  | the names a view gives its query's columns                                    |
 | `definition`    | its whole `CREATE` statement, if the other keys can't say all of it           |
 
 ### Columns
@@ -130,12 +131,14 @@ Every column has a `name`, and a `type` unless SQLite has none for it.
 | `generated`    | a generated column's expression, or how it's kept   |
 | `enum_labels`  | an enum's labels, in order                          |
 | `comment`      | its comment                                         |
+| `collation`    | its collation or character set, if it has its own   |
+| `beyond`       | its other clauses, such as `SPARSE`                 |
 
 ### Constraints, indexes, and triggers
 
 Each has a `name` and its `definition`, the database's own SQL.
 
-- **A constraint** has a `kind`: `primary_key`, `unique`, `foreign_key`, `check`, or `exclusion`. It has its `columns`, and a check its `check`.
+- **A constraint** has a `kind`: `primary_key`, `unique`, `foreign_key`, `check`, or `exclusion`. It has its `columns`, and a check its `check`. `beyond` holds its other clauses, such as `DEFERRABLE`.
 - **A foreign key** also has `references`, with a `schema`, a `table`, and `columns`, and what it does in `on_delete` and `on_update`.
 - **An index** has its `columns`, those it only holds in `include`, and its `method`. `unique` and `primary` are true if it's one.
 - **A trigger** has `disabled`, true if it's off.

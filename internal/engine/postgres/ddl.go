@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"cmp"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -86,14 +87,20 @@ func definition(r *dbselectv1.RelationDetails, body string, clauses tableClauses
 
 func columnDefinition(c *dbselectv1.ColumnDetails) string {
 	parts := []string{ident(c.GetName()), c.GetDataType()}
+	if c.GetCollation() != "" {
+		parts = append(parts, c.GetCollation())
+	}
 	if !c.GetNullable() {
 		parts = append(parts, "NOT NULL")
 	}
 	switch {
 	case c.GetGenerated() != "":
-		parts = append(parts, "GENERATED ALWAYS AS ("+c.GetGenerated()+") STORED")
+		parts = append(parts, "GENERATED ALWAYS AS ("+c.GetGenerated()+") "+cmp.Or(c.GetBeyond(), "STORED"))
 	case c.GetIdentity() != "":
 		parts = append(parts, "GENERATED "+strings.ToUpper(c.GetIdentity())+" AS IDENTITY")
+		if c.GetBeyond() != "" {
+			parts = append(parts, c.GetBeyond())
+		}
 	case c.GetDefaultValue() != "":
 		parts = append(parts, "DEFAULT "+c.GetDefaultValue())
 	}

@@ -54,8 +54,7 @@ func TestMigration(t *testing.T) {
 					New: []string{
 						"CREATE TABLE {schema}.t (id int, a int, at timestamp NULL DEFAULT NULL)",
 					},
-					Loses: []string{"`gone` timestamp"},
-					Says:  []string{"down: The column gone of t is made without what it had beyond its type and its default: ON UPDATE"},
+					ByHand: []string{"up table:t/column:at/beyond", "back up table:t/column:a/collation", "back up table:t/column:at/beyond"},
 				},
 				"a view's head and tail": {
 					Old: []string{

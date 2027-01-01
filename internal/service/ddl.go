@@ -165,6 +165,7 @@ func (s *Service) applyDDL(ctx context.Context, conn *session.Conn, applier engi
 	}
 	applied, err := applier.ApplyDDL(ctx, stmts)
 	if err != nil {
+		applied = engine.StaysApplied(stmts, applied)
 		if lost, ok := errors.AsType[*engine.RoutineLost](err); ok {
 			return withQueryError(connect.NewError(connect.CodeDataLoss, lost.Error()),
 				dbselectv1.QueryError_builder{Message: proto.String(lost.Error()), Applied: proto.Uint32(uint32(applied))}.Build())

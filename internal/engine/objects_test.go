@@ -85,7 +85,7 @@ func TestAltererObjects(t *testing.T) {
 		Comment: func(column, comment string) ([]string, error) {
 			return []string{"COMMENT " + column + "=" + comment}, nil
 		},
-		ViewQuery:     func(query string) ([]string, error) { return []string{"VIEW " + query}, nil },
+		ViewQuery:     func(query string, _ *dbselectv1.ViewHead) ([]string, error) { return []string{"VIEW " + query}, nil },
 		DropTrigger:   func(name string) string { return "DROP " + name },
 		EnableTrigger: func(name string, on bool) string { return "ENABLE " + name },
 	}

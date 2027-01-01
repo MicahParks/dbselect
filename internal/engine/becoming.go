@@ -11,8 +11,8 @@ import (
 )
 
 // movedTo is a schema with every name its own schema qualifies qualified by another's.
-func movedTo(s *SchemaSnapshot, schema string) *SchemaSnapshot {
-	k := &comparer{from: s.Schema, to: schema, fromQualified: qualifier(s.Schema), toQualified: qualifier(schema)}
+func movedTo(c Comparison, s *SchemaSnapshot, schema string) *SchemaSnapshot {
+	k := &comparer{c: c, from: s.Schema, to: schema, fromQualified: qualifier(s.Schema), toQualified: qualifier(schema)}
 	out := &SchemaSnapshot{Schema: schema, Enums: s.Enums}
 	own := func(name string) string {
 		if name == s.Schema {
@@ -29,6 +29,8 @@ func movedTo(s *SchemaSnapshot, schema string) *SchemaSnapshot {
 			c.SetDataType(k.write(c.GetDataType()))
 			c.SetDefaultValue(k.write(c.GetDefaultValue()))
 			c.SetGenerated(k.write(c.GetGenerated()))
+			c.SetCollation(k.write(c.GetCollation()))
+			c.SetBeyond(k.write(c.GetBeyond()))
 		}
 		for _, c := range r.GetConstraints() {
 			c.SetDefinition(k.write(c.GetDefinition()))
@@ -85,7 +87,7 @@ type becoming struct {
 
 // becomes is target once changes of Compare(from, target) are made to it.
 func becomes(c Comparison, from, target *SchemaSnapshot, changes []*dbselectv1.SchemaChange) *SchemaSnapshot {
-	b := &becoming{k: &comparer{c: c, from: target.Schema, to: target.Schema}, from: movedTo(from, target.Schema), out: &SchemaSnapshot{
+	b := &becoming{k: &comparer{c: c, from: target.Schema, to: target.Schema}, from: movedTo(c, from, target.Schema), out: &SchemaSnapshot{
 		Schema: target.Schema, Enums: slices.Clone(target.Enums), Sequences: slices.Clone(target.Sequences), Routines: slices.Clone(target.Routines),
 	}}
 	for _, r := range target.Relations {
@@ -171,20 +173,36 @@ func (b *becoming) table(create *dbselectv1.NewTable) {
 	r := proto.CloneOf(from)
 	r.SetComment("")
 	r.SetConstraints(nil)
+	r.SetPrimaryKey(nil)
 	r.SetIndexes(nil)
 	r.SetTriggers(nil)
+	r.SetAccessMethod("")
+	r.SetOptions(create.GetTable().GetBeyond())
 	r.SetColumns(slices.DeleteFunc(r.GetColumns(), func(c *dbselectv1.ColumnDetails) bool {
 		c.SetComment("")
+		b.without(c)
 		return !slices.ContainsFunc(create.GetTable().GetColumns(), func(spec *dbselectv1.ColumnSpec) bool { return spec.GetName() == c.GetName() })
 	}))
 	for _, c := range from.GetConstraints() {
-		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY && byHandKey(c) == "" {
+		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY && b.k.byHandKey(c) == "" {
 			b.addConstraint(r, c, c.GetName())
 		}
 	}
 	b.out.Relations = append(b.out.Relations, r)
 	for _, then := range create.GetThen() {
 		b.alter(r, then)
+	}
+}
+
+// without takes from a new column what it is made without.
+func (b *becoming) without(c *dbselectv1.ColumnDetails) {
+	if !collationClause.MatchString(c.GetCollation()) {
+		c.ClearCollation()
+	}
+	beyond := proto.CloneOf(c)
+	beyond.ClearCollation()
+	if _, left := b.k.newType(beyond, ""); left != "" {
+		c.ClearBeyond()
 	}
 }
 
@@ -298,10 +316,14 @@ func (b *becoming) alter(r *dbselectv1.RelationDetails, c *dbselectv1.TableChang
 		if column := ColumnOf(from, c.GetAddColumn().GetName()); column != nil {
 			column = proto.CloneOf(column)
 			column.SetComment("")
+			b.without(column)
 			r.SetColumns(append(r.GetColumns(), column))
 		}
 	case dbselectv1.TableChange_DropColumn_case:
 		name := c.GetDropColumn()
+		b.out.Sequences = slices.DeleteFunc(b.out.Sequences, func(s *dbselectv1.SequenceDetails) bool {
+			return s.GetOwnedBy() == b.out.Schema+"."+r.GetName()+"."+name
+		})
 		r.SetColumns(slices.DeleteFunc(r.GetColumns(), named[*dbselectv1.ColumnDetails](name)))
 		b.dropConstraint(r, func(c *dbselectv1.Constraint) bool { return namesColumn(c.GetColumns(), name) })
 		r.SetIndexes(slices.DeleteFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool {
@@ -368,6 +390,10 @@ func (b *becoming) alter(r *dbselectv1.RelationDetails, c *dbselectv1.TableChang
 		}
 	case dbselectv1.TableChange_SetViewQuery_case:
 		r.SetViewQuery(c.GetSetViewQuery())
+		if c.HasViewHead() {
+			r.SetViewColumns(c.GetViewHead().GetColumns())
+			r.SetOptions(c.GetViewHead().GetOptions())
+		}
 		r.SetDefinition(from.GetDefinition())
 		comments := map[string]string{}
 		for _, column := range r.GetColumns() {

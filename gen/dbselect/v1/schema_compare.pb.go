@@ -4712,6 +4712,8 @@ type NewView struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
 	xxx_hidden_Query       *string                `protobuf:"bytes,2,opt,name=query"`
+	xxx_hidden_Columns     []string               `protobuf:"bytes,3,rep,name=columns"`
+	xxx_hidden_Options     *string                `protobuf:"bytes,4,opt,name=options"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -4763,14 +4765,40 @@ func (x *NewView) GetQuery() string {
 	return ""
 }
 
+func (x *NewView) GetColumns() []string {
+	if x != nil {
+		return x.xxx_hidden_Columns
+	}
+	return nil
+}
+
+func (x *NewView) GetOptions() string {
+	if x != nil {
+		if x.xxx_hidden_Options != nil {
+			return *x.xxx_hidden_Options
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *NewView) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *NewView) SetQuery(v string) {
 	x.xxx_hidden_Query = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *NewView) SetColumns(v []string) {
+	x.xxx_hidden_Columns = v
+}
+
+func (x *NewView) SetOptions(v string) {
+	x.xxx_hidden_Options = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *NewView) HasName() bool {
@@ -4787,6 +4815,13 @@ func (x *NewView) HasQuery() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
+func (x *NewView) HasOptions() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *NewView) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -4797,11 +4832,20 @@ func (x *NewView) ClearQuery() {
 	x.xxx_hidden_Query = nil
 }
 
+func (x *NewView) ClearOptions() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Options = nil
+}
+
 type NewView_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Name  *string
 	Query *string
+	// columns are the names the view gives its query's columns, empty where the query names them.
+	Columns []string
+	// options are the view's, as RelationDetails.options has them: what the app does not write is refused.
+	Options *string
 }
 
 func (b0 NewView_builder) Build() *NewView {
@@ -4809,12 +4853,17 @@ func (b0 NewView_builder) Build() *NewView {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Query != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Query = b.Query
+	}
+	x.xxx_hidden_Columns = b.Columns
+	if b.Options != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Options = b.Options
 	}
 	return m0
 }
@@ -5175,10 +5224,12 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\achanges\x18\x03 \x03(\rR\achanges\"5\n" +
 	"\aNewEnum\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
-	"\x06labels\x18\x02 \x03(\tR\x06labels\"3\n" +
+	"\x06labels\x18\x02 \x03(\tR\x06labels\"g\n" +
 	"\aNewView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05query\x18\x02 \x01(\tR\x05query\"[\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x18\n" +
+	"\acolumns\x18\x03 \x03(\tR\acolumns\x12\x18\n" +
+	"\aoptions\x18\x04 \x01(\tR\aoptions\"[\n" +
 	"\vNewSequence\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x128\n" +
 	"\bsequence\x18\x02 \x01(\v2\x1c.dbselect.v1.SequenceDetailsR\bsequence\"Z\n" +

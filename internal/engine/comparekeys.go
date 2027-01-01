@@ -101,6 +101,9 @@ func (k *comparer) constraintKey(c *dbselectv1.Constraint, source bool) string {
 	if byHandKey(c) == byHandIncluding {
 		key += includeClause.FindString(c.GetDefinition())
 	}
+	if c.GetBeyond() != "" {
+		key += "\x00beyond\x00" + collapse(c.GetBeyond())
+	}
 	return key
 }
 
@@ -120,12 +123,43 @@ func byHandKey(c *dbselectv1.Constraint) string {
 	return ""
 }
 
+// withBeyond is a constraint's definition, with the clauses it does not say.
+func withBeyond(c *dbselectv1.Constraint) string {
+	if strings.Contains(collapse(c.GetDefinition()), collapse(c.GetBeyond())) {
+		return c.GetDefinition()
+	}
+	return c.GetDefinition() + " " + c.GetBeyond()
+}
+
+// byHandKey is the function of that name, and why the app does not write a clause that the constraint has.
+func (k *comparer) byHandKey(c *dbselectv1.Constraint) string {
+	if why := byHandKey(c); why != "" || k.writes(c.GetBeyond()) {
+		return why
+	}
+	return byHandClauses
+}
+
+// writes reports clauses of a constraint or an index that the app writes.
+func (k *comparer) writes(beyond string) bool {
+	if beyond == "" {
+		return true
+	}
+	if k.c.Clauses == nil {
+		return false
+	}
+	_, ok := k.c.Clauses("", beyond)
+	return ok
+}
+
 // constraintSpec is the source's constraint as the target adds it, named name unless the database chose it.
 func (k *comparer) constraintSpec(c *dbselectv1.Constraint, name string) *dbselectv1.ConstraintSpec {
 	if k.generated(name) {
 		name = ""
 	}
 	spec := dbselectv1.ConstraintSpec_builder{Name: new(name), Kind: c.GetKind().Enum(), Columns: c.GetColumns()}.Build()
+	if c.GetBeyond() != "" {
+		spec.SetBeyond(c.GetBeyond())
+	}
 	switch c.GetKind() {
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
 		referenced := c.GetReferencedSchema()
@@ -153,45 +187,50 @@ func dropConstraint(c *dbselectv1.Constraint) *dbselectv1.TableChange {
 	return dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: new(c.GetName()), Kind: c.GetKind().Enum()}.Build()}.Build()
 }
 
-// matched pairs what two lists hold alike by key, then what is left by name: pairs are of an index into each, and
-// the rest are each list's own, in order.
+// matched pairs what two lists hold alike by key, of one name first, then what is left by name: pairs are of an index
+// into each, and the rest are each list's own, in order.
 func matched[T any](source, target []T, key func(T, bool) string, name func(T) string) (same, renamed, changed [][2]int, added, dropped []int) {
-	used := make([]bool, len(target))
-	paired := make([]bool, len(source))
-	for i, s := range source {
-		for j, t := range target {
-			if !used[j] && key(s, true) == key(t, false) {
-				used[j], paired[i] = true, true
-				if name(s) == name(t) {
-					same = append(same, [2]int{i, j})
-				} else {
-					renamed = append(renamed, [2]int{i, j})
-				}
-				break
+	sides := [2][]T{source, target}
+	var keys, names [2][]string
+	paired := [2][]bool{make([]bool, len(source)), make([]bool, len(target))}
+	for side, list := range sides {
+		for _, one := range list {
+			keys[side] = append(keys[side], key(one, side == 0))
+			names[side] = append(names[side], name(one))
+		}
+	}
+	pair := func(by func(side, i int) string) (pairs [][2]int) {
+		free := map[string][]int{}
+		for j := range target {
+			if !paired[1][j] {
+				free[by(1, j)] = append(free[by(1, j)], j)
 			}
 		}
-	}
-	for i, s := range source {
-		if paired[i] {
-			continue
-		}
-		for j, t := range target {
-			if !used[j] && name(s) == name(t) {
-				used[j], paired[i] = true, true
-				changed = append(changed, [2]int{i, j})
-				break
+		for i := range source {
+			if paired[0][i] {
+				continue
+			}
+			what := by(0, i)
+			if left := free[what]; len(left) > 0 {
+				free[what] = left[1:]
+				paired[0][i], paired[1][left[0]] = true, true
+				pairs = append(pairs, [2]int{i, left[0]})
 			}
 		}
-		if !paired[i] {
-			added = append(added, i)
-		}
+		return pairs
 	}
-	for j := range target {
-		if !used[j] {
-			dropped = append(dropped, j)
+	same = pair(func(side, i int) string { return keys[side][i] + "\x00\x00" + names[side][i] })
+	renamed = pair(func(side, i int) string { return keys[side][i] })
+	changed = pair(func(side, i int) string { return names[side][i] })
+	rest := func(side int) (out []int) {
+		for i, done := range paired[side] {
+			if !done {
+				out = append(out, i)
+			}
 		}
+		return out
 	}
-	return same, renamed, changed, added, dropped
+	return same, renamed, changed, rest(0), rest(1)
 }
 
 // constraints are the keys, checks, and foreign keys of a table both schemas have, matched by what they are.
@@ -219,7 +258,7 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 		c, old := sc[p[0]], tc[p[1]]
 		d := difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
 			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, source: c.GetDefinition(), target: old.GetDefinition()}
-		if why := cmp.Or(byHandKey(c), byHandKey(old)); why != "" {
+		if why := cmp.Or(k.byHandKey(c), byHandKey(old)); why != "" {
 			d.reason, d.phase = why, phaseKeys
 		} else {
 			d.change = alterTable(table, dropConstraint(old), add(c, c.GetName()))
@@ -230,7 +269,7 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 		c := sc[i]
 		d := difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
 			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, source: c.GetDefinition()}
-		if why := byHandKey(c); why != "" {
+		if why := k.byHandKey(c); why != "" {
 			d.reason, d.phase = why, phaseKeys
 		} else {
 			d.change = alterTable(table, add(c, c.GetName()))
@@ -248,13 +287,12 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 // indexes are a table's indexes but those behind its keys: the primary key's, one a key names, and a unique
 // index of a unique key's columns.
 func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
-	keyNames := map[string]bool{}
-	var keyColumns []string
+	keyNames, keyColumns := map[string]bool{}, map[string]bool{}
 	for _, c := range r.GetConstraints() {
 		switch c.GetKind() {
 		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
 			keyNames[c.GetName()] = true
-			keyColumns = append(keyColumns, strings.Join(c.GetColumns(), "\x00"))
+			keyColumns[strings.Join(c.GetColumns(), "\x00")] = true
 		}
 	}
 	var out []*dbselectv1.Index
@@ -263,7 +301,7 @@ func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
 		for n, c := range i.GetColumns() {
 			columns[n] = unquoted(c)
 		}
-		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && !slices.ContainsFunc(partOrders(i), hasOrder) && slices.Contains(keyColumns, strings.Join(columns, "\x00")) {
+		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && keyColumns[strings.Join(columns, "\x00")] && !slices.ContainsFunc(partOrders(i), hasOrder) {
 			continue
 		}
 		out = append(out, i)
@@ -329,6 +367,27 @@ func hasOrder(order string) bool { return order != "" }
 
 // definedParts are the parts of an index as its definition lists them, in the first parentheses outside a quote.
 func definedParts(definition string) []string {
+	parts, _ := dividedIndex(definition)
+	return parts
+}
+
+var usingClause = regexp.MustCompile(`^USING \w+`)
+
+// indexBeyond is what an index's definition has after its columns, beside those it only holds and its condition.
+func indexBeyond(i *dbselectv1.Index) string {
+	_, rest := dividedIndex(i.GetDefinition())
+	if at := whereClause.FindStringIndex(rest + " "); at != nil && predicate(i) != "" {
+		rest = rest[:at[0]]
+	}
+	if held, ok := strings.CutPrefix(strings.TrimSpace(rest), "INCLUDE"); ok {
+		_, rest = dividedIndex(held)
+	}
+	// The method is the index's own.
+	return collapse(usingClause.ReplaceAllString(strings.TrimSuffix(strings.TrimSpace(rest), ";"), ""))
+}
+
+// dividedIndex is an index's parts, and what its definition has after them.
+func dividedIndex(definition string) (parts []string, rest string) {
 	var out []string
 	depth, start := 0, 0
 	var quote byte
@@ -347,14 +406,14 @@ func definedParts(definition string) []string {
 				start = at + 1
 			}
 		case c == ')' && depth == 1:
-			return append(out, strings.TrimSpace(definition[start:at]))
+			return append(out, strings.TrimSpace(definition[start:at])), definition[at+1:]
 		case c == ')':
 			depth--
 		case c == ',' && depth == 1:
 			out, start = append(out, strings.TrimSpace(definition[start:at])), at+1
 		}
 	}
-	return nil
+	return nil, ""
 }
 
 func (k *comparer) indexKey(i *dbselectv1.Index, source bool) string {
@@ -371,13 +430,21 @@ func (k *comparer) indexKey(i *dbselectv1.Index, source bool) string {
 		// The order of the columns an index holds beside its own says nothing.
 		key += "\x00include\x00" + strings.Join(slices.Sorted(slices.Values(i.GetInclude())), "\x00")
 	}
+	if beyond := indexBeyond(i); beyond != "" {
+		key += "\x00beyond\x00" + beyond
+	}
 	return key
 }
 
 // indexSpec is an index as the app makes it, or nil for one it cannot: on an expression, partial, of a method other
-// than the engine's default, or with an order or a collation of a column's own but for a descending one.
+// than the engine's default, with a clause the app does not write, or with an order or a collation of a column's own but
+// for a descending one.
 func (k *comparer) indexSpec(r *dbselectv1.RelationDetails, i *dbselectv1.Index) *dbselectv1.IndexSpec {
 	if method := i.GetMethod(); method != "" && !strings.EqualFold(method, k.c.IndexMethod) || predicate(i) != "" {
+		return nil
+	}
+	beyond := indexBeyond(i)
+	if !k.writes(beyond) {
 		return nil
 	}
 	columns, orders := make([]string, len(i.GetColumns())), partOrders(i)
@@ -395,7 +462,11 @@ func (k *comparer) indexSpec(r *dbselectv1.RelationDetails, i *dbselectv1.Index)
 			return nil
 		}
 	}
-	return dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique()), Include: i.GetInclude(), Descending: descending}.Build()
+	spec := dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique()), Include: i.GetInclude(), Descending: descending}.Build()
+	if beyond != "" {
+		spec.SetBeyond(beyond)
+	}
+	return spec
 }
 
 // indexDifferences are the indexes of a table both schemas have, matched by what they are.

@@ -40,12 +40,32 @@ SELECT a.attname, a.attnum,
        a.attidentity::text, a.attgenerated::text,
        CASE WHEN t.typtype = 'e'
             THEN ARRAY(SELECT e.enumlabel FROM pg_catalog.pg_enum e WHERE e.enumtypid = t.oid ORDER BY e.enumsortorder)
-            ELSE '{}'::text[] END
+            ELSE '{}'::text[] END,
+       CASE WHEN a.attcollation <> t.typcollation THEN COALESCE(
+            (SELECT 'COLLATE ' || CASE WHEN n.nspname = 'pg_catalog' THEN '' ELSE pg_catalog.quote_ident(n.nspname) || '.' END || pg_catalog.quote_ident(c.collname)
+             FROM pg_catalog.pg_collation c JOIN pg_catalog.pg_namespace n ON n.oid = c.collnamespace WHERE c.oid = a.attcollation), '')
+            ELSE '' END
 FROM pg_catalog.pg_attribute a
 JOIN pg_catalog.pg_type t ON t.oid = a.atttypid
 LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
 WHERE a.attrelid = $1 AND a.attnum > 0 AND NOT a.attisdropped
 ORDER BY a.attnum`
+
+// What an identity column's sequence has that a new one's has not.
+const identitiesSQL = `
+SELECT a.attname, pg_catalog.concat_ws(' ',
+       CASE WHEN s.seqstart <> CASE WHEN s.seqincrement > 0 THEN s.seqmin ELSE s.seqmax END THEN 'START WITH ' || s.seqstart END,
+       CASE WHEN s.seqincrement <> 1 THEN 'INCREMENT BY ' || s.seqincrement END,
+       CASE WHEN s.seqmin <> CASE WHEN s.seqincrement > 0 THEN 1 ELSE -l.most - 1 END THEN 'MINVALUE ' || s.seqmin END,
+       CASE WHEN s.seqmax <> CASE WHEN s.seqincrement > 0 THEN l.most ELSE -1 END THEN 'MAXVALUE ' || s.seqmax END,
+       CASE WHEN s.seqcache <> 1 THEN 'CACHE ' || s.seqcache END,
+       CASE WHEN s.seqcycle THEN 'CYCLE' END)
+FROM pg_catalog.pg_attribute a
+JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass
+     AND d.refobjid = a.attrelid AND d.refobjsubid = a.attnum AND d.deptype = 'i'
+JOIN pg_catalog.pg_sequence s ON s.seqrelid = d.objid
+CROSS JOIN LATERAL (SELECT CASE pg_catalog.format_type(s.seqtypid, NULL) WHEN 'smallint' THEN 32767 WHEN 'integer' THEN 2147483647 ELSE 9223372036854775807 END AS most) l
+WHERE a.attrelid = $1 AND a.attidentity <> ''`
 
 const constraintsSQL = `
 SELECT con.conname, con.contype::text,
@@ -134,12 +154,12 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 	err = d.each(ctx, columnsSQL, oid, func(row pgx.CollectableRow) error {
 		var c dbselectv1.ColumnDetails
-		var colName, dataType, typcategory, typname, defaultValue, colComment, identity, generated string
+		var colName, dataType, typcategory, typname, defaultValue, colComment, identity, generated, collation string
 		var attnum int16
 		var nullable bool
 		var labels []string
 		err := row.Scan(&colName, &attnum, &dataType, &typcategory, &typname, &nullable,
-			&defaultValue, &colComment, &identity, &generated, &labels)
+			&defaultValue, &colComment, &identity, &generated, &labels, &collation)
 		if err != nil {
 			return err
 		}
@@ -153,6 +173,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		c.SetNullable(nullable)
 		c.SetComment(colComment)
 		c.SetEnumLabels(labels)
+		c.SetCollation(collation)
 		switch identity {
 		case "a":
 			c.SetIdentity("always")
@@ -161,6 +182,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		}
 		if generated != "" {
 			c.SetGenerated(defaultValue)
+			if generated == "v" {
+				c.SetBeyond("VIRTUAL")
+			}
 		} else {
 			c.SetDefaultValue(defaultValue)
 		}
@@ -169,6 +193,21 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe columns: %w", err)
+	}
+	if !d.cockroach && slices.ContainsFunc(r.GetColumns(), func(c *dbselectv1.ColumnDetails) bool { return c.GetIdentity() != "" }) {
+		err = d.each(ctx, identitiesSQL, oid, func(row pgx.CollectableRow) error {
+			var column, settings string
+			if err := row.Scan(&column, &settings); err != nil {
+				return err
+			}
+			if c := engine.ColumnOf(r, column); c != nil && settings != "" {
+				c.SetBeyond("(" + settings + ")")
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to describe identity columns: %w", err)
+		}
 	}
 
 	err = d.each(ctx, constraintsSQL, oid, func(row pgx.CollectableRow) error {
@@ -192,6 +231,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			con.SetOnUpdate(strings.ToUpper(deleteActions[updateType]))
 		case "c":
 			con.SetCheck(checkCondition(definition))
+		}
+		if !d.cockroach {
+			con.SetBeyond(clausesOf(definition))
 		}
 		r.SetConstraints(append(r.GetConstraints(), con))
 		if contype == "p" {
@@ -285,9 +327,15 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 
 // checkCondition is a check's condition, from its definition: CHECK (condition), and NOT VALID or NO INHERIT after.
 func checkCondition(definition string) string {
+	condition, _ := divideCheck(definition)
+	return condition
+}
+
+// divideCheck is a check's condition, and what follows it.
+func divideCheck(definition string) (condition, rest string) {
 	_, condition, ok := strings.Cut(definition, "(")
 	if !ok {
-		return ""
+		return "", ""
 	}
 	depth := 1
 	for i := 0; i < len(condition); i++ {
@@ -300,9 +348,9 @@ func checkCondition(definition string) string {
 			depth++
 		case ')':
 			if depth--; depth == 0 {
-				return strings.TrimSpace(condition[:i])
+				return strings.TrimSpace(condition[:i]), strings.TrimSpace(condition[i+1:])
 			}
 		}
 	}
-	return strings.TrimSpace(condition)
+	return strings.TrimSpace(condition), ""
 }

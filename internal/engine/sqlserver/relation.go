@@ -41,27 +41,38 @@ SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision
        CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i
                               JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
                               WHERE i.object_id = c.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id)
-            THEN 1 ELSE 0 END AS BIT)
+            THEN 1 ELSE 0 END AS BIT),
+       COALESCE(CASE WHEN c.user_type_id = c.system_type_id AND c.collation_name <> CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS SYSNAME)
+                     THEN 'COLLATE ' + c.collation_name END, ''),
+       CONCAT(CASE WHEN cc.is_persisted = 1 THEN ' PERSISTED' END, CASE WHEN c.is_sparse = 1 THEN ' SPARSE' END,
+              CASE WHEN mc.is_masked = 1 THEN CONCAT(' MASKED WITH (FUNCTION = ''', mc.masking_function, ''')') END,
+              CASE WHEN CAST(ic.seed_value AS DECIMAL(38)) <> 1 OR CAST(ic.increment_value AS DECIMAL(38)) <> 1
+                   THEN CONCAT(' (', CAST(ic.seed_value AS DECIMAL(38)), ', ', CAST(ic.increment_value AS DECIMAL(38)), ')') END,
+              CASE WHEN ic.is_not_for_replication = 1 THEN ' NOT FOR REPLICATION' END)
 FROM sys.all_columns c
+LEFT JOIN sys.masked_columns mc ON mc.object_id = c.object_id AND mc.column_id = c.column_id
+LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
 LEFT JOIN sys.default_constraints dc ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
 LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
 WHERE c.object_id = @p1
 ORDER BY c.column_id`
 
 	constraintsSQL = `
-SELECT kc.name, RTRIM(kc.type), COL_NAME(ic.object_id, ic.column_id), '', '', '', '', '', '', ic.key_ordinal
+SELECT kc.name, RTRIM(kc.type), COL_NAME(ic.object_id, ic.column_id), '', '', '', '', '', '', ic.key_ordinal, ''
 FROM sys.key_constraints kc
 JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id AND ic.is_included_column = 0
 WHERE kc.parent_object_id = @p1
 UNION ALL
 SELECT fk.name, 'F', COL_NAME(fkc.parent_object_id, fkc.parent_column_id),
        OBJECT_SCHEMA_NAME(fkc.referenced_object_id), OBJECT_NAME(fkc.referenced_object_id),
-       COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id), fk.delete_referential_action_desc, fk.update_referential_action_desc, '', fkc.constraint_column_id
+       COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id), fk.delete_referential_action_desc, fk.update_referential_action_desc, '', fkc.constraint_column_id,
+       CONCAT(CASE WHEN fk.is_disabled = 1 THEN ' NOCHECK' END, CASE WHEN fk.is_not_for_replication = 1 THEN ' NOT FOR REPLICATION' END)
 FROM sys.foreign_keys fk
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
 WHERE fk.parent_object_id = @p1
 UNION ALL
-SELECT cc.name, 'C', COALESCE(COL_NAME(cc.parent_object_id, NULLIF(cc.parent_column_id, 0)), ''), '', '', '', '', '', COALESCE(cc.definition, ''), 1
+SELECT cc.name, 'C', COALESCE(COL_NAME(cc.parent_object_id, NULLIF(cc.parent_column_id, 0)), ''), '', '', '', '', '', COALESCE(cc.definition, ''), 1,
+       CONCAT(CASE WHEN cc.is_disabled = 1 THEN ' NOCHECK' END, CASE WHEN cc.is_not_for_replication = 1 THEN ' NOT FOR REPLICATION' END)
 FROM sys.check_constraints cc
 WHERE cc.parent_object_id = @p1
 ORDER BY 1, 10`
@@ -69,7 +80,7 @@ ORDER BY 1, 10`
 	indexesSQL = `
 SELECT i.name, i.is_unique, i.is_primary_key, LOWER(i.type_desc), COALESCE(COL_NAME(ic.object_id, ic.column_id), ''),
        COALESCE(i.filter_definition, ''), CAST(CASE WHEN i.has_filter = 1 AND i.filter_definition IS NULL THEN 1 ELSE 0 END AS BIT),
-       COALESCE(ic.is_included_column, 0), COALESCE(ic.is_descending_key, 0)
+       COALESCE(ic.is_included_column, 0), COALESCE(ic.is_descending_key, 0), i.ignore_dup_key
 FROM sys.indexes i
 LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
      AND i.type <> 5 AND (ic.key_ordinal > 0 OR ic.is_included_column = 1 OR i.type NOT IN (1, 2))
@@ -133,15 +144,18 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}.Build()
 	if objectType == "V" {
 		r.SetViewQuery(viewQuery(definition))
+		columns, options := viewParts(definition)
+		r.SetViewColumns(columns)
+		r.SetOptions(options)
 	}
 
 	err = d.each(ctx, columnsSQL, target, func(rows *sql.Rows) error {
-		var columnName, dataType, defaultValue, defaultName, computed, columnComment string
+		var columnName, dataType, defaultValue, defaultName, computed, columnComment, collation, beyond string
 		var ordinal uint32
 		var maxLength, precision, scale int
 		var nullable, identity, primary, defaultHidden, computedHidden bool
 		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed,
-			&defaultHidden, &computedHidden, &columnComment, &primary); err != nil {
+			&defaultHidden, &computedHidden, &columnComment, &primary, &collation, &beyond); err != nil {
 			return err
 		}
 		hidden["defaults"] = hidden["defaults"] || defaultHidden
@@ -155,6 +169,8 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			Nullable:   proto.Bool(nullable),
 			PrimaryKey: proto.Bool(primary),
 			Comment:    proto.String(columnComment),
+			Collation:  proto.String(collation),
+			Beyond:     proto.String(strings.TrimSpace(beyond)),
 		}.Build()
 		switch {
 		case computed != "":
@@ -182,9 +198,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		}
 	}
 	err = d.each(ctx, constraintsSQL, target, func(rows *sql.Rows) error {
-		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, updateRule, check string
+		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, updateRule, check, beyond string
 		var ordinal int
-		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &updateRule, &check, &ordinal); err != nil {
+		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &updateRule, &check, &ordinal, &beyond); err != nil {
 			return err
 		}
 		if constraint == nil || constraint.GetName() != constraintName {
@@ -195,6 +211,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				ReferencedSchema: proto.String(refSchema),
 				ReferencedTable:  proto.String(refTable),
 				Definition:       proto.String(check),
+				Beyond:           proto.String(strings.TrimSpace(beyond)),
 			}.Build()
 			onDelete = strings.ReplaceAll(deleteRule, "_", " ")
 			switch constraintType {
@@ -223,11 +240,11 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	finish()
 
 	var index *dbselectv1.Index
-	filters, descending := map[string]string{}, map[string][]string{}
+	filters, options, descending := map[string]string{}, map[string]string{}, map[string][]string{}
 	err = d.each(ctx, indexesSQL, target, func(rows *sql.Rows) error {
 		var indexName, method, columnName, filter string
-		var unique, primary, filterHidden, included, descends bool
-		if err := rows.Scan(&indexName, &unique, &primary, &method, &columnName, &filter, &filterHidden, &included, &descends); err != nil {
+		var unique, primary, filterHidden, included, descends, ignores bool
+		if err := rows.Scan(&indexName, &unique, &primary, &method, &columnName, &filter, &filterHidden, &included, &descends, &ignores); err != nil {
 			return err
 		}
 		hidden["indexes' filters"] = hidden["indexes' filters"] || filterHidden
@@ -239,6 +256,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				Method:  proto.String(method),
 			}.Build()
 			filters[indexName] = filter
+			if ignores {
+				options[indexName] = ignoresDuplicates
+			}
 			r.SetIndexes(append(r.GetIndexes(), index))
 		}
 		switch {
@@ -266,8 +286,16 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, err
 	}
 	rel := quote(schema, name)
+	for _, c := range r.GetConstraints() {
+		if i := slices.IndexFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool { return i.GetName() == c.GetName() }); i >= 0 {
+			c.SetBeyond(strings.TrimSpace(keyBeyond(c.GetKind(), r.GetIndexes()[i], descending[c.GetName()]) + " " + options[c.GetName()]))
+		}
+	}
 	for _, index := range r.GetIndexes() {
 		index.SetDefinition(indexDefinition(rel, index, descending[index.GetName()], ordered[index.GetName()], filters[index.GetName()]))
+		if options[index.GetName()] != "" {
+			index.SetDefinition(index.GetDefinition() + " " + options[index.GetName()])
+		}
 	}
 
 	err = d.each(ctx, triggersSQL, target, func(rows *sql.Rows) error {
@@ -295,6 +323,25 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	r.SetUnreadable(unreadable(hidden))
 	engine.CheckColumns(r, sqlsplit.TSQL)
 	return r, nil
+}
+
+// ignoresDuplicates is an index that leaves out a row it has already, and refuses none.
+const ignoresDuplicates = "WITH (IGNORE_DUP_KEY = ON)"
+
+// keyBeyond is what a key's index is that one made unasked is not.
+func keyBeyond(kind dbselectv1.ConstraintKind, index *dbselectv1.Index, descending []string) string {
+	usual := "nonclustered"
+	if kind == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
+		usual = "clustered"
+	}
+	var out []string
+	if index.GetMethod() != usual {
+		out = append(out, strings.ToUpper(index.GetMethod()))
+	}
+	for _, column := range descending {
+		out = append(out, quote(column)+" DESC")
+	}
+	return strings.Join(out, " ")
 }
 
 // rowKey is the columns an edit finds a row by, or none.

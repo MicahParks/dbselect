@@ -45,14 +45,6 @@ func testMigration(t *testing.T, url string) {
 					"CREATE UNIQUE INDEX t_nd ON {schema}.t (n) NULLS NOT DISTINCT",
 				},
 				New: []string{"CREATE TABLE {schema}.other (id integer PRIMARY KEY)"},
-				Says: []string{
-					"down: The constraint t_u of t is made without: NULLS NOT DISTINCT.",
-					"down: The constraint t_p of t is made without: MATCH FULL, DEFERRABLE INITIALLY DEFERRED.",
-					"down: The constraint t_n of t is made without: NOT VALID.",
-					"down: The index t_nd of t is made without: NULLS NOT DISTINCT.",
-					"down: The index t_n_index of t is made without: WITH (fillfactor='70').",
-				},
-				Loses: []string{"NOT VALID", "NULLS NOT DISTINCT", "MATCH FULL", "DEFERRABLE", "fillfactor", "CHECK (n > 0)", "t_n_index", "t_nd", "t_u", "FOREIGN KEY (p_id)", "UNIQUE (code)", "UNIQUE (u)"},
 			},
 			"a serial's sequence goes and comes with its table": {
 				Old: []string{"CREATE TABLE {schema}.t (id serial PRIMARY KEY, note text)", "INSERT INTO {schema}.t (note) VALUES ('a')"},

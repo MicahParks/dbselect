@@ -46,6 +46,8 @@ type step struct {
 	change *dbselectv1.SchemaChange
 	// declared are the keys and checks a new table is made with, on an engine that is a KeyDeclarer.
 	declared []*dbselectv1.ConstraintSpec
+	// one is which statement of several changes the step is of, from 1, on an engine that is a TogetherAlterer.
+	one int
 }
 
 // KeyDeclarer is an engine that adds no key to a table that exists but by making it again, and lets a new table
@@ -83,6 +85,12 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	}
 	if !whole {
 		if steps, err = dropped(ctx, db, schema, steps); err != nil {
+			return nil, err
+		}
+	}
+	joiner, joins := db.(TogetherAlterer)
+	if joins {
+		if steps, err = together(ctx, db, joiner, schema, steps); err != nil {
 			return nil, err
 		}
 	}
@@ -175,7 +183,17 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 				at = append(at, other.place)
 			}
 		}
-		stmts, err := comparer.PlanAlter(ctx, schema, s.table, together)
+		var stmts []Statement
+		if s.one != 0 {
+			var joined Statement
+			joined, err = joiner.PlanTogether(ctx, schema, s.table, together)
+			for n := range together {
+				joined.Also = append(joined.Also, n)
+			}
+			stmts = []Statement{joined}
+		} else {
+			stmts, err = comparer.PlanAlter(ctx, schema, s.table, together)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", s.table, err)
 		}
@@ -190,6 +208,9 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 		}
 		for _, st := range stmts {
 			st.Change = at[st.Change]
+			for n, also := range st.Also {
+				st.Also[n] = at[also]
+			}
 			out = append(out, st)
 		}
 		if delete(retypes, group); aside && len(retypes) == 0 {
@@ -197,7 +218,58 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 			out = append(out, changing(remake.Make, lastRetyped)...)
 		}
 	}
-	return append(out, last...), nil
+	out = append(out, owning(db, schema, changes)...)
+	return inSession(ctx, db, append(out, last...))
+}
+
+// owning gives each new sequence to the column of a new table, or the new column, that owns it in the source.
+func owning(db DB, schema string, changes []*dbselectv1.SchemaChange) []Statement {
+	owner, ok := db.(SequenceOwner)
+	if !ok {
+		return nil
+	}
+	type column struct{ table, name string }
+	columns := map[string]column{}
+	for _, c := range changes {
+		for _, made := range c.GetCreateTable().GetTable().GetColumns() {
+			columns[schema+"."+c.GetCreateTable().GetName()+"."+made.GetName()] = column{c.GetCreateTable().GetName(), made.GetName()}
+		}
+		for _, change := range c.GetAlterTable().GetChanges() {
+			if change.HasAddColumn() {
+				columns[schema+"."+c.GetAlterTable().GetName()+"."+change.GetAddColumn().GetName()] = column{c.GetAlterTable().GetName(), change.GetAddColumn().GetName()}
+			}
+		}
+	}
+	var out []Statement
+	for i, c := range changes {
+		if by, ok := columns[c.GetCreateSequence().GetSequence().GetOwnedBy()]; ok && c.HasCreateSequence() {
+			st := DDL(owner.OwnSequence(schema, c.GetCreateSequence().GetName(), by.table, by.name))
+			st.Change = i
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+// SessionSetter is an engine whose structure changes need something of the session they run in. SetSession puts the
+// statements that set it among a plan's, each with Session set: ApplyDDL puts the session back after the last.
+type SessionSetter interface {
+	SetSession(ctx context.Context, stmts []Statement) ([]Statement, error)
+}
+
+func inSession(ctx context.Context, db any, stmts []Statement) ([]Statement, error) {
+	if setter, ok := db.(SessionSetter); ok {
+		return setter.SetSession(ctx, stmts)
+	}
+	return stmts, nil
+}
+
+// StaysApplied is how many of a plan's first applied statements stay in the database: none where they only set the session.
+func StaysApplied(stmts []Statement, applied int) int {
+	if slices.ContainsFunc(stmts[:applied], func(st Statement) bool { return !st.Session }) {
+		return applied
+	}
+	return 0
 }
 
 // Warnings are what a plan's statements lose, or leave to be done.
@@ -267,6 +339,9 @@ func AppliedChanges(changes []*dbselectv1.SchemaChange, stmts []Statement, appli
 	left := map[int]bool{}
 	for _, st := range stmts[applied:] {
 		left[st.Change] = true
+		for _, place := range st.Also {
+			left[place] = true
+		}
 	}
 	var out []uint32
 	for place := range places(changes) {
@@ -356,6 +431,8 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, 
 func groupOf(s step, whole bool) string {
 	kind := "main"
 	switch {
+	case s.one != 0:
+		kind = fmt.Sprint("one ", s.one)
 	case s.phase == phaseRenameTables:
 		kind = "rename"
 	case whole:
@@ -434,6 +511,9 @@ func dropAndAdd(c Comparison, r *dbselectv1.RelationDetails, rename *dbselectv1.
 		return nil, fmt.Errorf("constraint %s cannot be renamed here: %s", from.GetName(), byHandExclusion)
 	}
 	k := comparer{c: c, from: r.GetSchema(), to: r.GetSchema()}
+	if why := k.byHandKey(constraint); why != "" {
+		return nil, fmt.Errorf("constraint %s cannot be renamed here: %s", from.GetName(), why)
+	}
 	return []*dbselectv1.TableChange{
 		dropConstraint(constraint),
 		dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(constraint, from.GetNewName())}.Build(),
@@ -460,7 +540,7 @@ func planOne(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 		case view.GetName() == "" || strings.TrimSpace(view.GetQuery()) == "":
 			return nil, errors.New("a view to create needs its name and its query")
 		}
-		stmts, err = views.PlanCreateView(schema, view.GetName(), strings.TrimRight(strings.TrimSpace(view.GetQuery()), ";"))
+		stmts, err = views.PlanCreateView(schema, view)
 	case dbselectv1.SchemaChange_DropView_case:
 		if views == nil {
 			return nil, unsupported("dropping a view")

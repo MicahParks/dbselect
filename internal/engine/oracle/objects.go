@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -56,13 +57,16 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		// Oracle's empty string is NULL, which drops the comment.
 		return []string{"COMMENT ON " + target + " IS " + engine.Literal(comment)}, nil
 	}
-	a.ViewQuery = func(query string) ([]string, error) {
+	a.ViewQuery = func(query string, kept *dbselectv1.ViewHead) ([]string, error) {
 		found, err := d.lookup(ctx, schema, name)
 		if err != nil {
 			return nil, err
 		}
 		if found.kind != "VIEW" {
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops it")
+		}
+		if kept != nil {
+			return []string{"CREATE OR REPLACE VIEW " + rel + dialect.ViewColumns(kept.GetColumns()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
 		}
 		if d.plan != nil {
 			return []string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, nil
@@ -78,6 +82,14 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		// FORCE would make a view of a query that does not compile, and report nothing.
 		if before, after, ok := sqlsplit.CutWord(head, sqlsplit.Oracle, "FORCE"); ok && !sqlsplit.HasWord(before, sqlsplit.Oracle, "VIEW") {
 			head = before + after
+		}
+		// It names every view's columns, whose new query may have others.
+		named, err := d.viewColumns(ctx, schema, name)
+		if err != nil {
+			return nil, err
+		}
+		if len(named) == 0 {
+			head = withoutColumns(head)
 		}
 		return []string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
 	}
@@ -97,6 +109,43 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 	a.AddTrigger = func(definition string) []string {
 		return append([]string{definition}, compiled(schema, definition)...)
 	}
+}
+
+// viewColumns are the names a view gives its columns apart from its query, none where its query does.
+func (d *DB) viewColumns(ctx context.Context, schema, name string) ([]string, error) {
+	var text sql.NullString
+	if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&text); err != nil {
+		return nil, fmt.Errorf("failed to read the view's query: %w", err)
+	}
+	columns, err := d.describeColumns(ctx, schema, name)
+	if err != nil {
+		return nil, err
+	}
+	return namedApart(text.String, columns), nil
+}
+
+func namedApart(query string, columns []*dbselectv1.ColumnDetails) []string {
+	has := make([]string, len(columns))
+	for i, c := range columns {
+		has[i] = c.GetName()
+	}
+	if names, named := queryNames(query); named && (names == nil || slices.Equal(names, has)) {
+		return nil
+	}
+	return has
+}
+
+// withoutColumns is a view's head without its columns' names.
+func withoutColumns(head string) string {
+	tokens, runes := sqlsplit.Tokens(head, sqlsplit.Oracle), []rune(head)
+	is := func(mark string) func(sqlsplit.Token) bool {
+		return func(t sqlsplit.Token) bool { return t.Kind == sqlsplit.Mark && t.Depth == 0 && t.Text == mark }
+	}
+	from, to := slices.IndexFunc(tokens, is("(")), slices.IndexFunc(tokens, is(")"))
+	if from < 0 || to < from {
+		return head
+	}
+	return string(runes[:tokens[from].Offset]) + string(runes[tokens[to].End:])
 }
 
 // dropTrigger drops a trigger, and finds no refusal in one that is not there.
@@ -287,11 +336,44 @@ func (d *DB) PlanSequence(_ context.Context, schema, name string, change *dbsele
 	return []engine.Statement{engine.DDL("ALTER SEQUENCE " + quote(schema, name) + " " + strings.Join(clauses, " "))}, nil
 }
 
-func (d *DB) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
-	if d.plan != nil {
-		return []engine.Statement{engine.DDL(d.plannedView("CREATE ", schema, name, query))}, nil
+func (d *DB) PlanCreateView(schema string, view *dbselectv1.NewView) ([]engine.Statement, error) {
+	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, view.GetName()) + dialect.ViewColumns(view.GetColumns()) + " AS\n" + view.GetQuery())}, nil
+}
+
+// queryNames are the names a query gives its columns, and false where it leaves one to its view: an expression with no
+// name after it.
+func queryNames(query string) ([]string, bool) {
+	tokens := sqlsplit.Tokens(query, sqlsplit.Oracle)
+	at := slices.IndexFunc(tokens, func(t sqlsplit.Token) bool { return t.Depth == 0 && strings.EqualFold(t.Text, "SELECT") })
+	if at < 0 {
+		return nil, false
 	}
-	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + " AS\n" + query)}, nil
+	var names []string
+	var last sqlsplit.Token
+	for _, t := range append(tokens[at+1:], sqlsplit.Token{Text: "FROM"}) {
+		if t.Depth > 0 {
+			continue
+		}
+		ends := strings.EqualFold(t.Text, "FROM")
+		if !ends && t.Text != "," {
+			last = t
+			continue
+		}
+		name := last.Text
+		switch {
+		case name == "" || name == "*" || name == ")" || name[0] == '\'':
+			return nil, name == "*"
+		case name[0] == '"':
+			name = strings.Trim(name, `"`)
+		default:
+			name = strings.ToUpper(name)
+		}
+		names = append(names, name)
+		if last = (sqlsplit.Token{}); ends {
+			break
+		}
+	}
+	return names, true
 }
 
 func (d *DB) PlanDropView(schema, name string) ([]engine.Statement, error) {

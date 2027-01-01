@@ -22,6 +22,13 @@ type Dialect struct {
 	DefaultName func(column string) string
 	// SaysNull reports a type whose column takes no NULL but where it says NULL. Nil is no type.
 	SaysNull func(dataType string) bool
+	// PrimaryUnnamed is an engine that names every primary key itself, and may refuse a name given to one.
+	PrimaryUnnamed bool
+	// TableOptions is what follows a new table's columns for its options, as Comparison.Options makes them: an error for
+	// one that is not those. Nil takes none.
+	TableOptions func(options string) (string, error)
+	// Clauses is Comparison.Clauses. Nil writes none.
+	Clauses func(clause, beyond string) (string, bool)
 	// Param renders a statement's nth parameter, counting from 1.
 	Param func(n int) string
 	// Text renders an expression as text, to match it against a pattern.
@@ -62,11 +69,23 @@ type Statement struct {
 	Display string
 	// Change is which of the changes planned together it makes, from 0.
 	Change int
+	// Also are all of the changes it makes, where it makes several.
+	Also []int
 	// Save is the change of a routine it is a statement of, which ApplySchema runs whole by ApplyRoutine: what puts
 	// the routine back is in the plan and not among the statements.
 	Save *RoutinePlan
+	// Session is a statement that only sets the session the next ones run in: applied alone, nothing is changed.
+	Session bool
 	// Alone is a statement the server is to refuse where its text holds another after it.
 	Alone bool
+}
+
+// ViewColumns are the names a view gives its columns, as they follow its name.
+func (d Dialect) ViewColumns(columns []string) string {
+	if len(columns) == 0 {
+		return ""
+	}
+	return " (" + d.Columns(columns) + ")"
 }
 
 // escape is the pattern's escape character: '!' unless the dialect says otherwise, where a backslash would depend

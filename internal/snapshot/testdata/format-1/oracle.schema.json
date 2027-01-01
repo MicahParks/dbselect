@@ -26,6 +26,7 @@
           "type": "DATE"
         }
       ],
+      "options": "PARTITIONED",
       "definition": [
         "CREATE TABLE \"DBSELECT_KEPT\".\"DAYS\" ",
         "   (\t\"ID\" NUMBER(10,0), ",
@@ -153,8 +154,8 @@
           "name": "EVERYTHING_KIND",
           "kind": "check",
           "columns": [
-            "DAY",
             "CODE",
+            "DAY",
             "PART"
           ],
           "check": "code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL)",
@@ -354,7 +355,7 @@
   ],
   "sequences": [
     {
-      "name": "ISEQ$$_106257",
+      "name": "ISEQ$$_94137",
       "type": "NUMBER",
       "increment": "1",
       "min": "1",

@@ -472,7 +472,8 @@ type SequenceAlterer interface {
 // ViewCreator is an engine that makes a view of a query, the text after AS, and drops one.
 type ViewCreator interface {
 	DDLApplier
-	PlanCreateView(schema, name, query string) ([]Statement, error)
+	// PlanCreateView names the view's columns where any are given, and leaves them to the query where none is.
+	PlanCreateView(schema string, view *dbselectv1.NewView) ([]Statement, error)
 	PlanDropView(schema, name string) ([]Statement, error)
 }
 
@@ -481,6 +482,11 @@ type SequenceCreator interface {
 	DDLApplier
 	PlanCreateSequence(schema, name string, s *dbselectv1.SequenceDetails) ([]Statement, error)
 	PlanDropSequence(schema, name string) ([]Statement, error)
+}
+
+// SequenceOwner is an engine whose sequences go with the column that owns them, and the statement that gives one to it.
+type SequenceOwner interface {
+	OwnSequence(schema, sequence, table, column string) string
 }
 
 // EnumCreator is an engine that makes and drops an enum type.

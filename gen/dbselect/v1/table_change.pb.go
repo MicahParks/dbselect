@@ -496,6 +496,7 @@ type ConstraintSpec struct {
 	xxx_hidden_OnDelete          *string                `protobuf:"bytes,7,opt,name=on_delete,json=onDelete"`
 	xxx_hidden_Check             *string                `protobuf:"bytes,8,opt,name=check"`
 	xxx_hidden_OnUpdate          *string                `protobuf:"bytes,9,opt,name=on_update,json=onUpdate"`
+	xxx_hidden_Beyond            *string                `protobuf:"bytes,10,opt,name=beyond"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
@@ -610,14 +611,24 @@ func (x *ConstraintSpec) GetOnUpdate() string {
 	return ""
 }
 
+func (x *ConstraintSpec) GetBeyond() string {
+	if x != nil {
+		if x.xxx_hidden_Beyond != nil {
+			return *x.xxx_hidden_Beyond
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ConstraintSpec) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *ConstraintSpec) SetKind(v ConstraintKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
 }
 
 func (x *ConstraintSpec) SetColumns(v []string) {
@@ -626,12 +637,12 @@ func (x *ConstraintSpec) SetColumns(v []string) {
 
 func (x *ConstraintSpec) SetReferencedSchema(v string) {
 	x.xxx_hidden_ReferencedSchema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
 func (x *ConstraintSpec) SetReferencedTable(v string) {
 	x.xxx_hidden_ReferencedTable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
 }
 
 func (x *ConstraintSpec) SetReferencedColumns(v []string) {
@@ -640,17 +651,22 @@ func (x *ConstraintSpec) SetReferencedColumns(v []string) {
 
 func (x *ConstraintSpec) SetOnDelete(v string) {
 	x.xxx_hidden_OnDelete = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
 func (x *ConstraintSpec) SetCheck(v string) {
 	x.xxx_hidden_Check = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
 }
 
 func (x *ConstraintSpec) SetOnUpdate(v string) {
 	x.xxx_hidden_OnUpdate = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+}
+
+func (x *ConstraintSpec) SetBeyond(v string) {
+	x.xxx_hidden_Beyond = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
 }
 
 func (x *ConstraintSpec) HasName() bool {
@@ -702,6 +718,13 @@ func (x *ConstraintSpec) HasOnUpdate() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
+func (x *ConstraintSpec) HasBeyond() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
 func (x *ConstraintSpec) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -737,6 +760,11 @@ func (x *ConstraintSpec) ClearOnUpdate() {
 	x.xxx_hidden_OnUpdate = nil
 }
 
+func (x *ConstraintSpec) ClearBeyond() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_Beyond = nil
+}
+
 type ConstraintSpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -753,6 +781,8 @@ type ConstraintSpec_builder struct {
 	Check *string
 	// on_update is a foreign key's action, as on_delete is.
 	OnUpdate *string
+	// beyond are the constraint's other clauses, as Constraint.beyond has them. One the app does not write is refused.
+	Beyond *string
 }
 
 func (b0 ConstraintSpec_builder) Build() *ConstraintSpec {
@@ -760,34 +790,38 @@ func (b0 ConstraintSpec_builder) Build() *ConstraintSpec {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.ReferencedSchema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_ReferencedSchema = b.ReferencedSchema
 	}
 	if b.ReferencedTable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
 		x.xxx_hidden_ReferencedTable = b.ReferencedTable
 	}
 	x.xxx_hidden_ReferencedColumns = b.ReferencedColumns
 	if b.OnDelete != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
 		x.xxx_hidden_OnDelete = b.OnDelete
 	}
 	if b.Check != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
 		x.xxx_hidden_Check = b.Check
 	}
 	if b.OnUpdate != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
 		x.xxx_hidden_OnUpdate = b.OnUpdate
+	}
+	if b.Beyond != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		x.xxx_hidden_Beyond = b.Beyond
 	}
 	return m0
 }
@@ -910,6 +944,7 @@ type IndexSpec struct {
 	xxx_hidden_Unique      bool                   `protobuf:"varint,3,opt,name=unique"`
 	xxx_hidden_Include     []string               `protobuf:"bytes,4,rep,name=include"`
 	xxx_hidden_Descending  []string               `protobuf:"bytes,5,rep,name=descending"`
+	xxx_hidden_Beyond      *string                `protobuf:"bytes,6,opt,name=beyond"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -979,9 +1014,19 @@ func (x *IndexSpec) GetDescending() []string {
 	return nil
 }
 
+func (x *IndexSpec) GetBeyond() string {
+	if x != nil {
+		if x.xxx_hidden_Beyond != nil {
+			return *x.xxx_hidden_Beyond
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *IndexSpec) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *IndexSpec) SetColumns(v []string) {
@@ -990,7 +1035,7 @@ func (x *IndexSpec) SetColumns(v []string) {
 
 func (x *IndexSpec) SetUnique(v bool) {
 	x.xxx_hidden_Unique = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *IndexSpec) SetInclude(v []string) {
@@ -999,6 +1044,11 @@ func (x *IndexSpec) SetInclude(v []string) {
 
 func (x *IndexSpec) SetDescending(v []string) {
 	x.xxx_hidden_Descending = v
+}
+
+func (x *IndexSpec) SetBeyond(v string) {
+	x.xxx_hidden_Beyond = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
 }
 
 func (x *IndexSpec) HasName() bool {
@@ -1015,6 +1065,13 @@ func (x *IndexSpec) HasUnique() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *IndexSpec) HasBeyond() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
 func (x *IndexSpec) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -1023,6 +1080,11 @@ func (x *IndexSpec) ClearName() {
 func (x *IndexSpec) ClearUnique() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
 	x.xxx_hidden_Unique = false
+}
+
+func (x *IndexSpec) ClearBeyond() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Beyond = nil
 }
 
 type IndexSpec_builder struct {
@@ -1036,6 +1098,9 @@ type IndexSpec_builder struct {
 	Include []string
 	// descending are those of columns that the index has in descending order.
 	Descending []string
+	// beyond are the index's other clauses, after its columns: PostgreSQL's NULLS NOT DISTINCT. One the app does not write
+	// is refused.
+	Beyond *string
 }
 
 func (b0 IndexSpec_builder) Build() *IndexSpec {
@@ -1043,25 +1108,30 @@ func (b0 IndexSpec_builder) Build() *IndexSpec {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.Unique != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_Unique = *b.Unique
 	}
 	x.xxx_hidden_Include = b.Include
 	x.xxx_hidden_Descending = b.Descending
+	if b.Beyond != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_Beyond = b.Beyond
+	}
 	return m0
 }
 
 // TableChange is one change to a table's or a view's structure.
 type TableChange struct {
-	state             protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Change isTableChange_Change   `protobuf_oneof:"change"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Change   isTableChange_Change   `protobuf_oneof:"change"`
+	xxx_hidden_ViewHead *ViewHead              `protobuf:"bytes,19,opt,name=view_head,json=viewHead"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *TableChange) Reset() {
@@ -1251,6 +1321,13 @@ func (x *TableChange) GetRenameConstraint() *RenameObject {
 	return nil
 }
 
+func (x *TableChange) GetViewHead() *ViewHead {
+	if x != nil {
+		return x.xxx_hidden_ViewHead
+	}
+	return nil
+}
+
 func (x *TableChange) SetAddColumn(v *ColumnSpec) {
 	if v == nil {
 		x.xxx_hidden_Change = nil
@@ -1365,6 +1442,10 @@ func (x *TableChange) SetRenameConstraint(v *RenameObject) {
 		return
 	}
 	x.xxx_hidden_Change = &tableChange_RenameConstraint{v}
+}
+
+func (x *TableChange) SetViewHead(v *ViewHead) {
+	x.xxx_hidden_ViewHead = v
 }
 
 func (x *TableChange) HasChange() bool {
@@ -1518,6 +1599,13 @@ func (x *TableChange) HasRenameConstraint() bool {
 	return ok
 }
 
+func (x *TableChange) HasViewHead() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_ViewHead != nil
+}
+
 func (x *TableChange) ClearChange() {
 	x.xxx_hidden_Change = nil
 }
@@ -1630,6 +1718,10 @@ func (x *TableChange) ClearRenameConstraint() {
 	}
 }
 
+func (x *TableChange) ClearViewHead() {
+	x.xxx_hidden_ViewHead = nil
+}
+
 const TableChange_Change_not_set_case case_TableChange_Change = 0
 const TableChange_AddColumn_case case_TableChange_Change = 1
 const TableChange_DropColumn_case case_TableChange_Change = 2
@@ -1724,6 +1816,8 @@ type TableChange_builder struct {
 	// rename_constraint renames a key, a foreign key, or a check.
 	RenameConstraint *RenameObject
 	// -- end of xxx_hidden_Change
+	// view_head comes with set_view_query, and is what the view then has before its query in place of what it has.
+	ViewHead *ViewHead
 }
 
 func (b0 TableChange_builder) Build() *TableChange {
@@ -1784,6 +1878,7 @@ func (b0 TableChange_builder) Build() *TableChange {
 	if b.RenameConstraint != nil {
 		x.xxx_hidden_Change = &tableChange_RenameConstraint{b.RenameConstraint}
 	}
+	x.xxx_hidden_ViewHead = b.ViewHead
 	return m0
 }
 
@@ -1914,6 +2009,101 @@ func (*tableChange_RenameIndex) isTableChange_Change() {}
 
 func (*tableChange_RenameConstraint) isTableChange_Change() {}
 
+// ViewHead is what a view has beside its query.
+type ViewHead struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Columns     []string               `protobuf:"bytes,1,rep,name=columns"`
+	xxx_hidden_Options     *string                `protobuf:"bytes,2,opt,name=options"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ViewHead) Reset() {
+	*x = ViewHead{}
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ViewHead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ViewHead) ProtoMessage() {}
+
+func (x *ViewHead) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ViewHead) GetColumns() []string {
+	if x != nil {
+		return x.xxx_hidden_Columns
+	}
+	return nil
+}
+
+func (x *ViewHead) GetOptions() string {
+	if x != nil {
+		if x.xxx_hidden_Options != nil {
+			return *x.xxx_hidden_Options
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ViewHead) SetColumns(v []string) {
+	x.xxx_hidden_Columns = v
+}
+
+func (x *ViewHead) SetOptions(v string) {
+	x.xxx_hidden_Options = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *ViewHead) HasOptions() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ViewHead) ClearOptions() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Options = nil
+}
+
+type ViewHead_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// columns are the names it gives its query's columns, empty where the query names them.
+	Columns []string
+	// options are as RelationDetails.options has them: what the app does not write is refused.
+	Options *string
+}
+
+func (b0 ViewHead_builder) Build() *ViewHead {
+	m0 := &ViewHead{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Columns = b.Columns
+	if b.Options != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Options = b.Options
+	}
+	return m0
+}
+
 type RenameObject struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
@@ -1926,7 +2116,7 @@ type RenameObject struct {
 
 func (x *RenameObject) Reset() {
 	*x = RenameObject{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[7]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1938,7 +2128,7 @@ func (x *RenameObject) String() string {
 func (*RenameObject) ProtoMessage() {}
 
 func (x *RenameObject) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[7]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2038,7 +2228,7 @@ type ColumnComment struct {
 
 func (x *ColumnComment) Reset() {
 	*x = ColumnComment{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[8]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2050,7 +2240,7 @@ func (x *ColumnComment) String() string {
 func (*ColumnComment) ProtoMessage() {}
 
 func (x *ColumnComment) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[8]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2150,7 +2340,7 @@ type TriggerReplacement struct {
 
 func (x *TriggerReplacement) Reset() {
 	*x = TriggerReplacement{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[9]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2162,7 +2352,7 @@ func (x *TriggerReplacement) String() string {
 func (*TriggerReplacement) ProtoMessage() {}
 
 func (x *TriggerReplacement) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[9]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2261,7 +2451,7 @@ type TriggerEnabled struct {
 
 func (x *TriggerEnabled) Reset() {
 	*x = TriggerEnabled{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[10]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2273,7 +2463,7 @@ func (x *TriggerEnabled) String() string {
 func (*TriggerEnabled) ProtoMessage() {}
 
 func (x *TriggerEnabled) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[10]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2374,7 +2564,7 @@ type SequenceChange struct {
 
 func (x *SequenceChange) Reset() {
 	*x = SequenceChange{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[11]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2386,7 +2576,7 @@ func (x *SequenceChange) String() string {
 func (*SequenceChange) ProtoMessage() {}
 
 func (x *SequenceChange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[11]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2604,20 +2794,22 @@ func (b0 SequenceChange_builder) Build() *SequenceChange {
 
 // TableSpec is a table to create.
 type TableSpec struct {
-	state                     protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Columns        *[]*ColumnSpec         `protobuf:"bytes,1,rep,name=columns"`
-	xxx_hidden_PrimaryKey     []string               `protobuf:"bytes,2,rep,name=primary_key,json=primaryKey"`
-	xxx_hidden_Options        *[]*CreateOptionValue  `protobuf:"bytes,3,rep,name=options"`
-	xxx_hidden_PrimaryKeyName *string                `protobuf:"bytes,4,opt,name=primary_key_name,json=primaryKeyName"`
-	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
-	XXX_presence              [1]uint32
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	state                       protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Columns          *[]*ColumnSpec         `protobuf:"bytes,1,rep,name=columns"`
+	xxx_hidden_PrimaryKey       []string               `protobuf:"bytes,2,rep,name=primary_key,json=primaryKey"`
+	xxx_hidden_Options          *[]*CreateOptionValue  `protobuf:"bytes,3,rep,name=options"`
+	xxx_hidden_PrimaryKeyName   *string                `protobuf:"bytes,4,opt,name=primary_key_name,json=primaryKeyName"`
+	xxx_hidden_Beyond           *string                `protobuf:"bytes,5,opt,name=beyond"`
+	xxx_hidden_PrimaryKeyBeyond *string                `protobuf:"bytes,6,opt,name=primary_key_beyond,json=primaryKeyBeyond"`
+	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
+	XXX_presence                [1]uint32
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *TableSpec) Reset() {
 	*x = TableSpec{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[12]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2629,7 +2821,7 @@ func (x *TableSpec) String() string {
 func (*TableSpec) ProtoMessage() {}
 
 func (x *TableSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[12]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2675,6 +2867,26 @@ func (x *TableSpec) GetPrimaryKeyName() string {
 	return ""
 }
 
+func (x *TableSpec) GetBeyond() string {
+	if x != nil {
+		if x.xxx_hidden_Beyond != nil {
+			return *x.xxx_hidden_Beyond
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *TableSpec) GetPrimaryKeyBeyond() string {
+	if x != nil {
+		if x.xxx_hidden_PrimaryKeyBeyond != nil {
+			return *x.xxx_hidden_PrimaryKeyBeyond
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *TableSpec) SetColumns(v []*ColumnSpec) {
 	x.xxx_hidden_Columns = &v
 }
@@ -2689,7 +2901,17 @@ func (x *TableSpec) SetOptions(v []*CreateOptionValue) {
 
 func (x *TableSpec) SetPrimaryKeyName(v string) {
 	x.xxx_hidden_PrimaryKeyName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+}
+
+func (x *TableSpec) SetBeyond(v string) {
+	x.xxx_hidden_Beyond = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *TableSpec) SetPrimaryKeyBeyond(v string) {
+	x.xxx_hidden_PrimaryKeyBeyond = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
 }
 
 func (x *TableSpec) HasPrimaryKeyName() bool {
@@ -2699,9 +2921,33 @@ func (x *TableSpec) HasPrimaryKeyName() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *TableSpec) HasBeyond() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *TableSpec) HasPrimaryKeyBeyond() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
 func (x *TableSpec) ClearPrimaryKeyName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
 	x.xxx_hidden_PrimaryKeyName = nil
+}
+
+func (x *TableSpec) ClearBeyond() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Beyond = nil
+}
+
+func (x *TableSpec) ClearPrimaryKeyBeyond() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_PrimaryKeyBeyond = nil
 }
 
 type TableSpec_builder struct {
@@ -2713,6 +2959,11 @@ type TableSpec_builder struct {
 	Options []*CreateOptionValue
 	// primary_key_name is the key's name, empty for one the database gives.
 	PrimaryKeyName *string
+	// beyond is what the table is made with beside its columns and keys, as RelationDetails.options has it. What the app
+	// does not write is refused.
+	Beyond *string
+	// primary_key_beyond are the primary key's other clauses, as ConstraintSpec.beyond has them.
+	PrimaryKeyBeyond *string
 }
 
 func (b0 TableSpec_builder) Build() *TableSpec {
@@ -2723,8 +2974,16 @@ func (b0 TableSpec_builder) Build() *TableSpec {
 	x.xxx_hidden_PrimaryKey = b.PrimaryKey
 	x.xxx_hidden_Options = &b.Options
 	if b.PrimaryKeyName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_PrimaryKeyName = b.PrimaryKeyName
+	}
+	if b.Beyond != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		x.xxx_hidden_Beyond = b.Beyond
+	}
+	if b.PrimaryKeyBeyond != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_PrimaryKeyBeyond = b.PrimaryKeyBeyond
 	}
 	return m0
 }
@@ -2745,7 +3004,7 @@ type CreateOption struct {
 
 func (x *CreateOption) Reset() {
 	*x = CreateOption{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[13]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2757,7 +3016,7 @@ func (x *CreateOption) String() string {
 func (*CreateOption) ProtoMessage() {}
 
 func (x *CreateOption) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[13]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3044,7 +3303,7 @@ func (b0 CreateOption_builder) Build() *CreateOption {
 type case_CreateOption_Kind protoreflect.FieldNumber
 
 func (x case_CreateOption_Kind) String() string {
-	md := file_dbselect_v1_table_change_proto_msgTypes[13].Descriptor()
+	md := file_dbselect_v1_table_change_proto_msgTypes[14].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3083,7 +3342,7 @@ type ChoiceOption struct {
 
 func (x *ChoiceOption) Reset() {
 	*x = ChoiceOption{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[14]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3095,7 +3354,7 @@ func (x *ChoiceOption) String() string {
 func (*ChoiceOption) ProtoMessage() {}
 
 func (x *ChoiceOption) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[14]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3148,7 +3407,7 @@ type Choice struct {
 
 func (x *Choice) Reset() {
 	*x = Choice{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[15]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3160,7 +3419,7 @@ func (x *Choice) String() string {
 func (*Choice) ProtoMessage() {}
 
 func (x *Choice) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[15]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3352,7 +3611,7 @@ type TextOption struct {
 
 func (x *TextOption) Reset() {
 	*x = TextOption{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[16]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3364,7 +3623,7 @@ func (x *TextOption) String() string {
 func (*TextOption) ProtoMessage() {}
 
 func (x *TextOption) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[16]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3445,7 +3704,7 @@ type ColumnsOption struct {
 
 func (x *ColumnsOption) Reset() {
 	*x = ColumnsOption{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[17]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3457,7 +3716,7 @@ func (x *ColumnsOption) String() string {
 func (*ColumnsOption) ProtoMessage() {}
 
 func (x *ColumnsOption) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[17]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3522,7 +3781,7 @@ type OptionCondition struct {
 
 func (x *OptionCondition) Reset() {
 	*x = OptionCondition{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[18]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3534,7 +3793,7 @@ func (x *OptionCondition) String() string {
 func (*OptionCondition) ProtoMessage() {}
 
 func (x *OptionCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[18]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3614,7 +3873,7 @@ type CreateOptionValue struct {
 
 func (x *CreateOptionValue) Reset() {
 	*x = CreateOptionValue{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[19]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3626,7 +3885,7 @@ func (x *CreateOptionValue) String() string {
 func (*CreateOptionValue) ProtoMessage() {}
 
 func (x *CreateOptionValue) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[19]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3815,7 +4074,7 @@ func (b0 CreateOptionValue_builder) Build() *CreateOptionValue {
 type case_CreateOptionValue_Value protoreflect.FieldNumber
 
 func (x case_CreateOptionValue_Value) String() string {
-	md := file_dbselect_v1_table_change_proto_msgTypes[19].Descriptor()
+	md := file_dbselect_v1_table_change_proto_msgTypes[20].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3853,7 +4112,7 @@ type ColumnList struct {
 
 func (x *ColumnList) Reset() {
 	*x = ColumnList{}
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[20]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3865,7 +4124,7 @@ func (x *ColumnList) String() string {
 func (*ColumnList) ProtoMessage() {}
 
 func (x *ColumnList) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_table_change_proto_msgTypes[20]
+	mi := &file_dbselect_v1_table_change_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3919,7 +4178,7 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x12\x1a\n" +
 	"\bnullable\x18\x03 \x01(\bR\bnullable\x12#\n" +
-	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\"\xc6\x02\n" +
+	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\"\xde\x02\n" +
 	"\x0eConstraintSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\x12\x18\n" +
@@ -3929,10 +4188,12 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\x12referenced_columns\x18\x06 \x03(\tR\x11referencedColumns\x12\x1b\n" +
 	"\ton_delete\x18\a \x01(\tR\bonDelete\x12\x14\n" +
 	"\x05check\x18\b \x01(\tR\x05check\x12\x1b\n" +
-	"\ton_update\x18\t \x01(\tR\bonUpdate\"U\n" +
+	"\ton_update\x18\t \x01(\tR\bonUpdate\x12\x16\n" +
+	"\x06beyond\x18\n" +
+	" \x01(\tR\x06beyond\"U\n" +
 	"\x0eDropConstraint\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
-	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\"\x8b\x01\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\"\xa3\x01\n" +
 	"\tIndexSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\acolumns\x18\x02 \x03(\tR\acolumns\x12\x16\n" +
@@ -3940,7 +4201,8 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\ainclude\x18\x04 \x03(\tR\ainclude\x12\x1e\n" +
 	"\n" +
 	"descending\x18\x05 \x03(\tR\n" +
-	"descending\"\x84\b\n" +
+	"descending\x12\x16\n" +
+	"\x06beyond\x18\x06 \x01(\tR\x06beyond\"\xb8\b\n" +
 	"\vTableChange\x128\n" +
 	"\n" +
 	"add_column\x18\x01 \x01(\v2\x17.dbselect.v1.ColumnSpecH\x00R\taddColumn\x12!\n" +
@@ -3965,8 +4227,12 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\fdrop_trigger\x18\x0f \x01(\tH\x00R\vdropTrigger\x12M\n" +
 	"\x13set_trigger_enabled\x18\x10 \x01(\v2\x1b.dbselect.v1.TriggerEnabledH\x00R\x11setTriggerEnabled\x12>\n" +
 	"\frename_index\x18\x11 \x01(\v2\x19.dbselect.v1.RenameObjectH\x00R\vrenameIndex\x12H\n" +
-	"\x11rename_constraint\x18\x12 \x01(\v2\x19.dbselect.v1.RenameObjectH\x00R\x10renameConstraintB\b\n" +
-	"\x06change\"=\n" +
+	"\x11rename_constraint\x18\x12 \x01(\v2\x19.dbselect.v1.RenameObjectH\x00R\x10renameConstraint\x122\n" +
+	"\tview_head\x18\x13 \x01(\v2\x15.dbselect.v1.ViewHeadR\bviewHeadB\b\n" +
+	"\x06change\">\n" +
+	"\bViewHead\x12\x18\n" +
+	"\acolumns\x18\x01 \x03(\tR\acolumns\x12\x18\n" +
+	"\aoptions\x18\x02 \x01(\tR\aoptions\"=\n" +
 	"\fRenameObject\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bnew_name\x18\x02 \x01(\tR\anewName\"=\n" +
@@ -3987,13 +4253,15 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\tmax_value\x18\x03 \x01(\tR\bmaxValue\x12\x14\n" +
 	"\x05cache\x18\x04 \x01(\tR\x05cache\x12\x14\n" +
 	"\x05cycle\x18\x05 \x01(\bR\x05cycle\x12!\n" +
-	"\frestart_with\x18\x06 \x01(\tR\vrestartWith\"\xc3\x01\n" +
+	"\frestart_with\x18\x06 \x01(\tR\vrestartWith\"\x89\x02\n" +
 	"\tTableSpec\x121\n" +
 	"\acolumns\x18\x01 \x03(\v2\x17.dbselect.v1.ColumnSpecR\acolumns\x12\x1f\n" +
 	"\vprimary_key\x18\x02 \x03(\tR\n" +
 	"primaryKey\x128\n" +
 	"\aoptions\x18\x03 \x03(\v2\x1e.dbselect.v1.CreateOptionValueR\aoptions\x12(\n" +
-	"\x10primary_key_name\x18\x04 \x01(\tR\x0eprimaryKeyName\"\xb7\x02\n" +
+	"\x10primary_key_name\x18\x04 \x01(\tR\x0eprimaryKeyName\x12\x16\n" +
+	"\x06beyond\x18\x05 \x01(\tR\x06beyond\x12,\n" +
+	"\x12primary_key_beyond\x18\x06 \x01(\tR\x10primaryKeyBeyond\"\xb7\x02\n" +
 	"\fCreateOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
@@ -4033,7 +4301,7 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\x05names\x18\x01 \x03(\tR\x05namesB\xa9\x01\n" +
 	"\x0fcom.dbselect.v1B\x10TableChangeProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_table_change_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_dbselect_v1_table_change_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_dbselect_v1_table_change_proto_goTypes = []any{
 	(*ColumnSpec)(nil),         // 0: dbselect.v1.ColumnSpec
 	(*RenameColumn)(nil),       // 1: dbselect.v1.RenameColumn
@@ -4042,49 +4310,51 @@ var file_dbselect_v1_table_change_proto_goTypes = []any{
 	(*DropConstraint)(nil),     // 4: dbselect.v1.DropConstraint
 	(*IndexSpec)(nil),          // 5: dbselect.v1.IndexSpec
 	(*TableChange)(nil),        // 6: dbselect.v1.TableChange
-	(*RenameObject)(nil),       // 7: dbselect.v1.RenameObject
-	(*ColumnComment)(nil),      // 8: dbselect.v1.ColumnComment
-	(*TriggerReplacement)(nil), // 9: dbselect.v1.TriggerReplacement
-	(*TriggerEnabled)(nil),     // 10: dbselect.v1.TriggerEnabled
-	(*SequenceChange)(nil),     // 11: dbselect.v1.SequenceChange
-	(*TableSpec)(nil),          // 12: dbselect.v1.TableSpec
-	(*CreateOption)(nil),       // 13: dbselect.v1.CreateOption
-	(*ChoiceOption)(nil),       // 14: dbselect.v1.ChoiceOption
-	(*Choice)(nil),             // 15: dbselect.v1.Choice
-	(*TextOption)(nil),         // 16: dbselect.v1.TextOption
-	(*ColumnsOption)(nil),      // 17: dbselect.v1.ColumnsOption
-	(*OptionCondition)(nil),    // 18: dbselect.v1.OptionCondition
-	(*CreateOptionValue)(nil),  // 19: dbselect.v1.CreateOptionValue
-	(*ColumnList)(nil),         // 20: dbselect.v1.ColumnList
-	(ConstraintKind)(0),        // 21: dbselect.v1.ConstraintKind
+	(*ViewHead)(nil),           // 7: dbselect.v1.ViewHead
+	(*RenameObject)(nil),       // 8: dbselect.v1.RenameObject
+	(*ColumnComment)(nil),      // 9: dbselect.v1.ColumnComment
+	(*TriggerReplacement)(nil), // 10: dbselect.v1.TriggerReplacement
+	(*TriggerEnabled)(nil),     // 11: dbselect.v1.TriggerEnabled
+	(*SequenceChange)(nil),     // 12: dbselect.v1.SequenceChange
+	(*TableSpec)(nil),          // 13: dbselect.v1.TableSpec
+	(*CreateOption)(nil),       // 14: dbselect.v1.CreateOption
+	(*ChoiceOption)(nil),       // 15: dbselect.v1.ChoiceOption
+	(*Choice)(nil),             // 16: dbselect.v1.Choice
+	(*TextOption)(nil),         // 17: dbselect.v1.TextOption
+	(*ColumnsOption)(nil),      // 18: dbselect.v1.ColumnsOption
+	(*OptionCondition)(nil),    // 19: dbselect.v1.OptionCondition
+	(*CreateOptionValue)(nil),  // 20: dbselect.v1.CreateOptionValue
+	(*ColumnList)(nil),         // 21: dbselect.v1.ColumnList
+	(ConstraintKind)(0),        // 22: dbselect.v1.ConstraintKind
 }
 var file_dbselect_v1_table_change_proto_depIdxs = []int32{
-	21, // 0: dbselect.v1.ConstraintSpec.kind:type_name -> dbselect.v1.ConstraintKind
-	21, // 1: dbselect.v1.DropConstraint.kind:type_name -> dbselect.v1.ConstraintKind
+	22, // 0: dbselect.v1.ConstraintSpec.kind:type_name -> dbselect.v1.ConstraintKind
+	22, // 1: dbselect.v1.DropConstraint.kind:type_name -> dbselect.v1.ConstraintKind
 	0,  // 2: dbselect.v1.TableChange.add_column:type_name -> dbselect.v1.ColumnSpec
 	1,  // 3: dbselect.v1.TableChange.rename_column:type_name -> dbselect.v1.RenameColumn
 	2,  // 4: dbselect.v1.TableChange.alter_column:type_name -> dbselect.v1.AlterColumn
 	3,  // 5: dbselect.v1.TableChange.add_constraint:type_name -> dbselect.v1.ConstraintSpec
 	4,  // 6: dbselect.v1.TableChange.drop_constraint:type_name -> dbselect.v1.DropConstraint
 	5,  // 7: dbselect.v1.TableChange.add_index:type_name -> dbselect.v1.IndexSpec
-	8,  // 8: dbselect.v1.TableChange.set_column_comment:type_name -> dbselect.v1.ColumnComment
-	9,  // 9: dbselect.v1.TableChange.replace_trigger:type_name -> dbselect.v1.TriggerReplacement
-	10, // 10: dbselect.v1.TableChange.set_trigger_enabled:type_name -> dbselect.v1.TriggerEnabled
-	7,  // 11: dbselect.v1.TableChange.rename_index:type_name -> dbselect.v1.RenameObject
-	7,  // 12: dbselect.v1.TableChange.rename_constraint:type_name -> dbselect.v1.RenameObject
-	0,  // 13: dbselect.v1.TableSpec.columns:type_name -> dbselect.v1.ColumnSpec
-	19, // 14: dbselect.v1.TableSpec.options:type_name -> dbselect.v1.CreateOptionValue
-	14, // 15: dbselect.v1.CreateOption.choice:type_name -> dbselect.v1.ChoiceOption
-	16, // 16: dbselect.v1.CreateOption.text:type_name -> dbselect.v1.TextOption
-	17, // 17: dbselect.v1.CreateOption.columns:type_name -> dbselect.v1.ColumnsOption
-	18, // 18: dbselect.v1.CreateOption.shown_when:type_name -> dbselect.v1.OptionCondition
-	15, // 19: dbselect.v1.ChoiceOption.choices:type_name -> dbselect.v1.Choice
-	20, // 20: dbselect.v1.CreateOptionValue.columns:type_name -> dbselect.v1.ColumnList
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	9,  // 8: dbselect.v1.TableChange.set_column_comment:type_name -> dbselect.v1.ColumnComment
+	10, // 9: dbselect.v1.TableChange.replace_trigger:type_name -> dbselect.v1.TriggerReplacement
+	11, // 10: dbselect.v1.TableChange.set_trigger_enabled:type_name -> dbselect.v1.TriggerEnabled
+	8,  // 11: dbselect.v1.TableChange.rename_index:type_name -> dbselect.v1.RenameObject
+	8,  // 12: dbselect.v1.TableChange.rename_constraint:type_name -> dbselect.v1.RenameObject
+	7,  // 13: dbselect.v1.TableChange.view_head:type_name -> dbselect.v1.ViewHead
+	0,  // 14: dbselect.v1.TableSpec.columns:type_name -> dbselect.v1.ColumnSpec
+	20, // 15: dbselect.v1.TableSpec.options:type_name -> dbselect.v1.CreateOptionValue
+	15, // 16: dbselect.v1.CreateOption.choice:type_name -> dbselect.v1.ChoiceOption
+	17, // 17: dbselect.v1.CreateOption.text:type_name -> dbselect.v1.TextOption
+	18, // 18: dbselect.v1.CreateOption.columns:type_name -> dbselect.v1.ColumnsOption
+	19, // 19: dbselect.v1.CreateOption.shown_when:type_name -> dbselect.v1.OptionCondition
+	16, // 20: dbselect.v1.ChoiceOption.choices:type_name -> dbselect.v1.Choice
+	21, // 21: dbselect.v1.CreateOptionValue.columns:type_name -> dbselect.v1.ColumnList
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_table_change_proto_init() }
@@ -4113,12 +4383,12 @@ func file_dbselect_v1_table_change_proto_init() {
 		(*tableChange_RenameIndex)(nil),
 		(*tableChange_RenameConstraint)(nil),
 	}
-	file_dbselect_v1_table_change_proto_msgTypes[13].OneofWrappers = []any{
+	file_dbselect_v1_table_change_proto_msgTypes[14].OneofWrappers = []any{
 		(*createOption_Choice)(nil),
 		(*createOption_Text)(nil),
 		(*createOption_Columns)(nil),
 	}
-	file_dbselect_v1_table_change_proto_msgTypes[19].OneofWrappers = []any{
+	file_dbselect_v1_table_change_proto_msgTypes[20].OneofWrappers = []any{
 		(*createOptionValue_Choice)(nil),
 		(*createOptionValue_Text)(nil),
 		(*createOptionValue_Columns)(nil),
@@ -4129,7 +4399,7 @@ func file_dbselect_v1_table_change_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_table_change_proto_rawDesc), len(file_dbselect_v1_table_change_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

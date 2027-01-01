@@ -188,10 +188,27 @@ func (d Dialect) ConstraintClause(c *dbselectv1.ConstraintSpec) (string, error) 
 	if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
 		clause += OnUpdate(c.GetOnUpdate())
 	}
-	if c.GetName() != "" {
+	clause, err := d.withClauses(clause, c.GetBeyond())
+	if err != nil {
+		return "", err
+	}
+	if c.GetName() != "" && (!d.PrimaryUnnamed || c.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY) {
 		clause = "CONSTRAINT " + d.Quote(c.GetName()) + " " + clause
 	}
 	return clause, nil
+}
+
+// withClauses is a constraint's clause with those beyond it, each of which the engine knows.
+func (d Dialect) withClauses(clause, beyond string) (string, error) {
+	if beyond == "" {
+		return clause, nil
+	}
+	if d.Clauses != nil {
+		if whole, ok := d.Clauses(clause, beyond); ok {
+			return whole, nil
+		}
+	}
+	return "", unsupported("adding a key, a check, or an index with " + beyond)
 }
 
 // CreateTable is a table of columns and a primary key, and of the clauses given: more keys, and checks.
@@ -208,8 +225,11 @@ func (d Dialect) CreateTable(rel string, t *dbselectv1.TableSpec, clauses ...str
 		lines = append(lines, "  "+definition)
 	}
 	if len(t.GetPrimaryKey()) > 0 {
-		key := "PRIMARY KEY (" + d.Columns(t.GetPrimaryKey()) + ")"
-		if t.GetPrimaryKeyName() != "" {
+		key, err := d.withClauses("PRIMARY KEY ("+d.Columns(t.GetPrimaryKey())+")", t.GetPrimaryKeyBeyond())
+		if err != nil {
+			return Statement{}, err
+		}
+		if t.GetPrimaryKeyName() != "" && !d.PrimaryUnnamed {
 			key = "CONSTRAINT " + d.Quote(t.GetPrimaryKeyName()) + " " + key
 		}
 		lines = append(lines, "  "+key)
@@ -217,7 +237,18 @@ func (d Dialect) CreateTable(rel string, t *dbselectv1.TableSpec, clauses ...str
 	for _, clause := range clauses {
 		lines = append(lines, "  "+clause)
 	}
-	return DDL("CREATE TABLE " + rel + " (\n" + strings.Join(lines, ",\n") + "\n)"), nil
+	statement := "CREATE TABLE " + rel + " (\n" + strings.Join(lines, ",\n") + "\n)"
+	if t.GetBeyond() != "" {
+		if d.TableOptions == nil {
+			return Statement{}, unsupported("making a table with " + t.GetBeyond())
+		}
+		options, err := d.TableOptions(t.GetBeyond())
+		if err != nil {
+			return Statement{}, err
+		}
+		statement += " " + options
+	}
+	return DDL(statement), nil
 }
 
 func DropTable(rel string) Statement {
@@ -256,8 +287,8 @@ type Alterer struct {
 	DropConstraint func(c *dbselectv1.DropConstraint) (string, error)
 	// Comment sets a comment, the relation's where column is empty; an empty comment drops it.
 	Comment func(column, comment string) ([]string, error)
-	// ViewQuery replaces a view's query, keeping the rest of the view.
-	ViewQuery func(query string) ([]string, error)
+	// ViewQuery replaces a view's query, and its head where one is given: nil keeps the view's.
+	ViewQuery func(query string, head *dbselectv1.ViewHead) ([]string, error)
 	// Syntax splits a trigger's statement, which must be one CREATE TRIGGER.
 	Syntax sqlsplit.Syntax
 	// DropTrigger drops a trigger, and ReplaceTrigger replaces one with a CREATE TRIGGER statement: DropTrigger,
@@ -359,7 +390,11 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			if a.CreateIndex == nil {
 				return nil, unsupported("creating an index on a table that exists")
 			}
-			sql = []string{a.CreateIndex(AddedIndexName(a.Table, index), index.GetUnique()) + IndexColumns(a.Dialect, index)}
+			beyond, err := a.Dialect.withClauses("", index.GetBeyond())
+			if err != nil {
+				return nil, err
+			}
+			sql = []string{strings.TrimRight(a.CreateIndex(AddedIndexName(a.Table, index), index.GetUnique())+IndexColumns(a.Dialect, index)+" "+beyond, " ")}
 		case dbselectv1.TableChange_DropIndex_case:
 			if change.GetDropIndex() == "" {
 				return nil, errors.New("an index to drop needs its name")
@@ -418,7 +453,7 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 				return nil, unsupported("replacing a view's query")
 			}
 			var err error
-			if sql, err = a.ViewQuery(query); err != nil {
+			if sql, err = a.ViewQuery(query, change.GetViewHead()); err != nil {
 				return nil, err
 			}
 		case dbselectv1.TableChange_AddTrigger_case:

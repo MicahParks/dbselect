@@ -33,10 +33,13 @@ func (*DB) DocumentsSchemas() {}
 // Comparison is SQL Server's.
 func (*DB) Comparison() engine.Comparison {
 	return engine.Comparison{
-		IndexMethod: "nonclustered",
-		Identity:    func(identity string) (string, bool) { return "IDENTITY", identity == "identity" },
-		Generated:   generatedName.MatchString,
-		Routines:    comparedRoutines,
+		Syntax:       sqlsplit.TSQL,
+		IndexMethod:  "nonclustered",
+		Identity:     func(identity string) (string, bool) { return "IDENTITY", identity == "identity" },
+		Generated:    generatedName.MatchString,
+		Routines:     comparedRoutines,
+		ColumnClause: func(beyond string) (string, bool) { return beyond, madeClauses.MatchString(beyond) },
+		Clauses:      clustering,
 	}
 }
 

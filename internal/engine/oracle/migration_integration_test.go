@@ -36,17 +36,16 @@ func testMigration(t *testing.T, s server) {
 		Pairs: map[string]enginetest.Pair{
 			"a column of each kind": {
 				Old: []string{
-					"CREATE TABLE {schema}.t (id NUMBER(5) PRIMARY KEY, a VARCHAR2(20), gone NUMBER(5) DEFAULT 5 NOT NULL, n VARCHAR2(40) DEFAULT ON NULL 'old')",
+					"CREATE TABLE {schema}.t (id NUMBER(5) PRIMARY KEY, a VARCHAR2(20), gone NUMBER(5) DEFAULT 5 NOT NULL, n VARCHAR2(40) DEFAULT ON NULL 'old', m VARCHAR2(40) DEFAULT 'old')",
 				},
 				New: []string{
-					"CREATE TABLE {schema}.t (id NUMBER(10) PRIMARY KEY, a NUMBER(5) NOT NULL, n VARCHAR2(80) DEFAULT 'it''s & x', new DATE DEFAULT SYSDATE NOT NULL)",
+					"CREATE TABLE {schema}.t (id NUMBER(10) PRIMARY KEY, a NUMBER(5) NOT NULL, n VARCHAR2(80) DEFAULT 'old' NOT NULL, m VARCHAR2(80) DEFAULT 'it''s & x', new DATE DEFAULT SYSDATE NOT NULL)",
 				},
 				Says: []string{
 					"down: The values of the column GONE of T are not brought back: the column is made again, after the table's other columns, and every row has its default, 5 there.",
 					"up: Making the column A of T NUMBER(5) is refused while a row has a value there",
 				},
-				// The new default says nothing of ON NULL, which the down does not add.
-				Loses: []string{"DEFAULT", "nullable"},
+				ByHand: []string{"up table:T/column:N/beyond", "back up table:T/column:N/beyond"},
 			},
 			"keys, checks, and references that the server named": {
 				Old: []string{
@@ -111,12 +110,8 @@ func testMigration(t *testing.T, s server) {
 					"CREATE GLOBAL TEMPORARY TABLE {schema}.t (id NUMBER(10)) ON COMMIT PRESERVE ROWS",
 					"CREATE TABLE {schema}.u (id NUMBER(10), a NUMBER(5) INVISIBLE)",
 				},
-				New:   []string{"CREATE TABLE {schema}.other (id NUMBER(10))"},
-				Loses: []string{"TEMPORARY", "ON COMMIT", "INVISIBLE", "CREATE TABLE", `"A"`, `"ID"`, `\"ID\"`, `"   )"`, "definition"},
-				Says: []string{
-					"down: The table T is made without: GLOBAL TEMPORARY ON COMMIT PRESERVE ROWS.",
-					`down: The table U is made without its invisible column "A", which is not read.`,
-				},
+				New:    []string{"CREATE TABLE {schema}.other (id NUMBER(10))"},
+				ByHand: []string{"down table:T/options", "down table:U/options", "back up table:T/options", "back up table:U/options"},
 			},
 			"what the app leaves to hand": {
 				Old:    []string{"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10))"},

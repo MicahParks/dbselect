@@ -85,6 +85,7 @@ A table's row count is exact while the optimizer expects fewer rows than **Exact
 
 MySQL and MariaDB commit each statement that changes a table's structure. So dbSelect applies your changes one at a time, and stops at the first one the server refuses. The ones before it stay applied, and the rest stay pending.
 
+- A change that would cut a value short is refused, even if the server's `sql_mode` isn't strict, and the server's message names the column. There, the statements begin with the `SET SESSION sql_mode` that makes it so. dbSelect then gives its own session its mode back.
 - Changing a column's type or nullability keeps its `AUTO_INCREMENT`, default, comment, and check.
 - A column's comment is set by declaring the column again, with the rest of it kept. A table's is `ALTER TABLE … COMMENT`, and a view takes none.
 - A view's query is replaced by `CREATE OR REPLACE VIEW`. That keeps its algorithm, its `SQL SECURITY`, and its check option, and makes the account that replaces it its definer.

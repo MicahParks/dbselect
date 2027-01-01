@@ -11,7 +11,7 @@ import (
 
 var _ engine.RoutinePlanner = (*DB)(nil)
 
-var comparedRoutines = &engine.RoutineComparison{Syntax: sqlsplit.TSQL, Fixed: fixed, Resolves: resolved}
+var comparedRoutines = &engine.RoutineComparison{Fixed: fixed, Resolves: resolved}
 
 const (
 	oneValue = "one value"

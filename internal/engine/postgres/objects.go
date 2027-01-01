@@ -77,7 +77,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		return []string{"COMMENT ON " + target + " IS " + value}, nil
 	}
-	a.ViewQuery = func(query string) ([]string, error) {
+	a.ViewQuery = func(query string, head *dbselectv1.ViewHead) ([]string, error) {
 		kind, options, err := d.relationOf(ctx, schema, name)
 		if err != nil {
 			return nil, err
@@ -85,12 +85,15 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if kind != "v" {
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops its indexes and grants")
 		}
+		if head != nil {
+			options = head.GetOptions()
+		}
 		// CREATE OR REPLACE VIEW sets the options to those it names, so the view's are named again.
 		with, err := withOptions(options)
 		if err != nil {
 			return nil, err
 		}
-		return []string{"CREATE OR REPLACE VIEW " + rel + with + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
+		return []string{"CREATE OR REPLACE VIEW " + rel + dialect.ViewColumns(head.GetColumns()) + with + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
 	}
 	a.DropTrigger = func(trigger string) string { return "DROP TRIGGER " + ident(trigger) + " ON " + rel }
 	a.EnableTrigger = func(trigger string, enabled bool) string {
@@ -174,12 +177,12 @@ func (d *PostgreSQL) PlanSequence(_ context.Context, schema, name string, change
 	return []engine.Statement{engine.DDL("ALTER SEQUENCE " + ident(schema, name) + " " + strings.Join(clauses, " "))}, nil
 }
 
-func (d *PostgreSQL) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
-	with, err := withOptions(d.plan.Becoming(name).GetOptions())
+func (d *PostgreSQL) PlanCreateView(schema string, view *dbselectv1.NewView) ([]engine.Statement, error) {
+	with, err := withOptions(view.GetOptions())
 	if err != nil {
-		return nil, fmt.Errorf("view %s: %w", name, err)
+		return nil, fmt.Errorf("view %s: %w", view.GetName(), err)
 	}
-	return []engine.Statement{engine.DDL("CREATE VIEW " + ident(schema, name) + with + " AS\n" + query)}, nil
+	return []engine.Statement{engine.DDL("CREATE VIEW " + ident(schema, view.GetName()) + dialect.ViewColumns(view.GetColumns()) + with + " AS\n" + view.GetQuery())}, nil
 }
 
 func (d *PostgreSQL) PlanDropView(schema, name string) ([]engine.Statement, error) {

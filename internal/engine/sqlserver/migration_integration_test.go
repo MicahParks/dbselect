@@ -44,7 +44,6 @@ func testMigration(t *testing.T, name, url string) {
 				},
 				Says: []string{
 					"down: The values of the column gone of t are not brought back: the column is made again, after the table's other columns, and every row has its default, ((5)) there.",
-					"up: The column a of t is declared anew: a collation of its own, SPARSE, and a mask go, if it had them.",
 					"down: ADD [gone] int CONSTRAINT [df_gone] DEFAULT ((5)) NOT NULL",
 				},
 			},
@@ -67,8 +66,6 @@ func testMigration(t *testing.T, name, url string) {
 				New: []string{
 					"CREATE TABLE {schema}.t (id int CONSTRAINT t_pk PRIMARY KEY, p_id int, a int, CONSTRAINT t_a CHECK (a > 1), CONSTRAINT t_b UNIQUE (a))",
 				},
-				Loses: []string{`"method"`, "NONCLUSTERED", "PRIMARY KEY CLUSTERED"},
-				Says:  []string{"down: The key the_key of p is made clustered, and is nonclustered where it comes from."},
 			},
 			"a view's columns and options": {
 				Old: []string{
