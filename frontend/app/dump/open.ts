@@ -123,14 +123,19 @@ export async function reopenDump(connection: Connection): Promise<string> {
 
 const MEETING_MS = 500;
 
-/** meetTable is a table of a dump by its name alone, waited for while the read may still come to it. */
+/**
+ * meetTable is a table of a dump by its name, the one of the schema where several have it, waited for while the read
+ * may still come to it.
+ */
 export async function meetTable(
   connectionId: string,
   name: string,
+  schema: string,
 ): Promise<{ schema: string; name: string } | undefined> {
   for (;;) {
     const dump = await queryClient.fetchQuery(dumpQuery(connectionId));
-    const met = dump?.tables.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    const named = dump?.tables.filter((t) => t.name.toLowerCase() === name.toLowerCase());
+    const met = named?.find((t) => t.schema === schema) ?? named?.[0];
     if (met || dump?.state !== DumpState.READING) {
       return met;
     }

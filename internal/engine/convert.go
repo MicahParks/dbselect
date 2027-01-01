@@ -149,6 +149,12 @@ type ConvertedDump interface {
 	ConvertSource(ctx context.Context, schema string) (ConvertSource, error)
 }
 
+// DoubtedSource is a ConvertSource that may hold other rows than its database did.
+type DoubtedSource interface {
+	// Doubt says so of the tables named, as a sentence of the plan; empty where it is so of none.
+	Doubt(tables []string) string
+}
+
 // Remainder is an object a conversion leaves behind.
 type Remainder struct {
 	// Kind is what a sentence calls it: "view", "function", "trigger".

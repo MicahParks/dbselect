@@ -23,8 +23,6 @@ var (
 	_ engine.WrittenReader = (*backupReader)(nil)
 )
 
-var errBackupMatched = errors.New("a backup is compared with a database's tables, and not yet with a file, a dump, or another backup")
-
 // backupSchema is one schema of a backup, whose tables are compared by their names in it.
 type backupSchema struct {
 	*backupDB
@@ -104,8 +102,26 @@ func (d *backupSchema) Opening(string) any {
 	return s.opening
 }
 
-func (d *backupSchema) MatchWritten(context.Context, string, engine.WrittenSource, string, engine.WrittenMatch, func(done float64)) (*engine.WrittenMatched, error) {
-	return nil, errBackupMatched
+func (d *backupSchema) MatchWritten(ctx context.Context, table string, other engine.WrittenSource, theirs string, how engine.WrittenMatch, progress func(done float64)) (*engine.WrittenMatched, error) {
+	return match(ctx, d, table, other, theirs, how, progress)
+}
+
+func (d *backupSchema) inSchema() string { return d.schema }
+
+func (d *backupSchema) writtenKinds(ctx context.Context, table string, columns []string) ([]engine.DataType, error) {
+	named, err := d.typesOf(d.schema).DataTable(ctx, d.schema, table)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]engine.DataType, len(columns))
+	for i, name := range columns {
+		at := slices.IndexFunc(named.Columns, func(c engine.DataColumn) bool { return c.Name == name })
+		if at < 0 {
+			return nil, fmt.Errorf("%s.%s has no column %s", d.schema, table, name)
+		}
+		out[i] = writtenKind(named.Columns[at].Type)
+	}
+	return out, nil
 }
 
 // backupReader reads a schema of the backup open as it began.
@@ -119,16 +135,21 @@ func (r *backupReader) Close() { r.release() }
 
 // Moves names the tables whose rows a restore may give otherwise.
 func (r *backupReader) Moves() string {
-	s := r.backup
+	why := r.backup.doubtOf(r.schema, func(*backupTable) bool { return true })
+	return strings.TrimSuffix(why, ".")
+}
+
+// doubtOf says which of a schema's tables may have other rows once the backup is restored, and is empty where none may.
+func (s *backupSource) doubtOf(schema string, among func(t *backupTable) bool) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failed != nil {
-		return "the backup's log can't be read, which says whether its tables were written to while it was taken: " + s.failed.Error()
+		return "The backup's log can't be read, which says whether its tables were written to while it was taken: " + s.failed.Error() + "."
 	}
 	var names []string
 	n := 0
 	for _, t := range s.tables {
-		if t := t.(*backupTable); t.schema == r.schema && s.doubts[t] != "" {
+		if t := t.(*backupTable); t.schema == schema && s.doubts[t] != "" && among(t) {
 			if n++; n <= doubtsNamed {
 				names = append(names, t.name)
 			}
@@ -140,7 +161,7 @@ func (r *backupReader) Moves() string {
 	if n > doubtsNamed {
 		names = append(names, fmt.Sprintf("%d more tables", n-doubtsNamed))
 	}
-	return "some rows may not be those a restore of the backup would give, in " + strings.Join(names, ", ")
+	return "Some rows may not be those a restore of the backup would give, in " + strings.Join(names, ", ") + ": the database was written to while the backup was taken."
 }
 
 // doubtsNamed is how many of the tables in doubt a compare names.
@@ -162,6 +183,33 @@ func (t *backupTable) appendWritten(out []byte, i int, v bakfile.Value) []byte {
 	return t.appendShown(out, i, v)
 }
 
+// valuesOf reads a row's values at places, nil for NULL, each as text writes it, which is given the value's place in the
+// table and in places. They hold until the next row's are read.
+func (t *backupTable) valuesOf(places []int, text func(out []byte, at, i int, v bakfile.Value) []byte) func(from *bakfile.Rows) ([][]byte, error) {
+	values, room, ends := make([][]byte, len(places)), []byte(nil), make([]int, len(places))
+	return func(from *bakfile.Rows) ([][]byte, error) {
+		room = room[:0]
+		for i, at := range places {
+			v, err := from.Value(at)
+			if err != nil {
+				return nil, err
+			}
+			if ends[i] = -1; !v.Null {
+				room = text(room, at, i, v)
+				ends[i] = len(room)
+			}
+		}
+		begin := 0
+		for i, end := range ends {
+			if values[i] = nil; end >= 0 {
+				values[i] = room[begin:end:end]
+				begin = end
+			}
+		}
+		return values, nil
+	}
+}
+
 func (r *backupReader) ReadWritten(ctx context.Context, table, where string, columns []string, key func(out []byte, values [][]byte) []byte, row func(r engine.WrittenRow) error) error {
 	t := r.backup.written(r.schema, table)
 	if t == nil {
@@ -181,29 +229,15 @@ func (r *backupReader) ReadWritten(ctx context.Context, table, where string, col
 		}
 		keep = set.Has
 	}
-	values, room, ends := make([][]byte, len(places)), []byte(nil), make([]int, len(places))
+	values := t.valuesOf(places, func(out []byte, at, _ int, v bakfile.Value) []byte { return t.appendWritten(out, at, v) })
 	var made []byte
 	err := t.inOrder(ctx, keep, func(from *bakfile.Rows) ([]byte, [][]byte, error) {
-		room = room[:0]
-		for i, at := range places {
-			v, err := from.Value(at)
-			if err != nil {
-				return nil, nil, err
-			}
-			if ends[i] = -1; !v.Null {
-				room = t.appendWritten(room, at, v)
-				ends[i] = len(room)
-			}
+		read, err := values(from)
+		if err != nil {
+			return nil, nil, err
 		}
-		begin := 0
-		for i, end := range ends {
-			if values[i] = nil; end >= 0 {
-				values[i] = room[begin:end:end]
-				begin = end
-			}
-		}
-		made = key(made[:0], values)
-		return made, values, nil
+		made = key(made[:0], read)
+		return made, read, nil
 	}, func(kept [][]byte, number int64) error {
 		return row(engine.WrittenRow{Values: kept, Number: uint64(number) + 1})
 	})

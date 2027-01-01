@@ -105,7 +105,7 @@
       {
         "slug": "backup-files",
         "title": "SQL Server backups",
-        "description": "Open a SQL Server .bak file without a SQL Server: browse and query its tables, and bring lost rows back into a live database."
+        "description": "Open a SQL Server .bak file without a SQL Server: browse and query its tables, bring lost rows back, and convert it to PostgreSQL®, MySQL, and others."
       },
       {
         "slug": "access-files",

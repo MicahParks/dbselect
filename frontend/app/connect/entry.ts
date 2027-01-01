@@ -124,6 +124,14 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
   return draft;
 }
 
+/** pathsOf are the paths written one a line. */
+export function pathsOf(files: string): string[] {
+  return files
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((path) => path !== "");
+}
+
 /** withFiles is the draft of a connection to data files, each read as it is given. */
 export function withFiles(draft: Draft, files: DataFile[]): Draft {
   return {
@@ -161,20 +169,17 @@ function fieldsOf(
   traits: EngineTraits | undefined,
 ): MessageInitShape<typeof ConnectionFieldsSchema> {
   if (traits?.files && draft.dump) {
+    const [path = "", ...stripes] = pathsOf(draft.files);
     return {
       engine: draft.engine,
       target: {
         case: "files",
-        value: { files: [{ path: draft.files.trim(), backup: backupOf(draft) }] },
+        value: { files: [{ path, backup: backupOf(draft) }, ...stripes.map((p) => ({ path: p }))] },
       },
     };
   }
   if (traits?.files) {
-    const files = draft.files
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((path) => path !== "")
-      .map((path) => ({ path, ...draft.layouts[path] }));
+    const files = pathsOf(draft.files).map((path) => ({ path, ...draft.layouts[path] }));
     return { engine: draft.engine, target: { case: "files", value: { files } } };
   }
   if (traits?.file) {

@@ -1,4 +1,4 @@
-Open a SQL Server backup and look inside it, with no SQL Server and nothing restored. Browse its tables, query them with SQL, and bring lost rows back into a live database. dbSelect only reads the file: it's never changed.
+Open a SQL Server backup and look inside it, with no SQL Server and nothing restored. Browse its tables and query them with SQL. Bring lost rows back into a live database, or [make its tables in another one](#move-to-another-database), such as PostgreSQL®. dbSelect only reads the file: it's never changed.
 
 ## Open a backup
 
@@ -99,6 +99,38 @@ Compare the backup with the live database, and write only the rows you choose.
   Until the backup's log is read, comparing waits: only the log says which tables were written to
   during the backup.
 </Note>
+
+## Compare it with an older backup
+
+See what changed in a table between two backups, such as last week's and today's. Neither is written.
+
+1. Open the newer backup, and open the table in it.
+2. Choose **Compare with a file…** under its **Table actions** (⋮), and give the older backup's path.
+3. Choose **Compare**. **Save report…** writes every difference to a CSV file.
+
+The older backup is the **Source**: rows only it has were deleted since, and rows only the **Target** has are new. For several tables at once, choose **Compare data…** in the connection menu, and pick the older backup as the **Source**.
+
+The other file can also be a [dump](/docs/dump-files), or a CSV, Excel, JSON, or dBASE file. Values are then compared as the backup's column types, so `1.50` is equal to `1.5`.
+
+## Move to another database
+
+[Convert](/docs/convert) makes the backup's tables in any database it writes to, copies every row, and proves that each one arrived. No SQL Server takes part.
+
+1. Open a connection to the database you want the tables in.
+2. In the backup's workspace, choose **Convert to a database…** in the connection menu, and pick that connection.
+3. Under **Source**, pick the schema to convert, one at a time.
+4. Check, convert, and prove the tables, [as for any database](/docs/convert#convert-a-database).
+
+Tables move with their rows, keys, indexes, defaults, checks, and comments. Views, procedures, functions, triggers, sequences, and synonyms are listed in the plan under **Left behind**, with their text.
+
+Some of a backup converts otherwise than a live SQL Server does:
+
+| In the backup                              | In the new database                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------- |
+| A table written to during the backup       | It's converted as the backup holds it, and the plan names it in a note  |
+| A table that isn't read, or is cut short   | It's left behind, with the reason                                       |
+| A computed column that isn't stored        | It's left behind, with its expression                                   |
+| `hierarchyid`, `geometry`, and `geography` | The bytes SQL Server stores, not the path or the well-known text of one |
 
 ## What stays on your machine
 

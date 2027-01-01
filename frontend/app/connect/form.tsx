@@ -48,7 +48,7 @@ import {
   type Draft,
 } from "./draft";
 import { AccessFields } from "./access-fields";
-import { connectOf, savedOf } from "./entry";
+import { connectOf, pathsOf, savedOf } from "./entry";
 import {
   BesideApp,
   DumpField,
@@ -84,7 +84,7 @@ async function step<T>(title: string, call: () => Promise<T>): Promise<T> {
 /** checkDump refuses a path given as a dump's or a backup's that holds none. */
 async function checkDump(draft: Draft) {
   if (draft.dump) {
-    await findDump(draft.files.trim());
+    await Promise.all(pathsOf(draft.files).map(findDump));
   }
 }
 

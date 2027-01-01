@@ -2,10 +2,7 @@ package bakfile
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 )
 
 type addedKey struct {
@@ -47,6 +44,8 @@ type extras struct {
 	aliases                  map[int32]string
 	synonyms                 map[int32]string
 	children                 map[int32][]*object
+	// comments are those of a table, by its number and 0, and of its columns.
+	comments map[[2]int32]string
 }
 
 func (c *catalog) readExtras() (*extras, error) {
@@ -54,7 +53,7 @@ func (c *catalog) readExtras() (*extras, error) {
 		indexes: map[[2]int32]*tableIndex{}, byTable: map[int32][]*tableIndex{}, texts: map[[2]int32]string{}, computed: map[[2]int32]string{},
 		filters: map[[2]int32]string{}, encrypted: map[[2]int32]bool{}, added: map[addedKey][]byte{}, foreign: map[int32]*foreignKey{},
 		defaults: map[[2]int32]int32{}, identity: map[[2]int32][]byte{}, aliases: map[int32]string{}, synonyms: map[int32]string{},
-		children: map[int32][]*object{},
+		children: map[int32][]*object{}, comments: map[[2]int32]string{},
 	}
 	for _, id := range c.order {
 		if o := c.objects[id]; o.parent != 0 {
@@ -98,7 +97,7 @@ func (c *catalog) readExtras() (*extras, error) {
 		if !own(at[0]) {
 			return nil
 		}
-		into := map[int64]map[[2]int32]string{1: x.texts, 2: x.computed, 7: x.filters}[class]
+		into := map[int64]map[[2]int32]string{1: x.texts, 2: x.computed, 66: x.filters}[class]
 		switch {
 		case class == 115 && r.number("valnum") == 0:
 			x.encrypted[at] = true
@@ -173,6 +172,27 @@ func (c *catalog) readExtras() (*extras, error) {
 	if err != nil {
 		return nil, err
 	}
+	err = c.table("sysxprops", func(r *systemRow) error {
+		if r.number("class") != 1 || r.text("name") != "MS_Description" {
+			return nil
+		}
+		of, v, err := variant(r.bytes("value"))
+		if err != nil {
+			return nil //nolint:nilerr // A comment of another form is none that is shown.
+		}
+		switch of.kind {
+		case typeNvarchar, typeNchar:
+			x.comments[pair(r, "id", "subid")] = wide(v)
+		case typeVarchar, typeChar:
+			if text, err := appendText(nil, v, of.collation); err == nil {
+				x.comments[pair(r, "id", "subid")] = string(text)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	return x, c.table("sysscalartypes", func(r *systemRow) error {
 		if id := int32(r.number("id")); id > 256 {
 			x.aliases[id] = r.text("name")
@@ -199,16 +219,27 @@ func moduleText(flags, b []byte) (string, error) {
 	return string(appendWide(nil, b)), nil
 }
 
+// assembled are the kinds of code that is an assembly's: a procedure, two kinds of function, an aggregate, a trigger.
+var assembled = []string{"PC", "FS", "FT", "AF", "TA"}
+
 func (x *extras) module(c *catalog, o *object, schema string) *Module {
 	m := &Module{Schema: schema, Name: o.name, Text: x.texts[[2]int32{o.id, 0}]}
 	switch o.kind {
 	case "V":
 		m.Kind = View
+	case "SO":
+		m.Kind = Sequence
+		return m
+	case "SN":
+		m.Kind, m.Text = Synonym, x.synonyms[o.id]
+		return m
+	case "PC":
+		m.Kind = Procedure
 	case "P":
 		m.Kind = Procedure
 		// A procedure is one of a group by its number, which is 1.
 		m.Text = cmp.Or(m.Text, x.texts[[2]int32{o.id, 1}])
-	case "TR":
+	case "TR", "TA":
 		m.Kind = Trigger
 		if on := c.objects[o.parent]; on != nil {
 			m.On = on.name
@@ -217,170 +248,12 @@ func (x *extras) module(c *catalog, o *object, schema string) *Module {
 		m.Kind = Function
 	}
 	switch {
+	case slices.Contains(assembled, o.kind):
+		m.Unread = "it is code of an assembly, and not SQL"
 	case o.status&0x10000 != 0:
 		m.Text, m.Unread = "", "it was made WITH ENCRYPTION"
 	case m.Text == "":
 		m.Unread = "its text is not in the backup"
 	}
 	return m
-}
-
-func bracketed(name string) string { return "[" + strings.ReplaceAll(name, "]", "]]") + "]" }
-
-func (x *extras) columnList(c *catalog, table int32, columns []indexColumn, included bool) string {
-	var out []string
-	for _, column := range columns {
-		if column.included != included {
-			continue
-		}
-		name := bracketed(c.columnName(table, column.column))
-		if column.down {
-			name += " DESC"
-		}
-		out = append(out, name)
-	}
-	return strings.Join(out, ", ")
-}
-
-func (c *catalog) columnName(table, id int32) string {
-	for _, d := range c.columns[table] {
-		if d.id == id {
-			return d.name
-		}
-	}
-	return ""
-}
-
-// identityOf is what an identity column begins at and steps by. The column's last value, its step, and its first are
-// held in the column's own type.
-func identityOf(d *declared, b []byte) string {
-	size := map[byte]int{typeTinyint: 1, typeSmallint: 2, typeInt: 4, typeBigint: 8}[d.kind]
-	if size == 0 || len(b) < 3*size {
-		return "IDENTITY"
-	}
-	number := func(at int) string {
-		var v uint64
-		for i := range size {
-			v |= uint64(b[at+i]) << (8 * i)
-		}
-		if d.kind == typeTinyint {
-			return strconv.FormatUint(v, 10)
-		}
-		return strconv.FormatInt(int64(v<<(64-8*size))>>(64-8*size), 10)
-	}
-	return "IDENTITY(" + number(2*size) + "," + number(size) + ")"
-}
-
-// describe writes the statements that make a table, and finds its primary key.
-func (x *extras) describe(c *catalog, t *Table, o *object) {
-	full := bracketed(t.Schema) + "." + bracketed(t.Name)
-	var lines, after []string
-	for _, d := range c.columns[o.id] {
-		at := [2]int32{o.id, d.id}
-		line := bracketed(d.name) + " "
-		if d.status&columnComputed != 0 {
-			line += "AS " + x.computed[at]
-			if d.status&columnPersisted != 0 {
-				line += " PERSISTED"
-			}
-			lines = append(lines, line)
-			continue
-		}
-		name, _ := d.typeName()
-		if alias := x.aliases[d.user]; alias != "" {
-			name = bracketed(alias)
-		}
-		line += name
-		if d.status&columnSet != 0 {
-			line += " COLUMN_SET FOR ALL_SPARSE_COLUMNS"
-		}
-		if of, ok := collations()[d.collation]; ok && d.collation != 0 {
-			line += " COLLATE " + of.name
-		}
-		if d.status&columnSparse != 0 {
-			line += " SPARSE"
-		}
-		if d.status&columnIdentity != 0 {
-			line += " " + identityOf(d, x.identity[at])
-		}
-		if d.status&columnNotNull != 0 {
-			line += " NOT NULL"
-		} else {
-			line += " NULL"
-		}
-		if id := x.defaults[at]; id != 0 {
-			if of := c.objects[id]; of != nil && x.texts[[2]int32{id, 0}] != "" {
-				line += " CONSTRAINT " + bracketed(of.name) + " DEFAULT " + x.texts[[2]int32{id, 0}]
-			}
-		}
-		lines = append(lines, line)
-	}
-	indexes := slices.Clone(x.byTable[o.id])
-	slices.SortFunc(indexes, func(a, b *tableIndex) int { return cmp.Compare(a.id, b.id) })
-	for _, index := range indexes {
-		if index.kind == 0 {
-			continue
-		}
-		columns := x.columnList(c, o.id, index.columns, false)
-		form := map[byte]string{1: "CLUSTERED", 2: "NONCLUSTERED"}[index.kind]
-		switch {
-		case index.status&0x20 != 0:
-			lines = append(lines, "CONSTRAINT "+bracketed(index.name)+" PRIMARY KEY "+form+" ("+columns+")")
-			t.Key = &Key{Name: index.name}
-			for _, column := range index.columns {
-				t.Key.Columns = append(t.Key.Columns, c.columnName(o.id, column.column))
-			}
-		case index.status&0x40 != 0:
-			lines = append(lines, "CONSTRAINT "+bracketed(index.name)+" UNIQUE "+form+" ("+columns+")")
-		case index.kind == 5:
-			after = append(after, "CREATE CLUSTERED COLUMNSTORE INDEX "+bracketed(index.name)+" ON "+full)
-		case index.kind == 6:
-			after = append(after, "CREATE NONCLUSTERED COLUMNSTORE INDEX "+bracketed(index.name)+" ON "+full+" ("+x.columnList(c, o.id, index.columns, true)+")")
-		case form != "":
-			line := "CREATE "
-			if index.status&8 != 0 {
-				line += "UNIQUE "
-			}
-			line += form + " INDEX " + bracketed(index.name) + " ON " + full + " (" + columns + ")"
-			if included := x.columnList(c, o.id, index.columns, true); included != "" {
-				line += " INCLUDE (" + included + ")"
-			}
-			if filter := x.filters[[2]int32{o.id, index.id}]; filter != "" {
-				line += " WHERE " + filter
-			}
-			after = append(after, line)
-		}
-	}
-	for _, child := range x.children[o.id] {
-		switch child.kind {
-		case "C":
-			lines = append(lines, "CONSTRAINT "+bracketed(child.name)+" CHECK "+x.texts[[2]int32{child.id, 0}])
-		case "F":
-			f := x.foreign[child.id]
-			if f == nil || c.objects[f.target] == nil {
-				continue
-			}
-			var from, to []string
-			for _, column := range f.columns {
-				from = append(from, bracketed(c.columnName(o.id, column[1])))
-				to = append(to, bracketed(c.columnName(f.target, column[2])))
-			}
-			target := c.objects[f.target]
-			after = append(after, fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s.%s (%s)", full, bracketed(child.name),
-				strings.Join(from, ", "), bracketed(c.schema(target.schema)), bracketed(target.name), strings.Join(to, ", ")))
-		}
-	}
-	var b strings.Builder
-	b.WriteString("CREATE TABLE " + full + " (\n    " + strings.Join(lines, ",\n    ") + "\n)")
-	for _, s := range c.base[o.id] {
-		if s.index <= 1 && s.owner == 1 && (s.packed == 1 || s.packed == 2) {
-			b.WriteString(" WITH (DATA_COMPRESSION = " + [...]string{"", "ROW", "PAGE"}[s.packed] + ")")
-			break
-		}
-	}
-	b.WriteString(";\n")
-	for _, line := range after {
-		b.WriteString("\n" + line + ";\n")
-	}
-	t.Definition = b.String()
 }

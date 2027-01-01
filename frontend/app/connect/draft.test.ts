@@ -1304,3 +1304,25 @@ describe("a connection pooler", () => {
     expect(savedOf({ ...draft, engine: Engine.MYSQL }, engines).pooler).toBe(false);
   });
 });
+
+describe("a striped backup", () => {
+  const files = [create(EngineTraitsSchema, { engine: Engine.FILES, files: true })];
+
+  it("keeps each of its paths, its certificate with the first", () => {
+    const given = [
+      { path: "/b/shop_1.bak", backup: { certificate: "/b/shop.cer" } },
+      { path: "/b/shop_2.bak" },
+    ];
+    const target = { case: "files" as const, value: { files: given } };
+    const saved = create(SavedConnectionSchema, {
+      name: "shop",
+      engine: Engine.FILES,
+      source: { case: "fields", value: { engine: Engine.FILES, target } },
+    });
+    const draft = draftOf(saved, files);
+    expect(draft).toMatchObject({ dump: true, files: "/b/shop_1.bak\n/b/shop_2.bak" });
+    const sent = savedOf(draft, files).source;
+    expect(sent).toMatchObject({ case: "fields", value: { target } });
+    expect(sent).not.toHaveProperty("value.target.value.files.1.backup.certificate");
+  });
+});

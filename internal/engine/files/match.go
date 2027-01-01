@@ -22,8 +22,21 @@ const (
 	repeatedRows = 20
 )
 
-// writtenKinds are what the values of a dump's columns are, by its types, KindNone where they are compared as they are
-// written.
+// typedSource is a file whose columns have types: a dump, or a backup.
+type typedSource interface {
+	engine.WrittenSource
+	inSchema() string
+	// writtenKinds are what the values of a table's columns are, KindNone where they are compared as they are written.
+	writtenKinds(ctx context.Context, table string, columns []string) ([]engine.DataType, error)
+}
+
+var (
+	_ typedSource = (*dumpSchema)(nil)
+	_ typedSource = (*backupSchema)(nil)
+)
+
+func (d *dumpSchema) inSchema() string { return d.schema }
+
 func (d *dumpSchema) writtenKinds(ctx context.Context, table string, columns []string) ([]engine.DataType, error) {
 	s, release := d.open()
 	defer release()
@@ -42,27 +55,29 @@ func (d *dumpSchema) writtenKinds(ctx context.Context, table string, columns []s
 		if err != nil {
 			return nil, err
 		}
-		of := named.Columns[at].Type
-		switch of.Kind {
-		case engine.KindOwn, engine.KindNone:
-			of = engine.DataType{}
-		case engine.KindText:
-			of = engine.DataType{Kind: engine.KindText, Padded: of.Padded}
-		case engine.KindTime, engine.KindTimestamp, engine.KindInstant:
-			// Every digit is told apart, whatever the column would keep.
-			of = engine.DataType{Kind: of.Kind, Fraction: 9}
-		case engine.KindNumber:
-			of = engine.DataType{Kind: engine.KindNumber, Scale: engine.AnyScale}
-		default:
-			of = engine.DataType{Kind: of.Kind, Bits: of.Bits}
-		}
-		out[i] = of
+		out[i] = writtenKind(named.Columns[at].Type)
 	}
 	return out, nil
 }
 
-// matcher compares a table of a dump with one of a file or of another dump, by reading both in the order of a key. The
-// values of a column whose type a dump says are compared as that type's, so 1.50 is 1.5.
+// writtenKind is how a column's values are read to be compared, whatever its own type would keep of them.
+func writtenKind(of engine.DataType) engine.DataType {
+	switch of.Kind {
+	case engine.KindOwn, engine.KindNone:
+		return engine.DataType{}
+	case engine.KindText:
+		return engine.DataType{Kind: engine.KindText, Padded: of.Padded}
+	case engine.KindTime, engine.KindTimestamp, engine.KindInstant:
+		// Every digit is told apart.
+		return engine.DataType{Kind: of.Kind, Fraction: 9}
+	case engine.KindNumber:
+		return engine.DataType{Kind: engine.KindNumber, Scale: engine.AnyScale}
+	}
+	return engine.DataType{Kind: of.Kind, Bits: of.Bits}
+}
+
+// matcher compares a table of a dump or a backup with one of any file, by reading both in the order of a key. The values
+// of a column whose type a side says are compared as that type's, so 1.50 is 1.5.
 type matcher struct {
 	engine.WrittenMatch
 	pairs []csvfile.Pair
@@ -97,8 +112,8 @@ func match(ctx context.Context, own engine.WrittenSource, table string, other en
 	total := 0.0
 	for i, side := range sides {
 		t, err := side.db.DataTable(ctx, "", side.table)
-		if d, ok := side.db.(*dumpSchema); ok {
-			if t, err = d.DataTable(ctx, d.schema, side.table); err == nil {
+		if d, ok := side.db.(typedSource); ok {
+			if t, err = d.DataTable(ctx, d.inSchema(), side.table); err == nil {
 				kinds[i], err = d.writtenKinds(ctx, side.table, columns[i])
 			}
 		}
@@ -170,7 +185,7 @@ func match(ctx context.Context, own engine.WrittenSource, table string, other en
 	return out, ctx.Err()
 }
 
-// readsOf is how a pair's values are read: by the type a dump says, or both dumps where they are alike.
+// readsOf is how a pair's values are read: by the type one side says, or both where they are alike.
 func readsOf(kinds [2][]engine.DataType, i int) *datacompare.Values {
 	var of engine.DataType
 	switch a, b := kinds[0], kinds[1]; {

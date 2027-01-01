@@ -2,6 +2,7 @@ package files
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -282,7 +283,7 @@ func (d *backupDB) Cancel(queryID string) bool {
 }
 
 // inOrder hands on a table's rows by the order of their keys, those of one key in the table's order. It holds as many of
-// the least as fit in memory, and reads the table again for the next.
+// the least as fit in memory, and reads the table again for the next, or once for all of them where it is in order.
 func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool, read func(r *bakfile.Rows) (key []byte, row [][]byte, err error), send func(row [][]byte, number int64) error) error {
 	type held struct {
 		key    []byte
@@ -297,6 +298,8 @@ func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool,
 		return int(a.number - b.number)
 	}
 	var last *held
+	var before []byte
+	ordered, first := true, true
 	for {
 		var least []*held
 		var memory int64
@@ -314,6 +317,10 @@ func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool,
 				key, row, err := read(rows)
 				if err != nil {
 					return err
+				}
+				if first && ordered {
+					ordered = bytes.Compare(before, key) <= 0
+					before = append(before[:0], key...)
 				}
 				h := &held{key: key, number: number, row: row, size: int64(len(key)) + 160}
 				if last != nil && compare(h, last) <= 0 || bound != nil && compare(h, bound) >= 0 {
@@ -356,5 +363,31 @@ func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool,
 		}
 		last = least[len(least)-1]
 		last.row = nil
+		if first && ordered {
+			return t.from(ctx, last.number+1, keep, read, send)
+		}
+		first = false
 	}
+}
+
+// from hands on a table's rows from one of them on, in the table's order.
+func (t *backupTable) from(ctx context.Context, number int64, keep func(number int64) bool, read func(r *bakfile.Rows) (key []byte, row [][]byte, err error), send func(row [][]byte, number int64) error) error {
+	rows, err := t.Table.Scan(ctx, number)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for ; rows.Next(ctx); number++ {
+		if keep != nil && !keep(number) {
+			continue
+		}
+		_, row, err := read(rows)
+		if err != nil {
+			return err
+		}
+		if err := send(row, number); err != nil {
+			return err
+		}
+	}
+	return cmp.Or(rows.Err(), t.source.backup.Changed())
 }

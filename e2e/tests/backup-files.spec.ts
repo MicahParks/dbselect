@@ -7,11 +7,13 @@ import { cell, compareWithLive, deleteSaved, openDump, range, section, tile } fr
 import {
   connect,
   connectionSwitch,
+  convertInto,
   expectAccessible,
   openDialog,
   openFiles,
   openSchema,
   openTable,
+  pick,
   postgres,
   runQuery,
   savedCard,
@@ -153,6 +155,61 @@ test("rows deleted from a live table come back from a backup", async ({ page }, 
       },
     ]);
   });
+});
+
+test("a backup's tables are made in a live database, every row proved", async ({
+  page,
+}, testInfo) => {
+  await withSchemas("", async (_, target) => {
+    await connect(page);
+    const live = new URL(page.url()).pathname.split("/")[2]!;
+    await openFiles(page, [write(testInfo.outputPath("files"), "shop.bak")]);
+    await expect(page).toHaveURL(/\/c\/[^/]+\/dump$/);
+    const bar = await convertInto(page, "dbo", live, target);
+    await pick(page, "Source schema", "sales");
+    await expect(bar).toContainText("3 tables to convert");
+    await page.getByRole("button", { name: "1 procedure" }).click();
+    await expect(page.getByLabel("Source of close_order")).toBeVisible();
+    if (process.env.DBSELECT_SHOTS) {
+      await page.screenshot({ path: `${process.env.DBSELECT_SHOTS}/backup-convert.png` });
+    }
+    await bar.getByRole("button", { name: "Check the values" }).click();
+    await bar.getByRole("button", { name: "Convert 3 tables" }).click();
+    await expect(page.getByRole("heading", { name: "Every row arrived" })).toBeVisible();
+    expect(
+      await postgres(
+        `SELECT count(*)::int AS lines, sum(l.amount)::text AS amount, max(c.name) FILTER (WHERE c.id = 1) AS name
+         FROM ${target}.order_lines l JOIN ${target}.orders o ON o.id = l.order_id JOIN ${target}.customers c ON c.id = o.customer_id`,
+      ),
+    ).toEqual([{ lines: 2400, amount: "21000.00", name: "Zoë Ångström" }]);
+  });
+});
+
+test("a backup is compared with another, and with a CSV file", async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath("files");
+  const withFile = async (path: string) => {
+    await openTable(page, "sales", "customers");
+    await page.getByRole("button", { name: "Table actions" }).click();
+    await page.getByRole("menuitem", { name: /^Compare with a file/ }).click();
+    const dialog = openDialog(page, "Compare customers with a file");
+    await dialog.getByRole("textbox", { name: "Path" }).fill(path);
+    await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+    await page.getByRole("button", { name: "Compare 1 pair of tables" }).click();
+  };
+  const csv = join(folder, "customers.csv");
+  await openDump(page, write(folder, "today.bak"), "today.bak");
+  await withFile(write(folder, "last-week.bak"));
+  await expect(page.getByText("0 of 1 pair of tables differ")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+
+  writeFileSync(
+    csv,
+    "id,name,email,joined,credit,active\n1,Zoë Ångström,c1@example.com,2025-01-01 07:00:00,12.340,true\n201,New,new@example.com,2026-01-01,0,1\n",
+  );
+  await withFile(csv);
+  await expect(page.getByText("1 of 1 pair of tables differs")).toBeVisible();
+  await expect(page.getByText(/199 only in/).first()).toBeVisible();
+  await expect(page.getByText(/1 only in/).first()).toBeVisible();
 });
 
 test("a backup is saved as a connection, and opens again from its card", async ({

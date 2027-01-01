@@ -444,13 +444,27 @@ export function DumpField({ draft, set, password }: FieldsProps & { password: bo
   const backup = /\.bak\s*$/i.test(draft.files) || draft.certificate + draft.privateKey !== "";
   return (
     <div className="wa-stack wa-gap-xs">
-      <FilePath
-        kind="dump-to-open"
-        label="Dump or backup"
-        placeholder="~/backups/shop.sql.gz"
-        value={draft.files}
-        onChange={(files) => set({ files })}
-      />
+      {draft.files.trim().includes("\n") ? (
+        <wa-textarea
+          className="mono-value"
+          label="Dump or backup"
+          rows={3}
+          resize="auto"
+          spellcheck={false}
+          value={draft.files}
+          onInput={(e) => set({ files: typed(e) })}
+        >
+          <span slot="hint">The files of a striped backup, one path a line.</span>
+        </wa-textarea>
+      ) : (
+        <FilePath
+          kind="dump-to-open"
+          label="Dump or backup"
+          placeholder="~/backups/shop.sql.gz"
+          value={draft.files}
+          onChange={(files) => set({ files })}
+        />
+      )}
       <span className="text-quiet" style={{ fontSize: "var(--wa-font-size-s)" }}>
         A path on this machine, to what pg_dump, mysqldump, or mariadb-dump wrote: a .sql file,
         compressed or not, an archive (-Fc), or the folder of a directory dump (-Fd). Or to a SQL

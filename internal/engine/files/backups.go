@@ -551,7 +551,7 @@ func (d *backupDB) Relation(_ context.Context, schema, name string) (*dbselectv1
 	}
 	out := dbselectv1.RelationDetails_builder{
 		Schema: &schema, Name: &name, Kind: dbselectv1.RelationKind_RELATION_KIND_TABLE.Enum(), EstimatedRows: proto.Float64(float64(t.Count())),
-		Definition: proto.String(t.Definition), RowEdits: dbselectv1.RowEdits_ROW_EDITS_NONE.Enum(),
+		Definition: proto.String(t.Definition()), RowEdits: dbselectv1.RowEdits_ROW_EDITS_NONE.Enum(),
 	}
 	var key []string
 	if t.Key != nil {
@@ -590,7 +590,7 @@ func (d *backupDB) DumpDefinition(schema string, kind engine.DumpObject, name st
 	if kind == engine.DumpRoutine {
 		kinds = []string{bakfile.Procedure, bakfile.Function, bakfile.Trigger}
 	} else if t := s.table(schema, name); t != nil && kind == engine.DumpRelation {
-		return t.Definition, 0, nil
+		return t.Definition(), 0, nil
 	}
 	m, err := s.module(schema, name, kinds...)
 	if err != nil {

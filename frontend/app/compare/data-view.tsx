@@ -278,17 +278,15 @@ export function DataView({ frame }: { frame: Frame }) {
             {dumped ? (
               <>
                 Pick an open connection to a database, and its schema, as the target above: its rows
-                can then be brought back from the {word}.{" "}
-                {word === "dump" &&
-                  "Or pick open data files, or another dump, on either side, to see what differs. "}
-                A {word} is never written.
+                can then be brought back from the {word}. Or pick open data files, a dump, or a
+                backup, on either side, to see what differs. A {word} is never written.
               </>
             ) : (
               <>
                 Pick an open connection to a database, and its schema, as the target above: its rows
-                can then be brought back from the file. Or pick open data files, a dump, or another
-                Access database as the source, to see what differs. An Access database is never
-                written.
+                can then be brought back from the file. Or pick open data files, a dump, a backup,
+                or another Access database as the source, to see what differs. An Access database is
+                never written.
               </>
             )}
           </EmptyState>

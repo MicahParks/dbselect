@@ -19,6 +19,8 @@ type Database struct {
 	Chosen  int
 	Tables  []*Table
 	Modules []*Module
+	// Others are the sequences and the synonyms. A synonym's text is what it stands for.
+	Others []*Module
 
 	store      *pageStore
 	chosen     *backup
@@ -53,6 +55,8 @@ const (
 	Procedure = "PROCEDURE"
 	Function  = "FUNCTION"
 	Trigger   = "TRIGGER"
+	Sequence  = "SEQUENCE"
+	Synonym   = "SYNONYM"
 )
 
 // Module is code: a view, a procedure, a function, or a trigger.
@@ -84,10 +88,9 @@ type Table struct {
 	// Unread is why its rows are not read.
 	Unread string
 	// Heap is a table with no order of its own.
-	Heap bool
-	Key  *Key
-	// Definition is the statement that makes it, in T-SQL.
-	Definition string
+	Heap  bool
+	Key   *Key
+	Shape *Shape
 
 	id         int32
 	partitions []*partition
@@ -140,7 +143,12 @@ const (
 	columnPersisted  = 0x40
 	columnSparse     = 0x1000000
 	columnSet        = 0x2000000
+	columnBegins     = 0x10000000
+	columnEnds       = 0x20000000
 )
+
+// userSysname is the number of the one type of the server's own that is another beneath.
+const userSysname = 256
 
 // locatorColumn is a column of a columnstore that has other indexes beside it, which no declaration names.
 const locatorColumn = 0xFFFF
@@ -227,17 +235,21 @@ func (d *Database) describe(c *catalog) error {
 				return err
 			}
 			d.Tables = append(d.Tables, t)
-		case "V", "P", "FN", "TF", "IF", "TR":
+		case "V", "P", "FN", "TF", "IF", "TR", "PC", "FS", "FT", "AF", "TA":
 			d.Modules = append(d.Modules, x.module(c, o, c.schema(o.schema)))
+		case "SO", "SN":
+			d.Others = append(d.Others, x.module(c, o, c.schema(o.schema)))
 		}
 	}
 	d.countDeltas(c.ctx)
 	slices.SortFunc(d.Tables, func(a, b *Table) int {
 		return cmp.Or(strings.Compare(a.Schema, b.Schema), strings.Compare(a.Name, b.Name))
 	})
-	slices.SortFunc(d.Modules, func(a, b *Module) int {
-		return cmp.Or(strings.Compare(a.Schema, b.Schema), strings.Compare(a.Name, b.Name))
-	})
+	for _, modules := range [][]*Module{d.Modules, d.Others} {
+		slices.SortFunc(modules, func(a, b *Module) int {
+			return cmp.Or(strings.Compare(a.Schema, b.Schema), strings.Compare(a.Name, b.Name))
+		})
+	}
 	return nil
 }
 
@@ -317,7 +329,15 @@ func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Tabl
 		sets = append(sets, s)
 		t.Rows += s.rows
 	}
-	x.describe(c, t, o)
+	t.Shape = x.shape(c, o)
+	for _, index := range t.Shape.Indexes {
+		if index.Primary {
+			t.Key = &Key{Name: index.Name}
+			for _, column := range index.Columns {
+				t.Key.Columns = append(t.Key.Columns, column.Name)
+			}
+		}
+	}
 	switch {
 	case o.status2&8 != 0:
 		t.Unread = "it is a memory-optimized table, whose rows are in files of their own that dbSelect does not read"

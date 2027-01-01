@@ -122,9 +122,6 @@ func (d *dumpSchema) Opening(string) any {
 }
 
 func (d *dumpSchema) MatchWritten(ctx context.Context, table string, other engine.WrittenSource, theirs string, how engine.WrittenMatch, progress func(done float64)) (*engine.WrittenMatched, error) {
-	if _, backup := other.(*backupSchema); backup {
-		return nil, errBackupMatched
-	}
 	return match(ctx, d, table, other, theirs, how, progress)
 }
 

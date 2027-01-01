@@ -356,7 +356,7 @@ func (p *Plan) fill(ctx context.Context, reader engine.DataReader, t *Table, m *
 	to := make([]engine.DataColumn, len(columns))
 	for i, c := range columns {
 		to[i] = c.to
-		to[i].Name = c.Target
+		to[i].Name, to[i].Identity = c.Target, c.Identity
 	}
 	load, err := p.Target.DB.BulkLoad(ctx, p.Target.Schema, t.Target, to)
 	if err != nil {

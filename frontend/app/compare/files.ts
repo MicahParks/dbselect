@@ -22,11 +22,11 @@ export const FILES_SCHEMA = "main";
 export interface FileSides {
   source: boolean;
   target: boolean;
-  /** tables says that a dump is among them, whose tables are then what is compared. */
+  /** tables says that a dump or a backup is among them, whose tables are then what is compared. */
   tables?: boolean;
 }
 
-/** fileSides are the sides of a compare. A dump is one beside a file or another dump, and a database's equal beside a table. */
+/** fileSides are the sides of a compare. A dump or a backup is one beside another file, and a database's equal beside a table. */
 export function fileSides(source: Connection | undefined, target: Connection): FileSides {
   if (source && isFiles(source) && isFiles(target)) {
     return { source: true, target: true, tables: isDump(source) || isDump(target) };
@@ -177,7 +177,7 @@ async function compareWithNamesake(
   if (!opened) {
     throw new Error(refused[0]?.reason || `${path} could not be opened`);
   }
-  const met = await meet(opened.id, target.table);
+  const met = await meet(opened.id, target.table, target.schema);
   if (!met) {
     throw new Error(`${fileName(path)} is open, and has no table named ${target.table}`);
   }

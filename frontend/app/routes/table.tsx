@@ -585,7 +585,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
               Compare with a file…
               <span slot="details" className="text-quiet">
-                CSV, Excel, JSON, dBASE, or a dump
+                CSV, Excel, JSON, a dump, or a backup
               </span>
             </wa-dropdown-item>
           )}

@@ -245,7 +245,23 @@ func NewPlan(ctx context.Context, source Source, target Side, spec Spec) (*Plan,
 	}
 	p.remain(remains, snapshot)
 	p.compare()
+	p.doubt()
 	return p, nil
+}
+
+// doubt says which tables' rows the source is not sure of.
+func (p *Plan) doubt() {
+	source, ok := p.Source.DB.(engine.DoubtedSource)
+	if !ok {
+		return
+	}
+	tables := make([]string, len(p.Tables))
+	for i, t := range p.Tables {
+		tables[i] = t.Source
+	}
+	if why := source.Doubt(tables); why != "" {
+		p.Notes = append(p.Notes, why)
+	}
 }
 
 func isTable(r *dbselectv1.RelationDetails) bool {

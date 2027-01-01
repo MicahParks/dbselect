@@ -6,16 +6,19 @@ import { client, configClient } from "~/lib/api";
 import { fetchEngines, fetchSavedConnections, fetchSession } from "~/lib/session";
 import { fetchSettings } from "~/lib/settings";
 import { copyName, newDraft, withEngine, type Draft } from "./draft";
-import { draftOf, withFiles } from "./entry";
+import { draftOf, pathsOf, withFiles } from "./entry";
 
-/** toldDump is the draft of a saved connection with whether its one file is a dump, which only the file says. */
+/**
+ * toldDump is the draft of a saved connection with whether its file is a dump, which only the file says. Several are one
+ * where each is: the files of a striped backup.
+ */
 async function toldDump(draft: Draft): Promise<Draft> {
-  const path = draft.files.trim();
-  if (draft.engine !== Engine.FILES || path === "" || path.includes("\n")) {
+  const asked = pathsOf(draft.files);
+  if (draft.engine !== Engine.FILES || asked.length === 0) {
     return draft;
   }
-  const { paths } = await client.findDumps({ paths: [path] });
-  return { ...draft, dump: draft.dump || paths.length > 0 };
+  const { paths } = await client.findDumps({ paths: asked });
+  return { ...draft, dump: draft.dump || paths.length === asked.length };
 }
 
 /**
