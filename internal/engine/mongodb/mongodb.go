@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -253,14 +254,20 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	return connect(ctx, t, p, dr.Tunnels)
+}
+
+// connect opens a target, through the connection's SSH tunnel where it has one.
+func connect(ctx context.Context, t target, p engine.Params, tunnels *sshtunnel.Tunnels) (engine.DB, error) {
 	var tunnel *sshtunnel.Tunnel
 	if p.SSH != nil {
-		if tunnel, err = dr.Tunnels.Acquire(ctx, *p.SSH); err != nil {
+		var err error
+		if tunnel, err = tunnels.Acquire(ctx, *p.SSH); err != nil {
 			return nil, err
 		}
 		t.options.SetDialer(tunnel)
 	}
-	db, err := open(ctx, t, p, tunnel, dr.Tunnels)
+	db, err := open(ctx, t, p, tunnel, tunnels)
 	if err != nil {
 		tunnel.Close()
 		return nil, err
@@ -407,8 +414,19 @@ func refusal(code, message string) *dbselectv1.QueryError {
 	}.Build()
 }
 
-// replyError is a write a reply refused in its writeErrors or writeConcernError, which RunCommand reports as no
-// error.
+// runCommand runs a command and reads in its reply what the server refused of it, which RunCommand reports as no error.
+func runCommand(ctx context.Context, db *mongo.Database, command any) (bson.Raw, error) {
+	reply, err := db.RunCommand(ctx, command).Raw()
+	if err == nil {
+		err = replyRefusal(reply)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return reply, nil
+}
+
+// replyError is a write a reply refused in its writeErrors or writeConcernError.
 type replyError struct {
 	code    string
 	message string
@@ -448,15 +466,17 @@ func replyRefusal(reply bson.Raw) error {
 // collectionRef is a collection as mongosh reaches it: db.<name>, else getCollection, from getSiblingDB where its
 // database is not the console's.
 func collectionRef(database, defaultDB, name string) string {
-	var b strings.Builder
-	b.WriteString("db")
-	if database != defaultDB {
-		b.WriteString(".getSiblingDB(" + jsonString(database) + ")")
+	db := databaseRef(database, defaultDB)
+	if _, method := dbMethods[name]; method || slices.Contains(dbWords, name) || strings.HasPrefix(name, "$") || !bareKey.MatchString(name) {
+		return db + ".getCollection(" + jsonString(name) + ")"
 	}
-	if bareKey.MatchString(name) && !strings.HasPrefix(name, "$") && !dbMethods[name] {
-		b.WriteString("." + name)
-	} else {
-		b.WriteString(".getCollection(" + jsonString(name) + ")")
+	return db + "." + name
+}
+
+// databaseRef is a database as mongosh reaches it from the console's.
+func databaseRef(database, defaultDB string) string {
+	if database == defaultDB {
+		return "db"
 	}
-	return b.String()
+	return "db.getSiblingDB(" + jsonString(database) + ")"
 }

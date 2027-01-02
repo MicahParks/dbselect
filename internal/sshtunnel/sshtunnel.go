@@ -101,7 +101,7 @@ func (c *login) DialContext(ctx context.Context, network, addr string) (net.Conn
 	// setting a deadline on the connection it was given. Hand back a pipe,
 	// which implements deadlines, and shuttle bytes across.
 	local, bridge := net.Pipe()
-	crash.Go(func() { bridgeConns(remote, bridge) })
+	crash.Go(func() { pipe(remote, bridge) })
 	return local, nil
 }
 
@@ -163,22 +163,4 @@ func (c *login) keepalive(interval time.Duration) {
 			}
 		}
 	}
-}
-
-// bridgeConns copies bytes in both directions until either side ends, then
-// closes both. io.Copy is sequential per direction, so a write in flight
-// always completes before that direction's next read observes the close.
-func bridgeConns(remote, bridge net.Conn) {
-	done := make(chan struct{}, 2)
-	crash.Go(func() {
-		defer func() { done <- struct{}{} }()
-		_, _ = io.Copy(remote, bridge)
-	})
-	crash.Go(func() {
-		defer func() { done <- struct{}{} }()
-		_, _ = io.Copy(bridge, remote)
-	})
-	<-done
-	remote.Close()
-	bridge.Close()
 }

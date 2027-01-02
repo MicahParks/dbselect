@@ -67,16 +67,6 @@ type Table struct {
 	Checks  []*Check
 }
 
-// Column finds a column by its name.
-func (t *Table) Column(name string) *Column {
-	for _, c := range t.Columns {
-		if c.Name == name {
-			return c
-		}
-	}
-	return nil
-}
-
 type Column struct {
 	Line       int
 	Name       string

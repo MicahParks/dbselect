@@ -62,26 +62,8 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterApprovalServiceHandler(rpc, services.Approval)
 	dbselectv1connect.RegisterDebugServiceHandler(rpc, services.Debug)
 
-	api := http.NewServeMux()
-	connecthttp.Mount(api, rpc, connecthttp.WithReadMaxBytes(maxRequest))
 	mux := http.NewServeMux()
-	for _, service := range []string{
-		dbselectv1connect.DbSelectServiceName,
-		dbselectv1connect.LicenseServiceName,
-		dbselectv1connect.ConfigServiceName,
-		dbselectv1connect.ChartServiceName,
-		dbselectv1connect.DashboardServiceName,
-		dbselectv1connect.SavedQueryServiceName,
-		dbselectv1connect.DatabaseListServiceName,
-		dbselectv1connect.FolderServiceName,
-		dbselectv1connect.SnippetServiceName,
-		dbselectv1connect.ReportingServiceName,
-		dbselectv1connect.UpdateServiceName,
-		dbselectv1connect.ApprovalServiceName,
-		dbselectv1connect.DebugServiceName,
-	} {
-		mux.Handle("/"+service+"/", noStore(api))
-	}
+	connecthttp.Mount(unstored{mux}, rpc, connecthttp.WithReadMaxBytes(maxRequest))
 	mux.Handle("/", spaHandler(dist))
 	return mux
 }
@@ -108,11 +90,14 @@ func loopbackOrigin(origin string) bool {
 	return err == nil && config.IsLoopback(u.Host)
 }
 
-func noStore(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// unstored is a mux whose handlers' answers no browser keeps.
+type unstored struct{ mux *http.ServeMux }
+
+func (u unstored) Handle(pattern string, next http.Handler) {
+	u.mux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
-	})
+	}))
 }
 
 // polled are the procedures a screen polls, or watches for as long as it is open, which do not count as use of its
@@ -138,8 +123,8 @@ func (i *sessionInterceptor) intercept(next connect.ServerFunc) connect.ServerFu
 			return connect.NewError(connect.CodeInternal, "the call carries no headers")
 		}
 		// A screen polls the lists of what is saved to show what an AI client just made or what changed in the
-		// folder, and the reports to show what went. That is not a customer at work, and must not keep an idle session and its databases
-		// open.
+		// folder, and the reports to show what went. That is not a customer at work, and must not keep an idle session
+		// and its databases open.
 		used := !slices.Contains(polled, spec.Procedure)
 		sess := i.lookup(info.RequestHeader(), used)
 		created := false

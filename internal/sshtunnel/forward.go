@@ -100,7 +100,8 @@ func (h *Tunnel) claim() *Tunnel {
 	return &Tunnel{tunnels: h.tunnels, shared: h.shared}
 }
 
-// pipe copies each way between a and b until either ends, then closes both.
+// pipe copies each way between a and b until either ends, then closes both. io.Copy is sequential per direction, so a
+// write in flight always completes before that direction's next read observes the close.
 func pipe(a, b net.Conn) {
 	done := make(chan struct{}, 2)
 	crash.Go(func() {
@@ -115,10 +116,4 @@ func pipe(a, b net.Conn) {
 	_ = a.Close()
 	_ = b.Close()
 	<-done
-}
-
-// SplitWords splits a line into words as a POSIX shell would, with no shell to run it, as a ProxyCommand is split:
-// a database tool's extra arguments.
-func SplitWords(line string) ([]string, error) {
-	return splitWords(line)
 }

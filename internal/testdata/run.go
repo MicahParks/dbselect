@@ -229,7 +229,7 @@ func (r *run) find(ctx context.Context, refused *Refused) {
 	columns := t.written()
 	b := &batch{}
 	for i := range t.Rows {
-		b.make(t, columns, t.base+i, 1)
+		b.make(columns, t.base+i, 1)
 		err := one(ctx, w, t, columns, b.rows)
 		if err == nil {
 			continue
@@ -362,7 +362,7 @@ type batch struct {
 	rows  [][][]byte
 }
 
-func (b *batch) make(t *Table, columns []*Column, from uint64, count int) {
+func (b *batch) make(columns []*Column, from uint64, count int) {
 	b.text, b.ends = b.text[:0], b.ends[:0]
 	for i := range count {
 		for _, c := range columns {
@@ -445,7 +445,7 @@ func (t *Table) load(ctx context.Context, w engine.FillWriter, makers int, progr
 				default:
 					b = &batch{}
 				}
-				b.make(t, columns, j.from, j.count)
+				b.make(columns, j.from, j.count)
 				j.made <- b
 			}
 			return nil

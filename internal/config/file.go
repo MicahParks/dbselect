@@ -87,36 +87,17 @@ func decode(base Config, data []byte) (Config, error) {
 
 // encode writes the keys that keep accepts, in Config's order. keep is told whether a key holds its default.
 func encode(cfg Config, keep func(key string, isDefault bool) bool) ([]byte, error) {
-	if len(cfg.Connections) == 0 {
-		cfg.Connections = nil
-	}
-	if len(cfg.Charts) == 0 {
-		cfg.Charts = nil
-	}
-	if len(cfg.Dashboards) == 0 {
-		cfg.Dashboards = nil
-	}
-	if len(cfg.SavedQueries) == 0 {
-		cfg.SavedQueries = nil
-	}
-	if len(cfg.DatabaseLists) == 0 {
-		cfg.DatabaseLists = nil
-	}
-	if len(cfg.Snippets) == 0 {
-		cfg.Snippets = nil
-	}
-	if len(cfg.SnippetsOff) == 0 {
-		cfg.SnippetsOff = nil
-	}
-	if len(cfg.ToolPaths) == 0 {
-		cfg.ToolPaths = nil
-	}
 	values, defaults := reflect.ValueOf(cfg), reflect.ValueOf(Default())
 	var compact bytes.Buffer
 	compact.WriteByte('{')
 	for i := range values.NumField() {
 		key := values.Type().Field(i).Tag.Get("json")
-		value := values.Field(i).Interface()
+		field := values.Field(i)
+		if kind := field.Kind(); (kind == reflect.Slice || kind == reflect.Map) && field.Len() == 0 {
+			// An empty list is its default, none.
+			field = reflect.Zero(field.Type())
+		}
+		value := field.Interface()
 		if !keep(key, reflect.DeepEqual(value, defaults.Field(i).Interface())) {
 			continue
 		}
@@ -352,15 +333,11 @@ func (i Import) AddCharts(c *Config) {
 		if _, ok := c.Connection(chart.Connection); !ok {
 			continue
 		}
-		if at := slices.IndexFunc(c.Charts, func(saved Chart) bool { return saved.ID == chart.ID }); at >= 0 {
+		if at := placeOf(c.Charts, chart.ID); at >= 0 && chart.Author == AuthorUnknown && chart.SQL == c.Charts[at].SQL {
 			// A file of before the note was kept says nothing new of a statement it shares.
-			if chart.Author == AuthorUnknown && chart.SQL == c.Charts[at].SQL {
-				chart.Author = c.Charts[at].Author
-			}
-			c.Charts[at] = chart
-		} else {
-			c.Charts = append(c.Charts, chart)
+			chart.Author = c.Charts[at].Author
 		}
+		c.Charts = put(c.Charts, chart)
 	}
 	for _, d := range i.Dashboards {
 		if _, ok := c.Connection(d.Connection); !ok {
@@ -369,11 +346,7 @@ func (i Import) AddCharts(c *Config) {
 		d.Tiles = slices.DeleteFunc(slices.Clone(d.Tiles), func(t Tile) bool {
 			return !slices.ContainsFunc(c.Charts, func(saved Chart) bool { return saved.ID == t.Chart && saved.Connection == d.Connection })
 		})
-		if at := slices.IndexFunc(c.Dashboards, func(saved Dashboard) bool { return saved.ID == d.ID }); at >= 0 {
-			c.Dashboards[at] = d
-		} else {
-			c.Dashboards = append(c.Dashboards, d)
-		}
+		c.Dashboards = put(c.Dashboards, d)
 	}
 }
 
@@ -384,11 +357,7 @@ func (i Import) AddSavedQueries(c *Config) {
 		if _, ok := c.Connection(q.Connection); q.Connection != "" && !ok {
 			continue
 		}
-		if at := slices.IndexFunc(c.SavedQueries, func(saved SavedQuery) bool { return saved.ID == q.ID }); at >= 0 {
-			c.SavedQueries[at] = q
-		} else {
-			c.SavedQueries = append(c.SavedQueries, q)
-		}
+		c.SavedQueries = put(c.SavedQueries, q)
 	}
 }
 
@@ -397,13 +366,8 @@ func (i Import) AddSavedQueries(c *Config) {
 func (i Import) AddDatabaseLists(c *Config) {
 	for _, l := range i.DatabaseLists {
 		kept, any := l.onlyOn(func(name string) bool { _, ok := c.Connection(name); return ok })
-		if !any {
-			continue
-		}
-		if at := slices.IndexFunc(c.DatabaseLists, func(saved DatabaseList) bool { return saved.ID == l.ID }); at >= 0 {
-			c.DatabaseLists[at] = kept
-		} else {
-			c.DatabaseLists = append(c.DatabaseLists, kept)
+		if any {
+			c.DatabaseLists = put(c.DatabaseLists, kept)
 		}
 	}
 }

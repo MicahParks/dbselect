@@ -131,7 +131,7 @@ func (s *script) table(ctx context.Context, t *Table, progress func(rows uint64)
 			return err
 		}
 		count := min(per, t.Rows-i)
-		b.make(t, columns, t.base+i, int(count))
+		b.make(columns, t.base+i, int(count))
 		rows := make([][]string, count)
 		for n, row := range b.rows {
 			rows[n] = make([]string, len(columns))

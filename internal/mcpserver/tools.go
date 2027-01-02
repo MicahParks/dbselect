@@ -473,9 +473,7 @@ func (s *Server) run(ctx context.Context, db engine.DB, p engine.ExecParams, mor
 	case errors.Is(err, engine.ErrEmptyQuery):
 		return nil, errors.New("the SQL holds no statement")
 	case err != nil && len(collected.results) > 0:
-		if qe := db.Describe(err); qe != nil {
-			err = errors.New(errorText(qe))
-		}
+		err = refusalOf(db, err)
 	}
 	return collected.ended(err)
 }
@@ -497,9 +495,15 @@ func (s *Server) bounded(ctx context.Context, db engine.DB, fn func(ctx context.
 	defer cancel()
 	err := fn(ctx)
 	if err != nil {
-		if qe := db.Describe(err); qe != nil {
-			err = errors.New(errorText(qe))
-		}
+		return refusalOf(db, err)
+	}
+	return nil
+}
+
+// refusalOf is err in db's words where db refused, and err as it is where it did not.
+func refusalOf(db engine.DB, err error) error {
+	if qe := db.Describe(err); qe != nil {
+		return errors.New(errorText(qe))
 	}
 	return err
 }

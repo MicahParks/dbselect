@@ -354,18 +354,10 @@ func finite(f float64) bool {
 
 // validateCharts checks each saved chart, and that each has an id of its own.
 func validateCharts(charts []Chart, connections []Connection) error {
-	seen := make(map[string]int, len(charts))
-	for i, chart := range charts {
-		if chart.ID == "" {
-			return fmt.Errorf("charts[%d]: id is required", i)
-		}
-		if first, ok := seen[chart.ID]; ok {
-			return fmt.Errorf("charts[%d]: id %q is already used by charts[%d]", i, chart.ID, first)
-		}
-		seen[chart.ID] = i
+	return validateList(keyCharts, charts, func(_ int, chart Chart) error {
 		if err := chart.validate(connections); err != nil {
 			return fmt.Errorf("chart %q: %w", chart.Title, err)
 		}
-	}
-	return nil
+		return nil
+	})
 }

@@ -50,6 +50,8 @@ func CheckSite(raw string) error {
 const (
 	dirMode  = 0o700
 	timeName = "20060102T150405Z"
+	// suffix ends the name of every report's file.
+	suffix = ".json"
 )
 
 // Reports is the reports folder, <the config's directory>/reports: what waits to be sent, what went, the crashes kept
@@ -218,9 +220,8 @@ func readMessage(path string, m proto.Message) error {
 	return protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(data, m)
 }
 
-// names is the folder's files of the suffix, oldest first by name, without the temporary files a write leaves
-// while it runs.
-func names(dir, suffix string) []string {
+// names is the folder's reports, oldest first by name, without the temporary files a write leaves while it runs.
+func names(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil

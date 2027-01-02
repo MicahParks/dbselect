@@ -109,13 +109,12 @@ func (p phraseSet) within(least, most int) (phraseSet, bool) {
 }
 
 func distinct(values []string) []string {
-	var out []string
-	for _, v := range values {
-		if !slices.Contains(out, v) {
-			out = append(out, v)
-		}
-	}
-	return out
+	seen := map[string]bool{}
+	return slices.DeleteFunc(slices.Clone(values), func(v string) bool {
+		again := seen[v]
+		seen[v] = true
+		return again
+	})
 }
 
 // phraseOf is a generator whose values are its lists' alone.

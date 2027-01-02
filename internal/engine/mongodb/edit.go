@@ -203,11 +203,8 @@ func apply(ctx context.Context, client *mongo.Client, st engine.Statement) error
 	if err != nil {
 		return err
 	}
-	reply, err := client.Database(p.Database).RunCommand(ctx, p.Command).Raw()
+	reply, err := runCommand(ctx, client.Database(p.Database), p.Command)
 	if err != nil {
-		return err
-	}
-	if err := replyRefusal(reply); err != nil {
 		return err
 	}
 	if n := countOf(reply, "n"); n != 1 {
@@ -257,7 +254,7 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 		if err != nil {
 			return i, err
 		}
-		if _, err := d.runOne(ctx, p.Database, bsonD(p.Command)); err != nil {
+		if _, err := runCommand(ctx, d.client.Database(p.Database), p.Command); err != nil {
 			return i, engine.Alone(err, func(err error) bool { return describe(err) != nil })
 		}
 		d.mu.Lock()
@@ -267,13 +264,4 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 		d.mu.Unlock()
 	}
 	return len(stmts), nil
-}
-
-func bsonD(doc bson.Raw) bson.D {
-	elems, _ := doc.Elements()
-	d := make(bson.D, len(elems))
-	for i, e := range elems {
-		d[i] = bson.E{Key: e.Key(), Value: e.Value()}
-	}
-	return d
 }

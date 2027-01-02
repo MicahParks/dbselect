@@ -178,7 +178,7 @@ func (u *Usage) Apply() {
 		u.queuePast()
 	case reporting.Answered():
 		_ = os.Remove(u.r.path("usage", installIDFile))
-		for _, name := range names(u.r.path("usage"), ".json") {
+		for _, name := range names(u.r.path("usage")) {
 			_ = os.Remove(u.r.path("usage", name))
 		}
 		u.counts, u.engines, u.dirty = map[reportv1.Feature]int64{}, map[string]bool{}, false
@@ -233,7 +233,7 @@ func (u *Usage) newInstallID() error {
 func (u *Usage) begin(day config.Day) {
 	u.day, u.counts, u.engines, u.dirty = day, map[reportv1.Feature]int64{}, map[string]bool{}, false
 	kept := &reportv1.UsageReport{}
-	if readMessage(u.r.path("usage", day.String()+".json"), kept) != nil {
+	if readMessage(u.r.path("usage", day.String()+suffix), kept) != nil {
 		return
 	}
 	for _, c := range kept.GetFeatures() {
@@ -276,7 +276,7 @@ func (u *Usage) flush() {
 			report.SetFeatures(append(report.GetFeatures(), c))
 		}
 	}
-	if err := writeMessage(u.r.path("usage", u.day.String()+".json"), report); err != nil {
+	if err := writeMessage(u.r.path("usage", u.day.String()+suffix), report); err != nil {
 		u.r.l.WarnContext(context.Background(), "the day's usage counts could not be kept",
 			"error", err,
 		)
@@ -291,8 +291,8 @@ func (u *Usage) queuePast() {
 	if id == "" {
 		return
 	}
-	for _, name := range names(u.r.path("usage"), ".json") {
-		day, err := time.Parse(dayFile, strings.TrimSuffix(name, ".json"))
+	for _, name := range names(u.r.path("usage")) {
+		day, err := time.Parse(dayFile, strings.TrimSuffix(name, suffix))
 		if err != nil || !day.Before(u.day.Time()) {
 			continue
 		}

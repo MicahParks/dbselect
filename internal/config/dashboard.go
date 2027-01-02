@@ -97,18 +97,10 @@ func (d Dashboard) Holds(chart string) bool {
 
 // validateDashboards checks each saved dashboard, and that each has an id of its own: its tiles hold saved charts.
 func validateDashboards(dashboards []Dashboard, connections []Connection, charts []Chart) error {
-	seen := make(map[string]int, len(dashboards))
-	for i, d := range dashboards {
-		if d.ID == "" {
-			return fmt.Errorf("dashboards[%d]: id is required", i)
-		}
-		if first, ok := seen[d.ID]; ok {
-			return fmt.Errorf("dashboards[%d]: id %q is already used by dashboards[%d]", i, d.ID, first)
-		}
-		seen[d.ID] = i
+	return validateList(keyDashboards, dashboards, func(_ int, d Dashboard) error {
 		if err := d.validate(connections, charts); err != nil {
 			return fmt.Errorf("dashboard %q: %w", d.Title, err)
 		}
-	}
-	return nil
+		return nil
+	})
 }

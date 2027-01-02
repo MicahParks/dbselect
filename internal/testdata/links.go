@@ -403,14 +403,7 @@ func (t *Table) share() error {
 		size := l.size()
 		step := size/mostParents + 1
 		for at := uint64(0); at < size; at += step {
-			h := uint64(emptyHash)
-			whole := true
-			for _, k := range shared {
-				v, ok := l.at(nil, at, k)
-				whole = whole && ok
-				h = hashed(h, v)
-			}
-			if whole {
+			if h, whole := l.sharing(l, at); whole {
 				l.groups[h] = append(l.groups[h], at)
 			}
 		}
@@ -427,14 +420,7 @@ func (t *Table) share() error {
 				if first.only != nil {
 					at = first.only[n]
 				}
-				h := uint64(emptyHash)
-				whole := true
-				for _, k := range shared {
-					v, ok := first.at(nil, at, slices.Index(first.columns, l.columns[k]))
-					whole = whole && ok
-					h = hashed(h, v)
-				}
-				if whole && len(l.groups[h]) > 0 {
+				if h, whole := l.sharing(first, at); whole && len(l.groups[h]) > 0 {
 					only = append(only, at)
 				}
 			}
@@ -448,17 +434,29 @@ func (t *Table) share() error {
 	return nil
 }
 
+// sharing hashes what the row at a place of a link's parent, l's own or the first's, holds of the columns l shares,
+// false where one of them is NULL.
+func (l *link) sharing(of *link, at uint64) (uint64, bool) {
+	h, whole := uint64(emptyHash), true
+	for _, k := range l.shared {
+		there := k
+		if of != l {
+			there = slices.Index(of.columns, l.columns[k])
+		}
+		v, ok := of.at(nil, at, there)
+		whole = whole && ok
+		h = hashed(h, v)
+	}
+	return h, whole
+}
+
 // pairs are how many rows two links that share a column can make together, and before how many of them come before
 // each row the first may point at.
 func (l *link) pairs() (count uint64, before []uint64) {
 	before = make([]uint64, len(l.first.only))
 	for i, at := range l.first.only {
 		before[i] = count
-		h := uint64(emptyHash)
-		for _, k := range l.shared {
-			v, _ := l.first.at(nil, at, slices.Index(l.first.columns, l.columns[k]))
-			h = hashed(h, v)
-		}
+		h, _ := l.sharing(l.first, at)
 		count += uint64(len(l.groups[h]))
 	}
 	return count, before

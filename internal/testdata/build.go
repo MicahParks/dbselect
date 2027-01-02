@@ -111,7 +111,7 @@ func (t *Table) build(c *Column, g Generator) (made, *Problem) {
 	case genNumber, genPrice:
 		places := c.places
 		if c.Kind == KindText {
-			places = max(len(after(g.From, ".")), len(after(g.To, ".")))
+			places = decimals(g.From, g.To)
 			if g.ID == genPrice {
 				places = 2
 			}
@@ -192,7 +192,7 @@ func (t *Table) build(c *Column, g Generator) (made, *Problem) {
 		if len(values) == 0 {
 			return made{}, setting("column", "%s of %s holds no value that %s takes.", g.Column, g.Table, c.Name)
 		}
-		return c.counts(stream, listed(uniqued(values)), g.Spread), nil
+		return c.counts(stream, listed(distinct(values)), g.Spread), nil
 	case genUUID:
 		switch {
 		case c.Kind == KindBytes && c.typed.Length != 0 && c.typed.Length != 16,
@@ -351,19 +351,11 @@ const (
 	bcryptLetters = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 )
 
-func after(text, mark string) string {
-	_, out, _ := strings.Cut(text, mark)
-	return out
-}
-
-func uniqued(values []string) []string {
-	seen, out := map[string]bool{}, values[:0]
-	for _, v := range values {
-		if !seen[v] {
-			seen[v], out = true, append(out, v)
-		}
-	}
-	return out
+// decimals is how many a range's ends are written with, the longer of the two.
+func decimals(from, to string) int {
+	_, a, _ := strings.Cut(from, ".")
+	_, b, _ := strings.Cut(to, ".")
+	return max(len(a), len(b))
 }
 
 // shortText is the fewest words a sentence has.
@@ -486,7 +478,7 @@ func (c *Column) list(stream uint64, g Generator) (made, *Problem) {
 	if len(w.values) == 0 {
 		return made{}, setting("choices", "The list is empty.")
 	}
-	m := c.counts(stream, listed(uniqued(slices.Clone(w.values))), g.Spread)
+	m := c.counts(stream, listed(distinct(w.values)), g.Spread)
 	if !alike {
 		m.source = w
 	}

@@ -533,7 +533,7 @@ func (t *Table) choose() {
 		case c.owned || c.numbered || c.Key || c.Generator.ID == genSequence:
 			c.places = 0
 		case c.Generator.ID == genNumber:
-			c.places = max(len(after(c.Generator.From, ".")), len(after(c.Generator.To, ".")))
+			c.places = decimals(c.Generator.From, c.Generator.To)
 		}
 	}
 	for _, l := range t.links {

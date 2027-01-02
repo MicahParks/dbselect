@@ -36,18 +36,10 @@ func (q SavedQuery) validate(connections []Connection) error {
 }
 
 func validateSavedQueries(queries []SavedQuery, connections []Connection) error {
-	seen := make(map[string]int, len(queries))
-	for i, q := range queries {
-		if q.ID == "" {
-			return fmt.Errorf("savedQueries[%d]: id is required", i)
-		}
-		if first, ok := seen[q.ID]; ok {
-			return fmt.Errorf("savedQueries[%d]: id %q is already used by savedQueries[%d]", i, q.ID, first)
-		}
-		seen[q.ID] = i
+	return validateList(keySavedQueries, queries, func(i int, q SavedQuery) error {
 		if err := q.validate(connections); err != nil {
 			return fmt.Errorf("savedQueries[%d] %q: %w", i, q.Name, err)
 		}
-	}
-	return nil
+		return nil
+	})
 }

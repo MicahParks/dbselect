@@ -81,7 +81,7 @@ func TestAccept(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := secContext{spn: "oracle/oracle@DBSELECT.TEST", key: key, sent: sent}.accept(tc.reply)
+			err := secContext{spn: "oracle/oracle@DBSELECT.TEST", key: key, sent: sent}.accept(tc.reply)
 			if tc.wantErr == "" {
 				if err != nil {
 					t.Fatal(err)

@@ -68,16 +68,8 @@ func validateSnippets(snippets []Snippet, off []string) error {
 			return fmt.Errorf("snippetsOff[%d]: %w", i, err)
 		}
 	}
-	ids := make(map[string]int, len(snippets))
 	taken := make(map[string]int, len(snippets))
-	for i, s := range snippets {
-		if s.ID == "" {
-			return fmt.Errorf("snippets[%d]: id is required", i)
-		}
-		if first, ok := ids[s.ID]; ok {
-			return fmt.Errorf("snippets[%d]: id %q is already used by snippets[%d]", i, s.ID, first)
-		}
-		ids[s.ID] = i
+	return validateList(keySnippets, snippets, func(i int, s Snippet) error {
 		if err := s.validate(); err != nil {
 			return fmt.Errorf("snippets[%d]: %w", i, err)
 		}
@@ -85,6 +77,6 @@ func validateSnippets(snippets []Snippet, off []string) error {
 			return fmt.Errorf("snippets[%d]: letters are already those of snippets[%d]", i, first)
 		}
 		taken[strings.ToLower(s.Letters)] = i
-	}
-	return nil
+		return nil
+	})
 }

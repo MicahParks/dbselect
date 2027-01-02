@@ -554,7 +554,7 @@ func (p *parser) word() (string, error) {
 		p.i = at
 		return "", p.fail("%s is not a value: a string is in quotes", name)
 	}
-	args, err := p.args(')')
+	args, err := p.args()
 	if err != nil {
 		return "", err
 	}
@@ -566,18 +566,18 @@ func (p *parser) word() (string, error) {
 	return v, nil
 }
 
-// args reads values to the closing bracket, as Extended JSON text each.
-func (p *parser) args(closing rune) ([]string, error) {
+// args reads values to the closing parenthesis, as Extended JSON text each.
+func (p *parser) args() ([]string, error) {
 	var args []string
 	for first := true; ; first = false {
-		if p.eat(closing) {
+		if p.eat(')') {
 			return args, nil
 		}
 		if !first {
 			if err := p.expect(','); err != nil {
 				return nil, err
 			}
-			if p.eat(closing) {
+			if p.eat(')') {
 				return args, nil
 			}
 		}
@@ -821,7 +821,7 @@ func parse(text string) (*chain, error) {
 		}
 		if p.eat('(') {
 			m.call = true
-			args, err := p.args(')')
+			args, err := p.args()
 			if err != nil {
 				return nil, err
 			}

@@ -614,9 +614,7 @@ func (r *reader) count() {
 	add(queries, "view whose query the database did not give", "views whose query the database did not give")
 	add(triggers, "trigger whose text the database did not give", "triggers whose text the database did not give")
 	switch r.db.Info().Engine {
-	case dbselectv1.Engine_ENGINE_MYSQL, dbselectv1.Engine_ENGINE_MARIADB, dbselectv1.Engine_ENGINE_SQLITE:
-		add(keys, "foreign key's ON UPDATE action, where it has one", "foreign keys' ON UPDATE actions, where they have one")
-	case dbselectv1.Engine_ENGINE_SQLSERVER:
+	case dbselectv1.Engine_ENGINE_MYSQL, dbselectv1.Engine_ENGINE_MARIADB, dbselectv1.Engine_ENGINE_SQLITE, dbselectv1.Engine_ENGINE_SQLSERVER:
 		add(keys, "foreign key's ON UPDATE action, where it has one", "foreign keys' ON UPDATE actions, where they have one")
 	}
 	add(expressions, "index on an expression whose text is not read", "indexes on an expression whose text is not read")

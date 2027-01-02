@@ -134,18 +134,16 @@ func (s *Server) listDashboards(_ context.Context, _ *mcp.CallToolRequest, in li
 		return nil, out, notOffered(in.Connection)
 	}
 	for _, d := range s.charts.ListDashboards() {
-		if d.File != nil {
-			if on := s.offeredOf(*d.File, in.Connection); len(on) > 0 {
-				d.Connection = on[0]
-				listed := s.dashboardOf(d, false)
-				listed.Connections = on
-				out.Dashboards = append(out.Dashboards, listed)
-			}
+		on := s.offeredOn(d.Connection, d.File, in.Connection)
+		if len(on) == 0 {
 			continue
 		}
-		if s.offered(d.Connection) && (in.Connection == "" || d.Connection == in.Connection) {
-			out.Dashboards = append(out.Dashboards, s.dashboardOf(d, false))
+		d.Connection = on[0]
+		listed := s.dashboardOf(d, false)
+		if d.File != nil {
+			listed.Connections = on
 		}
+		out.Dashboards = append(out.Dashboards, listed)
 	}
 	return nil, out, nil
 }
@@ -153,7 +151,7 @@ func (s *Server) listDashboards(_ context.Context, _ *mcp.CallToolRequest, in li
 // unsavedDashboard is a dashboard a tool may change: one of a connection turned on, which its owner has not saved.
 func (s *Server) unsavedDashboard(id string) (chart.Dashboard, error) {
 	d, ok := s.charts.GetDashboard(id)
-	if !ok || d.File == nil && !s.offered(d.Connection) || d.File != nil && len(s.offeredOf(*d.File, "")) == 0 {
+	if !ok || len(s.offeredOn(d.Connection, d.File, "")) == 0 {
 		return chart.Dashboard{}, fmt.Errorf("no dashboard has the id %q: list_dashboards names the ones there are", id)
 	}
 	if d.Saved {

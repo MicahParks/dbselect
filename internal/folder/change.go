@@ -102,13 +102,12 @@ func gone(id string) error {
 
 // checked is data where a later read finds in it what was written, and refuses it otherwise: Git's marks in the text,
 // or a file past the size limit, would leave a file no version could open.
-func checked(p string, data []byte) (any, error) {
+func checked(p string, data []byte) error {
 	if len(data) > maxFile {
-		return nil, refuse(ErrInvalid, "It is larger than 1 MB, the most a file in the folder holds.")
+		return refuse(ErrInvalid, "It is larger than 1 MB, the most a file in the folder holds.")
 	}
-	item := parse(p, data)
 	var file File
-	switch item := item.(type) {
+	switch item := parse(p, data).(type) {
 	case Query:
 		file = item.File
 	case Chart:
@@ -117,9 +116,9 @@ func checked(p string, data []byte) (any, error) {
 		file = item.File
 	}
 	if file.State != Read {
-		return nil, refuse(ErrInvalid, "%s", file.Problem)
+		return refuse(ErrInvalid, "%s", file.Problem)
 	}
-	return item, nil
+	return nil
 }
 
 func checkQuery(name, sql string) error {
@@ -153,7 +152,7 @@ func (f *Folder) CreateQuery(name, sql string, place Place) (Query, error) {
 		return Query{}, err
 	}
 	data := queryText{name: name, engine: engine.Name(place.Engine), kind: place.Kind, sql: sql}.bytes(stemOfPath(p))
-	if _, err := checked(p, data); err != nil {
+	if err := checked(p, data); err != nil {
 		return Query{}, err
 	}
 	if err := f.write(change{path: p, data: data}); err != nil {
@@ -201,8 +200,7 @@ func updatedQuery(q Query, was []byte, name, sql string) ([]byte, error) {
 	} else {
 		data = []byte(strings.TrimSuffix(sql, "\n") + "\n")
 	}
-	_, err := checked(q.Path, data)
-	return data, err
+	return data, checked(q.Path, data)
 }
 
 // MoveQuery renames a query and moves its file: to the name's own, in the subfolder.
@@ -236,7 +234,7 @@ func (f *Folder) MoveQuery(id, revision, name, subfolder string) (Query, error) 
 	text, _ := parseQuery(stemOfPath(id), was)
 	text.name = name
 	data := text.bytes(stemOfPath(to))
-	if _, err := checked(to, data); err != nil {
+	if err := checked(to, data); err != nil {
 		return Query{}, err
 	}
 	if err := f.write(change{path: to, data: data}, change{path: id, base: revision}); err != nil {
@@ -302,8 +300,7 @@ func (l Listing) newChart(c config.Chart, place Place, taken []change) (change, 
 	if err != nil {
 		return change{}, err
 	}
-	_, err = checked(p, data)
-	return change{path: p, data: data}, err
+	return change{path: p, data: data}, checked(p, data)
 }
 
 func (f *Folder) CreateChart(c config.Chart, place Place) (Chart, error) {
@@ -337,7 +334,7 @@ func (f *Folder) UpdateChart(revision string, c config.Chart) (Chart, error) {
 	if err != nil {
 		return Chart{}, err
 	}
-	if _, err := checked(c.ID, data); err != nil {
+	if err := checked(c.ID, data); err != nil {
 		return Chart{}, err
 	}
 	if same, err := sameJSON(data, was); err != nil || !same {
@@ -437,7 +434,7 @@ func (f *Folder) CreateDashboard(d config.Dashboard, charts []config.Chart, plac
 	if err != nil {
 		return Dashboard{}, nil, err
 	}
-	if _, err := checked(p, data); err != nil {
+	if err := checked(p, data); err != nil {
 		return Dashboard{}, nil, err
 	}
 	if err := f.write(append(changes, change{path: p, data: data})...); err != nil {
@@ -468,7 +465,7 @@ func (f *Folder) UpdateDashboard(revision string, d config.Dashboard, charts []c
 	if err != nil {
 		return Dashboard{}, nil, err
 	}
-	if _, err := checked(d.ID, data); err != nil {
+	if err := checked(d.ID, data); err != nil {
 		return Dashboard{}, nil, err
 	}
 	same, err := sameJSON(data, was)

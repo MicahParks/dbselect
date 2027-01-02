@@ -189,10 +189,8 @@ func (a *applier) after(ctx context.Context, r *pendingRow, made [][]byte) error
 			r.Why = "could not be read before it was deleted"
 		case still != nil:
 			r.Why = "is still in the table: a trigger stood in for its delete"
-		case t.NoInsert != "":
-			r.Why = "cannot be inserted again: " + t.NoInsert
-		case len(t.unread) > 0:
-			r.Why = "held a value dbSelect cannot read, in " + t.unread[0]
+		case t.noInsert() != "":
+			r.Why = t.noInsert()
 		case len(r.reached) > 0:
 			r.Why = "took rows of " + tables(r.reached) + " along or changed them, through a foreign key"
 		default:

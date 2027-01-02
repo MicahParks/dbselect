@@ -1,7 +1,6 @@
 package testdata
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -290,7 +289,7 @@ func TestGuess(t *testing.T) {
 						right++
 						continue
 					}
-					t.Log(fmt.Sprintf("%s.%s %s is guessed %s: %q", table.Name, c.Name, c.Type, c.Guess.ID, table.Samples[0][i]))
+					t.Logf("%s.%s %s is guessed %s: %q", table.Name, c.Name, c.Type, c.Guess.ID, table.Samples[0][i])
 				}
 			}
 			t.Logf("%d of %d are right", right, all)

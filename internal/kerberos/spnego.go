@@ -57,8 +57,7 @@ func (s *SPNEGO) Step(reply []byte) error {
 	switch {
 	case spnego.NegState(resp.NegState) == spnego.NegStateReject:
 		if len(resp.ResponseToken) > 0 {
-			_, err := s.context.accept(resp.ResponseToken)
-			return err
+			return s.context.accept(resp.ResponseToken)
 		}
 		return failed("%s refused the sign-in", s.spn)
 	case spnego.NegState(resp.NegState) != spnego.NegStateAcceptCompleted:
@@ -66,6 +65,5 @@ func (s *SPNEGO) Step(reply []byte) error {
 	case len(mech) > 0 && !mech.Equal(gssapi.OIDKRB5.OID()) && !mech.Equal(gssapi.OIDMSLegacyKRB5.OID()):
 		return failed("%s chose the mechanism %s, not Kerberos", s.spn, mech)
 	}
-	_, err := s.context.accept(resp.ResponseToken)
-	return err
+	return s.context.accept(resp.ResponseToken)
 }

@@ -325,12 +325,11 @@ func (v *previewer) run(ctx context.Context, pipeline bson.A) ([]bson.Raw, error
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = cursor.Close(context.Background()) }()
 	var docs []bson.Raw
-	for cursor.Next(ctx) {
-		docs = append(docs, slices.Clone(cursor.Current))
+	if err := cursor.All(ctx, &docs); err != nil {
+		return nil, err
 	}
-	return docs, cursor.Err()
+	return docs, nil
 }
 
 // failing is the first stage a refused pipeline is refused with, -1 for a refusal before any. A stage the server

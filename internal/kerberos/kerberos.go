@@ -239,11 +239,7 @@ func (i *Initiator) InitSecContext(spn string) ([]byte, func([]byte) error, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	accept := func(reply []byte) error {
-		_, err := c.accept(reply)
-		return err
-	}
-	return token, accept, nil
+	return token, c.accept, nil
 }
 
 // secContext is a security context the client began: the service, the ticket's session key, and the
@@ -298,24 +294,24 @@ func (i *Initiator) APReq(spn string) ([]byte, func([]byte) error, error) {
 }
 
 // accept checks the server's AP-REP: it decrypts with the ticket's session key, which only the service holds, and
-// repeats the authenticator's time. Its encrypted part holds the acceptor's subkey, if it chose one.
-func (c secContext) accept(reply []byte) (messages.EncAPRepPart, error) {
-	var part messages.EncAPRepPart
+// repeats the authenticator's time.
+func (c secContext) accept(reply []byte) error {
 	rep, err := apRep(reply, c.spn)
 	if err != nil {
-		return part, err
+		return err
 	}
 	plain, err := crypto.DecryptEncPart(rep.EncPart, c.key, keyusage.AP_REP_ENCPART)
 	if err != nil {
-		return part, failed("%s did not prove itself: %w", c.spn, err)
+		return failed("%s did not prove itself: %w", c.spn, err)
 	}
+	var part messages.EncAPRepPart
 	if err := part.Unmarshal(plain); err != nil {
-		return part, failed("%s's reply: %w", c.spn, err)
+		return failed("%s's reply: %w", c.spn, err)
 	}
 	if !part.CTime.Equal(c.sent.CTime) || part.Cusec != c.sent.Cusec {
-		return part, failed("%s's reply answers another request", c.spn)
+		return failed("%s's reply answers another request", c.spn)
 	}
-	return part, nil
+	return nil
 }
 
 // apRep is the server's AP-REP, framed as RFC 4121's token, which begins with RFC 2743's [APPLICATION 0], or bare.

@@ -250,7 +250,7 @@ func (c *Connection) validate() error {
 		if err := c.Kerberos.validate(); err != nil {
 			return fmt.Errorf("kerberos: %w", err)
 		}
-		if !c.takesPassword() && (c.Password != "" || c.PasswordStore != "" || c.PasswordCommand != nil) {
+		if !c.takesPassword() && c.hasPassword() {
 			return errors.New("a Kerberos sign-in by " + c.Kerberos.Credentials + " takes no password")
 		}
 		if c.TLSMode != "" && !slices.Contains(rules.TLSModes, c.TLSMode) {
@@ -366,7 +366,7 @@ func (c *Connection) validateAWS() error {
 		return errors.New("database does not apply to DynamoDB: a connection opens a region, aws.region")
 	case c.Username != "" && c.AWS != nil && c.AWS.Profile != "":
 		return errors.New("sign in by an access key, its ID the username, or by aws.profile, not both")
-	case c.Username == "" && (c.Password != "" || c.PasswordStore != "" || c.PasswordCommand != nil):
+	case c.Username == "" && c.hasPassword():
 		return errors.New("the password is an access key's secret: give the key's ID as the username, or sign in by aws.profile")
 	case c.Host == "" && c.Port != 0:
 		return errors.New("port goes with host, an endpoint in place of the region's own")
@@ -433,7 +433,7 @@ func (c *Connection) validateSignIn(rules engine.Traits) error {
 			return errors.New("apiKey cannot be combined with jwt: a connection signs in one way")
 		case c.Username != "":
 			return errors.New("username does not apply to an API key, which names its own user")
-		case c.Password == "" && c.PasswordStore == "" && c.PasswordCommand == nil:
+		case !c.hasPassword():
 			return errors.New("apiKey needs the key, which is the password")
 		}
 	}
@@ -447,10 +447,15 @@ func (c *Connection) validateSignIn(rules engine.Traits) error {
 		return errors.New("jwt takes the fields, not a url: put the token in the url instead")
 	case c.Kerberos != nil:
 		return errors.New("jwt cannot be combined with kerberos: a connection signs in one way")
-	case c.Password == "" && c.PasswordStore == "" && c.PasswordCommand == nil:
+	case !c.hasPassword():
 		return errors.New("jwt needs the token, which is the password")
 	}
 	return nil
+}
+
+// hasPassword reports an entry whose password is in the file, in the keyring, or printed by a command.
+func (c *Connection) hasPassword() bool {
+	return c.Password != "" || c.PasswordStore != "" || c.PasswordCommand != nil
 }
 
 // validateSecret checks that an entry names one place for its secret: the file, the keyring, or a command.
@@ -565,7 +570,7 @@ func (c *Connection) validateFile(rules engine.Traits) error {
 		}
 	}
 	switch {
-	case c.Certified() && c.Password == "" && c.PasswordStore == "" && c.PasswordCommand == nil:
+	case c.Certified() && !c.hasPassword():
 		return errors.New("the private key's password is missing: a backup's certificate does not open it without")
 	case rules.FilePassword && c.URL != "":
 		return fmt.Errorf("%s is opened by its file, not by a url", rules.Name)

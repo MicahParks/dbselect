@@ -155,7 +155,7 @@ func (pl *pipeline) head(p *parser) *refusedPipeline {
 			return other(at, name+"()")
 		}
 		p.i++
-		args, err := p.args(')')
+		args, err := p.args()
 		if err != nil {
 			return unreadable(err)
 		}
@@ -443,7 +443,7 @@ func (pl *pipeline) tail(p *parser) error {
 		if err := p.expect('('); err != nil {
 			return err
 		}
-		if _, err := p.args(')'); err != nil {
+		if _, err := p.args(); err != nil {
 			return err
 		}
 		note("."+name+"()", at)

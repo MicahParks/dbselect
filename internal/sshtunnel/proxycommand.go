@@ -104,11 +104,11 @@ func (tk tokens) expand(value string) (string, error) {
 	return b.String(), nil
 }
 
-// splitWords splits a command line into words as a POSIX shell would, with no shell to run it: blanks separate
+// SplitWords splits a command line into words as a POSIX shell would, with no shell to run it: blanks separate
 // words; single quotes keep everything; double quotes keep everything but a backslash before ", \, $, or `; a
 // backslash outside quotes keeps the next character; a ~ starting a word is the home directory. What only a shell
 // does (a pipe, a list, a redirect, a substitution, a variable) is refused, since nothing would do it.
-func splitWords(line string) ([]string, error) {
+func SplitWords(line string) ([]string, error) {
 	var words []string
 	var word strings.Builder
 	begun := false
@@ -172,7 +172,7 @@ func splitWords(line string) ([]string, error) {
 // proxyCommand reads a hop's ProxyCommand into the program and arguments to run: split as a shell splits words,
 // a leading exec dropped, then each word's tokens expanded.
 func proxyCommand(value string, t Target, alias string) ([]string, error) {
-	words, err := splitWords(value)
+	words, err := SplitWords(value)
 	if err != nil {
 		return nil, fmt.Errorf("%w for %q: %w", ErrProxyCommand, alias, err)
 	}

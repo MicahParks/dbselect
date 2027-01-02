@@ -15,7 +15,6 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
 
 const (
@@ -157,16 +156,8 @@ func (d *DB) fields(ctx context.Context, database, collection string) (sample, e
 }
 
 func (d *DB) resample(ctx context.Context, database, collection string) (sample, error) {
-	cursor, err := d.client.Database(database).Collection(collection).Aggregate(ctx, bson.A{bson.D{{Key: "$sample", Value: bson.D{{Key: "size", Value: sampleSize}}}}})
+	docs, err := d.aggregate(ctx, database, collection, bson.D{{Key: "$sample", Value: bson.D{{Key: "size", Value: sampleSize}}}})
 	if err != nil {
-		return sample{}, err
-	}
-	defer func() { _ = cursor.Close(ctx) }()
-	var docs []bson.Raw
-	for cursor.Next(ctx) {
-		docs = append(docs, slices.Clone(cursor.Current))
-	}
-	if err := cursor.Err(); err != nil {
 		return sample{}, err
 	}
 	// $sample's order is random: by _id, the fields come in the order the oldest documents hold them.
@@ -176,6 +167,19 @@ func (d *DB) resample(ctx context.Context, database, collection string) (sample,
 	d.sampled[sampleKey(database, collection)] = s
 	d.mu.Unlock()
 	return s, nil
+}
+
+// aggregate reads all that comes out of a collection's pipeline.
+func (d *DB) aggregate(ctx context.Context, database, collection string, stages ...bson.D) ([]bson.Raw, error) {
+	cursor, err := d.client.Database(database).Collection(collection).Aggregate(ctx, stages)
+	if err != nil {
+		return nil, err
+	}
+	var docs []bson.Raw
+	if err := cursor.All(ctx, &docs); err != nil {
+		return nil, err
+	}
+	return docs, nil
 }
 
 // collectionInfo is listCollections' entry for one collection or view.
@@ -381,21 +385,18 @@ type collStats struct {
 
 // stats are a collection's sizes and its count, from $collStats; nothing where the login may not read them.
 func (d *DB) stats(ctx context.Context, database, name string) (collStats, bool) {
-	cursor, err := d.client.Database(database).Collection(name).Aggregate(ctx, bson.A{
-		bson.D{{Key: "$collStats", Value: bson.D{{Key: "storageStats", Value: bson.D{}}}}},
-	})
+	shards, err := d.aggregate(ctx, database, name, bson.D{{Key: "$collStats", Value: bson.D{{Key: "storageStats", Value: bson.D{}}}}})
 	if err != nil {
 		return collStats{}, false
 	}
-	defer func() { _ = cursor.Close(ctx) }()
 	var out collStats
-	for cursor.Next(ctx) {
-		st, _ := cursor.Current.Lookup("storageStats").DocumentOK()
+	for _, shard := range shards {
+		st, _ := shard.Lookup("storageStats").DocumentOK()
 		out.StorageSize += countOf(st, "storageSize")
 		out.TotalSize += countOf(st, "totalSize")
 		out.Count += countOf(st, "count")
 	}
-	return out, cursor.Err() == nil
+	return out, true
 }
 
 func (d *DB) indexes(ctx context.Context, database, name string) ([]*dbselectv1.Index, error) {
@@ -436,24 +437,14 @@ func (d *DB) indexes(ctx context.Context, database, name string) ([]*dbselectv1.
 // indexDefinition is the createIndex that makes an index, its options but its key and version.
 func indexDefinition(database, defaultDB, collection string, spec bson.Raw) string {
 	key, _ := spec.Lookup("key").DocumentOK()
-	opts := bson.D{}
-	elems, _ := spec.Elements()
-	for _, e := range elems {
-		if e.Key() != "key" && e.Key() != "v" && e.Key() != "ns" {
-			opts = append(opts, bson.E{Key: e.Key(), Value: e.Value()})
-		}
-	}
+	opts := slices.DeleteFunc(bsonD(spec), func(e bson.E) bool { return e.Key == "key" || e.Key == "v" || e.Key == "ns" })
 	return collectionRef(database, defaultDB, collection) + ".createIndex(" + shellDoc(key) + ", " + shell(rawOf(opts)) + ")"
 }
 
 // collectionDefinition is the createCollection that makes a collection, with its options, and each index beside
 // _id's.
 func collectionDefinition(database, defaultDB string, info collectionInfo, indexes []*dbselectv1.Index) string {
-	db := "db"
-	if database != defaultDB {
-		db = "db.getSiblingDB(" + jsonString(database) + ")"
-	}
-	lines := []string{db + ".createCollection(" + jsonString(info.Name)}
+	lines := []string{databaseRef(database, defaultDB) + ".createCollection(" + jsonString(info.Name)}
 	if elems, _ := info.Options.Elements(); len(elems) > 0 {
 		lines[0] += ", " + shellDoc(info.Options)
 	}
@@ -467,16 +458,12 @@ func collectionDefinition(database, defaultDB string, info collectionInfo, index
 }
 
 func viewDefinition(database, defaultDB string, info collectionInfo) string {
-	db := "db"
-	if database != defaultDB {
-		db = "db.getSiblingDB(" + jsonString(database) + ")"
-	}
 	source, _ := info.Options.Lookup("viewOn").StringValueOK()
 	pipeline := info.Options.Lookup("pipeline")
 	if pipeline.Type == 0 {
 		pipeline = rawOf(bson.A{})
 	}
-	return db + ".createView(" + jsonString(info.Name) + ", " + jsonString(source) + ", " + shell(pipeline) + ")"
+	return databaseRef(database, defaultDB) + ".createView(" + jsonString(info.Name) + ", " + jsonString(source) + ", " + shell(pipeline) + ")"
 }
 
 // rawOf is a value as BSON, for shell to show: a document, an array, or a scalar.
@@ -508,35 +495,15 @@ func (d *DB) Databases(ctx context.Context) ([]*dbselectv1.Database, error) {
 // Clone opens another database on the same server and login, as the console's starting database.
 func (d *DB) Clone(ctx context.Context, database string) (engine.DB, error) {
 	p := d.params
-	if p.URL != "" {
-		t, err := targetOf(p)
-		if err != nil {
-			return nil, err
-		}
-		t.database = database
-		return d.reopen(ctx, t)
+	if p.URL == "" {
+		p.Database = database
 	}
-	p.Database = database
 	t, err := targetOf(p)
 	if err != nil {
 		return nil, err
 	}
-	return d.reopen(ctx, t)
-}
-
-func (d *DB) reopen(ctx context.Context, t target) (engine.DB, error) {
-	var tunnel *sshtunnel.Tunnel
-	if d.params.SSH != nil {
-		var err error
-		if tunnel, err = d.tunnels.Acquire(ctx, *d.params.SSH); err != nil {
-			return nil, err
-		}
-		t.options.SetDialer(tunnel)
+	if p.URL != "" {
+		t.database = database
 	}
-	db, err := open(ctx, t, d.params, tunnel, d.tunnels)
-	if err != nil {
-		tunnel.Close()
-		return nil, err
-	}
-	return db, nil
+	return connect(ctx, t, d.params, d.tunnels)
 }

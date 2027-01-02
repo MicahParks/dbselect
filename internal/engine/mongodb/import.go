@@ -111,12 +111,9 @@ func (im *importing) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	}
 	sent, cancel := engine.Outlive(ctx, answerWait)
 	defer cancel()
-	reply, err := im.run(sent, bson.D{
+	err := im.run(sent, bson.D{
 		{Key: "insert", Value: im.collection}, {Key: "documents", Value: documents}, {Key: "ordered", Value: true},
 	})
-	if err == nil {
-		err = replyRefusal(reply)
-	}
 	if err == nil {
 		im.inserted = append(im.inserted, ids...)
 		return nil
@@ -136,8 +133,9 @@ func (im *importing) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	return err
 }
 
-func (im *importing) run(ctx context.Context, command bson.D) (bson.Raw, error) {
-	return im.d.client.Database(im.database).RunCommand(ctx, command).Raw()
+func (im *importing) run(ctx context.Context, command bson.D) error {
+	_, err := runCommand(ctx, im.d.client.Database(im.database), command)
+	return err
 }
 
 // unclaimed refuses a row whose _id a document has already, where the server itself would take a second one.
@@ -225,17 +223,13 @@ func (im *importing) Rollback() {
 func (im *importing) takeBack(ids []any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), takeBackWait)
 	defer cancel()
-	reply, err := im.run(ctx, bson.D{
+	return im.run(ctx, bson.D{
 		{Key: "delete", Value: im.collection},
 		{Key: "deletes", Value: bson.A{bson.D{
 			{Key: "q", Value: bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: bson.A(ids)}}}}},
 			{Key: "limit", Value: 0},
 		}}},
 	})
-	if err != nil {
-		return err
-	}
-	return replyRefusal(reply)
 }
 
 func (im *importing) Left() engine.RowRange {

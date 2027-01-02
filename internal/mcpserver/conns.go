@@ -212,6 +212,14 @@ func (s *Server) offeredOf(file folder.File, only string) []string {
 	})
 }
 
+// offeredOn is offeredOf for a chart or a dashboard, which is a connection's where it is no file.
+func (s *Server) offeredOn(connection string, file *folder.File, only string) []string {
+	if file == nil {
+		file = &folder.File{State: folder.Read, Connections: []string{connection}}
+	}
+	return s.offeredOf(*file, only)
+}
+
 // notOffered answers a name that is not saved and one that is turned off alike: which it is is not the
 // client's to learn.
 func notOffered(name string) error {

@@ -48,20 +48,12 @@ func (l DatabaseList) validate() error {
 }
 
 func validateDatabaseLists(lists []DatabaseList) error {
-	seen := make(map[string]int, len(lists))
-	for i, l := range lists {
-		if l.ID == "" {
-			return fmt.Errorf("databaseLists[%d]: id is required", i)
-		}
-		if first, ok := seen[l.ID]; ok {
-			return fmt.Errorf("databaseLists[%d]: id %q is already used by databaseLists[%d]", i, l.ID, first)
-		}
-		seen[l.ID] = i
+	return validateList(keyDatabaseLists, lists, func(i int, l DatabaseList) error {
 		if err := l.validate(); err != nil {
 			return fmt.Errorf("databaseLists[%d] %q: %w", i, l.Name, err)
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // onlyOn is the list with the databases whose connection has, and whether any is left.

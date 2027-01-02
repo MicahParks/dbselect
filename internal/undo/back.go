@@ -33,11 +33,7 @@ func (a *applier) back(ctx context.Context, b Back) error {
 		return err
 	}
 	r := b.Commit.Rows[b.Row]
-	key := r.after
-	if r.Kind == Deleted {
-		key = r.before
-	}
-	now, err := t.readKeyed(ctx, a.tx, key, true)
+	now, err := t.readKeyed(ctx, a.tx, r.found(), true)
 	if err != nil {
 		return err
 	}
@@ -52,6 +48,14 @@ func (a *applier) back(ctx context.Context, b Back) error {
 	default:
 		return a.insert(ctx, r)
 	}
+}
+
+// found is the row whose key finds r now: as its commit left it, or as a deleted one was.
+func (r Row) found() [][]byte {
+	if r.Kind == Deleted {
+		return r.before
+	}
+	return r.after
 }
 
 // moved says how a row is no longer as its commit left it, now being the row its key finds.
@@ -115,6 +119,7 @@ func (a *applier) remove(ctx context.Context, r Row) error {
 	return a.add(Row{Kind: Deleted, Label: r.Label, before: r.after, old: r.now, Why: t.noInsert()})
 }
 
+// noInsert is why a row of the table, once deleted, cannot be inserted again, empty where it can.
 func (t *table) noInsert() string {
 	switch {
 	case t.NoInsert != "":
@@ -298,11 +303,7 @@ func Stage(ctx context.Context, db engine.UndoableEditor, c *Commit) ([]Staged, 
 		if err := t.usable(Back{Commit: c, Row: i}); err != nil {
 			return nil, nil, err
 		}
-		key := r.after
-		if r.Kind == Deleted {
-			key = r.before
-		}
-		now, err := t.readKeyed(ctx, tx, key, false)
+		now, err := t.readKeyed(ctx, tx, r.found(), false)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -310,13 +311,13 @@ func Stage(ctx context.Context, db engine.UndoableEditor, c *Commit) ([]Staged, 
 			left = append(left, Left{Label: r.Label, Why: why})
 			continue
 		}
-		staged = append(staged, Staged{Row: i, Kind: r.Kind, Key: t.rowKey(r, key), Values: t.values(r)})
+		staged = append(staged, Staged{Row: i, Kind: r.Kind, Key: t.rowKey(r), Values: t.values(r)})
 	}
 	return staged, left, nil
 }
 
 // rowKey is the row's key as the client has it, else as it was read.
-func (t *table) rowKey(r Row, values [][]byte) *dbselectv1.RowKey {
+func (t *table) rowKey(r Row) *dbselectv1.RowKey {
 	known := r.now
 	if r.Kind == Deleted {
 		known = r.old
@@ -326,7 +327,7 @@ func (t *table) rowKey(r Row, values [][]byte) *dbselectv1.RowKey {
 	}
 	cells := make([]*dbselectv1.Cell, len(t.key))
 	for i, k := range t.key {
-		cells[i] = cell(t.columns[k], values[k])
+		cells[i] = cell(t.columns[k], r.found()[k])
 	}
 	return dbselectv1.RowKey_builder{Cells: cells, Columns: t.Key}.Build()
 }

@@ -70,13 +70,13 @@ func (p *parser) fail(format string, a ...any) error {
 	return fmt.Errorf("CHANGELOG.md line %d: %s", p.n, fmt.Sprintf(format, a...))
 }
 
-func (p *parser) next() (string, bool) {
-	if p.n >= len(p.lines) {
-		return "", false
+// next is the line peek gives, passed over.
+func (p *parser) next() string {
+	line, ok := p.peek()
+	if ok {
+		p.n++
 	}
-	line := strings.TrimRight(p.lines[p.n], " \t\r")
-	p.n++
-	return line, true
+	return line
 }
 
 func (p *parser) peek() (string, bool) {
@@ -87,7 +87,7 @@ func (p *parser) peek() (string, bool) {
 }
 
 func (p *parser) parse() error {
-	if line, _ := p.next(); line != "# Changelog" {
+	if line := p.next(); line != "# Changelog" {
 		return p.fail("the file starts with # Changelog")
 	}
 	for {
@@ -113,7 +113,7 @@ func (p *parser) parse() error {
 }
 
 func (p *parser) entry() error {
-	line, _ := p.next()
+	line := p.next()
 	m := heading.FindStringSubmatch(line)
 	if m == nil {
 		return p.fail("an entry's heading is ## <version> - <YYYY-MM-DD>")

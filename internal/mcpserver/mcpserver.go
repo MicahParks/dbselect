@@ -168,7 +168,7 @@ func (s *Server) recovered(next mcp.MethodHandler) mcp.MethodHandler {
 func (s *Server) counted(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		result, err := next(ctx, method, req)
-		if err == nil && method == "tools/call" {
+		if err == nil && method == methodCallTool {
 			s.reporter.Count(reportv1.Feature_FEATURE_MCP_TOOL_CALLS)
 		}
 		return result, err

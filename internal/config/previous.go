@@ -3,7 +3,6 @@ package config
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -51,14 +50,11 @@ func (s *Store) keepPrevious() error {
 	if s.build == "" {
 		return nil
 	}
-	data, err := os.ReadFile(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	data, err := fileAt(s.path)
 	if err != nil {
 		return fmt.Errorf("read the config file: %w", err)
 	}
-	if fileVersion(data) == s.build {
+	if data == nil || fileVersion(data) == s.build {
 		return nil
 	}
 	kept, err := withoutFileSecrets(data)

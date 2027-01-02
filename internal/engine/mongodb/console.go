@@ -306,10 +306,7 @@ func (c *console) statement(ctx context.Context, index uint32, text string, p en
 	}
 	db := c.d.consoles.Database(op.database)
 	if !op.cursor {
-		reply, err := db.RunCommand(ctx, op.command).Raw()
-		if err == nil {
-			err = replyRefusal(reply)
-		}
+		reply, err := runCommand(ctx, db, op.command)
 		if err != nil {
 			return fail(err)
 		}
@@ -390,16 +387,4 @@ func (c *console) sendDocs(index uint32, docs []bson.Raw, total uint64, truncate
 		done.CommandTag = proto.String(tag)
 	}
 	return send(dbselectv1.ExecuteQueryResponse_builder{Done: done.Build()}.Build())
-}
-
-// runOne runs one of the app's own operations on the pool: an edit's, a drop's.
-func (d *DB) runOne(ctx context.Context, database string, cmd bson.D) (bson.Raw, error) {
-	reply, err := d.client.Database(database).RunCommand(ctx, cmd).Raw()
-	if err != nil {
-		return nil, err
-	}
-	if err := replyRefusal(reply); err != nil {
-		return nil, err
-	}
-	return reply, nil
 }

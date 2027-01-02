@@ -234,28 +234,23 @@ func (s *Server) listCharts(_ context.Context, _ *mcp.CallToolRequest, in listCh
 		return nil, out, notOffered(in.Connection)
 	}
 	for _, c := range s.charts.List() {
-		if c.File != nil {
-			if on := s.offeredOf(*c.File, in.Connection); len(on) > 0 {
-				c.Connection = on[0]
-				listed := chartOf(c, nil)
-				listed.Connections = on
-				out.Charts = append(out.Charts, listed)
-			}
+		on := s.offeredOn(c.Connection, c.File, in.Connection)
+		if len(on) == 0 {
 			continue
 		}
-		if s.offered(c.Connection) && (in.Connection == "" || c.Connection == in.Connection) {
-			out.Charts = append(out.Charts, chartOf(c, nil))
+		c.Connection = on[0]
+		listed := chartOf(c, nil)
+		if c.File != nil {
+			listed.Connections = on
 		}
+		out.Charts = append(out.Charts, listed)
 	}
 	return nil, out, nil
 }
 
 // offers reports a chart of a connection turned on.
 func (s *Server) offers(c chart.Chart) bool {
-	if c.File != nil {
-		return len(s.offeredOf(*c.File, "")) > 0
-	}
-	return s.offered(c.Connection)
+	return len(s.offeredOn(c.Connection, c.File, "")) > 0
 }
 
 // drawable runs the chart's statement, as a read-only query where the engine has one, and checks that the result

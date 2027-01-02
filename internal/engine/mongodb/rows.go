@@ -40,11 +40,7 @@ func match(name, op string, value any) bson.D {
 	if path(name) {
 		return bson.D{{Key: name, Value: bson.D{{Key: op, Value: value}}}}
 	}
-	exprOp := map[string]string{"$in": "$in", "$gte": "$gte", "$lte": "$lte", "$lt": "$lt", "$eq": "$eq"}[op]
-	if exprOp == "$in" {
-		return bson.D{{Key: "$expr", Value: bson.D{{Key: "$in", Value: bson.A{fieldExpr(name), value}}}}}
-	}
-	return bson.D{{Key: "$expr", Value: bson.D{{Key: exprOp, Value: bson.A{fieldExpr(name), value}}}}}
+	return bson.D{{Key: "$expr", Value: bson.D{{Key: op, Value: bson.A{fieldExpr(name), value}}}}}
 }
 
 // filterOf is a browse's filter document: the column filters, each read by its field's sampled types, and the
@@ -214,14 +210,9 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	var docs []bson.Raw
-	for cursor.Next(ctx) {
-		docs = append(docs, slices.Clone(cursor.Current))
-	}
-	if err := cursor.Err(); err != nil {
-		_ = cursor.Close(ctx)
+	if err := cursor.All(ctx, &docs); err != nil {
 		return nil, nil, err
 	}
-	_ = cursor.Close(ctx)
 	result := resultOf(s, docs)
 
 	if !filtered && !info.view() {
@@ -303,24 +294,20 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 // DistinctValues groups by the field's value, so each is the text a browse shows for it; a document that lacks
 // the field groups with null.
 func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
-	cursor, err := d.client.Database(schema).Collection(name).Aggregate(ctx, bson.A{
+	groups, err := d.aggregate(ctx, schema, name,
 		bson.D{{Key: "$group", Value: bson.D{{Key: "_id", Value: fieldExpr(column)}, {Key: "n", Value: bson.D{{Key: "$sum", Value: 1}}}}}},
 		bson.D{{Key: "$sort", Value: bson.D{{Key: "n", Value: -1}, {Key: "_id", Value: 1}}}},
 		bson.D{{Key: "$limit", Value: int64(limit) + 1}},
-	})
+	)
 	if err != nil {
 		return nil, false, err
 	}
-	defer func() { _ = cursor.Close(ctx) }()
 	var values []*dbselectv1.DistinctValue
-	for cursor.Next(ctx) {
+	for _, group := range groups {
 		values = append(values, dbselectv1.DistinctValue_builder{
-			Value: cellOf(cursor.Current.Lookup("_id")),
-			Count: proto.Uint64(countOf(cursor.Current, "n")),
+			Value: cellOf(group.Lookup("_id")),
+			Count: proto.Uint64(countOf(group, "n")),
 		}.Build())
-	}
-	if err := cursor.Err(); err != nil {
-		return nil, false, err
 	}
 	truncated := uint32(len(values)) > limit
 	if truncated {

@@ -237,7 +237,7 @@ func (t *Table) guess(c *Column, today int64) (Generator, uint32) {
 
 // scarce reports values too few for a column that holds none twice.
 func (t *Table) scarce(c *Column, m made) bool {
-	if !c.Unique && !(c.Key && len(t.facts.rel.GetPrimaryKey()) == 1) || m.apart || m.values == nil {
+	if !c.Unique && (!c.Key || len(t.facts.rel.GetPrimaryKey()) != 1) || m.apart || m.values == nil {
 		return false
 	}
 	rows := uint64(usualRows)
@@ -416,7 +416,7 @@ func (c *Column) left() Generator {
 	switch {
 	case c.HasDefault && !c.Unique && !c.Key:
 		return only(genDefault)
-	case c.Nullable && !c.Key && !(c.Unique && c.table.oneNull):
+	case c.Nullable && !c.Key && (!c.Unique || !c.table.oneNull):
 		return only(genNull)
 	}
 	return only(genOwn)

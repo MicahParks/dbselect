@@ -180,7 +180,7 @@ func dbeaverConnection(saved, profiles object, id string, credentials dbeaverCre
 	if role := own.text(dbeaverInternal + "chosen-role@"); role != "" {
 		c.note("DBeaver takes the role %s once it is signed in. dbSelect keeps the login's own.", name(role))
 	}
-	if role, _ := o.take("oracle.logon-as"); role != "" && !strings.EqualFold(role, "Normal") {
+	if role := o.take("oracle.logon-as"); role != "" && !strings.EqualFold(role, "Normal") {
 		c.note("It signs in as %s. dbSelect signs in without a role, so name a login that needs none.", name(role))
 	}
 	login := credentials[id]["#connection"]
@@ -221,7 +221,7 @@ func dbeaverConnection(saved, profiles object, id string, credentials dbeaverCre
 			handlers[id] = map[string]any(own)
 		}
 	}
-	trusted, _ := o.take("sslTrustServerCertificate")
+	trusted := o.take("sslTrustServerCertificate")
 	level := c.encrypted(&o)
 	c.signedIn(&o)
 	for _, id := range sortedKeys(handlers) {

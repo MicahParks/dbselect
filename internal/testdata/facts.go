@@ -425,10 +425,7 @@ func (f *folder) add(h uint64, i int, value []byte) uint64 {
 	if k := f.types[i].Kind; k == engine.KindText || k == engine.KindOwn {
 		kept = bytes.TrimRight(bytes.ToLower(kept), " ")
 	}
-	for _, c := range kept {
-		h = (h ^ uint64(c)) * 0x100000001b3
-	}
-	return (h ^ 0xff) * 0x100000001b3
+	return hashed(h, kept)
 }
 
 const emptyHash = 0xcbf29ce484222325

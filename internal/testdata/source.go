@@ -103,7 +103,7 @@ func (l listed) nth(buf []byte, k uint64) []byte { return append(buf, l[k]...) }
 type patterned struct{ pattern }
 
 func (p patterned) size() uint64                    { return p.pattern.size }
-func (p patterned) nth(buf []byte, k uint64) []byte { return p.pattern.write(buf, k) }
+func (p patterned) nth(buf []byte, k uint64) []byte { return p.write(buf, k) }
 
 // numbered are phrases that go round again with a number after them once each was used.
 type numbered struct {

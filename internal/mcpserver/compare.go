@@ -151,10 +151,7 @@ func plan(ctx context.Context, db engine.DB, schema string, differences []*dbsel
 		}
 		tried, err := engine.PlanSchema(ctx, db, schema, append(changes, d.GetChange()))
 		if err != nil {
-			if qe := db.Describe(err); qe != nil {
-				err = errors.New(errorText(qe))
-			}
-			unplanned[d] = "it cannot be planned on this connection: " + err.Error()
+			unplanned[d] = "it cannot be planned on this connection: " + refusalOf(db, err).Error()
 			continue
 		}
 		changes, stmts = append(changes, d.GetChange()), tried

@@ -167,7 +167,7 @@ sync-revoked:
 
 # Build, vet, typecheck, format-check, and unit-test everything; the integration tests skip.
 test:
-    go build ./... && go vet ./... && go vet -tags devui ./cmd/... && test -z "$(gofmt -l cmd internal | tee /dev/stderr)" && go test ./...
+    go build ./... && go vet ./... ./internal/testdata && go vet -tags devui ./cmd/... && test -z "$(gofmt -l cmd internal | tee /dev/stderr)" && go test ./... ./internal/testdata
     @if [ -d frontend/node_modules ]; then cd frontend && npm run typecheck && npm run format:check && npm test; fi
     @if [ -d e2e/node_modules ]; then cd e2e && npm run typecheck && npm run format:check; fi
     @if [ -d desktop/node_modules ]; then cd desktop && npm run format:check; fi
@@ -178,7 +178,7 @@ test-all: test && e2e-all e2e-desktop
 
 # Lint, and find dead code, duplicates, and what a public repository must not hold.
 lint: lint-public
-    golangci-lint run ./... && golangci-lint run --build-tags devui ./cmd/... && deadcode -test ./...
+    golangci-lint run ./... ./internal/testdata && golangci-lint run --build-tags devui ./cmd/... && deadcode -test ./...
     @if [ -d frontend/node_modules ]; then cd frontend && npm run lint; fi
     @if [ -d e2e/node_modules ]; then cd e2e && npm run lint; fi
 
@@ -244,7 +244,7 @@ test-db engines="all" *args:
         flock "$lock"
     done
     dev/db.sh -a "$1"
-    pkgs=(./...)
+    pkgs=(./... ./internal/testdata)
     [ "$1" = all ] || read -ra pkgs <<< "$(for e in ${1//,/ }; do [ -d "internal/engine/$e" ] && printf './internal/engine/%s ' "$e" || printf './internal/%s ' "$e"; done)"
     shift
     {{test_env}} {{versions_env}} DBSELECT_TEST_SSH='{{ssh_dir}}' go test -timeout 30m "${pkgs[@]}" "$@"

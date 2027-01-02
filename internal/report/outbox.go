@@ -21,7 +21,6 @@ const (
 	maxSent      = 100
 	sentDays     = 30
 	usageDays    = 31
-	itemSuffix   = ".json"
 )
 
 // The kinds an outbox file's name carries.
@@ -60,7 +59,7 @@ func kindOfName(name string) string {
 
 // validID is a file name the outbox could hold, and nothing that leaves the folder.
 func validID(id string) bool {
-	return strings.HasSuffix(id, itemSuffix) && !strings.ContainsAny(id, `/\`) && !strings.HasPrefix(id, ".") && !timeOf(id).IsZero()
+	return strings.HasSuffix(id, suffix) && !strings.ContainsAny(id, `/\`) && !strings.HasPrefix(id, ".") && !timeOf(id).IsZero()
 }
 
 // queue writes item to the outbox, named for its time, kind, and a UUIDv7, then holds the outbox to its caps.
@@ -70,7 +69,7 @@ func (r *Reports) queue(item *dbselectv1.OutboxItem) (*dbselectv1.OutboxItem, er
 		return nil, errNoFolder
 	}
 	now := r.now()
-	item.SetId(now.UTC().Format(timeName) + "-" + kindOf(item) + "-" + uuid.Must(uuid.NewV7()).String() + itemSuffix)
+	item.SetId(now.UTC().Format(timeName) + "-" + kindOf(item) + "-" + uuid.Must(uuid.NewV7()).String() + suffix)
 	item.SetState(dbselectv1.OutboxState_OUTBOX_STATE_QUEUED)
 	item.SetCreateTime(timestamppb.New(now))
 	if err := fit(item); err != nil {
@@ -124,7 +123,7 @@ func (r *Reports) sent() []*dbselectv1.OutboxItem {
 
 func (r *Reports) items(dir string) []*dbselectv1.OutboxItem {
 	var out []*dbselectv1.OutboxItem
-	for _, name := range names(r.path(dir), itemSuffix) {
+	for _, name := range names(r.path(dir)) {
 		item := &dbselectv1.OutboxItem{}
 		if err := readMessage(r.path(dir, name), item); err != nil {
 			r.l.WarnContext(context.Background(), "a report file does not read: it is skipped",
@@ -164,7 +163,7 @@ func (r *Reports) Queue(item *dbselectv1.OutboxItem) (*dbselectv1.OutboxItem, er
 // supportRoom refuses a 51st support message waiting. r.mu is held.
 func (r *Reports) supportRoom() error {
 	waiting := 0
-	for _, name := range names(r.path("outbox"), itemSuffix) {
+	for _, name := range names(r.path("outbox")) {
 		if kindOfName(name) == kindSupport {
 			waiting++
 		}
@@ -199,7 +198,7 @@ func (r *Reports) Delete(id string) error {
 
 // drop deletes every waiting item of kind: a switch turned off. r.mu is held.
 func (r *Reports) drop(kind string) {
-	for _, name := range names(r.path("outbox"), itemSuffix) {
+	for _, name := range names(r.path("outbox")) {
 		if kindOfName(name) == kind {
 			_ = os.Remove(r.path("outbox", name))
 		}
@@ -228,7 +227,7 @@ func (r *Reports) capOutbox() {
 	}
 	var files []file
 	var total int64
-	for _, name := range names(r.path("outbox"), itemSuffix) {
+	for _, name := range names(r.path("outbox")) {
 		info, err := os.Stat(r.path("outbox", name))
 		if err != nil {
 			continue
@@ -255,7 +254,7 @@ func (r *Reports) capOutbox() {
 // expire drops usage waiting past 31 days and crashes past 90. r.mu is held.
 func (r *Reports) expire() {
 	now := r.now()
-	for _, name := range names(r.path("outbox"), itemSuffix) {
+	for _, name := range names(r.path("outbox")) {
 		days := 0
 		switch kindOfName(name) {
 		case kindUsage:
@@ -273,7 +272,7 @@ func (r *Reports) expire() {
 
 // pruneSent keeps what went in the last 30 days, at most 100. r.mu is held.
 func (r *Reports) pruneSent() {
-	files := names(r.path("sent"), itemSuffix)
+	files := names(r.path("sent"))
 	cutoff := r.now().AddDate(0, 0, -sentDays)
 	for i, name := range files {
 		info, err := os.Stat(r.path("sent", name))

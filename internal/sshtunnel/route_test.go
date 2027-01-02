@@ -323,18 +323,18 @@ func TestSplitWords(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := splitWords(tc.line)
+			got, err := SplitWords(tc.line)
 			if tc.refused {
 				if err == nil {
-					t.Fatalf("splitWords(%q) = %q, want it refused.", tc.line, got)
+					t.Fatalf("SplitWords(%q) = %q, want it refused.", tc.line, got)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("splitWords(%q): %v", tc.line, err)
+				t.Fatalf("SplitWords(%q): %v", tc.line, err)
 			}
 			if !slices.Equal(got, tc.want) {
-				t.Errorf("splitWords(%q) = %q, want %q.", tc.line, got, tc.want)
+				t.Errorf("SplitWords(%q) = %q, want %q.", tc.line, got, tc.want)
 			}
 		})
 	}

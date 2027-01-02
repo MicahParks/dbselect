@@ -21,29 +21,29 @@ func (o *options) set(name, value string) {
 
 // unless sets an option that is missing or empty.
 func (o *options) unless(name, value string) {
-	if said, _ := o.take(name); said != "" {
+	if said := o.take(name); said != "" {
 		value = said
 	}
 	*o = append(*o, option{name: name, value: value})
 }
 
 // take removes the option called name, however it is cased, and returns its value.
-func (o *options) take(name string) (string, bool) {
-	value, found := "", false
+func (o *options) take(name string) string {
+	value := ""
 	*o = slices.DeleteFunc(*o, func(at option) bool {
 		if !strings.EqualFold(at.name, name) {
 			return false
 		}
-		value, found = at.value, true
+		value = at.value
 		return true
 	})
-	return strings.TrimSpace(value), found
+	return strings.TrimSpace(value)
 }
 
 func (o *options) first(names ...string) string {
 	first := ""
 	for _, name := range names {
-		if value, _ := o.take(name); first == "" {
+		if value := o.take(name); first == "" {
 			first = value
 		}
 	}
@@ -280,13 +280,7 @@ func (c *Connection) signedIn(o *options) {
 		c.entra()
 		return
 	}
-	if !truth(o.first("integratedSecurity")) {
-		if domain != "" && c.Entry.Username != "" {
-			c.Entry.Username = domain + `\` + c.Entry.Username
-		}
-		return
-	}
-	if scheme == "ntlm" {
+	if !truth(o.first("integratedSecurity")) || scheme == "ntlm" {
 		if domain != "" && c.Entry.Username != "" {
 			c.Entry.Username = domain + `\` + c.Entry.Username
 		}

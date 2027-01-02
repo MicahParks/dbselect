@@ -87,7 +87,7 @@ func answer(t *testing.T, r *Reports, reporting config.Reporting) {
 
 func files(t *testing.T, dir string) []string {
 	t.Helper()
-	return names(dir, ".json")
+	return names(dir)
 }
 
 // freeText are the string fields of dbselect.report.v1, each reviewed for what it can carry: a new one fails this

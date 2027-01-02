@@ -266,7 +266,7 @@ func (f *Folder) MoveIn(choice Choice) (moved, left int, ids map[string]string, 
 			data, err = dashboardBytes(retiled(*item.dashboard, ids), name, place.Kind, nil)
 		}
 		if err == nil {
-			_, err = checked(item.Path, data)
+			err = checked(item.Path, data)
 		}
 		if err != nil {
 			return 0, 0, nil, refuse(ErrInvalid, "%q was not moved, and nothing was: %v", item.Name, err)

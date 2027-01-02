@@ -34,7 +34,6 @@ const (
 	keptCrashes    = 20
 	crashDays      = 90
 	crashesQueued  = 5
-	crashSuffix    = ".json"
 	runFile        = "run.txt"
 	exitFile       = "exit.json"
 	seenFile       = "seen"
@@ -311,7 +310,7 @@ func (r *Reports) record(report *reportv1.CrashReport) bool {
 	}
 	id := uuid.Must(uuid.NewV7()).String()
 	crashTime := report.GetCrashTime().AsTime()
-	if err := writeMessage(r.path("crashes", crashTime.UTC().Format(timeName)+"-"+id+crashSuffix), report); err != nil {
+	if err := writeMessage(r.path("crashes", crashTime.UTC().Format(timeName)+"-"+id+suffix), report); err != nil {
 		r.l.WarnContext(context.Background(), "the crash report could not be kept",
 			"error", err,
 		)
@@ -360,7 +359,7 @@ func (r *Reports) Crashes() []*dbselectv1.LocalCrash {
 		}
 	}
 	var out []*dbselectv1.LocalCrash
-	files := names(r.path("crashes"), crashSuffix)
+	files := names(r.path("crashes"))
 	slices.Reverse(files)
 	for _, name := range files {
 		report := &reportv1.CrashReport{}
@@ -401,7 +400,7 @@ func (r *Reports) Dismiss(id string) error {
 }
 
 func crashID(name string) string {
-	return strings.TrimSuffix(name[min(len(name), len(timeName)+1):], crashSuffix)
+	return strings.TrimSuffix(name[min(len(name), len(timeName)+1):], suffix)
 }
 
 func (r *Reports) seen() map[string]bool {
@@ -426,7 +425,7 @@ func (r *Reports) writeSeen(seen map[string]bool) error {
 
 // pruneCrashes keeps the newest twenty crashes of the last ninety days, and the dismissed IDs among them.
 func (r *Reports) pruneCrashes() {
-	files := names(r.path("crashes"), crashSuffix)
+	files := names(r.path("crashes"))
 	cutoff := r.now().AddDate(0, 0, -crashDays)
 	kept := map[string]bool{}
 	for i, name := range files {
