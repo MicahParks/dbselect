@@ -9,6 +9,7 @@ import (
 	"github.com/sijms/go-ora/v3/types"
 
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/xmltext"
 )
 
 // longestCalled is the most bytes of text that go-ora sends as a VARCHAR2. Longer text goes as a LONG, which a column
@@ -45,6 +46,10 @@ func execLong(ctx context.Context, conn *sql.Conn, query string, args []any) (sq
 			}
 			sent[i] = blob
 		case string:
+			if handed(query, dialect.Param(i+1), "XMLTYPE(") {
+				arg = xmltext.KeepBlank(arg)
+				sent[i] = arg
+			}
 			if len(arg) <= longestCalled || !handedOn(query, dialect.Param(i+1)) {
 				continue
 			}
@@ -60,14 +65,16 @@ func execLong(ctx context.Context, conn *sql.Conn, query string, args []any) (sq
 }
 
 func handedOn(query, param string) bool {
-	return slices.ContainsFunc(calls, func(call string) bool {
-		for _, rest := range strings.Split(query, call+param)[1:] {
-			if rest == "" || rest[0] < '0' || rest[0] > '9' {
-				return true
-			}
+	return slices.ContainsFunc(calls, func(call string) bool { return handed(query, param, call) })
+}
+
+func handed(query, param, call string) bool {
+	for _, rest := range strings.Split(query, call+param)[1:] {
+		if rest == "" || rest[0] < '0' || rest[0] > '9' {
+			return true
 		}
-		return false
-	})
+	}
+	return false
 }
 
 // execData is DataConn.ExecData with execLong.

@@ -167,6 +167,11 @@ Values are shown as ClickHouse's `toString` writes them:
 
 A row [copied as an `INSERT`](/docs/tables#rows-as-sql) writes a `Variant` or a `Dynamic` as text. A comment says that the value's own type isn't known, since ClickHouse may store it as another.
 
+A comment also marks these:
+
+- **A float without a fraction in a `JSON`**, such as `1.0`, which ClickHouse shows as `1` and reads back as a whole number.
+- **A time that comes twice** as its zone's clocks go back, if it's the second. ClickHouse reads it back as the first.
+
 A `Dynamic` value past its column's `max_types`, or a `JSON` path past `max_dynamic_paths`, is shown like any other on ClickHouse 25.6 and later. On an earlier server, or for a user whose own `readonly` is 1, the query fails, and its error names the setting it needs.
 
 ### The catalog

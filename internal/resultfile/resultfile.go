@@ -100,6 +100,8 @@ func (w *Writer) Count() uint64 {
 type out struct {
 	w   *bufio.Writer
 	err error
+	// inexact are the reasons that noted writes.
+	inexact []string
 }
 
 func (o *out) str(s string) {
@@ -351,11 +353,17 @@ func (s *inserts) row(o *out, cells []*dbselectv1.Cell) {
 		}
 		if _, null, _ := value(cells, i); null {
 			o.str("NULL")
-		} else if h, ok := held[i]; ok {
+			continue
+		}
+		if h, ok := held[i]; ok {
 			o.str(h.value)
+			if h.lost != "" {
+				inexact(o, h.lost)
+			}
 		} else {
 			s.literals[i](o, cells[i])
 		}
+		noted(o, cells[i])
 	}
 	o.str(");\n")
 	if block {

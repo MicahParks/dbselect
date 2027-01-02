@@ -30,14 +30,6 @@ function oracleType(dataType = ""): { base: string; made: (text: string) => stri
   return { base, made: (text) => text };
 }
 
-/** vectorFormat is what is not exact of a vector of a column that says no format, which a text alone does not tell. */
-function vectorFormat(dataType = ""): string | undefined {
-  const [vector, , format = ""] = /^vector(?:\(([^,)]*),?\s*([^,)]*))?/i.exec(dataType) ?? [];
-  return vector && (format.trim() === "" || format.trim() === "*")
-    ? "the vector's own format is not known"
-    : undefined;
-}
-
 /** oracleLiteral is a date, a time, or a number as a literal that no session's formats change. */
 export function oracleLiteral(column: TypedColumn, value: string, plain: string): Literal {
   const { base, made } = oracleType(column.dataType);
@@ -63,8 +55,7 @@ export function oracleLiteral(column: TypedColumn, value: string, plain: string)
       ? { sql: plain, inexact: "Oracle's SQL holds no literal of more than 2,000 bytes" }
       : { sql: plain };
   }
-  const sql = made(oracleText(base, value));
-  return { sql, inexact: vectorFormat(column.dataType) };
+  return { sql: made(oracleText(base, base === "xmltype" ? keepBlank(value) : value)) };
 }
 
 function oracleFloat(base: string, value: string, plain: string): string {
@@ -88,6 +79,27 @@ function oracleText(base: string, value: string): string {
   return rest.length === 0
     ? first
     : [`${base === "nclob" ? "TO_NCLOB" : "TO_CLOB"}(${first})`, ...rest].join(" || ");
+}
+
+/**
+ * BLANK is an element of white space alone: its start, and the white space. A comment, a CDATA section, or an
+ * instruction is matched ahead of it, whole, and holds no element.
+ */
+const BLANK =
+  /<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<\?[^]*?\?>|(<[^\s<>/!?"'=]+(?:\s+[^\s<>/"'=]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*>)([ \t\r\n]+)<\//g;
+
+/**
+ * keepBlank is a document whose elements of white space alone have it as character references. Oracle empties them as it
+ * reads a text, and keeps what a reference names.
+ */
+export function keepBlank(text: string): string {
+  return text.replace(BLANK, (found: string, start?: string, space: string = "") =>
+    start === undefined
+      ? found
+      : start +
+        space.replace(/\r\n?|[ \t\n]/g, (c) => `&#${c[0] === "\r" ? 10 : c.charCodeAt(0)};`) +
+        "</",
+  );
 }
 
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
@@ -126,9 +138,11 @@ export function oracleHolds(
     if (digits === undefined) {
       const as = long ? `VARCHAR2(${LONGEST})` : base === "nclob" ? "NCLOB" : "CLOB";
       return {
-        value: { sql: made(name), inexact: vectorFormat(column.dataType) },
+        value: { sql: made(name) },
         declared: `${name} ${as}`,
-        fill: textPieces(text, LINE, utf8Length).map((p) => `${name} := ${name} || ${quoted(p)};`),
+        fill: textPieces(base === "xmltype" ? keepBlank(text) : text, LINE, utf8Length).map(
+          (p) => `${name} := ${name} || ${quoted(p)};`,
+        ),
       };
     }
     const cut = pieces(digits, LINE);

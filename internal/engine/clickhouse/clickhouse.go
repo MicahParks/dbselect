@@ -284,6 +284,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		Syntax:         sqlsplit.ClickHouse,
 		Drains:         true,
 		Column:         resultColumn,
+		Inexact:        inexact,
 		TellsText:      true,
 		ReadOnly:       readOnly,
 		Affected:       affected,

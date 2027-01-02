@@ -38,6 +38,9 @@ message Cell {
   string shown = 5;
   // class is said only where the value's text and its column's type tell another.
   CellClass class = 6;
+  // inexact is why the value's text, written back to its column, would store another value, as where a date within a JSON
+  // is shown as text. Empty is a text that stores the same.
+  string inexact = 7;
 }
 
 // CellClass is what a value is where neither its text nor its column's type tells. A column of SQLite's may hold 42 and

@@ -41,9 +41,9 @@ func sentVariant(text string) (string, error) {
 	return text, nil
 }
 
-// readRows reads a page of a relation, whose query selects everything and ends in rest. The values of its sql_variant
-// columns are written as their own types' are, which the driver does not tell.
-func (d *DB) readRows(ctx context.Context, types map[string]columnType, rest string, args []any) (*dbselectv1.ResultSet, error) {
+// readRows reads a page of a relation, whose query selects everything, with beside after it, and ends in rest. The values
+// of its sql_variant columns are written as their own types' are, which the driver does not tell.
+func (d *DB) readRows(ctx context.Context, types map[string]columnType, beside, rest string, args []any) (*dbselectv1.ResultSet, error) {
 	var variants []string
 	for name, t := range types {
 		if t.name == sqlVariant {
@@ -51,7 +51,7 @@ func (d *DB) readRows(ctx context.Context, types map[string]columnType, rest str
 		}
 	}
 	if len(variants) == 0 {
-		return d.ReadAll(ctx, d.db, "SELECT *"+rest, args...)
+		return d.ReadAll(ctx, d.db, "SELECT *"+beside+rest, args...)
 	}
 	own := ""
 	for _, name := range variants {
@@ -69,7 +69,7 @@ func (d *DB) readRows(ctx context.Context, types map[string]columnType, rest str
 				row[i] = variantShown(row[i], base, int(scale))
 			}
 		}
-	}, "SELECT *"+own+rest, args...)
+	}, "SELECT *"+beside+own+rest, args...)
 	if err != nil {
 		return nil, err
 	}

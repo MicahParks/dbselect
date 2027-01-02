@@ -378,6 +378,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		},
 		Restore: []string{restoreModes},
 		Keeps:   d.keeps,
+		Inexact: inexact,
 	})
 	return d.wrap(), nil
 }

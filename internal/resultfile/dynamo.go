@@ -90,6 +90,7 @@ func (s *inserts) item(o *out, cells []*dbselectv1.Cell) {
 			o.str("NULL")
 		} else {
 			s.literals[i](o, cells[i])
+			noted(o, cells[i])
 		}
 	}
 	o.str("};\n")

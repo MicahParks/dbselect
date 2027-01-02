@@ -20,7 +20,15 @@ import { TypeCategory, type ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { own, selectedValue, typed } from "~/lib/events";
 import { formatCount, lineBreak, withBreaksOf } from "~/lib/text";
 import { CellMenuItems, useCellSelect, type CellActions } from "./cell-menu";
-import { cellAbsence, cellAbsent, cellShown, cellText, rowState, type Rows } from "./cells";
+import {
+  cellAbsence,
+  cellAbsent,
+  cellInexact,
+  cellShown,
+  cellText,
+  rowState,
+  type Rows,
+} from "./cells";
 import { RowList } from "./row-list";
 
 export interface ViewerCell {
@@ -82,6 +90,7 @@ export function CellViewer({
   const row = cell?.rows.at(cell.rowIndex);
   const text = cell && row ? cellText(row, cell.col) : null;
   const absent = cell !== null && row !== undefined && cellAbsent(row, cell.col);
+  const inexact = cell && row ? cellInexact(row, cell.col) : "";
   const canEdit = edit !== undefined && edit.reason === "";
   // A column the engine reports no type for may hold text as well as anything.
   const textColumn =
@@ -308,6 +317,11 @@ export function CellViewer({
                 ></wa-textarea>
               )}
               {draftError && <p className="field-error">{errorText(draft, draftError)}</p>}
+              {!draftNull && inexact !== "" && (
+                <p className="form-note" role="note">
+                  An edit changes more than you type: {inexact}.
+                </p>
+              )}
               {!draftNull && lineBreak(text ?? "") === undefined && (
                 <p className="form-note">
                   This value's line breaks differ: some are CRLF, some LF. An edit makes them all

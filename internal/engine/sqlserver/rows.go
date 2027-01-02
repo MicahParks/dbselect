@@ -60,8 +60,14 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		order = " ORDER BY (SELECT NULL)"
 	}
 	rest := " FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
-	result, err := again(func() (*dbselectv1.ResultSet, error) { return d.readRows(ctx, types, rest, args) })
+	read := func(beside string) (*dbselectv1.ResultSet, error) {
+		return again(func() (*dbselectv1.ResultSet, error) { return d.readRows(ctx, types, beside, rest, args) })
+	}
+	result, err := read("")
 	if err != nil {
+		return nil, nil, err
+	}
+	if result, err = sqldb.Beside(result, sqldb.Halves(result, mayHalf, half, heldReplaced), read); err != nil {
 		return nil, nil, err
 	}
 	typeJSON(types, result)

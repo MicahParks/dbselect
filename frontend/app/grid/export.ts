@@ -2,7 +2,15 @@ import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { filledColumns, leftOut, storedInsert, type StoredColumn } from "~/lib/sql-literal";
-import { cellAbsent, cellClass, cellText, cellUnset, cellValue, type GridRow } from "./cells";
+import {
+  cellAbsent,
+  cellClass,
+  cellInexact,
+  cellText,
+  cellUnset,
+  cellValue,
+  type GridRow,
+} from "./cells";
 
 type Column = StoredColumn;
 
@@ -121,7 +129,11 @@ function inserts(
       table,
       (held.length === 0 ? own : held).map((at) => ({
         column: columns[at]!,
-        cell: { text: cellText(row, at), class: cellClass(row, at) },
+        cell: {
+          text: cellText(row, at),
+          class: cellClass(row, at),
+          inexact: cellInexact(row, at),
+        },
       })),
     );
     sql += insert.sql + "\n";

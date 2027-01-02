@@ -47,12 +47,18 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		key = nil
 	}
 	page := typed.Page(p, key, count)
-	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + " c" + where + page.OrderBy +
-		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
-	result, err := d.ReadAll(ctx, d.db, query, args...)
+	read := func(beside string) (*dbselectv1.ResultSet, error) {
+		return d.ReadAll(ctx, d.db, "SELECT "+strings.Join(selected, ", ")+beside+" FROM "+rel+" c"+where+page.OrderBy+
+			fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit), args...)
+	}
+	result, err := read("")
 	if err != nil {
 		return nil, nil, err
 	}
+	if result, err = sqldb.Beside(result, append(sqldb.Halves(result, mayHalf, half, heldReplaced), lacking(result)...), read); err != nil {
+		return nil, nil, err
+	}
+	ownFormats(k.columns, result.GetRows())
 	// A relation's columns have declared types, which say more than go-ora's.
 	columns := make([]*dbselectv1.ResultColumn, len(k.columns))
 	for i, c := range k.columns {

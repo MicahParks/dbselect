@@ -91,6 +91,8 @@ type DB struct {
 	text textOrder
 	// major is the server's version, as 23.
 	major int
+	// narrow is a database whose character set is not Unicode, which an NVARCHAR2 and an NCLOB hold more than.
+	narrow bool
 	// booleans is a server with the BOOLEAN type: 23ai and later.
 	booleans bool
 	// plan is what the planners read in the server's place: a file's.
@@ -300,6 +302,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		},
 		Begin:          "SET TRANSACTION READ WRITE",
 		Format:         format,
+		Inexact:        d.inexact,
+		Keeps:          d.keeps,
 		OpenConsole:    holdTransactions,
 		CommitsOnClose: true,
 		DefaultRow:     d.defaultRow,
@@ -312,9 +316,9 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		Answer:         answer,
 	})
 
-	var version, database, schema, user string
+	var version, database, schema, user, charset string
 	var domain sql.NullString
-	err = d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &schema, &user, &domain, &d.name, &d.text.comp, &d.text.sort)
+	err = d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &schema, &user, &domain, &d.name, &d.text.comp, &d.text.sort, &charset)
 	if err != nil {
 		d.Close()
 		return nil, err
@@ -323,6 +327,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 	first, _, _ := strings.Cut(version, ".")
 	d.major, _ = strconv.Atoi(first)
 	d.booleans = hasBooleans(version)
+	d.narrow = charset != "AL32UTF8" && charset != "UTF8"
 	if named := release(version); named != "" {
 		version = named + " (" + version + ")"
 	}
@@ -348,7 +353,8 @@ SELECT (SELECT version_full FROM sys.product_component_version FETCH FIRST 1 ROW
        SYS_CONTEXT('USERENV', 'CON_NAME'), SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'), USER,
        SYS_CONTEXT('USERENV', 'DB_DOMAIN'), SYS_CONTEXT('USERENV', 'DB_NAME'),
        (SELECT value FROM sys.nls_session_parameters WHERE parameter = 'NLS_COMP'),
-       (SELECT value FROM sys.nls_session_parameters WHERE parameter = 'NLS_SORT')
+       (SELECT value FROM sys.nls_session_parameters WHERE parameter = 'NLS_SORT'),
+       (SELECT value FROM sys.nls_database_parameters WHERE parameter = 'NLS_CHARACTERSET')
 FROM sys.dual`
 
 // release names a version as Oracle markets it: 23.26 and later are 26ai.

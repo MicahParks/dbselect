@@ -87,7 +87,11 @@ Three things follow:
 
 Strict mode still cuts some values without an error: 1.9 becomes 2 in an `INT`, 1.239 becomes 1.24 in a `DECIMAL(10,2)`, and a `DATE` loses its time of day. So does text that ends in more spaces than its column holds.
 
-MySQL's `JSON` rounds a number of more digits than a `DOUBLE` holds, and keeps one value of a name given twice.
+MySQL's `JSON` rounds a number of more digits than a `DOUBLE` holds, and keeps one value of a name given twice. It can also hold a date, a time, bytes, or a `DECIMAL`, which an edit or a copied row writes back as text or a `DOUBLE`.
+
+[The editor and a row copied from a table](/docs/tables#values-an-edit-changes) say so first. A query's result marks only bytes and a `DECIMAL` that ends in 0, since the rest looks like any other text or number. A `TIMESTAMP` is marked too, if its time comes twice as the clocks go back and it's the second.
+
+A copied `TIMESTAMP` is the time in the session's time zone. Run the statement in a session with the same time zone.
 
 An edit or a new row with such a value is refused. An import stores it, and the dialog then lists the columns, how many values each cut, and the first row. An edit doesn't say when a `FLOAT` or a `DOUBLE` rounds its digits.
 

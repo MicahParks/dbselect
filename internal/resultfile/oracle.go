@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/xmltext"
 )
 
 const (
@@ -28,8 +29,6 @@ var (
 	oracleFile = regexp.MustCompile(`^bfilename\('[^']*', '[^']*'\)$`)
 )
 
-const vectorFormat = "the vector's own format is not known"
-
 // oracleType is a type's name without its parameters, and what of a text makes a value of it.
 func oracleType(dataType string) (base, before, after string) {
 	base, _, _ = strings.Cut(dataType, "(")
@@ -41,15 +40,6 @@ func oracleType(dataType string) (base, before, after string) {
 		return base, "JSON(", " EXTENDED)"
 	}
 	return base, "", ""
-}
-
-// oracleVector reports a vector of a column that says no format, which a text alone does not tell.
-func oracleVector(dataType string) bool {
-	base, inside, _ := strings.Cut(dataType, "(")
-	_, format, _ := strings.Cut(strings.TrimSuffix(inside, ")"), ",")
-	format, _, _ = strings.Cut(format, ",")
-	format = strings.TrimSpace(format)
-	return strings.TrimSpace(base) == "vector" && (format == "" || format == "*")
 }
 
 // oracleLiteral writes a date, a time, and a number as literals that no session's formats change.
@@ -88,19 +78,18 @@ func oracleLiteral(column *dbselectv1.ResultColumn, plain literal) literal {
 			}
 		}
 	}
-	format := oracleVector(dataType)
 	return func(o *out, cell *dbselectv1.Cell) {
 		text := cell.GetText()
 		if _, ok := bytesOf(dbselectv1.Engine_ENGINE_ORACLE, column, text); ok {
 			plain(o, cell)
 			return
 		}
+		if base == "xmltype" {
+			text = xmltext.KeepBlank(text)
+		}
 		o.str(before)
 		oracleText(o, base, text)
 		o.str(after)
-		if format {
-			inexact(o, vectorFormat)
-		}
 	}
 }
 
@@ -156,6 +145,8 @@ type oracleHeld struct {
 	value string
 	// fill are the block's statements that fill the variable.
 	fill []string
+	// lost is why the value is not the cell's.
+	lost string
 }
 
 // oracleHolds are a row's cells of that kind, each by its column.
@@ -183,7 +174,7 @@ func oracleHolds(columns []*dbselectv1.ResultColumn, cells []*dbselectv1.Cell) m
 
 func oracleHold(column *dbselectv1.ResultColumn, text string, name func(string) string) (oracleHeld, bool) {
 	base, before, after := oracleType(strings.ToLower(column.GetDataType()))
-	tooLong := oracleHeld{value: "NULL /* Not exact: no statement holds a " + strings.ToUpper(base) + " of more than 32,767 bytes */"}
+	tooLong := oracleHeld{value: "NULL", lost: "no statement holds a " + strings.ToUpper(base) + " of more than 32,767 bytes"}
 	digits, isBytes := bytesOf(dbselectv1.Engine_ENGINE_ORACLE, column, text)
 	switch {
 	case isBytes && len(digits) <= 2*oracleBytes:
@@ -208,6 +199,8 @@ func oracleHold(column *dbselectv1.ResultColumn, text string, name func(string) 
 	}
 	as := "CLOB"
 	switch base {
+	case "xmltype":
+		text = xmltext.KeepBlank(text)
 	case "nclob":
 		as = "NCLOB"
 	case "long", "varchar2", "nvarchar2", "char", "nchar":
@@ -218,9 +211,6 @@ func oracleHold(column *dbselectv1.ResultColumn, text string, name func(string) 
 	}
 	held := oracleHeld{name: name("text"), as: as}
 	held.value = before + held.name + after
-	if oracleVector(strings.ToLower(column.GetDataType())) {
-		held.value += " /* Not exact: " + vectorFormat + " */"
-	}
 	for _, piece := range textPieces(text, oracleLine, utf8.RuneLen) {
 		held.fill = append(held.fill, held.name+" := "+held.name+" || '"+strings.ReplaceAll(piece, "'", "''")+"';")
 	}

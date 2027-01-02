@@ -39,10 +39,20 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	page := dialect.Page(p, key, count)
-	query := "SELECT * FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
-	found := &classes{}
-	result, err := d.readWhole(context.WithValue(ctx, classesKey{}, found), query, args...)
+	var found *classes
+	read := func(beside string) (*dbselectv1.ResultSet, error) {
+		found = &classes{}
+		return d.readWhole(context.WithValue(ctx, classesKey{}, found), "SELECT *"+beside+" FROM "+rel+where+page.OrderBy+fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset), args...)
+	}
+	result, err := read("")
 	if err != nil {
+		return nil, nil, err
+	}
+	doubts, err := d.doubts(ctx, result)
+	if err != nil {
+		return nil, nil, err
+	}
+	if result, err = sqldb.Beside(result, doubts, read); err != nil {
 		return nil, nil, err
 	}
 	found.columns = result.GetColumns()

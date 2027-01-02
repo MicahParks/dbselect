@@ -622,6 +622,7 @@ type Cell struct {
 	xxx_hidden_Note        *string                `protobuf:"bytes,4,opt,name=note"`
 	xxx_hidden_Shown       *string                `protobuf:"bytes,5,opt,name=shown"`
 	xxx_hidden_Class       CellClass              `protobuf:"varint,6,opt,name=class,enum=dbselect.v1.CellClass"`
+	xxx_hidden_Inexact     *string                `protobuf:"bytes,7,opt,name=inexact"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -706,34 +707,49 @@ func (x *Cell) GetClass() CellClass {
 	return CellClass_CELL_CLASS_UNSPECIFIED
 }
 
+func (x *Cell) GetInexact() string {
+	if x != nil {
+		if x.xxx_hidden_Inexact != nil {
+			return *x.xxx_hidden_Inexact
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *Cell) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *Cell) SetIsNull(v bool) {
 	x.xxx_hidden_IsNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *Cell) SetAbsent(v bool) {
 	x.xxx_hidden_Absent = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *Cell) SetNote(v string) {
 	x.xxx_hidden_Note = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *Cell) SetShown(v string) {
 	x.xxx_hidden_Shown = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *Cell) SetClass(v CellClass) {
 	x.xxx_hidden_Class = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *Cell) SetInexact(v string) {
+	x.xxx_hidden_Inexact = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *Cell) HasText() bool {
@@ -778,6 +794,13 @@ func (x *Cell) HasClass() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *Cell) HasInexact() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *Cell) ClearText() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Text = nil
@@ -808,6 +831,11 @@ func (x *Cell) ClearClass() {
 	x.xxx_hidden_Class = CellClass_CELL_CLASS_UNSPECIFIED
 }
 
+func (x *Cell) ClearInexact() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Inexact = nil
+}
+
 type Cell_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -821,6 +849,9 @@ type Cell_builder struct {
 	Shown *string
 	// class is said only where the value's text and its column's type tell another.
 	Class *CellClass
+	// inexact is why the value's text, written back to its column, would store another value, as where a date within a JSON
+	// is shown as text. Empty is a text that stores the same.
+	Inexact *string
 }
 
 func (b0 Cell_builder) Build() *Cell {
@@ -828,28 +859,32 @@ func (b0 Cell_builder) Build() *Cell {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Text = b.Text
 	}
 	if b.IsNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_IsNull = *b.IsNull
 	}
 	if b.Absent != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_Absent = *b.Absent
 	}
 	if b.Note != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_Note = b.Note
 	}
 	if b.Shown != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Shown = b.Shown
 	}
 	if b.Class != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_Class = *b.Class
+	}
+	if b.Inexact != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Inexact = b.Inexact
 	}
 	return m0
 }
@@ -5452,14 +5487,15 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x125\n" +
 	"\bcategory\x18\x03 \x01(\x0e2\x19.dbselect.v1.TypeCategoryR\bcategory\x12\x1c\n" +
 	"\tprecision\x18\x04 \x01(\rR\tprecision\x12\x14\n" +
-	"\x05scale\x18\x05 \x01(\rR\x05scale\"\xa3\x01\n" +
+	"\x05scale\x18\x05 \x01(\rR\x05scale\"\xbd\x01\n" +
 	"\x04Cell\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x17\n" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\x12\x16\n" +
 	"\x06absent\x18\x03 \x01(\bR\x06absent\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x12\x14\n" +
 	"\x05shown\x18\x05 \x01(\tR\x05shown\x12,\n" +
-	"\x05class\x18\x06 \x01(\x0e2\x16.dbselect.v1.CellClassR\x05class\"y\n" +
+	"\x05class\x18\x06 \x01(\x0e2\x16.dbselect.v1.CellClassR\x05class\x12\x18\n" +
+	"\ainexact\x18\a \x01(\tR\ainexact\"y\n" +
 	"\x03Row\x12'\n" +
 	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x04R\x06number\x121\n" +

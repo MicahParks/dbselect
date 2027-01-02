@@ -291,6 +291,15 @@
     "column": "c",
     "dataType": "text",
     "category": "TEXT",
+    "value": "a\r\nb",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'610d0a62'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
     "value": "a\\\u0000b",
     "class": "VERBATIM",
     "condition": "`c` = _utf8mb4 x'615c0062'"
@@ -687,6 +696,15 @@
     "category": "TEXT",
     "value": "a\nb",
     "condition": "`c` = 'a\nb'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a\r\nb",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'610d0a62'"
   },
   {
     "engine": "MYSQL",

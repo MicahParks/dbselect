@@ -295,6 +295,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 		Typed:     d.typed,
 		EachTyped: d.eachOwn,
 		Keeps:     d.keeps,
+		Inexact:   inexact,
 		RowKey:    d.rowKey,
 		Cascade:   d.cascader,
 	})

@@ -34,6 +34,8 @@ export abstract class StoredRows implements Rows {
   abstract value(row: number, col: number): Value;
   /** classOf is what a value is, where neither its text nor its column tells. */
   abstract classOf(row: number, col: number): CellClass | undefined;
+  /** inexactOf is why a value's text, written back, would store another. */
+  abstract inexactOf(row: number, col: number): string | undefined;
 
   /** at is the row at an index of the result, as a grid draws it. */
   at(index: number): GridRow | undefined {
@@ -50,8 +52,9 @@ export abstract class StoredRows implements Rows {
         out[this.fields[col]!] = value;
       }
       const is = this.classOf(index, col);
-      if (is !== undefined) {
-        setCell(out, col, value, is);
+      const inexact = this.inexactOf(index, col);
+      if (is !== undefined || inexact !== undefined) {
+        setCell(out, col, value, is, inexact);
       }
     }
     return out;
@@ -154,6 +157,7 @@ export class ResultRows extends StoredRows {
   private readonly chunks: Value[][] = [];
   /** classes are the few cells' whose text does not tell what they are, by their place in the result. */
   private readonly classes = new Map<number, CellClass>();
+  private readonly inexact = new Map<number, string>();
 
   append(rows: Row[]): void {
     for (const row of rows) {
@@ -168,6 +172,9 @@ export class ResultRows extends StoredRows {
         if (cell && cell.class !== CellClass.UNSPECIFIED) {
           this.classes.set(this.length * this.width + col, cell.class);
         }
+        if (cell && cell.inexact !== "") {
+          this.inexact.set(this.length * this.width + col, cell.inexact);
+        }
       }
       this.length++;
     }
@@ -179,5 +186,9 @@ export class ResultRows extends StoredRows {
 
   classOf(row: number, col: number): CellClass | undefined {
     return this.classes.size === 0 ? undefined : this.classes.get(row * this.width + col);
+  }
+
+  inexactOf(row: number, col: number): string | undefined {
+    return this.inexact.size === 0 ? undefined : this.inexact.get(row * this.width + col);
   }
 }

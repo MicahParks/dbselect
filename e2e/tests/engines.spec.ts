@@ -2678,6 +2678,37 @@ async function scheduledJobs(page: Page) {
   await page.waitForURL(/\/jobs$/);
 }
 
+test("MySQL: says what an edit of a JSON that holds a date changes, and nothing of one that holds its text", async ({
+  page,
+}) => {
+  const table = `e2e_typed_${randomBytes(4).toString("hex")}`;
+  await events([
+    `CREATE TABLE dbselect.${table} (id INT PRIMARY KEY, doc JSON)`,
+    `INSERT INTO dbselect.${table} VALUES (1, JSON_OBJECT('held', DATE'2026-01-02')), (2, '{"text": "2026-01-02"}')`,
+  ]);
+  try {
+    await connectSaved(page, savedMySQLName);
+    await openTable(page, "dbselect", table);
+    const drawer = page.locator("wa-drawer.cell-viewer");
+    const edit = async (doc: string) => {
+      await page.getByRole("gridcell", { name: doc, exact: true }).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Edit value…" }).click();
+      await expect(drawer.getByRole("button", { name: "Save" })).toBeVisible();
+    };
+    await edit('{"held": "2026-01-02"}');
+    await expect(drawer.getByRole("note")).toHaveText(
+      "An edit changes more than you type: the JSON's dates become text.",
+    );
+    await expectAccessible(page, "the editor's note");
+    await page.keyboard.press("Escape");
+    await expect(drawer.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await edit('{"text": "2026-01-02"}');
+    await expect(drawer.getByRole("note")).toHaveCount(0);
+  } finally {
+    await events([`DROP TABLE dbselect.${table}`]);
+  }
+});
+
 test("MySQL: lists the server's events, and disables and enables one", async ({ page }) => {
   const name = `e2e_job_${randomBytes(4).toString("hex")}`;
   await events([

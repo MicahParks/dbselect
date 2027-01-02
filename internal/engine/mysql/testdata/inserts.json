@@ -1292,6 +1292,31 @@
         "text": "1"
       },
       {
+        "text": "a\r\nb",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'610d0a62');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
       }
     ],
@@ -3530,6 +3555,32 @@
       },
       {
         "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'610d0a62');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "time",
         "category": "DATETIME"
       }
@@ -5283,6 +5334,31 @@
       },
       {
         "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"b\": \"base64:type15:AP8=\", \"n\": 1.50}",
+        "inexact": "the JSON's bytes become text, and its DECIMALs become DOUBLEs"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"b\": \"base64:type15:AP8=\", \"n\": 1.50}' /* Not exact: the JSON's bytes become text, and its DECIMALs become DOUBLEs */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "set",
         "category": "ENUM"
       }
@@ -5369,6 +5445,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\nb');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'610d0a62');\n"
   },
   {
     "engine": "MYSQL",
@@ -7289,10 +7390,37 @@
         "text": "1"
       },
       {
-        "text": "{\"at\": \"2024-01-15 10:30:00.000000\"}"
+        "text": "{\"at\": \"2024-01-15 10:30:00.000000\"}",
+        "inexact": "the JSON's dates become text"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"at\": \"2024-01-15 10:30:00.000000\"}');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"at\": \"2024-01-15 10:30:00.000000\"}' /* Not exact: the JSON's dates become text */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"b\": \"base64:type15:AP8=\", \"n\": 1.50}",
+        "inexact": "the JSON's bytes become text, and its DECIMALs become DOUBLEs"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"b\": \"base64:type15:AP8=\", \"n\": 1.50}' /* Not exact: the JSON's bytes become text, and its DECIMALs become DOUBLEs */);\n"
   },
   {
     "engine": "MYSQL",
@@ -7469,6 +7597,32 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\nb');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'610d0a62');\n"
   },
   {
     "engine": "MYSQL",

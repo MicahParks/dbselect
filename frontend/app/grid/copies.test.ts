@@ -19,14 +19,14 @@ interface Copy {
   engine: keyof typeof Engine;
   page?: boolean;
   columns: (Omit<StoredColumn, "category"> & { category: keyof typeof TypeCategory })[];
-  cells: ({ text: string; class?: keyof typeof CellClass } | null)[];
+  cells: ({ text: string; class?: keyof typeof CellClass; inexact?: string } | null)[];
   insert: string;
 }
 
 function insertOf({ engine, page, columns, cells }: Copy): string {
   const row: GridRow = { __i: 0 };
   cells.forEach((cell, i) =>
-    setCell(row, i, cell && cell.text, CellClass[cell?.class ?? "UNSPECIFIED"]),
+    setCell(row, i, cell && cell.text, CellClass[cell?.class ?? "UNSPECIFIED"], cell?.inexact),
   );
   const of = columns.map((c) => ({ ...c, category: TypeCategory[c.category], page }));
   return rowInsert(Engine[engine], "copied_to", of, row).sql + "\n";

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -130,7 +131,7 @@ func (c *DataConn) ReadData(ctx context.Context, st engine.DataStatement, column
 				var ok bool
 				if c.r.kit.Format != nil {
 					text = append(text, c.r.kit.Format(v, types[i])...)
-				} else if text, ok = appendNumber(text, v); !ok {
+				} else if text, ok = appendPlain(text, v); !ok {
 					return fmt.Errorf("the driver handed over a %T", v)
 				}
 			}
@@ -149,8 +150,8 @@ func (c *DataConn) ReadData(ctx context.Context, st engine.DataStatement, column
 	return rows.Err()
 }
 
-// appendNumber writes a number of a driver whose other values are text already.
-func appendNumber(out []byte, v any) ([]byte, bool) {
+// appendPlain writes a number, or a string of a type of its own, of a driver whose other values are text already.
+func appendPlain(out []byte, v any) ([]byte, bool) {
 	switch v := v.(type) {
 	case int64:
 		return strconv.AppendInt(out, v, 10), true
@@ -160,6 +161,10 @@ func appendNumber(out []byte, v any) ([]byte, bool) {
 		return strconv.AppendFloat(out, float64(v), 'g', -1, 32), true
 	case float64:
 		return strconv.AppendFloat(out, v, 'g', -1, 64), true
+	}
+	// Its type tells Kit.Inexact more of it.
+	if held := reflect.ValueOf(v); held.Kind() == reflect.String {
+		return append(out, held.String()...), true
 	}
 	return out, false
 }

@@ -37,17 +37,30 @@ function classField(col: number): string {
   return `class${col}`;
 }
 
+function inexactField(col: number): string {
+  return `inexact${col}`;
+}
+
+/** cellInexact is why a cell's text, written back, would store another value, empty where it stores the same. */
+export function cellInexact(row: GridRow, col: number): string {
+  return String(row[inexactField(col)] ?? "");
+}
+
 /** cellClass is what a cell is, where neither its text nor its column tells. */
 export function cellClass(row: GridRow, col: number): CellClass | undefined {
   return row[classField(col)] as CellClass | undefined;
 }
 
-/** setCell gives a row's cell a value, undefined for none, and what the value is where its text does not tell. */
+/**
+ * setCell gives a row's cell a value, undefined for none, what the value is where its text does not tell, and why the
+ * text stores another where it does.
+ */
 export function setCell(
   row: GridRow,
   col: number,
   value: string | null | undefined,
   is: CellClass = CellClass.UNSPECIFIED,
+  inexact = "",
 ): void {
   if (value === undefined) {
     delete row[field(col)];
@@ -58,6 +71,11 @@ export function setCell(
     row[classField(col)] = is;
   } else if (classField(col) in row) {
     delete row[classField(col)];
+  }
+  if (inexact !== "") {
+    row[inexactField(col)] = inexact;
+  } else if (inexactField(col) in row) {
+    delete row[inexactField(col)];
   }
 }
 
@@ -96,7 +114,7 @@ export function toGridRows(
         return;
       }
       if (!cell.absent) {
-        setCell(out, j, cell.isNull ? null : cell.text, cell.class);
+        setCell(out, j, cell.isNull ? null : cell.text, cell.class, cell.inexact);
       }
       if (cell.note !== "") {
         out[noteField(j)] = cell.note;

@@ -11,6 +11,11 @@ func TestCopies(t *testing.T) { eachServer(t, testCopies) }
 
 func testCopies(t *testing.T, s server) {
 	db := open(t, s)
+	const (
+		typedDocument = `JSON('{"d":{"$oracleDate":"2026-01-02T00:00:00"},"f":{"$numberDouble":"0.1"}}' EXTENDED)`
+		doubles       = "TO_VECTOR('[0.1,0.123456789012345]', *, FLOAT64)"
+		notUTF8       = "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('61FF62'))"
+	)
 	sought := []enginetest.Sought{
 		{Type: "NUMBER", Value: "12345678901234567890123456789012345678"}, {Type: "NUMBER(10,2)", Value: "-12.5"},
 		{Type: "NUMBER", Value: "1e-130"}, {Type: "FLOAT(10)", Value: "0.1"},
@@ -21,6 +26,8 @@ func testCopies(t *testing.T, s server) {
 		{Type: "VARCHAR2(40)", Value: "'it''s \\'"}, {Type: "NVARCHAR2(40)", Value: "N'日本'"},
 		{Type: "VARCHAR2(4000)", Value: "RPAD('a', 4000, 'it''s')"}, {Type: "VARCHAR2(4000)", Value: "TO_CHAR(RPAD(N'é', 2000, N'é'))"},
 		{Type: "NVARCHAR2(2000)", Value: "RPAD(N'é', 1900, N'日')"},
+		{Type: "VARCHAR2(40)", Value: notUTF8}, {Type: "XMLTYPE", Value: "XMLTYPE('<a><b>&#32;</b><!--<b> </b>--></a>')"},
+		{Type: "TIMESTAMP(3) WITH TIME ZONE", Value: "TIMESTAMP '2026-01-02 03:04:05.5 UTC'"},
 		{Type: "RAW(20)", Value: "HEXTORAW('00FF')"}, {Type: "RAW(2000)", Value: "HEXTORAW(RPAD('00FF', 4000, '00FF'))"},
 		{Type: "DATE", Value: "DATE '2024-01-15'"}, {Type: "DATE", Value: "TO_DATE('2024-01-15 10:30:01', 'YYYY-MM-DD HH24:MI:SS')"},
 		{Type: "DATE", Value: "TO_DATE('-4712-01-01', 'SYYYY-MM-DD')"},
@@ -47,18 +54,19 @@ func testCopies(t *testing.T, s server) {
 		{Type: "CLOB", Value: "'a' || CHR(10) || ';' || CHR(10) || '/' || CHR(10) || TO_CHAR(N'😀é') || RPAD('a', 2600, 'a')"}, {Type: "XMLTYPE", Value: "XMLTYPE(TO_CLOB('<a>') || RPAD('é''', 3000, 'é''') || RPAD('b', 3000, 'b') || '</a>')"},
 	}
 	if db.major >= jsons {
-		sought = append(sought, enginetest.Sought{Type: "JSON", Value: `JSON('{"a":1.0,"b":[true,"it''s"]}')`}, enginetest.Sought{Type: "JSON", Value: `JSON('"a"' EXTENDED)`})
+		sought = append(sought, enginetest.Sought{Type: "JSON", Value: `JSON('{"a":1.0,"b":[true,"it''s"]}')`}, enginetest.Sought{Type: "JSON", Value: `JSON('"a"' EXTENDED)`},
+			enginetest.Sought{Type: "JSON", Value: typedDocument})
 	}
 	if db.major >= booleans {
 		sought = append(sought, enginetest.Sought{Type: "BOOLEAN", Value: "TRUE"},
 			enginetest.Sought{Type: "VECTOR(2, FLOAT64)", Value: "'[0.1,2]'"}, enginetest.Sought{Type: "VECTOR(16, BINARY)", Value: "'[1,255]'"},
-			enginetest.Sought{Type: "VECTOR", Value: "'[0.1,2]'"}, enginetest.Sought{Type: "VECTOR(*, *, SPARSE)", Value: "'[5,[2,4],[1.5,2]]'"},
+			enginetest.Sought{Type: "VECTOR", Value: "'[0.1,2]'"}, enginetest.Sought{Type: "VECTOR", Value: doubles}, enginetest.Sought{Type: "VECTOR(*, *, SPARSE)", Value: "'[5,[2,4],[1.5,2]]'"},
 			enginetest.Sought{Type: "VECTOR(*, FLOAT64)", Value: "TO_VECTOR(TO_CLOB('[') || RPAD('0.123,', 3996, '0.123,') || RPAD('0.123,', 3996, '0.123,') || '1]', *, FLOAT64)"})
 	}
 	enginetest.Copies(t, enginetest.Copied{
 		DB: db, Schema: schema, Fold: strings.ToUpper, Sought: sought,
 		// A query's result names a vector's type without its format.
-		Untrue: []string{"VECTOR", "VECTOR(*, *, SPARSE)"}, Rounded: []string{"VECTOR(2, FLOAT64)", "VECTOR(16, BINARY)", "VECTOR(*, FLOAT64)"},
+		Untrue: []string{"JSON " + typedDocument, "VECTOR " + doubles, "VARCHAR2(40) " + notUTF8}, Rounded: []string{"VECTOR(2, FLOAT64)", "VECTOR(16, BINARY)", "VECTOR(*, FLOAT64)"},
 		Create: func(table, columnType string) string {
 			return "CREATE TABLE " + table + " (id NUMBER(9) NOT NULL PRIMARY KEY, c " + columnType + ")"
 		},

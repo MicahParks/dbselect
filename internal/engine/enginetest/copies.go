@@ -41,8 +41,9 @@ type CopyColumn struct {
 }
 
 type CopyCell struct {
-	Text  string `json:"text"`
-	Class string `json:"class,omitempty"`
+	Text    string `json:"text"`
+	Class   string `json:"class,omitempty"`
+	Inexact string `json:"inexact,omitempty"`
 }
 
 func (c Copy) compare(other Copy) int {
@@ -72,8 +73,9 @@ type Copied struct {
 	// the column where nil or empty.
 	Stored func(columnType string) string
 	// Untrue are the types, or a type with a space and a value, whose INSERT says that it does not hold all of the value.
-	// Rounded are those, whose INSERT of a query's result alone says so.
-	Untrue, Rounded []string
+	// Rounded are those, whose INSERT of a query's result alone says so, and Asked those whose INSERT of a page's row
+	// alone does, which the server is asked about.
+	Untrue, Rounded, Asked []string
 	// PageOnly is a type that a query's result does not say enough of.
 	PageOnly func(columnType string) bool
 }
@@ -136,7 +138,7 @@ func Copies(t *testing.T, c Copied) {
 				named := func(types []string) bool {
 					return slices.Contains(types, k.Type) || slices.Contains(types, k.Type+" "+k.Value)
 				}
-				untrue := named(c.Untrue) || (from == "query" && named(c.Rounded))
+				untrue := named(c.Untrue) || (from == "query" && named(c.Rounded)) || (from == "page" && named(c.Asked))
 				if says := strings.Contains(insert, " /* Not exact: "); says != untrue {
 					t.Errorf("%s, %s: says that it is not exact: %v\n%.1000s", from, columns[1].GetDataType(), says, insert)
 				}
@@ -217,7 +219,7 @@ func Fills(t *testing.T, f Filled) {
 		})
 		var cell *CopyCell
 		if held := rows[0].GetCells()[i]; !held.GetIsNull() && !held.GetAbsent() {
-			cell = &CopyCell{Text: held.GetText()}
+			cell = &CopyCell{Text: held.GetText(), Inexact: held.GetInexact()}
 			if text, ok := f.Varies[strings.ToLower(c.GetName())]; ok {
 				cell.Text = text
 			}
@@ -340,7 +342,7 @@ func copyOf(db engine.DB, columns []*dbselectv1.ResultColumn, row *dbselectv1.Ro
 		}
 		var cell *CopyCell
 		if !held.GetIsNull() {
-			cell = &CopyCell{Text: held.GetText(), Class: classOf(held)}
+			cell = &CopyCell{Text: held.GetText(), Class: classOf(held), Inexact: held.GetInexact()}
 		}
 		out.Cells = append(out.Cells, cell)
 		out.Columns = append(out.Columns, CopyColumn{Name: c.GetName(), DataType: c.GetDataType(), Category: strings.TrimPrefix(c.GetCategory().String(), "TYPE_CATEGORY_")})

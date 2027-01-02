@@ -6,7 +6,8 @@ import { CellClass, RowSchema, TypeCategory } from "~/gen/dbselect/v1/result_pb"
 import type { GridRow } from "~/grid/cells";
 import { heldInserts, resultInserts, rowInsert } from "~/grid/export";
 import { ResultRows } from "~/grid/result-rows";
-import { storedLiteral, type StoredColumn } from "./sql-literal";
+import { keepBlank } from "./oracle-literal";
+import { noted, storedLiteral, type StoredColumn } from "./sql-literal";
 
 const id = { name: "id", dataType: "int", category: TypeCategory.NUMBER };
 const n = { name: "n", dataType: "int", category: TypeCategory.NUMBER };
@@ -155,6 +156,57 @@ it("says that no literal of Oracle's holds a long BLOB", () => {
     undefined,
     "Oracle's SQL holds no literal of more than 2,000 bytes",
   ]);
+});
+
+/** The binary's TestInexact holds a file's INSERTs to the same. */
+describe("an engine's reason that a text stores another value", () => {
+  const inexact = "the JSON's dates become text */ x";
+  const comment = "/* Not exact: the JSON's dates become text * / x */";
+  it("is in the value's comment, after one of the type's own and a dump's", () => {
+    const json = { dataType: "json", category: TypeCategory.JSON };
+    expect(noted(storedLiteral(Engine.MYSQL, json, { text: "{}", inexact }))).toBe(
+      `'{}' ${comment}`,
+    );
+    const variant = { dataType: "sql_variant", category: TypeCategory.OTHER };
+    expect(noted(storedLiteral(Engine.SQLSERVER, variant, { text: "a", inexact }))).toBe(
+      "N'a' /* Not exact: the value's own type is not known, and the JSON's dates become text * / x */",
+    );
+    const time = { dataType: "timestamp", category: TypeCategory.DATETIME, dumped: true };
+    const text = "2024-03-04 05:06:07";
+    expect(noted(storedLiteral(Engine.MYSQL, time, { text, inexact: "it is another" }))).toBe(
+      `'${text}' /* Not exact: a TIMESTAMP is in the dump's time zone, mostly UTC, and it is another */`,
+    );
+    const verbatim = { text: "\\", class: CellClass.VERBATIM, inexact };
+    expect(noted(storedLiteral(Engine.MYSQL, json, verbatim))).toBe(`_utf8mb4 x'5c' ${comment}`);
+  });
+  it("is kept with its row", () => {
+    const rows = new ResultRows(2);
+    rows.append([
+      create(RowSchema, { cells: [{ text: "1" }, { text: "{}", inexact }] }),
+      create(RowSchema, { cells: [{ text: "2" }, { text: "{}" }] }),
+    ]);
+    const columns = [id, { name: "j", dataType: "json", category: TypeCategory.JSON }];
+    expect(resultInserts(Engine.MYSQL, "t", columns, [rows.at(0)!, rows.at(1)!])).toBe(
+      `INSERT INTO t (\`id\`, \`j\`) VALUES ('1', '{}' ${comment});\nINSERT INTO t (\`id\`, \`j\`) VALUES ('2', '{}');\n`,
+    );
+  });
+});
+
+/** The binary's TestKeepBlank holds an edit and a file to the same. */
+it("keeps an XML element of white space alone for Oracle, which empties one", () => {
+  for (const [text, want] of [
+    ["<a> </a>", "<a>&#32;</a>"],
+    [`<a><b x="1>2" y='/'>\t\r\n\n</b></a>`, `<a><b x="1>2" y='/'>&#9;&#10;&#10;</b></a>`],
+    ["<a> </a><b> </b>", "<a>&#32;</a><b>&#32;</b>"],
+    ["<a>\n  <b/>\n  <c>x </c>\n</a>", "<a>\n  <b/>\n  <c>x </c>\n</a>"],
+    ["<a><b/> </a>", "<a><b/> </a>"],
+    ["<a><!--<b> </b>--><b> </b></a>", "<a><!--<b> </b>--><b>&#32;</b></a>"],
+    ["<a><![CDATA[<b> </b>]]></a>", "<a><![CDATA[<b> </b>]]></a>"],
+    ["<?p <b> </b>?><b>x</b>", "<?p <b> </b>?><b>x</b>"],
+    ["1 < 2 > </", "1 < 2 > </"],
+  ] as const) {
+    expect(keepBlank(text)).toBe(want);
+  }
 });
 
 describe("a value's class", () => {

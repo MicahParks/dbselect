@@ -80,7 +80,7 @@ func zonedValue(param, zone string) string {
 }
 
 // withZones is d for a relation some of whose columns have a time zone: their text is read alike in every session,
-// and a day of a filter is UTC's.
+// and a day of a filter is UTC's. An XMLTYPE's is sent as keepBlanks has it.
 func withZones(d engine.Dialect, columns []columnInfo) engine.Dialect {
 	zones := map[string]string{}
 	sent := map[string]engine.SentText{}
@@ -90,6 +90,8 @@ func withZones(d engine.Dialect, columns []columnInfo) engine.Dialect {
 			sent[c.name] = func(text string) (string, error) { return zonedText(text, zone) }
 		}
 	}
+	keepBlanks(columns, sent)
+	d = d.WithSent(sent)
 	if len(zones) == 0 {
 		return d
 	}
@@ -110,7 +112,7 @@ func withZones(d engine.Dialect, columns []columnInfo) engine.Dialect {
 		}
 		return day
 	}
-	return d.WithSent(sent)
+	return d
 }
 
 // formatZoned writes t as zonedText reads it: a whole second with a fraction before a minus, so that Oracle's own
@@ -118,7 +120,7 @@ func withZones(d engine.Dialect, columns []columnInfo) engine.Dialect {
 func formatZoned(t time.Time) string {
 	text := t.Format("2006-01-02 15:04:05.999999999")
 	// A zone go-ora names by its offset is one; a region keeps its name.
-	if zone := t.Location().String(); zone != "" && zone[0] != '+' && zone[0] != '-' && zone != "UTC" {
+	if zone := t.Location().String(); zone != "" && zone[0] != '+' && zone[0] != '-' && (zone != "UTC" || t.Location() == regionUTC) {
 		if twice(t) {
 			zone += " " + t.Format("MST")
 		}
@@ -129,6 +131,18 @@ func formatZoned(t time.Time) string {
 		text += ".0"
 	}
 	return text + " " + offset
+}
+
+// regionUTC is the zone of a time in the region UTC, which Oracle keeps apart from the offset +00:00: both are time.UTC as
+// go-ora reads them.
+var regionUTC = time.FixedZone("UTC", 0)
+
+// inRegion is at, which go-ora read from sent, with the region UTC told.
+func inRegion(at time.Time, sent []byte) time.Time {
+	if len(sent) > 12 && sent[11]&0x80 != 0 && at.Location() == time.UTC {
+		return at.In(regionUTC)
+	}
+	return at
 }
 
 // twice reports a time of day that t's zone has twice that day.

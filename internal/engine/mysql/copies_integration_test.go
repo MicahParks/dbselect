@@ -17,6 +17,9 @@ var copied = []enginetest.Sought{
 	{Type: "GEOMETRYCOLLECTION", Value: "ST_GeomFromText('GEOMETRYCOLLECTION(POINT(1 2),LINESTRING(0 0,1 1))')"}, {Type: "POLYGON", Value: "ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')"},
 }
 
+// typed is a document of values that its text tells no type of.
+const typed = "JSON_OBJECT('b', x'00ff', 'n', 1.50)"
+
 // rounded are the FLOATs of which a query's result may show fewer digits than they have: all but zero.
 var rounded = func() (out []string) {
 	for _, k := range slices.Concat(conditioned, copied) {
@@ -32,9 +35,15 @@ func TestCopies(t *testing.T) {
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			sought := slices.Concat(conditionedOn(name), copied)
+			var asked []string
+			if strings.HasPrefix(name, "MySQL") {
+				sought = append(sought, enginetest.Sought{Type: "JSON", Value: typed})
+				asked = []string{"JSON JSON_OBJECT('at', TIMESTAMP '2024-01-15 10:30:00')"}
+			}
 			enginetest.Copies(t, enginetest.Copied{
-				DB: open(t, server.env, false).wrap(), Schema: schema, Session: []string{"SET SESSION sql_mode = 'ALLOW_INVALID_DATES'"}, Sought: slices.Concat(conditionedOn(name), copied),
-				Rounded: slices.Concat(rounded, []string{"FLOAT(10,2) UNSIGNED"}),
+				DB: open(t, server.env, false).wrap(), Schema: schema, Session: []string{"SET SESSION sql_mode = 'ALLOW_INVALID_DATES'"}, Sought: sought,
+				Untrue: []string{"JSON " + typed}, Rounded: slices.Concat(rounded, []string{"FLOAT(10,2) UNSIGNED"}), Asked: asked,
 				Stored: func(columnType string) string {
 					if strings.HasPrefix(columnType, "FLOAT") || strings.HasPrefix(columnType, "DOUBLE") {
 						return "c + 0e0"

@@ -165,6 +165,8 @@ SQL Server fills a `rowversion` column itself and refuses an `INSERT` that names
 
 In a copied row, a `sql_variant` is written as text or bytes, and a comment says that its own type isn't known.
 
+[The editor and a copied row](/docs/tables#values-an-edit-changes) also mark half of a character, such as a cut emoji in an `nvarchar`. It's shown as `�`, and an edit stores the `�`.
+
 A `datetimeoffset` you type needs its offset, such as `2026-07-04 12:00:00 -05:00`. An edit, an import, and a filter refuse text without one, which SQL Server would take as UTC.
 
 Dates are written in a form that every language reads alike. A `datetime` of `2026-03-04` stays 4 March for a login whose language puts the day first. A date you type in the login's own order, such as `04/03/2026`, is read in that order.

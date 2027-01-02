@@ -21,7 +21,7 @@ import { engineText, speaksSql, takesInserts } from "~/lib/engine";
 import { own, selectedValue } from "~/lib/events";
 import { filledColumns, noted, storedLiteral, type StoredColumn } from "~/lib/sql-literal";
 import { useWorkspace } from "~/workspace/context";
-import { cellClass, cellAbsent, cellText, type GridRow } from "./cells";
+import { cellAbsent, cellClass, cellInexact, cellText, type GridRow } from "./cells";
 import { rowCSV, rowDocument, rowInsert, rowJSON } from "./export";
 import type { CellRef } from "./result-grid";
 
@@ -99,8 +99,11 @@ export function useCellSelect(
         await copy(value ?? "", "the value");
         break;
       case "copy-literal": {
-        const is = cellClass(row, cell.col);
-        const literal = storedLiteral(server, { ...column, dumped }, { text: value, class: is });
+        const literal = storedLiteral(
+          server,
+          { ...column, dumped },
+          { text: value, class: cellClass(row, cell.col), inexact: cellInexact(row, cell.col) },
+        );
         const why = literal.inexact ? `, not exact: ${literal.inexact}` : "";
         await copy(noted(literal), "the value as a SQL literal" + why + returnsIn(literal.sql));
         break;

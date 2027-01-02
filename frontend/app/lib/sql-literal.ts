@@ -31,10 +31,14 @@ export interface StoredColumn extends ValueColumn, Pick<ResultColumn, "name"> {
   beyond?: string;
 }
 
-/** StoredCell is a value as a result shows it, null for NULL, and what it is where its text does not tell. */
+/**
+ * StoredCell is a value as a result shows it, null for NULL, and what it is where its text does not tell. inexact is why
+ * the engine says that its text stores another value.
+ */
 export interface StoredCell {
   text: string | null;
   class?: CellClass;
+  inexact?: string;
 }
 
 /** Literal is a value in the engine's SQL, and why the column may store another than the row has. */
@@ -45,7 +49,7 @@ export interface Literal {
 
 /** noted is a literal with what is not exact of it, which the statement itself says. */
 export function noted({ sql, inexact }: Literal): string {
-  return inexact ? `${sql} /* Not exact: ${inexact} */` : sql;
+  return inexact ? `${sql} /* Not exact: ${inexact.replaceAll("*/", "* /")} */` : sql;
 }
 
 const OWN_TYPE = "the value's own type is not known";
@@ -65,9 +69,14 @@ const SQLITE_NUMBER = /^-?(0|[1-9]\d*)(\.\d+(e[+-]\d+)?)?$/;
  * where a string or bytes would be refused or stored as another.
  */
 export function storedLiteral(engine: Engine, column: ValueColumn, cell: StoredCell): Literal {
-  const literal = liveLiteral(engine, column, cell);
-  const why = column.dumped && ANY_TIME.test(cell.text ?? "") ? dumpedWhy(engine, column) : "";
-  return why ? { ...literal, inexact: why } : literal;
+  const dumped = column.dumped && ANY_TIME.test(cell.text ?? "") ? dumpedWhy(engine, column) : "";
+  return withWhy(liveLiteral(engine, column, cell), dumped, cell.inexact);
+}
+
+/** withWhy is a literal with more reasons that it is not exact, each after the last. */
+function withWhy(literal: Literal, ...more: (string | undefined)[]): Literal {
+  const inexact = [literal.inexact, ...more].filter(Boolean).join(", and ");
+  return inexact ? { ...literal, inexact } : literal;
 }
 
 /**
@@ -260,9 +269,10 @@ export interface Held {
 /** storedInsert is a row as an INSERT into table, and whether a value of it may be stored as another. */
 export function storedInsert(engine: Engine, table: string, row: Held[]) {
   const held = engine === Engine.ORACLE ? oracleHolds(row) : [];
-  const values = row.map(
-    ({ column, cell }, i) => held[i]?.value ?? storedLiteral(engine, column, cell),
-  );
+  const values = row.map(({ column, cell }, i) => {
+    const own = held[i]?.value;
+    return own ? withWhy(own, cell.inexact) : storedLiteral(engine, column, cell);
+  });
   const inexact = values.some((v) => v.inexact !== undefined);
   if (engine === Engine.DYNAMODB) {
     const item = row.map(({ column }, i) => `${partiqlText(column.name)}: ${noted(values[i]!)}`);

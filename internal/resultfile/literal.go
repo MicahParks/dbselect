@@ -14,9 +14,22 @@ import (
 // literal writes a value of one column as the engine's SQL takes it there and stores the same value.
 type literal func(o *out, cell *dbselectv1.Cell)
 
-// inexact follows a literal that may store another value than the row's.
+// inexact says why the literal written may store another value than the row's, which noted writes after it.
 func inexact(o *out, why string) {
-	o.str(" /* Not exact: " + why + " */")
+	o.inexact = append(o.inexact, why)
+}
+
+// noted writes what is not exact of the literal of cell's before it: every reason in one comment, the engine's own of the
+// cell last.
+func noted(o *out, cell *dbselectv1.Cell) {
+	if why := cell.GetInexact(); why != "" {
+		inexact(o, why)
+	}
+	if len(o.inexact) == 0 {
+		return
+	}
+	o.str(" /* Not exact: " + strings.ReplaceAll(strings.Join(o.inexact, ", and "), "*/", "* /") + " */")
+	o.inexact = o.inexact[:0]
 }
 
 // literalOf is how a column's values are written, which its type decides where a string or bytes would be refused or

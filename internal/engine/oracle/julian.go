@@ -46,7 +46,7 @@ func (c *dateCoder) Copy() parameter_coder.OracleParameterCoder {
 func (c *dateCoder) Decode(conn parameter_coder.IConnection) (any, error) {
 	v, err := c.DateParameter.Decode(conn)
 	if at, ok := v.(time.Time); ok && err == nil {
-		return julian(at, c.BValue), nil
+		return julian(inRegion(at, c.BValue), c.BValue), nil
 	}
 	return v, err
 }

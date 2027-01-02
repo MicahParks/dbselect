@@ -55,6 +55,50 @@ func TestOracleHeld(t *testing.T) {
 	}
 }
 
+// TestInexact is an engine's own reason that a text stores another value. frontend/app/lib/sql-literal.test.ts holds the
+// page to the same.
+func TestInexact(t *testing.T) {
+	const json, other = dbselectv1.TypeCategory_TYPE_CATEGORY_JSON, dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER
+	const comment = "/* Not exact: the JSON's dates become text * / x */"
+	cell := func(text string) *dbselectv1.Cell {
+		return dbselectv1.Cell_builder{Text: proto.String(text), Inexact: proto.String("the JSON's dates become text */ x")}.Build()
+	}
+	for name, tt := range map[string]struct {
+		engine   dbselectv1.Engine
+		dataType string
+		category dbselectv1.TypeCategory
+		cell     *dbselectv1.Cell
+		want     string
+	}{
+		"its comment":                    {dbselectv1.Engine_ENGINE_MYSQL, "json", json, cell("{}"), "INSERT INTO t (`a`) VALUES ('{}' " + comment + ");\n"},
+		"after one of the type's own":    {dbselectv1.Engine_ENGINE_SQLSERVER, "sql_variant", other, cell("a"), "INSERT INTO t ([a]) VALUES (N'a' /* Not exact: the value's own type is not known, and the JSON's dates become text * / x */);\n"},
+		"after that of a value too long": {dbselectv1.Engine_ENGINE_ORACLE, "LONG", other, cell(strings.Repeat("a", 32768)), " VALUES (NULL /* Not exact: no statement holds a LONG of more than 32,767 bytes, and the JSON's dates become text * / x */);\n"},
+		"of a value longer than a line":  {dbselectv1.Engine_ENGINE_ORACLE, "CLOB", other, cell(strings.Repeat("a", 4001)), " VALUES (text1 " + comment + ");\nEND;\n/\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := one(t, tt.engine, tt.dataType, tt.category, tt.cell, true); !strings.HasSuffix(got, tt.want) {
+				t.Errorf("got %s, want %s", got[max(len(got)-300, 0):], tt.want)
+			}
+		})
+	}
+}
+
+// TestInexactOf has the engine's reason after a dump's, and after a text that is written as its bytes.
+func TestInexactOf(t *testing.T) {
+	columns := []*dbselectv1.ResultColumn{dbselectv1.ResultColumn_builder{Name: proto.String("a"), DataType: proto.String("timestamp"), Category: dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME.Enum()}.Build()}
+	const time = "2024-03-04 05:06:07"
+	rows := []*dbselectv1.Row{dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{dbselectv1.Cell_builder{Text: proto.String(time), Inexact: proto.String("it is another")}.Build()}}.Build()}
+	got := write(t, Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: dbselectv1.Engine_ENGINE_MYSQL, Table: "t", Page: true, Dumped: true}, columns, rows, 1)
+	if want := "('" + time + "' /* Not exact: a TIMESTAMP is in the dump's time zone, mostly UTC, and it is another */);\n"; !strings.HasSuffix(got, want) {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	verbatim := dbselectv1.Cell_builder{Text: proto.String(`\`), Class: dbselectv1.CellClass_CELL_CLASS_VERBATIM.Enum(), Inexact: proto.String("it is another")}.Build()
+	got = one(t, dbselectv1.Engine_ENGINE_MYSQL, "json", dbselectv1.TypeCategory_TYPE_CATEGORY_JSON, verbatim, true)
+	if want := "(_utf8mb4 x'5c' /* Not exact: it is another */);\n"; !strings.HasSuffix(got, want) {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 func TestLeftOut(t *testing.T) {
 	if got, want := leftOut([]string{"[id]", "[a\r\nDROP TABLE t]"}), "-- Left out, since the server fills it: [id], [a DROP TABLE t]\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)

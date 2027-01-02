@@ -107,6 +107,8 @@ type Kit struct {
 	// Format writes a value the driver hands over typed, for an engine whose protocol sends no text. Nil scans
 	// each value as the text the driver received.
 	Format func(v any, column *sql.ColumnType) string
+	// Inexact is why a value's text, written back to a column as it is shown, would store another value: Cell.inexact.
+	Inexact func(v any, column *sql.ColumnType) string
 	// Line is the line of the statement an error names, from 1, or zero. A refusal is marked at its first word.
 	Line func(err error) int
 	// At is the line of the statement an error names and the character on that line, each from 1, or zeros.
@@ -326,6 +328,7 @@ type reader struct {
 	cells   []*dbselectv1.Cell
 	dest    []any
 	format  func(any, *sql.ColumnType) string
+	inexact func(any, *sql.ColumnType) string
 	// valuesTyped is Kit.ValuesTyped.
 	valuesTyped bool
 	// tellsText is Kit.TellsText.
@@ -358,6 +361,11 @@ func (c *cellAt) Scan(v any) error {
 		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
 		if c.tellsText && likeBytes(text) {
 			c.cells[c.n].SetClass(dbselectv1.CellClass_CELL_CLASS_TEXT)
+		}
+	}
+	if c.inexact != nil && text != nil {
+		if why := c.inexact(v, c.types[c.n]); why != "" {
+			c.cells[c.n].SetInexact(why)
 		}
 	}
 	return nil
@@ -402,6 +410,7 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 		types:   types,
 		dest:    make([]any, len(types)),
 		format:  r.kit.Format,
+		inexact: r.kit.Inexact,
 		scratch: make([]byte, 0, 64),
 	}
 	out.tellsText = r.kit.TellsText
@@ -456,7 +465,7 @@ func (r *reader) text(n int, v any) ([]byte, error) {
 	if r.format != nil {
 		return []byte(r.format(v, r.types[n])), nil
 	}
-	text, ok := appendNumber(r.scratch[:0], v)
+	text, ok := appendPlain(r.scratch[:0], v)
 	if !ok {
 		return nil, fmt.Errorf("the driver handed over a %T", v)
 	}

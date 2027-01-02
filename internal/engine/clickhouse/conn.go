@@ -444,7 +444,7 @@ func (r *rows) Next(dest []driver.Value) (err error) {
 	}
 	for i, v := range dest {
 		if text, ok := valueText(v, r.types[i]); ok {
-			dest[i] = text
+			dest[i] = told(text, v, r.types[i])
 		} else {
 			dest[i] = nil
 		}

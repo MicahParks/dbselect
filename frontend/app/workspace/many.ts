@@ -183,6 +183,11 @@ export class ManyRows extends StoredRows {
     return at?.part.rows.classOf(at.row, at.col);
   }
 
+  inexactOf(row: number, col: number): string | undefined {
+    const at = col === 0 ? undefined : this.placeOf(row, col);
+    return at?.part.rows.inexactOf(at.row, at.col);
+  }
+
   /** placeOf is where a cell is among the answers' own, undefined for a column that its answer lacks. */
   private placeOf(row: number, col: number) {
     let low = 0;
