@@ -195,6 +195,9 @@ func TestBackupCodeInSQL(t *testing.T) {
 
 func TestBackupExport(t *testing.T) {
 	db := openShop(t)
+	if e := engine.RowsEngine(db); e != dbselectv1.Engine_ENGINE_SQLSERVER {
+		t.Errorf("its rows are written for %s", e)
+	}
 	for name, p := range map[string]engine.RowsParams{
 		"whole":    {Schema: "sales", Name: "orders"},
 		"filtered": {Schema: "sales", Name: "orders", Where: "id > 0"},

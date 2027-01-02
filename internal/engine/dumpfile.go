@@ -17,6 +17,24 @@ type DumpFile interface {
 	SetReading(reading bool)
 }
 
+// RowsEngine is the engine whose SQL db's rows are written in as INSERTs: a dump's and a backup's are of the server that
+// they came from.
+func RowsEngine(db DB) dbselectv1.Engine {
+	if dump, ok := db.(DumpFile); ok {
+		switch dump.Dump().GetDialect() {
+		case "PostgreSQL":
+			return dbselectv1.Engine_ENGINE_POSTGRESQL
+		case "MySQL":
+			return dbselectv1.Engine_ENGINE_MYSQL
+		case "MariaSQL":
+			return dbselectv1.Engine_ENGINE_MARIADB
+		case "MSSQL":
+			return dbselectv1.Engine_ENGINE_SQLSERVER
+		}
+	}
+	return db.Info().Engine
+}
+
 // DumpObject is what a dump's definition is of.
 type DumpObject int
 

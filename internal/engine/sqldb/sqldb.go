@@ -101,6 +101,9 @@ type Kit struct {
 	// ValuesTyped has a value shown as bytes where it is bytes, whatever its column's type says: a SQLite column holds
 	// both, and has the type of its first row's.
 	ValuesTyped bool
+	// TellsText has a text that reads as the bytes of no text are shown told from them by its class, for an engine whose
+	// text holds bytes too.
+	TellsText bool
 	// Format writes a value the driver hands over typed, for an engine whose protocol sends no text. Nil scans
 	// each value as the text the driver received.
 	Format func(v any, column *sql.ColumnType) string
@@ -320,6 +323,8 @@ type reader struct {
 	format  func(any, *sql.ColumnType) string
 	// valuesTyped is Kit.ValuesTyped.
 	valuesTyped bool
+	// tellsText is Kit.TellsText.
+	tellsText bool
 	// rewrite is ReadTyped's, and whole the row that it is given.
 	rewrite func(columns []*dbselectv1.ResultColumn, row []any)
 	whole   []any
@@ -346,8 +351,21 @@ func (c *cellAt) Scan(v any) error {
 		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(text))}.Build()
 	default:
 		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
+		if c.tellsText && likeBytes(text) {
+			c.cells[c.n].SetClass(dbselectv1.CellClass_CELL_CLASS_TEXT)
+		}
 	}
 	return nil
+}
+
+// likeBytes reports text that reads as the bytes of no text are shown.
+func likeBytes(text []byte) bool {
+	digits, ok := bytes.CutPrefix(text, []byte(`\x`))
+	if !ok {
+		return false
+	}
+	value, err := hex.DecodeString(string(digits))
+	return err == nil && !utf8.Valid(value)
 }
 
 // bytes says whether all that the nth column holds is bytes.
@@ -381,6 +399,7 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 		format:  r.kit.Format,
 		scratch: make([]byte, 0, 64),
 	}
+	out.tellsText = r.kit.TellsText
 	if out.valuesTyped = r.kit.ValuesTyped; out.valuesTyped {
 		out.format = func(v any, _ *sql.ColumnType) string {
 			if b, ok := v.([]byte); ok {

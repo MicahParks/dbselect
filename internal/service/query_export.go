@@ -50,7 +50,9 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	parquet := req.GetFormat() == dbselectv1.ExportFormat_EXPORT_FORMAT_PARQUET
 	var rows resultWriter
 	if !parquet {
-		if rows, err = resultfile.New(buf, resultfile.Options{Format: req.GetFormat(), Engine: conn.DB.Info().Engine, Table: req.GetTable(), QuoteEmpty: req.HasRows()}); err != nil {
+		_, dumped := conn.DB.(engine.DumpFile)
+		o := resultfile.Options{Format: req.GetFormat(), Engine: engine.RowsEngine(conn.DB), Table: req.GetTable(), QuoteEmpty: req.HasRows(), Page: req.HasRows(), Dumped: dumped}
+		if rows, err = resultfile.New(buf, o); err != nil {
 			return connect.NewError(connect.CodeInvalidArgument, err.Error())
 		}
 	}

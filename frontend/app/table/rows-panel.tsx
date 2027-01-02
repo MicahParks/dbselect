@@ -32,7 +32,12 @@ import { EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
-import { RelationKind, RowEdits, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
+import {
+  type ColumnDetails,
+  type RelationDetails,
+  RelationKind,
+  RowEdits,
+} from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { type Dump, type DumpTable, DumpTableState } from "~/gen/dbselect/v1/dump_pb";
 import { DbfDeleted, JsonRows, type OpenFile } from "~/gen/dbselect/v1/files_pb";
@@ -56,6 +61,7 @@ import {
   notWritten,
   standingOf,
   unfinished,
+  useRowsEngine,
 } from "~/dump/model";
 import { overCut } from "~/dump/over-cut";
 import { TableNotice } from "~/dump/table-notice";
@@ -90,7 +96,7 @@ import { insertId, isSent, keyOf, overlay, pendingCount, rowKeyId, type Value } 
 import { CommittedBar, useUndoCommit } from "./committed-bar";
 import { choiceLabel, committedLabel, timeOf } from "./committed";
 import { PendingBar } from "./pending-bar";
-import { sameNames, tableRows } from "./read-rows";
+import { fieldsPast, sameNames, tableRows, withFields } from "./read-rows";
 import { conditionBox, keyPattern, narrowed, RowsFilter } from "./rows-filter";
 import { tableId, useChanges } from "./store";
 
@@ -98,6 +104,7 @@ import { tableId, useChanges } from "./store";
 interface LoadedPage {
   request: string;
   rows: GridRow[];
+  types?: Map<string, string>;
   total: number;
 }
 
@@ -109,6 +116,8 @@ interface Drawn {
   layout: string;
   rows: GridRow[];
   read: GridRow[];
+  /** types are the columns' types in a page of documents, which may hold more of them than the sample did. */
+  types?: Map<string, string>;
 }
 
 const NOTHING: GridRow[] = [];
@@ -216,7 +225,7 @@ async function refreshDump(connectionId: string): Promise<Dump | undefined> {
  * start.
  */
 export function RowsPanel({
-  relation,
+  relation: described,
   active,
   source,
   dumped,
@@ -233,6 +242,9 @@ export function RowsPanel({
   const file = source?.file;
   const stale = (file?.changed ?? dumped?.dump.changed ?? "") !== "";
   const { connection, pending } = useWorkspace();
+  // fields are those that pages of documents held and the sample the columns come from did not.
+  const [fields, setFields] = useState<ColumnDetails[]>([]);
+  const relation = useMemo(() => withFields(described, fields), [described, fields]);
   const { schema, name } = relation;
   const table = tableId(schema, name);
   const changes = useChanges(pending, table);
@@ -243,19 +255,6 @@ export function RowsPanel({
       relation.columns.map((c) => ({
         name: c.name,
         category: timeOfDay(c.dataType) ? TypeCategory.TEXT : c.category,
-      })),
-    [relation],
-  );
-  const viewerColumns = useMemo(
-    () =>
-      relation.columns.map(({ name, dataType, category, identity, generated, beyond }) => ({
-        name,
-        dataType,
-        category,
-        identity,
-        generated,
-        beyond,
-        page: true,
       })),
     [relation],
   );
@@ -336,6 +335,19 @@ export function RowsPanel({
   const [total, setTotal] = useState<RowCount | null>(null);
   const [drawn, setDrawn] = useState<Drawn>({ layout, rows: NOTHING, read: NOTHING });
   const shown = drawn.layout === layout ? drawn.rows : NOTHING;
+  const viewerColumns = useMemo(
+    () =>
+      relation.columns.map(({ name, dataType, category, identity, generated, beyond }) => ({
+        name,
+        dataType: drawn.types?.get(name) ?? dataType,
+        category,
+        identity,
+        generated,
+        beyond,
+        page: true,
+      })),
+    [relation, drawn.types],
+  );
   const [error, setError] = useState<unknown>(null);
   const [viewer, setViewer] = useState<RowsViewer | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -390,7 +402,8 @@ export function RowsPanel({
     [pageSize, settings?.maxPageSize],
   );
 
-  const qualified = qualify(connection.engine, schema, name);
+  const server = useRowsEngine(connection);
+  const qualified = qualify(server, schema, name);
   const words = engineText(connection.engine);
   const documents = words.documents;
   const box = conditionBox(connection.engine);
@@ -503,7 +516,8 @@ export function RowsPanel({
           if (tokens.current.browse === browse && resp.nextPageToken) {
             tokens.current.pages.set(req.page + 1, resp.nextPageToken);
           }
-          const sent = (resp.result?.columns ?? []).map((c) => c.name);
+          const sentColumns = resp.result?.columns ?? [];
+          const sent = sentColumns.map((c) => c.name);
           const differs = JSON.stringify([sent, columnNames]);
           if (
             !isFile &&
@@ -519,6 +533,13 @@ export function RowsPanel({
             checked.current = differs;
             signal.throwIfAborted();
           }
+          const past = documents ? fieldsPast(sentColumns, columnNames) : [];
+          if (past.length > 0) {
+            setFields((before) => [
+              ...before,
+              ...past.filter((f) => !before.some((b) => b.name === f.name)),
+            ]);
+          }
           reads.current += 1;
           const rows = isFile
             ? toGridRows(resp.result?.rows ?? [], offset)
@@ -533,6 +554,7 @@ export function RowsPanel({
           page = {
             request,
             rows,
+            types: documents ? new Map(sentColumns.map((c) => [c.name, c.dataType])) : undefined,
             total: Number(resp.total?.value ?? 0),
           };
           loaded.current = page;
@@ -543,7 +565,7 @@ export function RowsPanel({
         const rows = isFile
           ? page.rows.map((r) => (r.__n === at?.row ? { ...r, __found: 1 } : r))
           : overlay(page.rows, columnNames, pending.changes(table));
-        setDrawn({ layout, rows, read: page.rows });
+        setDrawn({ layout, rows, read: page.rows, types: page.types });
         const place = at && !at.scrolled ? rows.findIndex((r) => r.__found) : -1;
         if (at && place >= 0) {
           at.scrolled = true;
@@ -903,8 +925,12 @@ export function RowsPanel({
         });
       g.sort = moved(last.sort);
       g.filters = moved(last.filters);
+      if (documents) {
+        // The page that brought a field stays the one in sight.
+        g.page = last.page;
+      }
     }
-  }, [layout, columnNames]);
+  }, [layout, columnNames, documents]);
 
   const openViewer = (cell: CellRef, edit = false) => {
     const rowIndex = shown.findIndex((r) => nameOf(r) === nameOf(cell.row));
@@ -1098,6 +1124,7 @@ export function RowsPanel({
     rows: shown,
     filename: `${schema}.${name}`,
     table: qualified,
+    server,
     grid,
     onEvery: isFile
       ? () =>

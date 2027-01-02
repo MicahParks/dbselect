@@ -17,6 +17,7 @@ import {
   postgres,
   runQuery,
   savedCard,
+  toast,
   withSchemas,
 } from "./helpers";
 
@@ -119,6 +120,18 @@ test("a later backup that can't be read is named, and the one before it opens", 
   if (process.env.DBSELECT_SHOTS) {
     await page.screenshot({ path: `${process.env.DBSELECT_SHOTS}/backup-two.png` });
   }
+});
+
+test("a backup's row is copied as its server's INSERT", async ({ page, context }, testInfo) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openDump(page, write(testInfo.outputPath("files"), "shop.bak"), "shop.bak");
+  await openTable(page, "sales", "customers");
+  await cell(page, "李 小龍").click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Copy row as INSERT/ }).click();
+  await expect(toast(page, "Copied the row as an INSERT")).toBeVisible();
+  const sql = await page.evaluate(() => navigator.clipboard.readText());
+  expect(sql).toContain("INSERT INTO [sales].[customers] (");
+  expect(sql).toContain("N'李 小龍', N'c2@example.com'");
 });
 
 test("every row of a backup's table is written to a file", async ({ page }, testInfo) => {

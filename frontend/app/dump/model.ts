@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { judging, sentence } from "~/backup/words";
 import { wordOf } from "~/files/kinds";
 import { fileName, isDump } from "~/files/model";
-import type { Connection } from "~/gen/dbselect/v1/connection_pb";
+import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import { type Dump, DumpState, type DumpTable, DumpTableState } from "~/gen/dbselect/v1/dump_pb";
 import { client } from "~/lib/api";
 import { engineName } from "~/lib/engine";
@@ -93,6 +93,21 @@ export function useDump(connection: Connection | undefined): Dump | undefined {
   const on = connection !== undefined && isDump(connection);
   const { data } = useQuery({ ...dumpQuery(connection?.id ?? ""), enabled: on });
   return on ? (data ?? undefined) : undefined;
+}
+
+const servers: Record<string, Engine> = {
+  PostgreSQL: Engine.POSTGRESQL,
+  MySQL: Engine.MYSQL,
+  MariaSQL: Engine.MARIADB,
+  MSSQL: Engine.SQLSERVER,
+};
+
+/**
+ * useRowsEngine is the engine whose SQL a connection's rows are copied in: a dump's and a backup's are of the server
+ * that they came from.
+ */
+export function useRowsEngine(connection: Connection): Engine {
+  return servers[useDump(connection)?.dialect ?? ""] ?? connection.engine;
 }
 
 export function tableOf(dump: Dump, schema: string, name: string): DumpTable | undefined {

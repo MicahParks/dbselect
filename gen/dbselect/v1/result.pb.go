@@ -101,8 +101,8 @@ const (
 	// ENCODED is a value shown as another is: text that is not UTF-8, as its bytes, and a document of DynamoDB's with a set
 	// or bytes in it, as JSON.
 	CellClass_CELL_CLASS_ENCODED CellClass = 3
-	// VERBATIM is text with a backslash, or a zero byte, from a session of MySQL's or MariaDB's whose literals take a
-	// backslash as itself (NO_BACKSLASH_ESCAPES).
+	// VERBATIM is text with a backslash, a carriage return, or a zero byte, from a session of MySQL's or MariaDB's whose
+	// literals take a backslash as itself (NO_BACKSLASH_ESCAPES).
 	CellClass_CELL_CLASS_VERBATIM CellClass = 4
 )
 

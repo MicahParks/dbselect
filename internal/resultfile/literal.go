@@ -45,10 +45,17 @@ func literalOf(engine dbselectv1.Engine, column *dbselectv1.ResultColumn, page b
 	case dbselectv1.Engine_ENGINE_SQLITE:
 		return sqliteLiteral(dataType, plain)
 	case dbselectv1.Engine_ENGINE_CLICKHOUSE:
-		return clickHouseLiteral(column, plain)
+		written := clickHouseLiteral(column, plain)
+		return func(o *out, cell *dbselectv1.Cell) {
+			if cell.GetClass() == dbselectv1.CellClass_CELL_CLASS_TEXT {
+				asText(o, cell.GetText())
+				return
+			}
+			written(o, cell)
+		}
 	case dbselectv1.Engine_ENGINE_SQLSERVER:
-		switch dataType {
-		case "datetime", "smalldatetime":
+		switch {
+		case column.GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME && !languageless.MatchString(dataType):
 			return func(o *out, cell *dbselectv1.Cell) {
 				text := cell.GetText()
 				if shownDatetime.MatchString(text) {
@@ -56,7 +63,7 @@ func literalOf(engine dbselectv1.Engine, column *dbselectv1.ResultColumn, page b
 				}
 				sqlText(o, engine, text)
 			}
-		case "sql_variant":
+		case dataType == "sql_variant":
 			return func(o *out, cell *dbselectv1.Cell) {
 				plain(o, cell)
 				inexact(o, "the value's own type is not known")
@@ -87,21 +94,50 @@ func literalOf(engine dbselectv1.Engine, column *dbselectv1.ResultColumn, page b
 }
 
 const (
-	// mysqlDigits is how many digits MySQL and MariaDB show of a FLOAT, but where a table's page asks for the number.
-	mysqlDigits = 6
 	// largestFloat is the largest FLOAT as a page shows it, whose digits are past it, and largestDouble the same number.
 	largestFloat  = "3.4028235e38"
 	largestDouble = "3.4028234663852886e38"
 )
 
+// mysqlFloat notes each number of a query's result but zero: MySQL and MariaDB send six digits of a FLOAT, and leave out
+// the zeros that end them, so 2500001 is 2.5e+06.
 func mysqlFloat(o *out, text string, page bool) {
 	if strings.TrimPrefix(text, "-") == largestFloat {
 		text = strings.Replace(text, largestFloat, largestDouble, 1)
 	}
 	o.str("'" + text + "'")
 	mantissa, _, _ := strings.Cut(text, "e")
-	if !page && len(strings.TrimLeft(strings.ReplaceAll(mantissa, ".", ""), "-0")) == mysqlDigits {
+	if !page && strings.ContainsAny(mantissa, "123456789") {
 		inexact(o, "a result shows six digits of a FLOAT")
+	}
+}
+
+var anyTime = regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?$`)
+
+// dumpedLiteral notes a time of a dump's or a backup's whose text a server may take for another. MySQL and MariaDB read a
+// TIMESTAMP in their session's time zone, and SQL Server a datetime in the login's language, unless its type is known, as
+// it is in a table's page and not in a query's result.
+func dumpedLiteral(engine dbselectv1.Engine, column *dbselectv1.ResultColumn, page bool, of literal) literal {
+	why := ""
+	switch engine {
+	case dbselectv1.Engine_ENGINE_MYSQL, dbselectv1.Engine_ENGINE_MARIADB:
+		if page && !strings.HasPrefix(strings.ToLower(column.GetDataType()), "timestamp") {
+			return of
+		}
+		why = "a TIMESTAMP is in the dump's time zone, mostly UTC"
+	case dbselectv1.Engine_ENGINE_SQLSERVER:
+		if page {
+			return of
+		}
+		why = "the type is not known, and a datetime is read in the login's language"
+	default:
+		return of
+	}
+	return func(o *out, cell *dbselectv1.Cell) {
+		of(o, cell)
+		if anyTime.MatchString(cell.GetText()) {
+			inexact(o, why)
+		}
 	}
 }
 
@@ -161,8 +197,8 @@ func sqliteLiteral(dataType string, plain literal) literal {
 				return
 			}
 		}
-		if strings.Contains(text, "\x00") {
-			// A statement ends at a zero byte.
+		if strings.ContainsAny(text, "\x00\r") {
+			// A statement ends at a zero byte, and an editor that it is pasted into leaves a carriage return out.
 			o.str("CAST(x'" + hex.EncodeToString([]byte(text)) + "' AS TEXT)")
 			return
 		}

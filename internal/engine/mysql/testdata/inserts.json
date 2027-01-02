@@ -763,10 +763,58 @@
         "text": "1"
       },
       {
+        "text": "-1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "-1e-30"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0');\n"
   },
   {
     "engine": "MARIADB",
@@ -790,7 +838,7 @@
         "text": "0.1"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1' /* Not exact: a result shows six digits of a FLOAT */);\n"
   },
   {
     "engine": "MARIADB",
@@ -886,7 +934,31 @@
         "text": "2.5"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.5e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5e+06' /* Not exact: a result shows six digits of a FLOAT */);\n"
   },
   {
     "engine": "MARIADB",
@@ -1682,7 +1754,7 @@
         "text": "a\u0000b\r\nc\u001a\t%\\_"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\\r\\nc\u001a\t%\\\\_');\n"
   },
   {
     "engine": "MARIADB",
@@ -2740,10 +2812,60 @@
         "text": "1"
       },
       {
+        "text": "-1.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1.000001');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "-1e-30"
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0');\n"
   },
   {
     "engine": "MARIADB",
@@ -2869,6 +2991,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2500001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2500001');\n"
   },
   {
     "engine": "MARIADB",
@@ -3748,7 +3895,7 @@
         "text": "a\u0000b\r\nc\u001a\t%\\_"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\\r\\nc\u001a\t%\\\\_');\n"
   },
   {
     "engine": "MARIADB",
@@ -4616,10 +4763,58 @@
         "text": "1"
       },
       {
+        "text": "-1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "-1e-30"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0');\n"
   },
   {
     "engine": "MYSQL",
@@ -4643,7 +4838,7 @@
         "text": "0.1"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1' /* Not exact: a result shows six digits of a FLOAT */);\n"
   },
   {
     "engine": "MYSQL",
@@ -4739,7 +4934,31 @@
         "text": "2.5"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.5e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5e+06' /* Not exact: a result shows six digits of a FLOAT */);\n"
   },
   {
     "engine": "MYSQL",
@@ -5511,7 +5730,7 @@
         "text": "a\u0000b\r\nc\u001a\t%\\_"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\\r\\nc\u001a\t%\\\\_');\n"
   },
   {
     "engine": "MYSQL",
@@ -6569,10 +6788,60 @@
         "text": "1"
       },
       {
+        "text": "-1.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1.000001');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "-1e-30"
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0');\n"
   },
   {
     "engine": "MYSQL",
@@ -6698,6 +6967,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2500001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2500001');\n"
   },
   {
     "engine": "MYSQL",
@@ -7527,7 +7821,7 @@
         "text": "a\u0000b\r\nc\u001a\t%\\_"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\\r\\nc\u001a\t%\\\\_');\n"
   },
   {
     "engine": "MYSQL",

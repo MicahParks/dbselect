@@ -34,8 +34,9 @@ export interface Exported {
   /** rows are the rows, or what makes them when a choice needs them: all of them, or the ones of the keys given. */
   rows: GridRow[] | ((keys?: number[]) => GridRow[]);
   filename: string;
-  /** table is what the INSERTs name. */
+  /** table is what the INSERTs name, and server the engine whose SQL they are in, where it is not the connection's. */
   table: string;
+  server?: Engine;
   grid: RefObject<ResultGridHandle | null>;
   /** paged is a grid that draws a page of rows at a time: what its own CSV and copy would take of it is that page. */
   paged?: boolean;
@@ -68,7 +69,7 @@ export const ExportAll = createContext<(() => void) | undefined>(undefined);
  * where ExportAll gives it, every row to a file. It reads that context, so it is called as a component draws.
  */
 export function exportTool(engine: Engine, what: Exported, keep?: number): Tool {
-  const { columns, filename, table } = what;
+  const { columns, filename, table, server = engine } = what;
   const rerun = use(ExportAll);
   const everyRow = what.onEvery ?? rerun;
   const grid = () => what.grid.current?.grid();
@@ -152,7 +153,12 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
         downloadFile(
           `${filename}.sql`,
           "application/sql",
-          (what.lacks ? heldInserts : resultInserts)(engine, table, columns, all()),
+          (what.lacks ? heldInserts : resultInserts)(
+            server,
+            table,
+            columns.map((c) => ({ ...c, dumped: server !== engine })),
+            all(),
+          ),
         ),
     });
   }

@@ -20,6 +20,8 @@ import { trinoLiteral } from "./trino-literal";
  */
 export interface ValueColumn extends TypedColumn {
   page?: boolean;
+  /** dumped is a column of a dump's or a backup's, whose server the engine is. */
+  dumped?: boolean;
 }
 
 /** StoredColumn is a column of an INSERT, and where it is a table's, who gives it its values. */
@@ -47,8 +49,9 @@ export function noted({ sql, inexact }: Literal): string {
 }
 
 const OWN_TYPE = "the value's own type is not known";
-/** MYSQL_DIGITS is how many digits MySQL and MariaDB show of a FLOAT, but where a table's page asks for the number. */
-const MYSQL_DIGITS = 6;
+const DUMP_ZONE = "a TIMESTAMP is in the dump's time zone, mostly UTC";
+const DUMP_LANGUAGE = "the type is not known, and a datetime is read in the login's language";
+const ANY_TIME = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?$/;
 /** The largest FLOAT as a page shows it, whose digits are past it, and the same number as a DOUBLE. */
 const LARGEST_FLOAT = "3.4028235e38";
 const LARGEST_DOUBLE = "3.4028234663852886e38";
@@ -62,6 +65,28 @@ const SQLITE_NUMBER = /^-?(0|[1-9]\d*)(\.\d+(e[+-]\d+)?)?$/;
  * where a string or bytes would be refused or stored as another.
  */
 export function storedLiteral(engine: Engine, column: ValueColumn, cell: StoredCell): Literal {
+  const literal = liveLiteral(engine, column, cell);
+  const why = column.dumped && ANY_TIME.test(cell.text ?? "") ? dumpedWhy(engine, column) : "";
+  return why ? { ...literal, inexact: why } : literal;
+}
+
+/**
+ * dumpedWhy is why a server may take the text of a dump's or a backup's time for another. MySQL and MariaDB read a
+ * TIMESTAMP in their session's time zone, and SQL Server a datetime in the login's language, unless its type is known, as
+ * it is in a table's page and not in a query's result.
+ */
+function dumpedWhy(engine: Engine, { page, dataType = "" }: ValueColumn): string {
+  switch (engine) {
+    case Engine.MYSQL:
+    case Engine.MARIADB:
+      return page && !/^timestamp/i.test(dataType) ? "" : DUMP_ZONE;
+    case Engine.SQLSERVER:
+      return page ? "" : DUMP_LANGUAGE;
+  }
+  return "";
+}
+
+function liveLiteral(engine: Engine, column: ValueColumn, cell: StoredCell): Literal {
   const { text: value } = cell;
   if (value === null) {
     return { sql: "NULL" };
@@ -81,7 +106,12 @@ export function storedLiteral(engine: Engine, column: ValueColumn, cell: StoredC
       if (/^(variant\(|dynamic)/.test(type)) {
         return { ...plain, inexact: OWN_TYPE };
       }
-      return { sql: clickHouseLiteral(column.dataType ?? "", value, plain.sql) };
+      return {
+        sql:
+          cell.class === CellClass.TEXT
+            ? sqlLiteral(engine, value)
+            : clickHouseLiteral(column.dataType ?? "", value, plain.sql),
+      };
     case Engine.SQLSERVER:
       return type === "sql_variant" ? { ...plain, inexact: OWN_TYPE } : plain;
     case Engine.FIREBIRD:
@@ -117,13 +147,13 @@ function searchLiteral(engine: Engine, column: ValueColumn, value: string, plain
   return plain;
 }
 
+/**
+ * mysqlFloat notes each number of a query's result but zero: MySQL and MariaDB send six digits of a FLOAT, and leave out
+ * the zeros that end them, so 2500001 is 2.5e+06.
+ */
 function mysqlFloat(value: string, page?: boolean): Literal {
   const sql = `'${value.replace(new RegExp(`^(-?)${LARGEST_FLOAT}$`), `$1${LARGEST_DOUBLE}`)}'`;
-  const digits = value
-    .replace(/e.*$/, "")
-    .replace(".", "")
-    .replace(/^[-0]+/, "");
-  return !page && digits.length === MYSQL_DIGITS
+  return !page && /[1-9]/.test(value.replace(/e.*$/, ""))
     ? { sql, inexact: "a result shows six digits of a FLOAT" }
     : { sql };
 }
@@ -145,8 +175,8 @@ function sqliteLiteral(type: string, value: string, is: CellClass | undefined, p
       return value;
     }
   }
-  if (value.includes("\0")) {
-    // A statement ends at a zero byte.
+  if (/[\0\r]/.test(value)) {
+    // A statement ends at a zero byte, and an editor that it is pasted into leaves a carriage return out.
     return `CAST(x'${hexOf(value)}' AS TEXT)`;
   }
   return is === CellClass.TEXT ? `'${value.replaceAll("'", "''")}'` : plain;
@@ -199,7 +229,8 @@ function filled(engine: Engine, { dataType = "", identity, generated, beyond }: 
   return (
     Boolean(generated) ||
     identity === "always" ||
-    ((engine === Engine.SQLSERVER || engine === Engine.ORACLE) && identity === "identity") ||
+    (engine === Engine.ORACLE && identity === "identity") ||
+    (engine === Engine.SQLSERVER && Boolean(identity)) ||
     (engine === Engine.SQLSERVER &&
       (dataType.toLowerCase() === "timestamp" || /generated always as /i.test(beyond ?? "")))
   );

@@ -18,6 +18,7 @@ var backslashed = []enginetest.Sought{
 	{Type: "VARCHAR(40)", Value: `'C:\temp\it''s\'`, Other: `'C:\\temp\\it''s\\'`},
 	{Type: "VARCHAR(20) CHARACTER SET latin1", Value: `'é\'`, Other: "'é'"},
 	{Type: "TEXT", Value: `_utf8mb4 x'615c0062'`, Other: `'a'`},
+	{Type: "TEXT", Value: `_utf8mb4 x'610d0a62'`, Other: `_utf8mb4 x'610a62'`},
 	{Type: `ENUM('a\b','a')`, Value: `'a\b'`, Other: "'a'"},
 	{Type: "JSON", Value: `'{"a": "x\n\"y\" \\"}'`, Other: `'{"a": "x"}'`},
 	{Type: "VARBINARY(9)", Value: "x'5c00'", Other: "x'5c'"},

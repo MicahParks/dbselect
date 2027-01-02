@@ -1242,6 +1242,31 @@
         "text": "1"
       },
       {
+        "text": "\\xff41",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\\\\xff41');\n"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "UInt8",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "LowCardinality(Nullable(String))",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "lc"
       }
     ],
@@ -1674,6 +1699,31 @@
         "text": "1"
       },
       {
+        "text": "\\xff41",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\\\\xff41');\n"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "UInt8",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "String",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "a\tb\nc"
       }
     ],
@@ -1701,7 +1751,7 @@
         "text": "a\u0000b\r\n;--/*"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\n;--/*');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\\r\\n;--/*');\n"
   },
   {
     "engine": "CLICKHOUSE",
@@ -3288,6 +3338,32 @@
         "text": "1"
       },
       {
+        "text": "\\xff41",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\\\\xff41');\n"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "UInt8",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "LowCardinality(Nullable(String))",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "lc"
       }
     ],
@@ -3738,6 +3814,32 @@
         "text": "1"
       },
       {
+        "text": "\\xff41",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\\\\xff41');\n"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "UInt8",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "String",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "a\tb\nc"
       }
     ],
@@ -3766,7 +3868,7 @@
         "text": "a\u0000b\r\n;--/*"
       }
     ],
-    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\n;--/*');\n"
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\\r\\n;--/*');\n"
   },
   {
     "engine": "CLICKHOUSE",

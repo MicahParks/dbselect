@@ -75,6 +75,33 @@ describe("a row's INSERT", () => {
     });
     const page = columns.map((c) => ({ ...c, page: true }));
     expect(rowInsert(Engine.MYSQL, "t", page, row).inexact).toBe(false);
+    // 2500001, and a zero, which has no more digits.
+    expect(rowInsert(Engine.MYSQL, "t", columns, { ...row, c1: "2.5e+06" }).inexact).toBe(true);
+    expect(rowInsert(Engine.MYSQL, "t", columns, { ...row, c1: "0" }).inexact).toBe(false);
+  });
+  it("keeps the line breaks of a text with a carriage return as no editor changes them", () => {
+    const text = [{ name: "s", dataType: "text", category: TypeCategory.TEXT }];
+    const made = (engine: Engine) => rowInsert(engine, "t", text, { __i: 0, c0: "a\r\n\\b" }).sql;
+    expect(made(Engine.POSTGRESQL)).toBe(`INSERT INTO t ("s") VALUES (E'a\\r\\n\\\\b');`);
+    expect(made(Engine.MARIADB)).toBe("INSERT INTO t (`s`) VALUES ('a\\r\\n\\\\b');");
+    expect(made(Engine.SQLITE)).toBe(`INSERT INTO t ("s") VALUES (CAST(x'610d0a5c62' AS TEXT));`);
+  });
+  it("says which time of a dump's or a backup's a server may read as another", () => {
+    const time = "2024-03-04 05:06:07";
+    const note = (engine: Engine, dataType: string, page: boolean) =>
+      /Not exact: (.*) \*\//.exec(
+        rowInsert(engine, "t", [{ name: "at", dataType, page, dumped: true }], { __i: 0, c0: time })
+          .sql,
+      )?.[1];
+    const zone = "a TIMESTAMP is in the dump's time zone, mostly UTC";
+    expect(note(Engine.MYSQL, "timestamp", true)).toBe(zone);
+    expect(note(Engine.MYSQL, "datetime", true)).toBeUndefined();
+    expect(note(Engine.MARIADB, "text", false)).toBe(zone);
+    expect(note(Engine.SQLSERVER, "datetime", true)).toBeUndefined();
+    expect(note(Engine.SQLSERVER, "text", false)).toBe(
+      "the type is not known, and a datetime is read in the login's language",
+    );
+    expect(note(Engine.POSTGRESQL, "text", false)).toBeUndefined();
   });
 });
 

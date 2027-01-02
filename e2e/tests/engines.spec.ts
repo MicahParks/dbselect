@@ -2174,6 +2174,26 @@ test.describe("DynamoDB", () => {
     await expect(page.getByText('"TableName": "e2e_customers"')).toBeVisible();
   });
 
+  test("shows and copies an attribute, and a type, that only a later page's item holds", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openTable(page, region, "e2e_fields");
+    await expect(page.getByText("text", { exact: true }).first()).toBeVisible();
+    for (const first of [26, 51, 76, 101, 126]) {
+      await page.getByRole("button", { name: "Next page" }).click();
+      await expect(page.locator(".pager-range")).toContainText(`${first}–`);
+    }
+    await expect(page.getByRole("columnheader", { name: "seen" })).toBeVisible();
+    await page.getByRole("gridcell", { name: "late", exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Copy row as INSERT/ }).click();
+    await expect(toast(page, "Copied the row as an INSERT")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      `VALUE {'group': 'all', 'id': 130, 'v': 42, 'seen': 'late'};`,
+    );
+  });
+
   test("stages an edit, a new item, and a deletion, and commits them", async ({ page }) => {
     await openTable(page, region, "e2e_editable");
     const bar = pendingBar(page);

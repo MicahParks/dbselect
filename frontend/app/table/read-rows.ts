@@ -1,4 +1,11 @@
-import type { ResultSet } from "~/gen/dbselect/v1/result_pb";
+import { create } from "@bufbuild/protobuf";
+
+import {
+  type ColumnDetails,
+  ColumnDetailsSchema,
+  type RelationDetails,
+} from "~/gen/dbselect/v1/catalog_pb";
+import type { ResultColumn, ResultSet } from "~/gen/dbselect/v1/result_pb";
 import { toGridRows, type GridRow } from "~/grid/cells";
 import { keyId } from "./pending";
 
@@ -19,6 +26,25 @@ export function placesIn(
 /** sameNames reports whether two lists of columns are the same names in the same order. */
 export function sameNames(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((name, i) => name === b[i]);
+}
+
+/** fieldsPast are the fields a page of documents holds that a collection is not known to have: a sample told its own. */
+export function fieldsPast(
+  sent: readonly ResultColumn[],
+  columns: readonly string[],
+): ColumnDetails[] {
+  return sent
+    .filter((c) => !columns.includes(c.name))
+    .map(({ name, dataType, category }) =>
+      create(ColumnDetailsSchema, { name, dataType, category, nullable: true }),
+    );
+}
+
+/** withFields is a collection with the fields its pages held besides the sample's, which keep their places. */
+export function withFields(relation: RelationDetails, fields: ColumnDetails[]): RelationDetails {
+  const known = new Set(relation.columns.map((c) => c.name));
+  const more = fields.filter((f) => !known.has(f.name));
+  return more.length === 0 ? relation : { ...relation, columns: [...relation.columns, ...more] };
 }
 
 /**

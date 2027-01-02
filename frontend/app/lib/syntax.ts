@@ -1,4 +1,5 @@
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { reserved } from "./reserved";
 import { bytesLiteral, bytesOf, type TypedColumn } from "./sql-bytes";
 
@@ -160,6 +161,7 @@ export function sqlLiteral(engine: Engine, value: string | null, column: TypedCo
     return "NULL";
   }
   const type = column.dataType?.toLowerCase() ?? "";
+  const dated = column.category === TypeCategory.DATETIME;
   const digits = bytesOf(engine, column, value);
   const bytes = digits === undefined ? undefined : bytesLiteral(engine, type, digits);
   if (bytes !== undefined) {
@@ -169,13 +171,13 @@ export function sqlLiteral(engine: Engine, value: string | null, column: TypedCo
   let prefix = "";
   if (backslashes(engine)) {
     // A client may end the statement at a zero byte.
-    text = text.replaceAll("\\", "\\\\").replaceAll("\0", "\\0");
-  } else if (postgresFamily(engine) && text.includes("\\")) {
+    text = escaped(text).replaceAll("\0", "\\0");
+  } else if (postgresFamily(engine) && /[\\\r]/.test(text)) {
     prefix = "E";
-    text = text.replaceAll("\\", "\\\\");
+    text = escaped(text);
   } else if (engine === Engine.SQLSERVER) {
     prefix = "N";
-    if (type === "datetime" || type === "smalldatetime") {
+    if (/^(small)?datetime$/.test(type) || (dated && !LANGUAGELESS.test(type))) {
       text = text.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(\.\d{3})?)$/, "$1T$2");
     }
     // A backslash that ends a line is left out with the line break after it, but for a carriage return alone: each is
@@ -186,3 +188,18 @@ export function sqlLiteral(engine: Engine, value: string | null, column: TypedCo
   }
   return `${prefix}'${text.replaceAll("'", "''")}'`;
 }
+
+/**
+ * escaped writes backslashes twice, and as escapes the line breaks of a text with a carriage return, which an editor
+ * that the statement is pasted into leaves out.
+ */
+function escaped(text: string): string {
+  const whole = text.replaceAll("\\", "\\\\");
+  return whole.includes("\r") ? whole.replaceAll("\r", "\\r").replaceAll("\n", "\\n") : whole;
+}
+
+/**
+ * LANGUAGELESS are the types of SQL Server's whose text every language reads alike: all of a time but datetime,
+ * smalldatetime, and the types of a database's own that are made from them.
+ */
+const LANGUAGELESS = /^(date|time|datetime2|datetimeoffset)(\(\d\))?$/;

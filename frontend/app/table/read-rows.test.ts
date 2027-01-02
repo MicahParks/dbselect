@@ -1,9 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
+import { RelationDetailsSchema } from "~/gen/dbselect/v1/catalog_pb";
 import { ResultSetSchema } from "~/gen/dbselect/v1/result_pb";
 import { keyOf } from "./pending";
-import { keyIndexes, placesIn, tableRows } from "./read-rows";
+import { fieldsPast, keyIndexes, placesIn, tableRows, withFields } from "./read-rows";
 
 const result = (columns: string[], ...rows: string[][]) =>
   create(ResultSetSchema, {
@@ -21,6 +22,19 @@ describe("keyIndexes", () => {
 describe("placesIn", () => {
   it("finds a name's place, the nth of one that is twice, and none of one that is not there", () => {
     expect(placesIn(["b", "a", "new", "a"], ["a", "a", "b"])).toEqual([2, 0, undefined, 1]);
+  });
+});
+
+describe("fieldsPast", () => {
+  it("adds a field that a page's documents hold and the sample did not, after those known", () => {
+    const relation = create(RelationDetailsSchema, { columns: [{ name: "id" }, { name: "v" }] });
+    const names = (r: typeof relation) => r.columns.map((c) => c.name);
+    const page = result(["id", "new", "v"], ["7", "seen", "a"]);
+    const all = withFields(relation, fieldsPast(page.columns, names(relation)));
+    expect(names(all)).toEqual(["id", "v", "new"]);
+    expect(tableRows(page, 0, names(all), ["id"], 1)[0]).toMatchObject({ c1: "a", c2: "seen" });
+    expect(fieldsPast(page.columns, names(all))).toEqual([]);
+    expect(withFields(all, fieldsPast(page.columns, names(relation)))).toBe(all);
   });
 });
 

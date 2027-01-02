@@ -225,6 +225,30 @@
       },
       {
         "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-03-04 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-03-04T10:30:00.123');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "datetime2",
         "category": "DATETIME"
       }
@@ -1960,6 +1984,56 @@
       }
     ],
     "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'ab   ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "copied_bytes",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "copied_moment",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-03-04 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-03-04T10:30:00.123');\n"
   },
   {
     "engine": "SQLSERVER",

@@ -65,3 +65,31 @@ func TestLeftOut(t *testing.T) {
 		t.Errorf("a result of a rowversion alone is %q, want %q", got, want)
 	}
 }
+
+// TestDumped writes a time of a dump's and of a backup's, which the server that it came from may read as another.
+func TestDumped(t *testing.T) {
+	const zone, language = " /* Not exact: a TIMESTAMP is in the dump's time zone, mostly UTC */", " /* Not exact: the type is not known, and a datetime is read in the login's language */"
+	for name, test := range map[string]struct {
+		engine   dbselectv1.Engine
+		dataType string
+		category dbselectv1.TypeCategory
+		page     bool
+		want     string
+	}{
+		"MySQL's TIMESTAMP":         {dbselectv1.Engine_ENGINE_MYSQL, "timestamp(3)", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME, true, "'2024-03-04 05:06:07'" + zone},
+		"MySQL's DATETIME":          {dbselectv1.Engine_ENGINE_MYSQL, "datetime", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME, true, "'2024-03-04 05:06:07'"},
+		"a query's of MariaDB's":    {dbselectv1.Engine_ENGINE_MARIADB, "text", dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT, false, "'2024-03-04 05:06:07'" + zone},
+		"SQL Server's datetime":     {dbselectv1.Engine_ENGINE_SQLSERVER, "datetime", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME, true, "N'2024-03-04T05:06:07'"},
+		"a query's of SQL Server's": {dbselectv1.Engine_ENGINE_SQLSERVER, "text", dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT, false, "N'2024-03-04 05:06:07'" + language},
+		"PostgreSQL's":              {dbselectv1.Engine_ENGINE_POSTGRESQL, "text", dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT, false, "'2024-03-04 05:06:07'"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			columns := []*dbselectv1.ResultColumn{dbselectv1.ResultColumn_builder{Name: proto.String("a"), DataType: proto.String(test.dataType), Category: test.category.Enum()}.Build()}
+			rows := []*dbselectv1.Row{dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{dbselectv1.Cell_builder{Text: proto.String("2024-03-04 05:06:07")}.Build()}}.Build()}
+			got := write(t, Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: test.engine, Table: "t", Page: test.page, Dumped: true}, columns, rows, 1)
+			if !strings.Contains(got, "VALUES ("+test.want+");") {
+				t.Errorf("got %s, want %s", got, test.want)
+			}
+		})
+	}
+}

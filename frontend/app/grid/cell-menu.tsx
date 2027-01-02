@@ -14,6 +14,7 @@ import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import { notify } from "~/components/toast";
+import { useRowsEngine } from "~/dump/model";
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { engineText, speaksSql, takesInserts } from "~/lib/engine";
@@ -55,6 +56,10 @@ function Icon({ icon }: { icon: IconDefinition }) {
   return <FontAwesomeIcon slot="icon" icon={icon} fixedWidth />;
 }
 
+/** returnsIn warns of carriage returns that a statement holds as they are: an editor ends every line alike. */
+const returnsIn = (sql: string) =>
+  sql.includes("\r") ? ". It has carriage returns, which an editor leaves out" : "";
+
 /**
  * useCellSelect is what choosing one of CellMenuItems' items does to a cell: open it, change it through the
  * screen's own actions, or copy it or its row.
@@ -63,8 +68,11 @@ export function useCellSelect(
   cell: CellRef | undefined,
   { columns, table, onView, onFilter, onEdit, actions = [] }: CellActions,
 ) {
-  const { engine } = useWorkspace().connection;
+  const { connection } = useWorkspace();
+  const { engine } = connection;
   const column = cell ? columns[cell.col] : undefined;
+  const server = useRowsEngine(connection);
+  const dumped = server !== engine;
   return async (action: string) => {
     if (!cell || !column) {
       return;
@@ -92,9 +100,9 @@ export function useCellSelect(
         break;
       case "copy-literal": {
         const is = cellClass(row, cell.col);
-        const literal = storedLiteral(engine, column, { text: value, class: is });
+        const literal = storedLiteral(server, { ...column, dumped }, { text: value, class: is });
         const why = literal.inexact ? `, not exact: ${literal.inexact}` : "";
-        await copy(noted(literal), "the value as a SQL literal" + why);
+        await copy(noted(literal), "the value as a SQL literal" + why + returnsIn(literal.sql));
         break;
       }
       case "copy-json":
@@ -107,13 +115,15 @@ export function useCellSelect(
         await copy(rowCSV(columns, row), "the row as CSV");
         break;
       case "copy-insert": {
-        const { sql, inexact } = rowInsert(engine, table ?? "table", columns, row);
-        const filled = filledColumns(engine, columns).join(", ");
+        const of = columns.map((c) => ({ ...c, dumped }));
+        const { sql, inexact } = rowInsert(server, table ?? "table", of, row);
+        const filled = filledColumns(server, columns).join(", ");
         await copy(
           sql,
           "the row as an INSERT" +
             (filled ? ` without ${filled}, which the server fills` : "") +
-            (inexact ? ". A comment in it marks a value that is not exact" : ""),
+            (inexact ? ". A comment in it marks a value that is not exact" : "") +
+            returnsIn(sql),
         );
         break;
       }

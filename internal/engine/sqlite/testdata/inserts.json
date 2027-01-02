@@ -938,7 +938,7 @@
         "text": "a\r\nb 😀"
       }
     ],
-    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a\r\nb 😀');\n"
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'610d0a6220f09f9880' AS TEXT));\n"
   },
   {
     "engine": "SQLITE",
@@ -2853,7 +2853,7 @@
         "text": "a\r\nb 😀"
       }
     ],
-    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a\r\nb 😀');\n"
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'610d0a6220f09f9880' AS TEXT));\n"
   },
   {
     "engine": "SQLITE",

@@ -9,7 +9,11 @@ import (
 
 func TestCopies(t *testing.T) {
 	eachOwned(t, func(t *testing.T, version, url string) {
+		db := openAs(t, url, "dbselect")
+		enginetest.ExecCommitted(t, db, "DROP TYPE IF EXISTS dbo.copied_moment", "DROP TYPE IF EXISTS dbo.copied_bytes", "CREATE TYPE dbo.copied_moment FROM DATETIME", "CREATE TYPE dbo.copied_bytes FROM VARBINARY(4)")
+		t.Cleanup(func() { enginetest.Try(t, db, "DROP TYPE dbo.copied_moment", "DROP TYPE dbo.copied_bytes") })
 		sought := []enginetest.Sought{
+			{Type: "dbo.copied_moment", Value: "'2024-03-04T10:30:00.123'"}, {Type: "dbo.copied_bytes", Value: "0x00FF"},
 			{Type: "INT", Value: "-5"}, {Type: "BIGINT", Value: "9223372036854775807"}, {Type: "BIT", Value: "1"},
 			{Type: "DECIMAL(38,10)", Value: "1234567890123456789012345678.0000000001"}, {Type: "MONEY", Value: "-922337203685477.5808"}, {Type: "SMALLMONEY", Value: "0.1"},
 			{Type: "REAL", Value: "0.1"}, {Type: "REAL", Value: "1234567.9"}, {Type: "FLOAT", Value: "0.1"}, {Type: "FLOAT", Value: "1.7976931348623157e308"},
@@ -35,7 +39,7 @@ func TestCopies(t *testing.T) {
 			sought = append(sought, enginetest.Sought{Type: "JSON", Value: `'{"a": "it''s"}'`}, enginetest.Sought{Type: "VECTOR(3)", Value: "'[1.5,-2,0.1]'"})
 		}
 		enginetest.Copies(t, enginetest.Copied{
-			DB: openAs(t, url, "dbselect"), Schema: "dbo", Sought: sought,
+			DB: db, Schema: "dbo", Sought: sought,
 			// The value's own type is not shown.
 			Untrue: []string{"SQL_VARIANT"},
 			Stored: func(columnType string) string {

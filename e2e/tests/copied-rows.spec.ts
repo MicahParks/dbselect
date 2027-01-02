@@ -28,3 +28,31 @@ test("a row copied as an INSERT runs as it stands, without what the server fills
   expect(rows).toHaveLength(2);
   expect(rows[1]).toEqual(rows[0]);
 });
+
+test("a copied text keeps its carriage returns through the editor, which ends every line alike", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await postgres(
+    "DROP TABLE IF EXISTS e2e.copied_lines",
+    "CREATE TABLE e2e.copied_lines (body text)",
+    "INSERT INTO e2e.copied_lines VALUES (E'a\\r\\n\\\\n\\rb')",
+  );
+  await connect(page);
+  await openTable(page, "e2e", "copied_lines");
+  await page.getByRole("gridcell", { name: /a/ }).last().click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Copy row as INSERT/ }).click();
+  await expect(toast(page, "Copied the row as an INSERT")).toBeVisible();
+  await page.getByRole("button", { name: "New query" }).click();
+  await page
+    .locator(".query-pane")
+    .getByRole("textbox", { name: /editor$/ })
+    .click();
+  await page.keyboard.press("ControlOrMeta+v");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
+  const bodies = () => postgres("SELECT body FROM e2e.copied_lines");
+  await expect.poll(bodies).toHaveLength(2);
+  const rows = await bodies();
+  expect(rows[1]).toEqual(rows[0]);
+});

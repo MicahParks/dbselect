@@ -25,7 +25,8 @@ func (c *conn) tell(ctx context.Context) {
 	}
 }
 
-// set marks the cells whose text a literal of their session's does not hold as it would elsewhere.
+// set marks the cells whose text a literal of their session's does not hold as it would elsewhere: one with a carriage
+// return is written with escapes, which are no more than text there.
 func (c *classes) set(rows []*dbselectv1.Row) {
 	if !c.itself {
 		return
@@ -35,7 +36,7 @@ func (c *classes) set(rows []*dbselectv1.Row) {
 			continue
 		}
 		for _, row := range rows {
-			if cell := row.GetCells()[i]; strings.ContainsAny(cell.GetText(), "\\\x00") {
+			if cell := row.GetCells()[i]; strings.ContainsAny(cell.GetText(), "\\\x00\r") {
 				cell.SetClass(dbselectv1.CellClass_CELL_CLASS_VERBATIM)
 			}
 		}

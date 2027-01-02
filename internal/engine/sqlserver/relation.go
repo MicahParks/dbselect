@@ -38,7 +38,7 @@ LEFT JOIN sys.tables m ON m.history_table_id = t.object_id
 WHERE t.object_id = @p1 AND t.temporal_type <> 0`
 
 	columnsSQL = `
-SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable,
+SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), CASE WHEN c.user_type_id > 256 THEN COALESCE(TYPE_NAME(c.system_type_id), '') ELSE '' END, c.max_length, c.precision, c.scale, c.is_nullable,
        c.is_identity, COALESCE(dc.definition, ''), COALESCE(dc.name, ''), COALESCE(cc.definition, ''),
        CAST(CASE WHEN c.default_object_id <> 0 AND dc.definition IS NULL THEN 1 ELSE 0 END AS BIT),
        CAST(CASE WHEN c.is_computed = 1 AND cc.definition IS NULL THEN 1 ELSE 0 END AS BIT),
@@ -162,22 +162,27 @@ func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 
 	err = d.each(ctx, columnsSQL, target, func(rows *sql.Rows) error {
-		var columnName, dataType, defaultValue, defaultName, computed, columnComment, collation, beyond string
+		var columnName, dataType, base, defaultValue, defaultName, computed, columnComment, collation, beyond string
 		var ordinal uint32
 		var maxLength, precision, scale int
 		var nullable, identity, defaultHidden, computedHidden bool
-		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed,
+		if err := rows.Scan(&columnName, &ordinal, &dataType, &base, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed,
 			&defaultHidden, &computedHidden, &columnComment, &collation, &beyond); err != nil {
 			return err
 		}
 		hidden["defaults"] = hidden["defaults"] || defaultHidden
 		hidden["computed columns"] = hidden["computed columns"] || computedHidden
 		declared := typeName(dataType, maxLength, precision, scale)
+		category := categoryOf(declared)
+		if base != "" {
+			// A type made with CREATE TYPE … FROM holds its base type's values.
+			category = categoryOf(base)
+		}
 		c := dbselectv1.ColumnDetails_builder{
 			Name:      proto.String(columnName),
 			Ordinal:   proto.Uint32(ordinal),
 			DataType:  proto.String(declared),
-			Category:  categoryOf(declared).Enum(),
+			Category:  category.Enum(),
 			Nullable:  proto.Bool(nullable),
 			Comment:   proto.String(columnComment),
 			Collation: proto.String(collation),

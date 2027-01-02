@@ -1149,7 +1149,7 @@
         "text": "a\r\nb\t\\"
       }
     ],
-    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\\r\\nb\t\\\\');\n"
   },
   {
     "engine": "COCKROACHDB",
@@ -2777,7 +2777,7 @@
         "text": "a\r\nb\t\\"
       }
     ],
-    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\\r\\nb\t\\\\');\n"
   },
   {
     "engine": "COCKROACHDB",
@@ -5169,7 +5169,7 @@
         "text": "a\r\nb\t\\"
       }
     ],
-    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\\r\\nb\t\\\\');\n"
   },
   {
     "engine": "POSTGRESQL",
@@ -7866,7 +7866,7 @@
         "text": "a\r\nb\t\\"
       }
     ],
-    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\\r\\nb\t\\\\');\n"
   },
   {
     "engine": "POSTGRESQL",

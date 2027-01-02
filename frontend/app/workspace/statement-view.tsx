@@ -29,6 +29,7 @@ import { shownRows, STORED_PAGE, StoredGrid } from "~/grid/stored-grid";
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
+import { useRowsEngine } from "~/dump/model";
 import { selectedValue } from "~/lib/events";
 import { countUsage } from "~/lib/reporting";
 import { formatCount, formatDuration, utf16Index } from "~/lib/text";
@@ -71,6 +72,7 @@ export function StatementView({
   const { statement, result, status } = shown;
   const { connection, traits } = useWorkspace();
   const { engine } = connection;
+  const server = useRowsEngine(connection);
   const unit = useUnit();
   const tip = useId();
   const keptLabel = useId();
@@ -304,6 +306,7 @@ export function StatementView({
         rows: (keys) => shownRows(result.rows, result.columns, grid.current?.grid(), keys),
         filename,
         table,
+        server,
         grid,
         paged: kept > STORED_PAGE,
       }),

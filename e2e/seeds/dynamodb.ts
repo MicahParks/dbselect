@@ -24,24 +24,26 @@ async function dynamodb(url: string, action: string, body: object, missing = fal
 
 /**
  * seedDynamoDB makes DynamoDB's tables again, empty: the customers in one partition, so a scan reads them in their
- * sort key's order, and a table to edit keyed by its id.
+ * sort key's order, a table to edit keyed by its id, and one whose 130th item alone holds a number in v, and seen.
  */
 export async function seedDynamoDB(url: string) {
-  for (const TableName of ["e2e_customers", "e2e_editable"]) {
+  for (const TableName of ["e2e_customers", "e2e_fields", "e2e_editable"]) {
     await dynamodb(url, "DeleteTable", { TableName }, true);
   }
-  await dynamodb(url, "CreateTable", {
-    TableName: "e2e_customers",
-    AttributeDefinitions: [
-      { AttributeName: "group", AttributeType: "S" },
-      { AttributeName: "id", AttributeType: "N" },
-    ],
-    KeySchema: [
-      { AttributeName: "group", KeyType: "HASH" },
-      { AttributeName: "id", KeyType: "RANGE" },
-    ],
-    BillingMode: "PAY_PER_REQUEST",
-  });
+  for (const TableName of ["e2e_customers", "e2e_fields"]) {
+    await dynamodb(url, "CreateTable", {
+      TableName,
+      AttributeDefinitions: [
+        { AttributeName: "group", AttributeType: "S" },
+        { AttributeName: "id", AttributeType: "N" },
+      ],
+      KeySchema: [
+        { AttributeName: "group", KeyType: "HASH" },
+        { AttributeName: "id", KeyType: "RANGE" },
+      ],
+      BillingMode: "PAY_PER_REQUEST",
+    });
+  }
   await dynamodb(url, "CreateTable", {
     TableName: "e2e_editable",
     AttributeDefinitions: [{ AttributeName: "id", AttributeType: "S" }],
@@ -56,12 +58,17 @@ export async function seedDynamoDB(url: string) {
     ...(c.note === null ? {} : { note: { S: c.note } }),
     active: { BOOL: c.active },
   }));
-  for (let i = 0; i < items.length; i += 25) {
-    await dynamodb(url, "BatchWriteItem", {
-      RequestItems: {
-        e2e_customers: items.slice(i, i + 25).map((Item) => ({ PutRequest: { Item } })),
-      },
-    });
+  const fields = Array.from({ length: 130 }, (_, n) => ({
+    group: { S: "all" },
+    id: { N: String(n + 1) },
+    ...(n < 129 ? { v: { S: "text" } } : { v: { N: "42" }, seen: { S: "late" } }),
+  }));
+  for (const [table, all] of Object.entries({ e2e_customers: items, e2e_fields: fields })) {
+    for (let i = 0; i < all.length; i += 25) {
+      await dynamodb(url, "BatchWriteItem", {
+        RequestItems: { [table]: all.slice(i, i + 25).map((Item) => ({ PutRequest: { Item } })) },
+      });
+    }
   }
   await dynamodb(url, "BatchWriteItem", {
     RequestItems: {

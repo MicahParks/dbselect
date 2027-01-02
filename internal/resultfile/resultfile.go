@@ -24,6 +24,8 @@ type Options struct {
 	QuoteEmpty bool
 	// Page says that the rows are a table's page's, which reads the whole of a value that a query's result rounds.
 	Page bool
+	// Dumped says that the rows are a dump's or a backup's, whose server the Engine is.
+	Dumped bool
 }
 
 // Documents reports an engine whose rows are documents, which JSON writes as relaxed Extended JSON.
@@ -61,7 +63,7 @@ func New(w *bufio.Writer, o Options) (*Writer, error) {
 		if table == "" {
 			table = "table"
 		}
-		f = &inserts{engine: o.Engine, table: table, page: o.Page}
+		f = &inserts{engine: o.Engine, table: table, page: o.Page, dumped: o.Dumped}
 	default:
 		return nil, fmt.Errorf("%v is not a format a result is written in", o.Format)
 	}
@@ -270,6 +272,7 @@ type inserts struct {
 	engine dbselectv1.Engine
 	table  string
 	page   bool
+	dumped bool
 
 	// kept are the columns' places in a row, without those the server fills itself.
 	kept     []int
@@ -298,6 +301,9 @@ func (s *inserts) head(_ *out, columns []*dbselectv1.ResultColumn) {
 	s.literals = make([]literal, len(columns))
 	for _, i := range s.kept {
 		s.literals[i] = literalOf(s.engine, columns[i], s.page)
+		if s.dumped {
+			s.literals[i] = dumpedLiteral(s.engine, columns[i], s.page, s.literals[i])
+		}
 	}
 	s.into = "INTO " + s.table + " (" + strings.Join(names, ", ") + ") VALUES ("
 	s.note = leftOut(left)

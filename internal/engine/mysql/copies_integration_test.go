@@ -9,13 +9,23 @@ import (
 )
 
 var copied = []enginetest.Sought{
-	{Type: "BIGINT", Value: "-9223372036854775808"}, {Type: "DOUBLE", Value: "4.9406564584124654E-324"}, {Type: "DOUBLE", Value: "862310.84976030188"}, {Type: "DOUBLE", Value: "-1e-300"}, {Type: "FLOAT", Value: "3.4028234e38"}, {Type: "FLOAT", Value: "862310.85"}, {Type: "FLOAT", Value: "16777216"}, {Type: "FLOAT", Value: "0.3333333333"},
+	{Type: "BIGINT", Value: "-9223372036854775808"}, {Type: "DOUBLE", Value: "4.9406564584124654E-324"}, {Type: "DOUBLE", Value: "862310.84976030188"}, {Type: "DOUBLE", Value: "-1e-300"}, {Type: "FLOAT", Value: "3.4028234e38"}, {Type: "FLOAT", Value: "862310.85"}, {Type: "FLOAT", Value: "16777216"}, {Type: "FLOAT", Value: "0.3333333333"}, {Type: "FLOAT", Value: "2500001"}, {Type: "FLOAT", Value: "-1.000001"}, {Type: "FLOAT", Value: "0"},
 	{Type: "VARCHAR(40)", Value: `'a\0b\r\nc\Z\t%\_'`}, {Type: "VARCHAR(40)", Value: "'ab  '"}, {Type: "CHAR(5) CHARACTER SET utf8mb4", Value: "'😀'"}, {Type: "VARCHAR(9) CHARACTER SET cp1251", Value: "_utf8mb4'Привет'"}, {Type: "VARCHAR(5) CHARACTER SET utf16", Value: "'é'"},
 	{Type: "ENUM('a','')", Value: "''"}, {Type: "ENUM('a','1')", Value: "'1'"}, {Type: "ENUM('a')", Value: "'none'"}, {Type: "SET('a','b')", Value: "''"}, {Type: "BIT(64)", Value: "b'0'"}, {Type: "BLOB", Value: "''"}, {Type: "TINYINT UNSIGNED ZEROFILL", Value: "7"},
 	{Type: "DATE", Value: "'2024-02-31'"}, {Type: "DATETIME", Value: "'0000-00-00 00:00:00'"}, {Type: "DATETIME(3)", Value: "'2024-02-31 10:30:00.5'"}, {Type: "DATE", Value: "'9999-12-31'"}, {Type: "TIME", Value: "'838:59:59'"}, {Type: "TIME(6)", Value: "'-00:00:00.000001'"},
 	{Type: "JSON", Value: `'[1.0, 1e10, 18446744073709551615, null, "é\\u0000"]'`}, {Type: "JSON", Value: "'null'"},
 	{Type: "GEOMETRYCOLLECTION", Value: "ST_GeomFromText('GEOMETRYCOLLECTION(POINT(1 2),LINESTRING(0 0,1 1))')"}, {Type: "POLYGON", Value: "ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')"},
 }
+
+// rounded are the FLOATs of which a query's result may show fewer digits than they have: all but zero.
+var rounded = func() (out []string) {
+	for _, k := range slices.Concat(conditioned, copied) {
+		if k.Type == "FLOAT" && k.Value != "0" {
+			out = append(out, k.Type+" "+k.Value)
+		}
+	}
+	return out
+}()
 
 func TestCopies(t *testing.T) {
 	t.Parallel()
@@ -24,7 +34,7 @@ func TestCopies(t *testing.T) {
 			t.Parallel()
 			enginetest.Copies(t, enginetest.Copied{
 				DB: open(t, server.env, false).wrap(), Schema: schema, Session: []string{"SET SESSION sql_mode = 'ALLOW_INVALID_DATES'"}, Sought: slices.Concat(conditionedOn(name), copied),
-				Rounded: []string{"FLOAT 1234567.9", "FLOAT 3.4028234e38", "FLOAT 862310.85", "FLOAT 16777216", "FLOAT 0.3333333333"},
+				Rounded: slices.Concat(rounded, []string{"FLOAT(10,2) UNSIGNED"}),
 				Stored: func(columnType string) string {
 					if strings.HasPrefix(columnType, "FLOAT") || strings.HasPrefix(columnType, "DOUBLE") {
 						return "c + 0e0"

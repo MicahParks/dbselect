@@ -22,8 +22,8 @@ github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50 h1:
 github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50/go.mod h1:OtxyO7m9lEoPc25aUPCFJ8REeke4iNymUBp8dKuTKjo=
 github.com/MicahParks/go-mssqldb v1.12.1-0.20270102075317-dd90322b1f3e h1:tAxVOQ4ZEBal11o94Iew8+02Uwo1m4dbrrXWfiW001g=
 github.com/MicahParks/go-mssqldb v1.12.1-0.20270102075317-dd90322b1f3e/go.mod h1:iYsISdcqI4Tf8x/JwwkHfBu5pxtSD6lSJB8tCrOoo6E=
-github.com/MicahParks/go-ora/v3 v3.0.2-0.20270101185412-1d1730398d87 h1:ywHn0Rn7v9RiqtQUDv+JgFmJS060hC9QEEmSYQkalCc=
-github.com/MicahParks/go-ora/v3 v3.0.2-0.20270101185412-1d1730398d87/go.mod h1:9NMI4/C/J9ExE/YNgQQlZXic2U1aCLHchJmmnDOK0jM=
+github.com/MicahParks/go-ora/v3 v3.0.2-0.20270102081434-e9ed44ae78b2 h1:EItL5G6S1a8Nf0QV8j2ex7zPkRdlFT7J+WJJOQTM2cg=
+github.com/MicahParks/go-ora/v3 v3.0.2-0.20270102081434-e9ed44ae78b2/go.mod h1:9NMI4/C/J9ExE/YNgQQlZXic2U1aCLHchJmmnDOK0jM=
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
 github.com/alecthomas/assert/v2 v2.10.0 h1:jjRCHsj6hBJhkmhznrCzoNpbA3zqy0fYiUcYZP/GkPY=
