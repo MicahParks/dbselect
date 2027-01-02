@@ -275,9 +275,11 @@ The file names the version of dbSelect that last used it, so an earlier version 
 
 dbSelect writes its version into `version` each time it starts. An earlier version refuses a later one's file: it doesn't start, and an error box names both versions and the file.
 
-Before a version writes an earlier one's file for the first time, it keeps a copy beside it: `config.previous.json`, next to `config.json`. The copy has everything the file had, except the passwords and the MCP token it held in plain text. Each upgrade replaces it. If something dbSelect can't replace already has that name, the copy is `config.previous-2.json`.
+Before a version writes an earlier one's file for the first time, it keeps a copy beside it: `config.previous.json`, next to `config.json`. The copy has everything the file had, except the passwords and the MCP token it held in plain text.
 
-A connection by URL keeps its URL in the copy, without the password. If dbSelect can't tell the password from the rest, as in a JDBC URL that holds one, the copy keeps only the connection's name and settings, and you enter the URL again.
+Each upgrade replaces the copy. If something dbSelect can't replace already has its name, the copy is `config.previous-2.json`.
+
+A connection by URL keeps its URL in the copy, without the password. If dbSelect can't tell the password from the rest, as in a JDBC URL that holds one, the copy keeps only the connection's name and settings. You then enter the URL again.
 
 To run an earlier version:
 

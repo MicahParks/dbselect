@@ -85,7 +85,7 @@ Each page holds **Rows per page** rows ([General](/docs/settings#general)), read
 
 Fields of bytes, places, and objects have no filter and no sort in their header, since OpenSearch's SQL compares none of them. An `ip` field has no filter, and a `text` field sorts only by a multi-field named `keyword`.
 
-[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) compares a `text` field by its multi-field named `keyword`. Without one, or over 256 characters, it finds the text as a phrase with `MATCH_PHRASE`. So it can find longer texts that hold it too. Objects, binary values, places, and a field's list of values don't have it.
+[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) compares a `text` field by its multi-field named `keyword`. Without one, or over 256 characters, it finds the text as a phrase with `MATCH_PHRASE`, so it can find longer texts that hold it too. Objects, binary values, places, and a field's list of values don't have it.
 
 dbSelect doesn't change an index, so **Insert**, **Delete**, and **Import** are off. So are a cell's edit and structure changes, each saying why. Write documents with OpenSearch Dashboards, the REST API, or a client library.
 

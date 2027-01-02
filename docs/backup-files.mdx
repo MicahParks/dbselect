@@ -64,7 +64,9 @@ SQL Server keeps running while it takes a backup, so a busy table's pages can be
 
 Each one is marked **may differ**, and listed on **This backup**. Its rows may be missing, doubled, or older than a restore would give, and dbSelect asks before it compares or exports them. Restore the backup when you need such a table exactly.
 
-With accelerated database recovery, which Azure SQL Managed Instance always uses, a rollback leaves its rows in the table until the server cleans them up, usually within minutes. dbSelect finds those rows, and marks the tables that hold them. If there were such rollbacks, it reads every table once, so a large backup's marks take longer to settle.
+With accelerated database recovery, a rollback leaves its rows in the table until the server cleans them up, usually within minutes. Azure SQL Managed Instance always uses it.
+
+dbSelect finds those rows, and marks the tables that hold them. If there were such rollbacks, it reads every table once, so a large backup's marks take longer to settle.
 
 The history table of a memory-optimized table is always marked: its latest rows may not be on its pages yet.
 
@@ -84,7 +86,7 @@ Tables open at once, whatever the backup's size. Rows come in the order of the t
 
 A long table's count starts with **~** until it's read to its end.
 
-A `hierarchyid` is shown as its path, such as `/1/3/`, and a `geometry` or `geography` as its well-known text, such as `POINT (1 2)`, the way the server that took the backup writes them. A value dbSelect can't read for certain says so, and shows its bytes.
+A `hierarchyid` is shown as its path, such as `/1/3/`, and a `geometry` or `geography` as its well-known text, such as `POINT (1 2)`. Each is written the way the server that took the backup writes it. A value dbSelect can't read for certain says so, and shows its bytes.
 
 **Structure** shows a table as it was declared, with its keys, indexes, defaults, computed columns, collations, and masks.
 

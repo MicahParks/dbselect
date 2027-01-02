@@ -29,7 +29,7 @@ A server can also be reached through an [SSH tunnel](/docs/ssh).
 
 **Read-only** runs `SET SESSION TRANSACTION READ ONLY` on every connection, so a write fails. A statement can turn it back off, as [Read-only connections](/docs/connecting#read-only-connections) explains.
 
-Vitess and TiDB answer as MySQL does, but don't hold a connection to reading. dbSelect refuses to open a **Read-only** connection to them: connect with a login that can't write instead.
+Vitess and TiDB answer as MySQL does, but don't hold a connection to reading. So dbSelect refuses to open a **Read-only** connection to them. Connect with a login that can't write instead.
 
 ## In the SQL editor
 
