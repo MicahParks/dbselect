@@ -45,6 +45,19 @@ func TestMigrationClient(t *testing.T) {
 				},
 				New: []string{"CREATE TABLE {schema}.t (id integer, a integer UNIQUE, b integer)"},
 			}.Refuse)
+			t.Run("a trigger that is refused", enginetest.Refusal{
+				Migrating: m, Whole: true, Says: "ERROR",
+				Old: []string{
+					"CREATE TABLE {schema}.t (id integer, a integer)",
+					"CREATE TRIGGER {schema}.g BEFORE INSERT ON {schema}.t FOR EACH ROW SET NEW.a = 1",
+				},
+				New: []string{
+					"CREATE TABLE {schema}.t (id integer, a integer)",
+					// The file's session does not read a space before the parenthesis so.
+					"SET SESSION sql_mode = 'IGNORE_SPACE'",
+					"CREATE TRIGGER {schema}.g BEFORE INSERT ON {schema}.t FOR EACH ROW SET NEW.a = (SELECT COUNT (*) FROM information_schema.SCHEMATA)",
+				},
+			}.Refuse)
 			t.Run("a name that is the client's command", enginetest.Asked{
 				Migrating: m,
 				Old:       []string{"CREATE TABLE {schema}.t (id integer)"},

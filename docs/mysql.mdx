@@ -102,9 +102,34 @@ MySQL and MariaDB commit each statement that changes a table's structure. So dbS
 - A change that would cut a value short is refused, even if the server's `sql_mode` isn't strict, and the server's message names the column. There, the statements begin with the `SET SESSION sql_mode` that makes it so. dbSelect then gives its own session its mode back.
 - Changing a column's type or nullability keeps its `AUTO_INCREMENT`, default, comment, and check.
 - A column's comment is set by declaring the column again, with the rest of it kept. A table's is `ALTER TABLE … COMMENT`, and a view takes none.
-- A view's query is replaced by `CREATE OR REPLACE VIEW`. That keeps its algorithm, its `SQL SECURITY`, and its check option, and makes the account that replaces it its definer.
-- Neither database changes a trigger in place or disables one. A changed trigger is dropped and made again, its definer the account that makes it. If the server refuses the new statement, the trigger stays dropped until you apply a fixed one.
+- A view's query is replaced by `CREATE OR REPLACE VIEW`. That keeps its algorithm, its `SQL SECURITY`, its check option, and its definer. If your account may not name that definer, it becomes the definer itself, and the pending bar warns you before you apply.
+- A new key, check, or index that takes the place of one you drop is made in the same statement. If the server refuses it, the old one stays.
+- Neither database disables a trigger. A changed one is [replaced](#change-a-trigger).
 - MariaDB's sequences open in a separate tab. MySQL has none.
+
+### Change a trigger
+
+If the server refuses a trigger's new statement, the old trigger stays. That holds on the **Structure** tab, in a schema compare, and in a migration file.
+
+MariaDB replaces a trigger in one statement, `CREATE OR REPLACE TRIGGER`. MySQL must drop the trigger first, as MariaDB must to rename one or move it to another table. There, dbSelect does this:
+
+1. It locks the table, so no row is written without the trigger.
+2. It makes a copy of the new trigger that does nothing, which shows whether the server takes it, and drops the copy.
+3. It drops the old trigger, makes the new one, and unlocks the table. The server gets these in one piece, and finishes even if dbSelect closes.
+
+If the new one is still refused, or the connection is lost, dbSelect puts the old trigger back. It tries for 30 seconds. If it can't, the error has the old trigger's statement for you to run.
+
+<Warning>
+  If the server itself stops in that moment, the trigger may be missing when it starts again.
+  dbSelect puts it back if the server answers within the 30 seconds.
+</Warning>
+
+The trigger keeps its place among the table's triggers, its definer, its `sql_mode`, and its character set. Two privileges change that. The pending bar warns you before you apply:
+
+- **Without `LOCK TABLES`**, a row written at the moment of the change goes without the trigger. The same goes for a cluster that locks no tables.
+- **Without the right to name another definer** (`SET_ANY_DEFINER` or `SET_USER_ID` on MySQL, `SET USER` on MariaDB, or `SUPER`), your account becomes the definer, and the trigger runs with its rights.
+
+A migration file replaces a trigger the same way, but can't put the old one back. Its trigger fires last among the table's triggers of the same event, unless its statement says `FOLLOWS` or `PRECEDES`.
 
 ### Delete rows that reference each other
 

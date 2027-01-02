@@ -144,7 +144,6 @@ export function StructurePanel({
   const triggersEditable =
     !connection.readOnly && isTable && can(connection, Capability.ALTER_TRIGGERS);
   const toggles = triggersEditable && can(connection, Capability.DISABLE_TRIGGERS);
-  const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const shownComment = changes.comment ?? relation.comment;
   const alterReason = lacks(connection, Capability.ALTER_TABLE);
   const dropReason = lacks(connection, Capability.DROP_TABLE);
@@ -183,9 +182,8 @@ export function StructurePanel({
     }
   };
 
-  const triggerHint = transactional
-    ? "The trigger's whole statement, one CREATE TRIGGER. Apply drops the trigger and runs it, in one transaction."
-    : "The trigger's whole statement, one CREATE TRIGGER. Apply drops the trigger and runs it: this database commits each, so a statement it refuses leaves the trigger dropped and its new statement pending.";
+  const triggerHint =
+    "The trigger's whole statement, one CREATE TRIGGER. Apply puts it in the old one's place. If the database refuses it, the old one stays.";
   const editTrigger = (
     trigger: string,
     label: string,

@@ -37,9 +37,9 @@ func (s *Service) AlterTable(ctx context.Context, req *dbselectv1.AlterTableRequ
 		return nil, planError(conn.DB, err)
 	}
 	if err := s.applyDDL(ctx, conn, remake.Around(alterer), stmts, req.GetValidateOnly()); err != nil {
-		return nil, err
+		return nil, appliedError(err, []*dbselectv1.SchemaChange{change}, stmts)
 	}
-	return dbselectv1.AlterTableResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil
+	return dbselectv1.AlterTableResponse_builder{Statements: engine.Displays(stmts), Warnings: engine.Warnings(stmts)}.Build(), nil
 }
 
 func (s *Service) CreateTable(ctx context.Context, req *dbselectv1.CreateTableRequest) (*dbselectv1.CreateTableResponse, error) {
@@ -177,7 +177,12 @@ func (s *Service) applyDDL(ctx context.Context, conn *session.Conn, applier engi
 			qe.SetApplied(uint32(applied))
 			return refusedError(qe)
 		}
-		return rpcError(conn.DB, err)
+		cerr := rpcError(conn.DB, err)
+		if applied > 0 {
+			// A connection lost midway keeps what was applied before it too.
+			cerr = withQueryError(cerr, dbselectv1.QueryError_builder{Message: proto.String(cerr.Message()), Applied: proto.Uint32(uint32(applied))}.Build())
+		}
+		return cerr
 	}
 	s.l.InfoContext(ctx, "schema changed",
 		"connection", conn.ID[:8],

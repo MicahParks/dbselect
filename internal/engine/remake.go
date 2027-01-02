@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
 
@@ -103,18 +105,19 @@ func changing(stmts []Statement, place int) []Statement {
 	return out
 }
 
-// PlanAlterAround is PlanAlter with the remade views dropped right before the first new type and made again right
-// after the last, so that they follow a column renamed after it.
+// PlanAlterAround is PlanAlter with a key or an index that changes left as it was where the new one is refused. The remade
+// views are dropped right before the first new type and made again right after the last, so that they follow a column
+// renamed after it.
 func PlanAlterAround(ctx context.Context, alterer TableAlterer, schema, name string, changes []*dbselectv1.TableChange, remake *Remake) ([]Statement, error) {
 	if remake == nil {
+		db, reads := alterer.(DB)
+		if _, joins := alterer.(TogetherAlterer); joins && reads && dropsAndAdds(changes) {
+			alter := dbselectv1.TableChanges_builder{Name: proto.String(name), Changes: changes}.Build()
+			return PlanSchema(ctx, db, schema, []*dbselectv1.SchemaChange{dbselectv1.SchemaChange_builder{AlterTable: alter}.Build()})
+		}
 		stmts, err := alterer.PlanAlter(ctx, schema, name, changes)
-		if db, reads := alterer.(DB); reads && err == nil {
-			switch keeper := alterer.(type) {
-			case Replacer:
-				stmts, err = replacedInOrder(ctx, db, keeper, schema, name, changes, stmts)
-			case TogetherAlterer:
-				stmts, err = foreignKeysInOne(ctx, db, keeper, schema, name, changes, stmts)
-			}
+		if keeper, replaces := alterer.(Replacer); replaces && reads && err == nil {
+			stmts, err = replacedInOrder(ctx, db, keeper, schema, name, changes, stmts)
 		}
 		if err != nil {
 			return nil, err

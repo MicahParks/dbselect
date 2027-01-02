@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
+	"time"
 )
 
 // Store is the config file's one reader and writer, and the config the server runs on.
@@ -17,6 +19,9 @@ type Store struct {
 	// version as it is.
 	build   string
 	started Config
+
+	// waiting is a wait for the file's lock that no save stands behind any more.
+	waiting atomic.Bool
 
 	mu       sync.Mutex
 	cfg      Config
@@ -102,8 +107,9 @@ func (s *Store) GroupOrWorldReadable() bool {
 }
 
 // Update changes the config and writes the file. It reads the file again first, so a change made by hand since is
-// kept, and a file that no longer parses is an error rather than overwritten. An error from change is returned
-// as it is; a config the rules refuse is ErrInvalid. The MCP server turned on gets its token here.
+// kept, and a file that no longer parses is an error rather than overwritten. change is called again where the file
+// changed meanwhile. An error from change is returned as it is; a config the rules refuse is ErrInvalid. The MCP server
+// turned on gets its token here.
 func (s *Store) Update(change func(*Config) error) (Config, error) {
 	next, watchers, err := s.update(change)
 	if err != nil {
@@ -148,9 +154,31 @@ func (s *Store) update(change func(*Config) error) (Config, []func(Config), erro
 	if s.path == "" {
 		return Config{}, nil, errors.New("there is no config file to write: set " + EnvPath)
 	}
-	old, err := s.read()
+	began := time.Now()
+	defer s.hold()()
+	for {
+		next, err := s.changed(change, time.Since(began) < heldFor)
+		if errors.Is(err, errMoved) {
+			continue
+		}
+		if err != nil {
+			return Config{}, nil, err
+		}
+		s.cfg = next
+		return next, slices.Clone(s.watchers), nil
+	}
+}
+
+// changed writes the file as change has it, and returns the config it then holds. It is errMoved where careful and the
+// file is not the one that was read by then.
+func (s *Store) changed(change func(*Config) error, careful bool) (Config, error) {
+	data, err := fileAt(s.path)
 	if err != nil {
-		return Config{}, nil, err
+		return Config{}, fmt.Errorf("read the config file: %w", err)
+	}
+	old, err := s.read(data)
+	if err != nil {
+		return Config{}, err
 	}
 	next := stamped(old, s.build)
 	next.Connections = slices.Clone(old.Connections)
@@ -162,32 +190,28 @@ func (s *Store) update(change func(*Config) error) (Config, []func(Config), erro
 	next.SnippetsOff = slices.Clone(old.SnippetsOff)
 	next.ToolPaths = maps.Clone(old.ToolPaths)
 	if err := change(&next); err != nil {
-		return Config{}, nil, err
+		return Config{}, err
 	}
 	if next.MCPEnabled && next.MCPToken == "" {
 		next.MCPToken = NewMCPToken()
 	}
 	if err := next.validate(); err != nil {
-		return Config{}, nil, Invalid(err)
+		return Config{}, Invalid(err)
 	}
 	if err := s.keepPrevious(); err != nil {
-		return Config{}, nil, err
+		return Config{}, err
 	}
-	if err := s.write(next); err != nil {
-		return Config{}, nil, err
+	still := unmoved(s.path, data)
+	if !careful {
+		still = nil
 	}
-	s.cfg = next
-	return next, slices.Clone(s.watchers), nil
+	return next, s.write(next, still)
 }
 
-// read is the file as it stands, or the config held when the file is gone.
-func (s *Store) read() (Config, error) {
-	data, err := os.ReadFile(s.path)
-	if errors.Is(err, os.ErrNotExist) {
+// read is the config that data is, or the one held where there is no file.
+func (s *Store) read(data []byte) (Config, error) {
+	if data == nil {
 		return s.cfg, nil
-	}
-	if err != nil {
-		return Config{}, fmt.Errorf("read the config file: %w", err)
 	}
 	if v := laterThan(data, s.build); v != "" {
 		return Config{}, fmt.Errorf("the config file was used by dbSelect %s since this one started, and this is %s: make the change in %s or later", v, s.build, v)
@@ -199,13 +223,14 @@ func (s *Store) read() (Config, error) {
 	return cfg, nil
 }
 
-// write replaces the file in one rename, readable by its owner alone, through a link to wherever it really is.
-func (s *Store) write(cfg Config) error {
+// write replaces the file in one rename, readable by its owner alone, through a link to wherever it really is. still is
+// replaceFile's.
+func (s *Store) write(cfg Config, still func() error) error {
 	data, err := sparse(cfg)
 	if err != nil {
 		return err
 	}
-	return replaceFile(s.path, data)
+	return replaceFile(s.path, data, still)
 }
 
 // throughLinks is where path is, past any link.
@@ -216,7 +241,8 @@ func throughLinks(path string) string {
 	return path
 }
 
-func replaceFile(path string, data []byte) error {
+// replaceFile writes data over the file at path. still, where there is one, is asked last whether it may.
+func replaceFile(path string, data []byte, still func() error) error {
 	path = throughLinks(path)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -234,6 +260,11 @@ func replaceFile(path string, data []byte) error {
 	}
 	if err := errors.Join(tmp.Sync(), tmp.Close()); err != nil {
 		return fmt.Errorf("write the config file: %w", err)
+	}
+	if still != nil {
+		if err := still(); err != nil {
+			return err
+		}
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("write the config file: %w", err)

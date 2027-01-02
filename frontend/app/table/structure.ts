@@ -258,6 +258,22 @@ export function tableChanges(c: StructureChanges): PlannedChange[] {
   return planned;
 }
 
+/** replacesKeys reports changes that drop a key, a check, or an index, and add one. */
+export function replacesKeys(c: StructureChanges): boolean {
+  return (
+    c.droppedConstraints.size + c.droppedIndexes.size > 0 &&
+    c.newConstraints.length + c.newIndexes.length > 0
+  );
+}
+
+/** replacesPrograms reports changes that give a trigger another statement, or a view another query. */
+export function replacesPrograms(c: StructureChanges): boolean {
+  return (
+    c.viewQuery !== null ||
+    [...c.triggers.values()].some((t) => !t.dropped && t.definition !== undefined)
+  );
+}
+
 /** StructureStore holds one connection's pending structure changes by table, view, or sequence. */
 export class StructureStore extends TableStore<StructureChanges> {
   private lastId = 0;

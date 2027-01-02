@@ -66,7 +66,7 @@ func (s *Store) keepPrevious() error {
 		return fmt.Errorf("keep a copy of the earlier config file: %w", err)
 	}
 	for _, previous := range previousPaths(s.path) {
-		if err = replaceFile(previous, kept); err == nil {
+		if err = replaceFile(previous, kept, nil); err == nil {
 			return nil
 		}
 	}

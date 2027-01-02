@@ -45,9 +45,14 @@ type RoutineLost struct {
 	Source string
 	// Err refused the new source, and Restore the old.
 	Err, Restore error
+	// Unsure is one whose connection was lost before the database answered: it may still be there, or be the new one.
+	Unsure bool
 }
 
 func (e *RoutineLost) Error() string {
+	if e.Unsure {
+		return fmt.Sprintf("%s may be gone: the connection was lost while it was replaced (%v), and the database could not be asked what it has (%v). If it is missing, run this to make it again:\n%s", e.Name, e.Err, e.Restore, e.Source)
+	}
 	return fmt.Sprintf("%s was dropped, its new source was refused (%v), and the old one could not be put back (%v). Run this to make it again:\n%s", e.Name, e.Err, e.Restore, e.Source)
 }
 
@@ -191,6 +196,8 @@ type RoutinePlan struct {
 	Trial []Statement
 	// Restore makes the routine again as it was, where a statement after the drop is refused all the same.
 	Restore []Statement
+	// Run is how a change of anything but a routine runs, in place of Setup, Trial, Statements, and Restore.
+	Run func(context.Context) error
 }
 
 // SourceOf is a part of a routine's source.

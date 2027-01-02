@@ -1048,6 +1048,21 @@ func server(t *testing.T, protocol string) {
 			}
 		}
 
+		// A check that takes another's place is refused with the old one in place.
+		if _, err := alter(ctx, db, "renamed", addsCheck("kept", "id > 1")); err != nil {
+			t.Fatal(err)
+		}
+		dropsIt := dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: proto.String("kept"), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum()}.Build()}.Build()
+		for check, want := range map[string]string{"gone > 2": "id > 1", "id > 2": "id > 2"} {
+			_, err := alter(ctx, db, "renamed", dropsIt, addsCheck("kept", check))
+			if (err == nil) != (check == want) {
+				t.Errorf("%s: %v", check, err)
+			}
+			if r, err := db.Relation(ctx, "dbselect", "renamed"); err != nil || len(r.GetConstraints()) != 1 || r.GetConstraints()[0].GetDefinition() != "("+want+")" {
+				t.Errorf("after %s the checks are %v: %v", check, r.GetConstraints(), err)
+			}
+		}
+
 		// Each statement stays applied: a refusal stops the rest.
 		applied, err = alter(ctx, db, "renamed",
 			dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{Name: proto.String("kept"), DataType: proto.String("UInt8")}.Build()}.Build(),
@@ -1584,4 +1599,10 @@ func server(t *testing.T, protocol string) {
 			t.Errorf("%d still running: %v", n, err)
 		}
 	})
+}
+
+func addsCheck(name, check string) *dbselectv1.TableChange {
+	return dbselectv1.TableChange_builder{AddConstraint: dbselectv1.ConstraintSpec_builder{
+		Name: proto.String(name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum(), Check: proto.String(check),
+	}.Build()}.Build()
 }

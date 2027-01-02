@@ -237,7 +237,7 @@ func tableOptions(options string) (string, error) {
 	return options, nil
 }
 
-func (d *MySQL) notKept(_ *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+func (d *MySQL) notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
 	var out, made []string
 	for _, c := range changes {
 		table, then := c.GetAlterTable().GetName(), c.GetAlterTable().GetChanges()
@@ -250,6 +250,9 @@ func (d *MySQL) notKept(_ *engine.Blueprint, changes []*dbselectv1.SchemaChange)
 				made = append(made, "the view "+table)
 			case change.HasAddTrigger(), change.HasReplaceTrigger():
 				made = append(made, "a trigger on "+table)
+				if said := firesLast(plan.Relation(table), change.GetReplaceTrigger()); said != "" {
+					out = append(out, said)
+				}
 			}
 		}
 		switch {
@@ -269,6 +272,21 @@ func (d *MySQL) notKept(_ *engine.Blueprint, changes []*dbselectv1.SchemaChange)
 		out = append(out, "The login that runs this file becomes the definer, with its sql_mode, of: "+strings.Join(slices.Compact(made), ", ")+".")
 	}
 	return out
+}
+
+// firesLast says what becomes of a replaced trigger's place among its table's: a schema as it is read does not hold it.
+func firesLast(table *dbselectv1.RelationDetails, replaced *dbselectv1.TriggerReplacement) string {
+	p, err := parseTrigger(replaced.GetDefinition(), sqlsplit.MySQL)
+	if err != nil || p.order != "" {
+		return ""
+	}
+	fires := p.fires(sqlsplit.MySQL)
+	for _, t := range table.GetTriggers() {
+		if other, err := parseTrigger(t.GetDefinition(), sqlsplit.MySQL); err == nil && t.GetName() != replaced.GetName() && other.fires(sqlsplit.MySQL) == fires {
+			return "The trigger " + replaced.GetName() + " on " + table.GetName() + " fires last of its table's " + fires + " triggers from then on: write FOLLOWS or PRECEDES and another's name after its FOR EACH ROW to have it elsewhere."
+		}
+	}
+	return ""
 }
 
 // viewOptions are what a view's definition says beside its name, its definer, and its query, where that is not what a
@@ -291,7 +309,7 @@ func viewOptionsOf(algorithm, security, check string) string {
 }
 
 // viewStatement makes a view with its options.
-func viewStatement(create, options, view, query string) (string, error) {
+func viewStatement(create, options, definer, view, query string) (string, error) {
 	has := viewOptions.FindStringSubmatch(options)
 	if has == nil {
 		return "", fmt.Errorf("%q are not a view's options", options)
@@ -299,6 +317,7 @@ func viewStatement(create, options, view, query string) (string, error) {
 	if has[1] != "" {
 		create += "ALGORITHM = " + has[1] + " "
 	}
+	create += definer
 	if has[2] != "" {
 		create += "SQL SECURITY INVOKER "
 	}

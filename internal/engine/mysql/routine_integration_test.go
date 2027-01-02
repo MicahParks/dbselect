@@ -285,12 +285,19 @@ func testAlterRoutine(t *testing.T, env string, maria bool) {
 			"PROCEDURE joins":  replace("'x'", "'y'"),
 		} {
 			before := len(state(t))
-			plan, err := enginetest.SaveRoutine(t, db, "routines", id, routineSource, change)
+			var sent string
+			plan, err := enginetest.SaveRoutine(t, db, "routines", id, routineSource, func(source string) string {
+				sent = change(source)
+				return sent + ";"
+			})
 			if err != nil || plan.ID != id || len(plan.Warnings) != 0 || plan.Drops == maria {
 				t.Errorf("%s: %v: %v", id, err, plan)
 			}
 			if after := len(state(t)); after != before {
 				t.Errorf("there were %d routines and are %d", before, after)
+			}
+			if now, err := pool.Routine(t.Context(), "routines", id); err != nil || !strings.HasSuffix(sent, now.GetSource()) {
+				t.Errorf("%s: %v: it was sent as %q and is %q", id, err, sent, now.GetSource())
 			}
 		}
 		if ran := enginetest.MustCall(t, db, enginetest.RoutineByID(t, db, "routines", "PROCEDURE add_it"), map[int]string{0: "1"}); ran.Rows(0) != "3" {
@@ -347,7 +354,7 @@ func testAlterRoutine(t *testing.T, env string, maria bool) {
 		}
 		before, grants := state(t), grantsOf(t)
 		// The trial passes, and what follows the drop does not.
-		plan.Statements[1] = engine.DDL("CREATE PROCEDURE routines.add_it(a INT) SELEKT")
+		plan.Statements[1] = engine.DDL("CREATE PROCEDURE routines_nowhere.add_it(a INT) SELECT 1")
 		var refused *engine.RoutineRefused
 		if err := pool.ApplyRoutine(t.Context(), plan); !errors.As(err, &refused) || refused.What != "the old source was put back" {
 			t.Errorf("it said %v", err)

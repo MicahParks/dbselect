@@ -146,6 +146,7 @@ ClickHouse applies each statement as it runs, so structure changes apply one at 
 
 - A column can be added, renamed, dropped, and changed in place. A new type keeps the column's NULL unless that changes too.
 - **Add check** adds a check, the one constraint ClickHouse adds to an existing table. ClickHouse has no unique or foreign keys, and a table's primary key is fixed when it's made.
+- A new check that takes the place of one you drop is made in the same statement. If ClickHouse refuses it, the old one stays.
 - A data-skipping index can be dropped. There's no **Add index**: make one with `ALTER TABLE … ADD INDEX` in the SQL editor.
 
 ### Values

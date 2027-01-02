@@ -695,6 +695,23 @@ func TestServer(t *testing.T) {
 			t.Errorf("the change before the refused one stayed: %v", r.GetColumns())
 		}
 
+		// Firebird makes a key's index at the commit, which refuses it and takes the drop back.
+		for _, sql := range []string{"RECREATE TABLE rekeyed (a INTEGER NOT NULL, b INTEGER NOT NULL, CONSTRAINT rekeyed_key UNIQUE (a))", "INSERT INTO rekeyed VALUES (1, 1)", "INSERT INTO rekeyed VALUES (2, 1)"} {
+			if _, err := db.db.ExecContext(ctx, sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		n, err = alter(ctx, db, "REKEYED",
+			dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: proto.String("REKEYED_KEY"), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE.Enum()}.Build()}.Build(),
+			dbselectv1.TableChange_builder{AddConstraint: dbselectv1.ConstraintSpec_builder{Name: proto.String("REKEYED_KEY"), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE.Enum(), Columns: []string{"B"}}.Build()}.Build(),
+		)
+		if err == nil || n != 0 {
+			t.Errorf("a key over rows that share a value: %d applied, %v", n, err)
+		}
+		if r, err := db.Relation(ctx, publicSchema, "REKEYED"); err != nil || len(r.GetConstraints()) != 1 || !slices.Equal(r.GetConstraints()[0].GetColumns(), []string{"A"}) {
+			t.Errorf("the old key after the new one was refused: %v, %v", r.GetConstraints(), err)
+		}
+
 		// A query tab's transaction that has written the table keeps it in use: the index's commit refuses at once.
 		console, err := db.Console(ctx)
 		if err != nil {

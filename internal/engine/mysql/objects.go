@@ -52,8 +52,9 @@ FROM information_schema.VIEWS
 WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`
 
 // objects are the Alterer's hooks for comments, a view's query, and triggers. columns are the table's columns
-// as the changes before leave them, for a column's comment, which MODIFY COLUMN sets with the rest of the column.
-func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, columns *definitions) {
+// as the changes before leave them, for a column's comment, which MODIFY COLUMN sets with the rest of the column. warn
+// takes what a view loses.
+func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, columns *definitions, warn func(string)) {
 	rel := a.Rel
 	a.Comment = func(column, comment string) ([]string, error) {
 		if column == "" {
@@ -80,20 +81,30 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		return []string{"ALTER TABLE " + rel + " MODIFY COLUMN " + quote(column) + " " + columns.written[column]}, nil
 	}
 	a.ViewQuery = func(query string, kept *dbselectv1.ViewHead) ([]string, error) {
-		if kept != nil {
-			statement, err := viewStatement("CREATE OR REPLACE ", kept.GetOptions(), rel+dialect.ViewColumns(kept.GetColumns()), query)
+		if d.plan != nil && kept == nil {
+			statement, err := viewStatement("CREATE OR REPLACE ", d.plan.Relation(name).GetOptions(), "", rel, query)
 			return []string{statement}, err
 		}
-		if d.plan != nil {
-			statement, err := viewStatement("CREATE OR REPLACE ", d.plan.Relation(name).GetOptions(), rel, query)
+		var definer string
+		if d.plan == nil {
+			clause, warning, err := d.viewDefiner(ctx, schema, name)
+			if err != nil {
+				return nil, err
+			}
+			definer = clause
+			if warning != "" {
+				warn(warning)
+			}
+		}
+		if kept != nil {
+			statement, err := viewStatement("CREATE OR REPLACE ", kept.GetOptions(), definer, rel+dialect.ViewColumns(kept.GetColumns()), query)
 			return []string{statement}, err
 		}
 		var definition, check, security string
 		if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&definition, &check, &security); err != nil {
 			return nil, relationError(err, schema, name)
 		}
-		// The view's algorithm is SHOW CREATE VIEW's alone. Its definer is not named again: naming another
-		// account takes SET_USER_ID, so the view's definer becomes the login that replaces it.
+		// The view's algorithm is SHOW CREATE VIEW's alone.
 		var view, created, charset, collation string
 		if err := d.db.QueryRowContext(ctx, "SHOW CREATE VIEW "+rel).Scan(&view, &created, &charset, &collation); err != nil {
 			return nil, fmt.Errorf("failed to read the view's definition: %w", err)
@@ -102,14 +113,12 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if algorithm := algorithmOf(created); algorithm != "" {
 			head += "ALGORITHM = " + algorithm + " "
 		}
-		statement := head + "SQL SECURITY " + security + " VIEW " + rel + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")
+		statement := head + definer + "SQL SECURITY " + security + " VIEW " + rel + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")
 		if check == "CASCADED" || check == "LOCAL" {
 			statement += "\nWITH " + check + " CHECK OPTION"
 		}
 		return []string{statement}, nil
 	}
-	// MySQL replaces no trigger in place, so a trigger is dropped first: IF EXISTS, so Apply again after a
-	// refused CREATE goes on from where it stopped.
 	a.DropTrigger = func(trigger string) string { return "DROP TRIGGER IF EXISTS " + quote(schema, trigger) }
 }
 
@@ -229,7 +238,7 @@ func (d *MariaDB) PlanSequence(_ context.Context, schema, name string, change *d
 }
 
 func (d *MySQL) PlanCreateView(schema string, view *dbselectv1.NewView) ([]engine.Statement, error) {
-	statement, err := viewStatement("CREATE ", view.GetOptions(), quote(schema, view.GetName())+dialect.ViewColumns(view.GetColumns()), view.GetQuery())
+	statement, err := viewStatement("CREATE ", view.GetOptions(), "", quote(schema, view.GetName())+dialect.ViewColumns(view.GetColumns()), view.GetQuery())
 	if err != nil {
 		return nil, fmt.Errorf("view %s: %w", view.GetName(), err)
 	}

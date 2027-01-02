@@ -17,6 +17,7 @@ func TestKeyChanges(t *testing.T) {
 	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			server.ends(t)
 			raw := os.Getenv(server.env)
 			if raw == "" {
@@ -155,7 +156,7 @@ func TestKeyChanges(t *testing.T) {
 					planned: "the foreign key t_p holds t.p_id to the type of p.id", keeps: "k(p_id) t_p(p)",
 				},
 			} {
-				t.Run(name, func(t *testing.T) {
+				run := func(t *testing.T, listed bool) {
 					a, b := "dbselect_keys_a", "dbselect_keys_b"
 					drop := []string{"DROP DATABASE IF EXISTS " + a, "DROP DATABASE IF EXISTS " + b}
 					enginetest.Exec(t, db, append(drop, "CREATE DATABASE "+a, "CREATE DATABASE "+b)...)
@@ -186,6 +187,18 @@ func TestKeyChanges(t *testing.T) {
 						}
 					}
 					stmts, err := engine.PlanSchema(t.Context(), db, b, changes)
+					if listed {
+						if len(changes) != 1 || !changes[0].HasAlterTable() {
+							t.Skip("another table changes too")
+						}
+						alter := changes[0].GetAlterTable()
+						if slices.ContainsFunc(alter.GetChanges(), func(c *dbselectv1.TableChange) bool {
+							return c.HasRenameConstraint() || c.HasRenameIndex()
+						}) {
+							t.Skip("the tab renames no key and no index")
+						}
+						stmts, err = engine.PlanAlterAround(t.Context(), db.(engine.TableAlterer), b, alter.GetName(), asListed(alter.GetChanges()), nil)
+					}
 					if err == nil {
 						_, err = db.(engine.DDLApplier).ApplyDDL(t.Context(), stmts)
 					}
@@ -205,10 +218,29 @@ func TestKeyChanges(t *testing.T) {
 					if got := keysOf(t.Context(), t, db, b); got != test.keeps {
 						t.Errorf("t keeps %q, want %q, after:\n%s", got, test.keeps, plan)
 					}
-				})
+				}
+				t.Run(name, func(t *testing.T) { run(t, false) })
+				t.Run(name+", by its Structure tab", func(t *testing.T) { run(t, true) })
 			}
 		})
 	}
+}
+
+// asListed is a table's changes in the order its Structure tab sends them.
+func asListed(changes []*dbselectv1.TableChange) []*dbselectv1.TableChange {
+	order := []func(*dbselectv1.TableChange) bool{
+		(*dbselectv1.TableChange).HasDropConstraint, (*dbselectv1.TableChange).HasDropIndex, (*dbselectv1.TableChange).HasDropColumn,
+		(*dbselectv1.TableChange).HasAlterColumn, (*dbselectv1.TableChange).HasRenameColumn, (*dbselectv1.TableChange).HasAddColumn,
+		(*dbselectv1.TableChange).HasAddConstraint, (*dbselectv1.TableChange).HasAddIndex,
+	}
+	out := slices.Clone(changes)
+	slices.SortStableFunc(out, func(a, b *dbselectv1.TableChange) int {
+		at := func(c *dbselectv1.TableChange) int {
+			return slices.IndexFunc(order, func(has func(*dbselectv1.TableChange) bool) bool { return has(c) })
+		}
+		return at(a) - at(b)
+	})
+	return out
 }
 
 // TestForeignKeyMoves moves a foreign key to a column with no index, which the server would make under the key's name,

@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"net"
@@ -86,6 +87,8 @@ type DB struct {
 	itself bool
 	params engine.Params
 	open   *sqldb.IDs[int64]
+	// several opens connections whose statements may hold several: a swap's.
+	several driver.Connector
 	// plan is what the planners read in the server's place: a file's.
 	plan *engine.Blueprint
 }
@@ -148,6 +151,8 @@ func (Driver) Traits() []engine.Traits {
 			mariadb.Support[i] = engine.Full(s.Capability, "for a login that may read it: its definer, or one that may read mysql.proc")
 		case dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES:
 			mariadb.Support[i] = engine.Full(s.Capability, "by CREATE OR REPLACE, which keeps its grants")
+		case dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS:
+			mariadb.Support[i] = engine.Partial(s.Capability, "by CREATE OR REPLACE, which leaves the trigger as it was where it is refused; its definer is kept where the login may name it")
 		case dbselectv1.Capability_CAPABILITY_DEPENDENCIES:
 			mariadb.Support[i] = engine.Partial(s.Capability, "the server records foreign keys only; views, triggers, routines, and events are found by reading their source")
 		case dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES:
@@ -199,8 +204,8 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "row and metadata lock waits from performance_schema, for a login that may read it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "a view takes none"),
-	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "CREATE OR REPLACE VIEW with the view's algorithm, SQL SECURITY, and check option, its definer becoming the login that replaces it"),
-	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is replaced by dropping it first, so a statement the server refuses leaves it dropped; its definer becomes the login that makes it again"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "CREATE OR REPLACE VIEW with the view's algorithm, SQL SECURITY, and check option; its definer is kept where the login may name it"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "the trigger is dropped and made again while its table is locked, once a copy has shown the statement is taken; its definer is kept where the login may name it"),
 	engine.None(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "a trigger cannot be disabled, only dropped"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "MySQL has no sequences"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "for a login that may read it: its definer, or one with SHOW_ROUTINE"),
@@ -266,7 +271,15 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 	}
 
 	source := connector{Connector: inner, setup: setup, open: &sqldb.IDs[int64]{}}
+	many := cfg.Clone()
+	many.MultiStatements = true
+	several, err := mysql.NewConnector(many)
+	if err != nil {
+		tunnel.Close()
+		return nil, fmt.Errorf("%w: %w", errSettings, err)
+	}
 	d := &DB{db: sql.OpenDB(source), tunnel: tunnel, params: p, open: source.open}
+	d.several = connector{Connector: several, setup: setup, open: source.open}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
 	}

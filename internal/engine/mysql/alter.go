@@ -185,8 +185,42 @@ func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbse
 		}
 		a.DropIndex = func(index string) string { return alter + "DROP INDEX " + quote(index) }
 	}
-	d.objects(ctx, &a, schema, name, columns)
-	return a.Plan(changes)
+	var warned []string
+	d.objects(ctx, &a, schema, name, columns, func(warning string) { warned = append(warned, warning) })
+	var swaps []*engine.RoutinePlan
+	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
+		plan, err := d.replaceTrigger(ctx, schema, name, trigger, definition, func(other string) bool {
+			return engine.Remains(ctx, name, other) && !slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { return c.GetDropTrigger() == other })
+		})
+		if err != nil {
+			return nil, err
+		}
+		swaps = append(swaps, &plan)
+		sql := make([]string, len(plan.Statements))
+		for i, st := range plan.Statements {
+			sql[i] = st.SQL
+		}
+		return sql, nil
+	}
+	stmts, err := a.Plan(changes)
+	if err != nil {
+		return nil, err
+	}
+	swapOf := map[int]*engine.RoutinePlan{}
+	for i, c := range changes {
+		if c.HasReplaceTrigger() {
+			swapOf[i], swaps = swaps[0], swaps[1:]
+		}
+	}
+	for i, st := range stmts {
+		if swap := swapOf[st.Change]; swap != nil && swap.Run != nil {
+			stmts[i].Save = swap
+		}
+		if len(warned) > 0 && changes[st.Change].HasSetViewQuery() {
+			stmts[i].Save = &engine.RoutinePlan{Statements: []engine.Statement{st}, Warnings: warned}
+		}
+	}
+	return stmts, nil
 }
 
 var _ engine.TogetherAlterer = (*DB)(nil)

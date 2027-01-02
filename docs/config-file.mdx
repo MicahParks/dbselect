@@ -259,6 +259,16 @@ A change you make by hand while dbSelect runs is kept, and takes effect at dbSel
 
 If the file no longer reads as a config file, dbSelect reports it and doesn't overwrite it. A setting that waits for a restart takes effect at the next start, as one saved from a screen does.
 
+## Two copies of dbSelect at once
+
+The desktop app and the `dbselect` program can run on the same file at once. If both save in the same moment, one waits for the other, so both changes are kept.
+
+They wait on an empty file beside the config file, `.config.json.lock`. It stays there between saves, and you can delete it while dbSelect isn't running.
+
+If the folder can't lock files, as on some network drives, dbSelect saves without waiting. It still reads the file again before each save, so only two saves in the same moment can lose one. In a folder that's synced between computers, the sync service decides which computer's file stays.
+
+If an earlier version is still open when a later one starts on the file, the earlier one refuses to save from then on. Make the change in the later one.
+
 ## Go back to an earlier version
 
 The file names the version of dbSelect that last used it, so an earlier version never misreads a later one's keys.

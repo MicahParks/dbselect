@@ -94,7 +94,11 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 		relations[table] = r
 		return r, nil
 	}
-	steps, err := aroundTypes(ctx, alterer, schema, steps, relation)
+	steps, err := pairedUp(steps, relation)
+	if err != nil {
+		return nil, err
+	}
+	steps, err = aroundTypes(ctx, alterer, schema, steps, relation)
 	if err != nil {
 		return nil, err
 	}
@@ -182,6 +186,52 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// pairedUp is steps with each addition of a key, an index, or a foreign key right after the drop of the one it takes the
+// place of, however a table's changes were listed.
+func pairedUp(steps []step, relation func(string) (*dbselectv1.RelationDetails, error)) ([]step, error) {
+	out := make([]step, 0, len(steps))
+	for from := 0; from < len(steps); {
+		to := from + 1
+		for to < len(steps) && steps[to].index == steps[from].index && steps[to].table == steps[from].table {
+			to++
+		}
+		of := steps[from:to]
+		from = to
+		changes := make([]*dbselectv1.TableChange, len(of))
+		for i, s := range of {
+			changes[i] = s.alter
+		}
+		if !dropsAndAdds(changes) {
+			out = append(out, of...)
+			continue
+		}
+		r, err := relation(of[0].table)
+		if err != nil {
+			return nil, err
+		}
+		pairs, moved := replacements(r, changes), map[int]bool{}
+		for _, by := range pairs {
+			moved[by] = true
+		}
+		for i, s := range of {
+			if moved[i] {
+				continue
+			}
+			out = append(out, s)
+			if by, ok := pairs[i]; ok {
+				out = append(out, of[by])
+			}
+		}
+	}
+	return out, nil
+}
+
+// dropsAndAdds reports changes of which one drops a key, an index, or a foreign key and another adds one.
+func dropsAndAdds(changes []*dbselectv1.TableChange) bool {
+	return slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { _, drops := droppedName(c); return drops }) &&
+		slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { _, adds := addedName(c); return adds })
 }
 
 // indexesTogether makes one statement of the changes of a table's indexes of which one takes the name that another
@@ -335,41 +385,6 @@ func foreignKeysTogether(steps []step, groups int, relation func(string) (*dbsel
 		}
 	}
 	return append(steps, indexes...), nil
-}
-
-// foreignKeysInOne is a plan of changes in the order given with each foreign key that is dropped and added again right
-// after changed as PlanSchema changes one.
-func foreignKeysInOne(ctx context.Context, db DB, joiner TogetherAlterer, schema, table string, changes []*dbselectv1.TableChange, stmts []Statement) ([]Statement, error) {
-	foreign := dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
-	steps := make([]step, len(changes))
-	for i, c := range changes {
-		steps[i] = step{table: table, alter: c}
-	}
-	for i := 1; i < len(changes); i++ {
-		if changes[i-1].GetDropConstraint().GetKind() != foreign || changes[i].GetAddConstraint().GetKind() != foreign {
-			continue
-		}
-		r, err := relationNow(ctx, db, schema, table)
-		if err != nil {
-			return nil, err
-		}
-		pair := []*dbselectv1.TableChange{changes[i-1], changes[i]}
-		if index := missingIndex(r, steps[:i], table, changes[i].GetAddConstraint()); index != nil {
-			pair = slices.Insert(pair, 1, dbselectv1.TableChange_builder{AddIndex: index}.Build())
-		}
-		one, err := joiner.PlanTogether(ctx, schema, table, pair)
-		if err != nil {
-			return nil, err
-		}
-		for n := range one {
-			one[n].Change, one[n].Also = i-1, []int{i}
-		}
-		at := slices.IndexFunc(stmts, func(st Statement) bool { return st.Change == i-1 })
-		stmts = slices.DeleteFunc(slices.Clone(stmts), func(st Statement) bool { return st.Change == i-1 || st.Change == i })
-		stmts = slices.Insert(stmts, at, one...)
-		i++
-	}
-	return stmts, nil
 }
 
 // besides are the steps to run in the statement that changes a foreign key of a table: those of the index the old one

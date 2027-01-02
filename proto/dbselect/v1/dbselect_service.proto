@@ -770,6 +770,8 @@ message AlterTableRequest {
 message AlterTableResponse {
   // statements are the statements in the order run.
   repeated string statements = 1;
+  // warnings are what the changes lose, or leave to be done: a replaced trigger that another account now runs.
+  repeated string warnings = 2;
 }
 
 message GetSequenceRequest {

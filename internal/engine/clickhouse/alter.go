@@ -183,7 +183,45 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			return "DROP CONSTRAINT " + quote(c.GetName()), nil
 		},
 	}
-	return a.Plan(planned)
+	stmts, err := a.Plan(planned)
+	if err != nil {
+		return nil, err
+	}
+	return checksTogether(stmts, planned, "ALTER TABLE "+rel+" "), nil
+}
+
+// checksTogether makes one statement of the drops and additions of checks that follow each other: refused, it leaves the
+// checks as they were.
+func checksTogether(stmts []engine.Statement, changes []*dbselectv1.TableChange, alter string) []engine.Statement {
+	var out []engine.Statement
+	for from := 0; from < len(stmts); {
+		var drops, adds bool
+		to := from
+		for ; to < len(stmts); to++ {
+			c := changes[stmts[to].Change]
+			if !c.HasDropConstraint() && !c.HasAddConstraint() || !strings.HasPrefix(stmts[to].SQL, alter) {
+				break
+			}
+			drops, adds = drops || c.HasDropConstraint(), adds || c.HasAddConstraint()
+		}
+		if !drops || !adds {
+			to = max(to, from+1)
+			out = append(out, stmts[from:to]...)
+			from = to
+			continue
+		}
+		var clauses []string
+		var also []int
+		for _, st := range stmts[from:to] {
+			clauses = append(clauses, strings.TrimPrefix(st.SQL, alter))
+			also = append(also, st.Change)
+		}
+		one := engine.DDL(alter + strings.Join(clauses, ", "))
+		one.Change, one.Also = also[0], also
+		out = append(out, one)
+		from = to
+	}
+	return out
 }
 
 // alterColumn changes a column with MODIFY COLUMN. Its nullability is its type's, Nullable(T): a new type keeps

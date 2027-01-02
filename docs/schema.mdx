@@ -234,11 +234,11 @@ Add, edit, turn off, and drop a table's triggers at **Triggers** on its **Struct
 - **Disable** and **Enable** turn a trigger off and on, on [PostgreSQL](/docs/postgresql), [SQL Server](/docs/sql-server), and [Oracle](/docs/oracle).
 - **Drop** removes it.
 
-In the drawer, **Add trigger** or **Save trigger**, or <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>, stages the statement. **Apply** drops a changed trigger and makes it again from its new statement. One that was turned off stays off.
+In the drawer, **Add trigger** or **Save trigger**, or <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>, stages the statement. **Apply** puts a changed trigger's new statement in the place of the old one. One that was turned off stays off.
 
 If the database refuses the new statement, the old trigger stays. On Oracle, it also stays if the new one doesn't compile, and the refusal names its errors.
 
-MySQL and MariaDB commit each statement. There, a new statement the database refuses leaves the trigger dropped. Its new statement stays pending: fix it and apply again.
+MySQL can't change a trigger without dropping it first. dbSelect locks the table for that moment, so no row is written without the trigger. If your account can't lock the table, the pending bar warns you before you apply ([MySQL](/docs/mysql#change-a-trigger)).
 
 ## Change a sequence
 

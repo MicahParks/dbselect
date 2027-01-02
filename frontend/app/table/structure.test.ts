@@ -4,6 +4,8 @@ import { ConstraintKind } from "~/gen/dbselect/v1/catalog_pb";
 import { tableId } from "./store";
 import {
   columnNames,
+  replacesKeys,
+  replacesPrograms,
   structureCount,
   structureDrops,
   StructureStore,
@@ -178,6 +180,50 @@ describe("tableChanges", () => {
       settling.settle(table, planned.key);
     }
     expect(structureCount(settling.changes(table))).toBe(0);
+  });
+});
+
+describe("replacesKeys", () => {
+  const index = { name: "i", columns: ["a"], unique: false };
+  it.each<[string, (store: StructureStore) => void, boolean]>([
+    ["a key dropped", (s) => s.dropConstraint(table, "k", ConstraintKind.CHECK), false],
+    ["a key added", (s) => s.addConstraint(table, key), false],
+    [
+      "a key dropped and one added",
+      (s) => {
+        s.dropConstraint(table, "k", ConstraintKind.CHECK);
+        s.addConstraint(table, key);
+      },
+      true,
+    ],
+    [
+      "an index dropped and one added",
+      (s) => {
+        s.dropIndex(table, "i");
+        s.addIndex(table, index);
+      },
+      true,
+    ],
+  ])("%s", (_, stage, want) => {
+    const store = new StructureStore();
+    stage(store);
+    expect(replacesKeys(store.changes(table))).toBe(want);
+  });
+});
+
+describe("replacesPrograms", () => {
+  it("is a trigger's new statement and a view's new query, and no trigger that is dropped", () => {
+    const store = new StructureStore();
+    store.dropTrigger(table, "t");
+    expect(replacesPrograms(store.changes(table))).toBe(false);
+    const was = { definition: "CREATE TRIGGER u", enabled: true };
+    store.editTrigger(table, "u", was, { ...was, enabled: false });
+    expect(replacesPrograms(store.changes(table))).toBe(false);
+    store.editTrigger(table, "u", was, { ...was, definition: "CREATE TRIGGER u2" });
+    expect(replacesPrograms(store.changes(table))).toBe(true);
+    const view = new StructureStore();
+    view.setViewQuery(table, "SELECT 1", "SELECT 2");
+    expect(replacesPrograms(view.changes(table))).toBe(true);
   });
 });
 

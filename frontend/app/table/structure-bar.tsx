@@ -1,7 +1,8 @@
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowsLeftRight } from "@fortawesome/sharp-solid-svg-icons/faArrowsLeftRight";
-import { useMutation } from "@tanstack/react-query";
+import { ConnectError } from "@connectrpc/connect";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 
@@ -12,6 +13,7 @@ import { applyWarning } from "~/dependencies/apply-warning";
 import { type Shown, TouchedBlock, TouchedChip } from "~/dependencies/touched-block";
 import { type Touched, useRemake } from "~/dependencies/use-dependents";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import { ChangesAppliedSchema } from "~/gen/dbselect/v1/schema_compare_pb";
 import { alarms, altering } from "~/impact/impact";
 import { BlocksLead, warnTitle } from "~/impact/impact-warning";
 import { useImpact } from "~/impact/use-impact";
@@ -23,7 +25,14 @@ import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import { ChangesBar } from "./changes-bar";
 import { applyEach, changesLabel, Refused, tableId } from "./store";
-import { structureCount, structureDrops, tableChanges, type StructureChanges } from "./structure";
+import {
+  replacesKeys,
+  replacesPrograms,
+  structureCount,
+  structureDrops,
+  tableChanges,
+  type StructureChanges,
+} from "./structure";
 
 function parts(c: StructureChanges): string {
   const kinds: [number, string, string][] = [
@@ -101,6 +110,22 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
         structure.applied(table, planned, to);
         return { ...sent, applied: planned.length };
       }
+      if (replacesKeys(changes)) {
+        // Sent apart, the old key would be gone by the time the new one is refused.
+        try {
+          await client.alterTable({ ...target, changes: planned.map((p) => p.change) });
+        } catch (error) {
+          const details = error instanceof ConnectError ? error : undefined;
+          const places = details?.findDetails(ChangesAppliedSchema)[0]?.changes ?? [];
+          structure.applied(
+            table,
+            places.flatMap((at) => planned[at] ?? []),
+          );
+          throw places.length > 0 ? new Refused(places.length, planned.length, error) : error;
+        }
+        structure.applied(table, planned, to);
+        return { ...sent, applied: planned.length };
+      }
       const applied = await applyEach(
         planned,
         ({ change }) => client.alterTable({ ...target, changes: [change] }),
@@ -144,6 +169,24 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
         ]
       : [],
   );
+
+  const replaced = useQuery({
+    queryKey: ["structure-warnings", target, tableChanges(changes).map((p) => p.change)],
+    queryFn: async ({ signal }) =>
+      (
+        await client.alterTable(
+          {
+            ...target,
+            changes: tableChanges(changes).map((p) => p.change),
+            validateOnly: true,
+          },
+          { signal },
+        )
+      ).warnings,
+    enabled: !transactional && replacesPrograms(changes),
+    gcTime: 0,
+    retry: false,
+  });
 
   const rows = pending.count(table);
   const refused = apply.error instanceof Refused ? apply.error : null;
@@ -232,6 +275,11 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
           those before it applied.
         </p>
       )}
+      {replaced.data?.map((warning) => (
+        <p key={warning} className="stage-note">
+          {warning}
+        </p>
+      ))}
       {refused ? (
         <ErrorCallout
           title={`${refused.applied} of ${refused.of} changes were applied and stay. The next was refused`}

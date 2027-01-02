@@ -8802,6 +8802,7 @@ func (b0 AlterTableRequest_builder) Build() *AlterTableRequest {
 type AlterTableResponse struct {
 	state                 protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Statements []string               `protobuf:"bytes,1,rep,name=statements"`
+	xxx_hidden_Warnings   []string               `protobuf:"bytes,2,rep,name=warnings"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -8838,8 +8839,19 @@ func (x *AlterTableResponse) GetStatements() []string {
 	return nil
 }
 
+func (x *AlterTableResponse) GetWarnings() []string {
+	if x != nil {
+		return x.xxx_hidden_Warnings
+	}
+	return nil
+}
+
 func (x *AlterTableResponse) SetStatements(v []string) {
 	x.xxx_hidden_Statements = v
+}
+
+func (x *AlterTableResponse) SetWarnings(v []string) {
+	x.xxx_hidden_Warnings = v
 }
 
 type AlterTableResponse_builder struct {
@@ -8847,6 +8859,8 @@ type AlterTableResponse_builder struct {
 
 	// statements are the statements in the order run.
 	Statements []string
+	// warnings are what the changes lose, or leave to be done: a replaced trigger that another account now runs.
+	Warnings []string
 }
 
 func (b0 AlterTableResponse_builder) Build() *AlterTableResponse {
@@ -8854,6 +8868,7 @@ func (b0 AlterTableResponse_builder) Build() *AlterTableResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Statements = b.Statements
+	x.xxx_hidden_Warnings = b.Warnings
 	return m0
 }
 
@@ -31693,11 +31708,12 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x122\n" +
 	"\achanges\x18\x04 \x03(\v2\x18.dbselect.v1.TableChangeR\achanges\x12#\n" +
 	"\rvalidate_only\x18\x05 \x01(\bR\fvalidateOnly\x127\n" +
-	"\fremake_views\x18\x06 \x03(\v2\x14.dbselect.v1.ViewRefR\vremakeViews\"4\n" +
+	"\fremake_views\x18\x06 \x03(\v2\x14.dbselect.v1.ViewRefR\vremakeViews\"P\n" +
 	"\x12AlterTableResponse\x12\x1e\n" +
 	"\n" +
 	"statements\x18\x01 \x03(\tR\n" +
-	"statements\"e\n" +
+	"statements\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"e\n" +
 	"\x12GetSequenceRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +

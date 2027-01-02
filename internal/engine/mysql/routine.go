@@ -2,13 +2,12 @@ package mysql
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -57,8 +56,8 @@ SELECT User, Host, Proc_priv FROM mysql.procs_priv
 WHERE Db = ? AND Routine_name = ? AND Routine_type = ?
 ORDER BY User, Host`
 
-	// routineExists is the server's refusal of a routine there already is (ER_SP_ALREADY_EXISTS).
-	routineExists = 1304
+	// noRoutine is the server's refusal of a routine that is not there (ER_SP_DOES_NOT_EXIST).
+	noRoutine = 1305
 
 	restoreFor = 30 * time.Second
 )
@@ -271,10 +270,17 @@ type creation struct {
 }
 
 func (d *MySQL) showCreate(ctx context.Context, schema, routineType, name string) (creation, error) {
+	return showCreate(ctx, d.db, routineType+" "+quote(schema, name))
+}
+
+// showCreate reads a routine by its kind and its name.
+func showCreate(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, routine string) (creation, error) {
 	var c creation
 	var label, client, database string
 	var source sql.NullString
-	if err := d.db.QueryRowContext(ctx, "SHOW CREATE "+routineType+" "+quote(schema, name)).Scan(&label, &c.sqlMode, &source, &client, &c.collation, &database); err != nil {
+	if err := q.QueryRowContext(ctx, "SHOW CREATE "+routine).Scan(&label, &c.sqlMode, &source, &client, &c.collation, &database); err != nil {
 		return c, fmt.Errorf("failed to read the routine's source: %w", err)
 	}
 	c.source = source.String
@@ -452,9 +458,7 @@ func (d *MySQL) PlanRoutine(ctx context.Context, routine *dbselectv1.RoutineDeta
 		}
 		return out
 	}
-	suffix := make([]byte, 4)
-	_, _ = rand.Read(suffix)
-	trial := quote(schema, "dbselect_try_"+hex.EncodeToString(suffix))
+	trial := quote(schema, newTrial())
 	plan.Drops = true
 	plan.Trial = append([]engine.Statement{engine.DDL(p.Named(trial))}, on(p.Kind+" "+trial)...)
 	plan.Trial = append(plan.Trial, engine.DDL("DROP "+p.Kind+" "+trial))
@@ -499,77 +503,102 @@ func (d *MySQL) routineGrants(ctx context.Context, schema, name, kind string) (g
 // ApplyRoutine runs the plan on a connection of its own, whose settings go with it. Where a statement after the drop
 // is refused, though its trial was not, the old routine is put back.
 func (d *MySQL) ApplyRoutine(ctx context.Context, plan engine.RoutinePlan) error {
-	dropped := false
-	err := d.Alone(ctx, func(conn *sql.Conn) error {
+	if plan.Run != nil {
+		return plan.Run(ctx)
+	}
+	if plan.Drops {
+		return d.swapRoutine(ctx, plan)
+	}
+	return d.Alone(ctx, func(conn *sql.Conn) error {
 		for _, st := range plan.Setup {
 			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
 				return err
 			}
 		}
-		if err := try(ctx, conn, plan.Trial); err != nil {
-			return err
-		}
 		for _, st := range plan.Statements {
 			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
 				return &engine.RoutineRefused{Line: errorLine(err), Err: err}
 			}
-			dropped = dropped || plan.Drops
 		}
 		return nil
 	})
-	if err == nil || !dropped {
+}
+
+// oldCopiesSQL are the copies that a server which stopped there left. Another's may be in use.
+const oldCopiesSQL = `
+SELECT ROUTINE_NAME FROM information_schema.ROUTINES
+WHERE ROUTINE_SCHEMA = ? AND ROUTINE_TYPE = ? AND CREATED < NOW() - INTERVAL 1 HOUR`
+
+// unended is one statement without the semicolon that may end it.
+func unended(text string) string {
+	tokens := sqlsplit.Tokens(text, sqlsplit.MySQL)
+	if len(tokens) == 0 || tokens[len(tokens)-1].Text != ";" {
+		return text
+	}
+	last, runes := tokens[len(tokens)-1], []rune(text)
+	return string(runes[:last.Offset]) + string(runes[last.End:])
+}
+
+// swapRoutine runs a plan that drops the routine.
+func (d *MySQL) swapRoutine(ctx context.Context, plan engine.RoutinePlan) error {
+	sqlOf := func(stmts []engine.Statement) []string {
+		out := make([]string, len(stmts))
+		for i, st := range stmts {
+			out[i] = st.SQL
+		}
+		return out
+	}
+	old, err := engine.ParseRoutine(plan.Restore[0].SQL, sqlsplit.MySQL)
+	if err != nil {
 		return err
 	}
-	restored := d.restore(context.WithoutCancel(ctx), plan)
-	if restored != nil {
-		var source []string
-		for _, st := range plan.Restore {
-			source = append(source, st.SQL)
-		}
-		return &engine.RoutineLost{Name: strings.TrimPrefix(plan.Statements[0].SQL, "DROP "), Source: strings.Join(source, ";\n"), Err: err, Restore: restored}
-	}
-	return &engine.RoutineRefused{What: "the old source was put back", Err: err}
-}
-
-// try makes the plan's copy, as its trial says, and drops it whatever became of it.
-func try(ctx context.Context, conn *sql.Conn, trial []engine.Statement) error {
-	if len(trial) == 0 {
-		return nil
-	}
-	if _, err := conn.ExecContext(ctx, trial[0].SQL); err != nil {
-		return &engine.RoutineRefused{Line: errorLine(err), Err: err}
-	}
-	last := len(trial) - 1
-	var refused error
-	for _, st := range trial[1:last] {
-		if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
-			refused = &engine.RoutineRefused{What: "the grants on it could not be put back after the drop, so it was not dropped", Err: err}
-			break
+	schema := quote(old.Schema.Text)
+	target := strings.TrimPrefix(plan.Statements[0].SQL, "DROP ")
+	session := madeUnder{setup: sqlOf(plan.Setup)}
+	trial, making := sqlOf(plan.Trial), sqlOf(plan.Statements)
+	trial[0], making[1] = unended(trial[0]), unended(making[1])
+	var apart func(ctx context.Context, conn *sql.Conn) (bool, error)
+	if copied, err := engine.ParseRoutine(trial[0], sqlsplit.MySQL); err == nil && len(making) > 2 {
+		// The server keeps the semicolon after some sources as their own, and one that others follow has one after it.
+		kept := "SELECT ROUTINE_DEFINITION INTO @dbselect_kept FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = " +
+			engine.Literal(copied.Schema.Text) + " AND ROUTINE_NAME = " + engine.Literal(copied.Name.Text) + " AND ROUTINE_TYPE = " + engine.Literal(copied.Kind)
+		trial = slices.Insert(trial, len(trial)-1, kept)
+		apart = func(ctx context.Context, conn *sql.Conn) (bool, error) {
+			var body sql.NullString
+			err := conn.QueryRowContext(ctx, "SELECT @dbselect_kept").Scan(&body)
+			return !body.Valid || !strings.HasSuffix(strings.TrimSpace(trial[0]), strings.TrimSpace(body.String)), err
 		}
 	}
-	if _, err := conn.ExecContext(context.WithoutCancel(ctx), trial[last].SQL); err != nil && refused == nil {
-		refused = &engine.RoutineRefused{What: "a copy made to try the source could not be dropped (" + trial[last].SQL + ")", Err: err}
-	}
-	return refused
-}
-
-func (d *MySQL) restore(ctx context.Context, plan engine.RoutinePlan) error {
-	ctx, cancel := context.WithTimeout(ctx, restoreFor)
-	defer cancel()
-	return d.Alone(ctx, func(conn *sql.Conn) error {
-		for i, st := range append(append([]engine.Statement{}, plan.Setup...), plan.Restore...) {
-			_, err := conn.ExecContext(ctx, st.SQL)
-			// The new routine was made after all, by a statement whose answer was lost.
+	return d.swap(ctx, swap{
+		name: target, kept: "the old source was put back",
+		session: session, was: session,
+		ready: func(ctx context.Context, conn *sql.Conn) error {
+			if left, err := texts(ctx, conn, oldCopiesSQL, old.Schema.Text, old.Kind); err == nil {
+				clearTrials(ctx, conn, old.Kind, old.Schema.Text, left)
+			}
+			return nil
+		},
+		trial: trial, making: making, restore: sqlOf(plan.Restore), apart: apart,
+		standing: func(ctx context.Context, conn *sql.Conn) (standing, error) {
+			made, err := showCreate(ctx, conn, target)
 			var refused *mysql.MySQLError
-			if i == len(plan.Setup) && errors.As(err, &refused) && refused.Number == routineExists {
-				err = nil
+			if errors.As(err, &refused) && refused.Number == noRoutine {
+				return neither, nil
 			}
 			if err != nil {
-				return err
+				return neither, err
 			}
-		}
-		return nil
+			if now, err := engine.ParseRoutine(made.source, sqlsplit.MySQL); err == nil && now.Creating(schema) == plan.Restore[0].SQL {
+				return oldStands, nil
+			}
+			return newStands, nil
+		},
 	})
+}
+
+// ApplyDDL runs each change that leaves the old one standing where it is refused by itself, and the others as they come.
+func (d *MySQL) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
+	return engine.ApplySchema(ctx, d, d.Runner, stmts)
 }
 
 var atLine = regexp.MustCompile(` at line (\d+)$`)
