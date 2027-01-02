@@ -318,8 +318,30 @@ export const shots: Shot[] = [
   Object.assign(
     closeUp("debugger-condition", PANE, 0, async (stage) => {
       const when = await condition(stage);
+      // The form is taller than what the whole source leaves the panel.
+      await showing(stage.page, 11, TAKES);
       await unfocus(stage.page);
       return [when.locator("xpath=ancestor::ul")];
+    }),
+    stock,
+  ),
+  Object.assign(
+    // The third line of the order is the one the stock is short for.
+    closeUp("debugger-pass", PANE, 16, async (stage) => {
+      const { page } = stage;
+      await allocation(stage);
+      await breakAt(page, TAKES);
+      await page.getByRole("tab", { name: "Debugger" }).click();
+      await panel(page)
+        .getByRole("button", { name: /^Stop only when/ })
+        .click();
+      const when = panel(page).getByRole("form", { name: /^When line/ });
+      await when.getByRole("spinbutton", { name: "Stop at pass" }).fill("3");
+      await when.getByRole("button", { name: "Set", exact: true }).click();
+      await page.keyboard.press("F5");
+      await pausedAt(page, TAKES);
+      await unfocus(page);
+      return [section(page, "Breakpoints")];
     }),
     stock,
   ),

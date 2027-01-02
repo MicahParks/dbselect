@@ -34,7 +34,7 @@ A breakpoint in a loop stops each time around. Give it a condition, and it stops
 
 <Shot
   name="debugger-condition"
-  alt="A breakpoint's condition being written: the variable v_short, a comparison, and the value 0."
+  alt="A breakpoint's condition being written: the variable v_short, a comparison, and the value 0. Under it are Stop at pass, then Set and Cancel."
 />
 
 - A condition compares one variable with one value, as the variable's type. Numbers, dates, times, and bytes also compare as less or greater. Text and booleans compare only as equal or not equal.
@@ -46,6 +46,11 @@ A breakpoint in a loop stops each time around. Give it a condition, and it stops
 - With a condition, only the times it holds count. With `total > 100` and a pass of 3, the run stops the third time the total is over 100.
 - A step that comes to the line counts as a pass, and a step always stops.
 - While a run is going, the list counts beside each breakpoint, such as "pass 12 of 50". The count starts again with each run, and when you change the breakpoint's condition.
+
+<Shot
+  name="debugger-pass"
+  alt="The Breakpoints list while a run is paused: the breakpoint on line 17 is marked Here and Pass 3, beside from pass 3."
+/>
 
 The server stops at every pass, and a condition reads its variable too, so the loop runs far slower. While the routine runs, dbSelect says how often it came by, and **Stop** still works. A breakpoint that's turned off costs nothing.
 

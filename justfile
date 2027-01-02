@@ -141,13 +141,26 @@ gen: check-proto
     go run ./cmd/capabilities docs/capabilities.json
     @if [ -d frontend/node_modules ]; then cd frontend && npm run buf:generate; fi
 
+# An empty answer would un-revoke every key in the next release, so it is taken only where the list holds none, and
+# only as the site sends its list, as text/plain; charset=utf-8: a proxy's empty page is not the list.
 # Write internal/license/revoked.txt from {site}/revoked.txt; a release runs it first, with site=https://dbselect.app/api.
 sync-revoked:
     #!/usr/bin/env bash
     set -euo pipefail
-    list="$(curl -fsS --max-time 30 "{{site}}/revoked.txt")"
+    answer="$(curl -fsS --max-time 30 -w '\n%{content_type}' "{{site}}/revoked.txt")"
+    type="${answer##*$'\n'}"
+    list="$(printf '%s' "${answer%$'\n'*}")"
     if [ -n "$list" ] && grep -qvE '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' <<<"$list"; then
         echo "{{site}}/revoked.txt holds a line that is not a UUIDv7: nothing written"; exit 1
+    fi
+    if [ -z "$list" ]; then
+        held="$(grep -c . internal/license/revoked.txt || true)"
+        if [ "$held" != 0 ]; then
+            echo "{{site}}/revoked.txt is empty, and internal/license/revoked.txt holds $held revoked: nothing written. If none is revoked any more, empty the file by hand"; exit 1
+        fi
+        if [ "$type" != "text/plain; charset=utf-8" ]; then
+            echo "{{site}}/revoked.txt is empty and is not the site's list (its content type is '$type'): nothing written"; exit 1
+        fi
     fi
     if [ -n "$list" ]; then printf '%s\n' "$list" > internal/license/revoked.txt; else : > internal/license/revoked.txt; fi
     echo "internal/license/revoked.txt: $(grep -c . internal/license/revoked.txt || true) revoked, from {{site}}"

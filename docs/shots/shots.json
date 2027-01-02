@@ -257,7 +257,7 @@
   },
   "debugger-condition": {
     "width": 702,
-    "height": 164
+    "height": 263
   },
   "debugger-holds": {
     "width": 734,
@@ -270,6 +270,10 @@
   "debugger-oracle-window": {
     "width": 1280,
     "height": 980
+  },
+  "debugger-pass": {
+    "width": 734,
+    "height": 133
   },
   "debugger-returned": {
     "width": 1024,

@@ -78,6 +78,34 @@ function axisOptions(axis: AxisSpec, write: Formatter | undefined): Record<strin
 }
 
 /**
+ * uncrowd drops each tick whose label would run into the next one's. A tick at the bars alone stands at the
+ * first bar on or after its date, so the tick of the year an axis starts in stands at its first bar, which may be
+ * a month before the next year's. Chart.js skips ticks only as if they were evenly spaced, and kept both, one
+ * label over the other. The later of two is the one at its own date, so it stays. Labels that stand near each
+ * other without touching stay too: Chart.js keeps some nearer than the padding it skips by, and they read well.
+ */
+function uncrowd(scale: Scale<CartesianScaleOptions>): void {
+  const { ticks } = scale.options;
+  const font = toFont(ticks.font as Partial<FontSpec>, scale.chart.options.font);
+  scale.ctx.font = font.string;
+  const level = scale.isHorizontal();
+  const kept: Tick[] = [];
+  let next: { at: number; size: number } | undefined;
+  for (const tick of [...scale.ticks].reverse()) {
+    const at = scale.getPixelForValue(tick.value);
+    const size = level
+      ? Math.max(...[tick.label ?? ""].flat().map((line) => scale.ctx.measureText(line).width))
+      : font.lineHeight;
+    if (next && Math.abs(next.at - at) < (next.size + size) / 2 + LEVEL_GAP) {
+      continue;
+    }
+    kept.unshift(tick);
+    next = { at, size };
+  }
+  scale.ticks = kept;
+}
+
+/**
  * timeScale is a time axis over those instants, which are not all one. Chart.js ticks one as finely as the
  * chart's width has room for, in hours over a result of days, so it ticks no finer than the labels' smallest
  * step. Under bars Chart.js leaves half the gap between two of its ticks at either end, which cuts the end bars,
@@ -105,6 +133,7 @@ function timeScale(times: number[], bars: boolean): Record<string, unknown> {
         offset: false,
         min: first - step / 2,
         max: last + step / 2,
+        beforeFit: uncrowd,
       }
     : { type: "time", time: { minUnit }, ticks };
 }

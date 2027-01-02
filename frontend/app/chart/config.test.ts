@@ -209,6 +209,7 @@ describe("configOf", () => {
       offset: false,
       min: first - 12 * hour,
       max: last + 12 * hour,
+      beforeFit: expect.any(Function),
     };
     const bars = spec({ x: "day", y: ["n", "m"] });
     const lines = { ...bars, type: ChartType.LINE };
@@ -260,6 +261,7 @@ describe("configOf", () => {
           offset: false,
           min: first - hour / 2,
           max: first + hour + hour / 2,
+          beforeFit: expect.any(Function),
         },
       },
       "counts the 23 hours of a day the clocks go forward as a day": {
@@ -299,6 +301,65 @@ describe("configOf", () => {
         expect(scales[tt.axis ?? "x"]).toEqual(tt.want);
       });
     }
+
+    describe("under bars drops a tick whose label would run into the next one's", () => {
+      // An axis as Chart.js hands it over before it is fitted: a pixel a value, every character 10 pixels wide.
+      const scale = (level: boolean, at: Record<string, number>) => ({
+        chart: { options: { font: {} } },
+        options: { ticks: { font: { size: 12, lineHeight: 1.5 } } },
+        ctx: { font: "", measureText: (text: string) => ({ width: text.length * 10 }) },
+        isHorizontal: () => level,
+        getPixelForValue: (value: number) => value,
+        ticks: Object.entries(at).map(([label, value]) => ({ value, label })),
+      });
+      const fitOf = (s: Spec) => {
+        const plot = plotOf(
+          s,
+          [date("day"), number("n"), number("m")],
+          days.map((label, i) => [label, String(i), String(i * 2)]),
+        );
+        const scales = configOf(plot, s, theme).options.scales as Record<
+          string,
+          { beforeFit?: (axis: unknown) => void }
+        >;
+        return scales[s.horizontal ? "y" : "x"]?.beforeFit;
+      };
+      const cases: Record<string, { level?: boolean; at: Record<string, number>; want: string[] }> =
+        {
+          "the year the axis starts in, at its first bar two months before the next year's": {
+            at: { "2024": 8, "2025": 28, "2026": 148 },
+            want: ["2025", "2026"],
+          },
+          "and none that has its room": {
+            at: { "2024": 8, "2025": 64, "2026": 120 },
+            want: ["2024", "2025", "2026"],
+          },
+          "each that stands late, wherever it is": {
+            at: { "Jan 2026": 40, "Feb 2026": 200, "Mar 2026": 230, "Apr 2026": 400 },
+            want: ["Jan 2026", "Mar 2026", "Apr 2026"],
+          },
+          "and none that stands near the next without touching it, which Chart.js chose to keep": {
+            at: { "May 2026": 40, "Aug 2026": 130 },
+            want: ["May 2026", "Aug 2026"],
+          },
+          "by its height up the side of sideways bars": {
+            level: false,
+            at: { "2024": 148, "2025": 130, "2026": 8 },
+            want: ["2025", "2026"],
+          },
+        };
+      for (const [name, tt] of Object.entries(cases)) {
+        it(name, () => {
+          const level = tt.level ?? true;
+          const axis = scale(level, tt.at);
+          fitOf({ ...bars, horizontal: !level })?.(axis);
+          expect(axis.ticks.map(({ label }) => label)).toEqual(tt.want);
+        });
+      }
+      it("and is not asked under lines, whose ticks stand at their own dates", () => {
+        expect(fitOf(lines)).toBeUndefined();
+      });
+    });
 
     it("is not drawn for one date, which is labelled as the database wrote it", () => {
       const plot = plotOf(
