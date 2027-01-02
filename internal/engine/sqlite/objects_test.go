@@ -4,8 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
@@ -58,5 +60,39 @@ func TestViewQuery(t *testing.T) {
 				t.Errorf("viewQuery = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestTriggerInAnotherCase: a trigger may write its table's or its view's name in another case, and SQLite keeps the name
+// as the trigger has it.
+func TestTriggerInAnotherCase(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "case.db")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db := open(t, file, false)
+	enginetest.Exec(t, db, "CREATE TABLE orders (id INTEGER PRIMARY KEY, n INT)", "CREATE VIEW recent AS SELECT id, n FROM orders",
+		"CREATE TRIGGER orders_g AFTER INSERT ON Orders BEGIN SELECT 1; END", "CREATE TRIGGER recent_g INSTEAD OF INSERT ON Recent BEGIN SELECT 1; END")
+	has := func(when string) {
+		t.Helper()
+		for name, want := range map[string]string{"orders": "orders_g", "recent": "recent_g"} {
+			r, err := db.Relation(t.Context(), Schema, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := r.GetTriggers(); len(got) != 1 || got[0].GetName() != want {
+				t.Errorf("%s, %s has the triggers %v", when, name, got)
+			}
+		}
+	}
+	has("at first")
+	if err := enginetest.AlterAs(t.Context(), db, Schema, "recent", dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id, n FROM orders WHERE id > 1")}.Build()); err != nil {
+		t.Fatal(err)
+	}
+	has("once the view has changed")
+	tables := []*dbselectv1.TableName{dbselectv1.TableName_builder{Schema: new(Schema), Name: new("orders")}.Build()}
+	var dumped string
+	if err := db.db.QueryRowContext(t.Context(), indexesOf(tables)).Scan(&dumped); err != nil || !strings.Contains(dumped, "orders_g") {
+		t.Errorf("a dump of the table has %q, %v", dumped, err)
 	}
 }

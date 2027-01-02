@@ -623,8 +623,8 @@ func (d *MySQL) ApplyRoutine(ctx context.Context, plan engine.RoutinePlan) error
 			}
 		}
 		for _, st := range plan.Statements {
-			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
-				return &engine.RoutineRefused{Line: errorLine(err), Err: err}
+			if err := heard(conn.ExecContext(ctx, st.SQL)); err != nil {
+				return err
 			}
 		}
 		return nil

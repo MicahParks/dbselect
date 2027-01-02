@@ -53,7 +53,7 @@ func viewColumns(definition string) []string {
 const viewTriggersSQL = `
 SELECT COALESCE(sql, '')
 FROM main.sqlite_master
-WHERE type = 'trigger' AND tbl_name = ?
+WHERE type = 'trigger' AND tbl_name = ? COLLATE NOCASE
 ORDER BY name`
 
 // objects are the Alterer's hooks for a view's query and triggers.

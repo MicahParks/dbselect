@@ -142,9 +142,9 @@ Structure changes apply in one transaction: if SQL Server refuses one statement,
 - Columns and tables are renamed with `sp_rename`.
 - A column's default is a separate constraint. When you change it, dbSelect replaces it as `DF_<table>_<column>`.
 - A comment is the `MS_Description` extended property of the table, view, or column. SQL Server Management Studio shows it as the description.
-- A view's query is replaced by `ALTER VIEW`, which keeps its columns' names, its options, and its permissions. `WITH SCHEMABINDING` stays, and an indexed view's indexes are made again.
+- A view's query is replaced by `ALTER VIEW`, which keeps its columns' names, its options, and its permissions. `WITH SCHEMABINDING` stays, and an indexed view's indexes and statistics are made again.
 - An index that's made again keeps its description, fill factor, padding, compression, lock settings, and filegroup, and stays disabled if it was. So does an index or a key you change.
-- A trigger is dropped and made again in the same transaction, and disabled with `DISABLE TRIGGER`. It keeps its description, and its place as the first or last to run.
+- A trigger is dropped and made again in the same transaction, and disabled with `DISABLE TRIGGER`. It keeps its description, and its place as the first or last to run. If its statement names the table without a schema, it stays on the table you opened.
 
 ### Values
 

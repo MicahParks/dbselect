@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -72,6 +73,27 @@ func triggerName(definition string) string {
 		return ""
 	}
 	return parts[len(parts)-1].Text
+}
+
+// onTable is a CREATE TRIGGER that names its table's schema where it names none: SQL Server looks for a bare name in the
+// default schema of the login that runs it, and then in dbo.
+func onTable(definition, schema string) string {
+	tokens := sqlsplit.Tokens(definition, sqlsplit.TSQL)
+	is := func(i int, word string) bool { return i < len(tokens) && strings.EqualFold(tokens[i].Text, word) }
+	made := false
+	for i, t := range tokens {
+		made = made || is(i, "TRIGGER")
+		if !made || !is(i, "ON") || t.Kind != sqlsplit.Word {
+			continue
+		}
+		// ON DATABASE and ON ALL SERVER are no table's.
+		if i+1 >= len(tokens) || is(i+1, "DATABASE") || is(i+1, "ALL") || is(i+2, ".") {
+			break
+		}
+		r, at := []rune(definition), tokens[i+1].Offset
+		return string(r[:at]) + quote(schema) + "." + string(r[at:])
+	}
+	return definition
 }
 
 // trigger reads what the trigger was has, where there is one, for the one of the definition's name that takes its place.
@@ -204,12 +226,20 @@ func (d *DB) described(ctx context.Context, schema, table string, changes []*dbs
 // keepTriggers has a trigger that takes the place of one of its name made as that was.
 func (d *DB) keepTriggers(ctx context.Context, a *engine.Alterer, schema, name string) {
 	a.TriggerName = triggerName
+	here := func(definition string) string {
+		if d.info.DefaultSchema == schema {
+			return definition
+		}
+		return onTable(definition, schema)
+	}
 	a.AddTrigger = func(definition string) ([]string, error) {
+		definition = here(definition)
 		made := triggerName(definition)
 		m, err := d.trigger(ctx, schema, name, made, made)
 		return m.made(definition), err
 	}
 	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
+		definition = here(definition)
 		made := triggerName(definition)
 		m, err := d.trigger(ctx, schema, name, trigger, made)
 		stmts := append([]string{a.DropTrigger(trigger)}, m.made(definition)...)

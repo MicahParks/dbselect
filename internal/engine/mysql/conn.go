@@ -107,6 +107,16 @@ func text(v driver.Value) string {
 	return fmt.Sprint(v)
 }
 
+// lasting is in the context of a change that outlives its request: the context that ends what runs under
+// context.WithoutCancel.
+type lasting struct{}
+
+// outlasting is ctx for a change whose statements run to their end though ctx ends, for as long as restoreFor after it.
+func outlasting(ctx context.Context) (context.Context, context.CancelFunc) {
+	late, end := engine.Outlive(ctx, restoreFor)
+	return context.WithValue(ctx, lasting{}, late), end
+}
+
 // watch returns the context the driver runs a statement under in place of ctx, and what ends the watch once the
 // statement is done. That waits out a kill already sent, so none lands on the connection's next statement.
 func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
@@ -115,7 +125,14 @@ func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
 		return nil, nil, err
 	}
 	if ctx.Done() == nil {
-		return ctx, func() {}, nil
+		late, ok := ctx.Value(lasting{}).(context.Context)
+		if !ok {
+			return ctx, func() {}, nil
+		}
+		// A server that says nothing more would be waited for without end.
+		if ctx = late; ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
 	}
 	wait := interruptFor
 	if hear {

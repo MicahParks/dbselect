@@ -76,7 +76,7 @@ func indexesOf(tables []*dbselectv1.TableName) string {
 	for i, t := range tables {
 		names[i] = engine.Literal(t.GetName())
 	}
-	return "SELECT sql || ';' FROM sqlite_schema WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND tbl_name IN (" +
+	return "SELECT sql || ';' FROM sqlite_schema WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND tbl_name COLLATE NOCASE IN (" +
 		strings.Join(names, ", ") + ") ORDER BY type = 'trigger', name"
 }
 

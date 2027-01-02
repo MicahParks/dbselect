@@ -44,6 +44,7 @@ func TestMadeAgain(t *testing.T) {
 				"EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', 'dbo', 'TABLE', 'again_t', 'CONSTRAINT', @made",
 			"CREATE VIEW again_i WITH SCHEMABINDING AS SELECT id, note FROM dbo.again_t",
 			"CREATE UNIQUE CLUSTERED INDEX again_ix ON again_i (id)",
+			"CREATE STATISTICS again_s ON again_i (note, id) WITH NORECOMPUTE", "CREATE STATISTICS again_gone ON again_i (note)",
 			"EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', 'dbo', 'VIEW', 'again_i', 'INDEX', 'again_ix'",
 			"EXEC sp_addextendedproperty 'Number', 5, 'SCHEMA', 'dbo', 'VIEW', 'again_i', 'INDEX', 'again_ix'",
 		)
@@ -80,6 +81,11 @@ func TestMadeAgain(t *testing.T) {
 		change("again_i", query("SELECT id, note, p FROM dbo.again_t"))
 		expect("the view's index", "SELECT STRING_AGG(CONCAT(name, ' ', CONVERT(VARCHAR(10), SQL_VARIANT_PROPERTY(value, 'BaseType')), ' ', CONVERT(VARCHAR(10), value)), ', ') WITHIN GROUP (ORDER BY name) "+
 			"FROM sys.extended_properties WHERE class = 7 AND major_id = OBJECT_ID('again_i')", "MS_Description varchar kept, Number int 5")
+		const statistics = "SELECT STRING_AGG(CONCAT(s.name, ' ', s.no_recompute, ' ', COL_NAME(c.object_id, c.column_id)), ', ') WITHIN GROUP (ORDER BY s.name, c.stats_column_id) " +
+			"FROM sys.stats s JOIN sys.stats_columns c ON c.object_id = s.object_id AND c.stats_id = s.stats_id WHERE s.user_created = 1 AND s.object_id = OBJECT_ID('again_i')"
+		expect("the view's statistics", statistics, "again_gone 0 note, again_s 1 note, again_s 1 id")
+		change("again_i", query("SELECT id, p FROM dbo.again_t"))
+		expect("the view's statistics, without their column", statistics, "NULL")
 
 		const order = "SELECT CONCAT(OBJECTPROPERTY(OBJECT_ID('again_first'), 'ExecIsFirstUpdateTrigger'), OBJECTPROPERTY(OBJECT_ID('again_first'), 'ExecIsLastDeleteTrigger'), " +
 			"OBJECTPROPERTY(OBJECT_ID('again_last'), 'ExecIsLastUpdateTrigger'))"
@@ -131,5 +137,35 @@ func TestMadeAgain(t *testing.T) {
 		expect("what is described", "SELECT STRING_AGG(name, ', ') WITHIN GROUP (ORDER BY name) FROM (SELECT o.name FROM sys.extended_properties p JOIN sys.objects o ON o.object_id = p.major_id "+
 			"WHERE p.class = 1 AND o.parent_object_id = OBJECT_ID('again_t') AND p.value = 'kept' UNION ALL SELECT i.name FROM sys.extended_properties p "+
 			"JOIN sys.indexes i ON i.object_id = p.major_id AND i.index_id = p.minor_id WHERE p.class = 7 AND p.major_id = OBJECT_ID('again_t')) x", "again_c, again_d, again_f, again_first, again_pk, again_x, DF_again_t_made")
+	})
+}
+
+// TestTriggerOfAnotherSchema: a trigger whose definition names no schema stays on its table as it changes, though the
+// login's own schema has a table of the same name.
+func TestTriggerOfAnotherSchema(t *testing.T) {
+	eachServer(t, func(t *testing.T, _, url string) {
+		db := openAs(t, url, "dbselect")
+		drop := []string{"DROP TABLE IF EXISTS again_s.bare_t, dbo.bare_t", "DROP USER IF EXISTS again_u", "DROP SCHEMA IF EXISTS again_s"}
+		et.Exec(t, db, drop...)
+		t.Cleanup(func() { et.Exec(t, db, drop...) })
+		et.Exec(t, db, "CREATE SCHEMA again_s", "CREATE USER again_u WITHOUT LOGIN WITH DEFAULT_SCHEMA = again_s", "ALTER ROLE db_ddladmin ADD MEMBER again_u",
+			"CREATE TABLE again_s.bare_t (id INT)", "CREATE TABLE dbo.bare_t (id INT)",
+			"EXECUTE AS USER = 'again_u'; EXEC ('CREATE TRIGGER bare_g ON bare_t AFTER INSERT AS SET NOCOUNT ON'); REVERT")
+		r, err := db.Relation(t.Context(), "again_s", "bare_t")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, change := range []*dbselectv1.TableChange{
+			et.ReplaceTrigger("bare_g", strings.Replace(r.GetTriggers()[0].GetDefinition(), "ON bare_t AFTER INSERT", "ON bare_t AFTER UPDATE", 1)),
+			dbselectv1.TableChange_builder{AddTrigger: new("CREATE TRIGGER bare_h ON bare_t AFTER UPDATE AS SET NOCOUNT ON")}.Build(),
+		} {
+			if err := et.AlterAs(t.Context(), db, "again_s", "bare_t", change); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, want := one(t, db, "SELECT STRING_AGG(CONCAT(t.name, ' ', OBJECT_SCHEMA_NAME(t.parent_id), ' ', e.type_desc COLLATE DATABASE_DEFAULT), ', ') WITHIN GROUP (ORDER BY t.name) "+
+			"FROM sys.triggers t JOIN sys.trigger_events e ON e.object_id = t.object_id WHERE OBJECT_NAME(t.parent_id) = 'bare_t'"), "bare_g again_s UPDATE, bare_h again_s UPDATE"; got != want {
+			t.Errorf("the triggers are %s, want %s", got, want)
+		}
 	})
 }

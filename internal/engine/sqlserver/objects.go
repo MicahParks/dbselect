@@ -12,6 +12,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
@@ -41,7 +42,8 @@ func viewQuery(definition string) string {
 }
 
 // viewIndexes are the statements that make a view's indexes again as they were, which ALTER VIEW drops: the clustered one
-// first, which the others need. It is turned off last, which turns the others off.
+// first, which the others need, then the statistics made by hand, where the new query has their columns. The clustered
+// index is turned off last, which turns the others off.
 func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, error) {
 	if _, _, made := engine.Planned(ctx, schema, name); made {
 		return nil, nil
@@ -54,6 +56,7 @@ func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, er
 		}
 	}
 	var out, off []string
+	clustered := false
 	for _, i := range r.GetIndexes() {
 		if !engine.Remains(ctx, name, i.GetName()) {
 			continue
@@ -67,12 +70,65 @@ func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, er
 			turned = append(turned, turnOff(quote(schema, name), i.GetName()))
 		}
 		if i.GetMethod() == "clustered" {
-			out, off = append(create, out...), append(off, turned...)
+			clustered, out, off = true, append(create, out...), append(off, turned...)
 			continue
 		}
 		out, off = append(out, create...), append(turned, off...)
 	}
-	return append(out, off...), nil
+	// Only a view with a clustered index has statistics.
+	if !clustered || d.plan != nil {
+		return append(out, off...), nil
+	}
+	kept, err := d.viewStatistics(ctx, schema, name)
+	return append(append(out, kept...), off...), err
+}
+
+const viewStatisticsSQL = `
+SELECT s.name, s.no_recompute, c.name
+FROM sys.stats s
+JOIN sys.stats_columns sc ON sc.object_id = s.object_id AND sc.stats_id = s.stats_id
+JOIN sys.columns c ON c.object_id = sc.object_id AND c.column_id = sc.column_id
+WHERE s.object_id = OBJECT_ID(@p1) AND s.user_created = 1
+ORDER BY s.stats_id, sc.stats_column_id`
+
+func (d *DB) viewStatistics(ctx context.Context, schema, name string) ([]string, error) {
+	type made struct {
+		name    string
+		options string
+		columns []string
+	}
+	all, err := again(func() ([]made, error) {
+		var out []made
+		err := sqldb.Each(ctx, d.db, viewStatisticsSQL, []any{quote(schema, name)}, func(rows *sql.Rows) error {
+			var of, column string
+			var still bool
+			if err := rows.Scan(&of, &still, &column); err != nil {
+				return err
+			}
+			if len(out) == 0 || out[len(out)-1].name != of {
+				out = append(out, made{name: of})
+			}
+			last := &out[len(out)-1]
+			if last.columns = append(last.columns, column); still {
+				last.options = " WITH NORECOMPUTE"
+			}
+			return nil
+		})
+		return out, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the view's statistics: %w", err)
+	}
+	rel := quote(schema, name)
+	var out []string
+	for _, s := range all {
+		columns, there := make([]string, len(s.columns)), make([]string, len(s.columns))
+		for i, c := range s.columns {
+			columns[i], there[i] = quote(c), "COL_LENGTH("+nLiteral(rel)+", "+nLiteral(c)+") IS NOT NULL"
+		}
+		out = append(out, "IF "+strings.Join(there, " AND ")+"\n  CREATE STATISTICS "+quote(s.name)+" ON "+rel+" ("+strings.Join(columns, ", ")+")"+s.options)
+	}
+	return out, nil
 }
 
 // objects are the Alterer's hooks for comments, a view's query, and triggers.

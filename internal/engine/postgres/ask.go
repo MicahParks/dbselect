@@ -126,7 +126,12 @@ func (d *DB) ask(ctx context.Context, conn *pgx.Conn, lent *pgxpool.Conn, sql st
 	if d.cockroach {
 		// It has no operators but its own.
 		rows, err := conn.Query(ctx, sql, args...)
-		return &released{Rows: rows, lent: lent}, err
+		out := &released{Rows: rows, lent: lent}
+		if err != nil {
+			// Nobody closes the rows of a query that failed.
+			out.release()
+		}
+		return out, err
 	}
 	a := &asked{conn: conn, lent: lent}
 	var built pgx.ExtendedQueryBuilder

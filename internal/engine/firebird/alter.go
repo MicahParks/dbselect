@@ -2,8 +2,10 @@ package firebird
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -27,7 +29,7 @@ WHERE RDB$RELATION_NAME = ? AND RDB$FIELD_NAME = ? AND RDB$DEFAULT_SOURCE IS NOT
 func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
 	rel := quote(schema, name)
 	alter := "ALTER TABLE " + rel + " "
-	return engine.Alterer{
+	stmts, err := engine.Alterer{
 		Dialect:    dialect,
 		Rel:        rel,
 		Table:      name,
@@ -75,6 +77,40 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			return "DROP CONSTRAINT " + quote(c.GetName()), nil
 		},
 	}.Plan(changes)
+	if err != nil {
+		return nil, err
+	}
+	return d.keptComments(ctx, name, changes, stmts)
+}
+
+const indexCommentSQL = `SELECT COALESCE(RDB$DESCRIPTION, '') FROM RDB$INDICES WHERE RDB$RELATION_NAME = ? AND RDB$INDEX_NAME = ?`
+
+// keptComments gives an index that takes the place of one of its name that one's comment.
+func (d *DB) keptComments(ctx context.Context, table string, changes []*dbselectv1.TableChange, stmts []engine.Statement) ([]engine.Statement, error) {
+	dropped := map[string]bool{}
+	for i, c := range changes {
+		if c.HasDropIndex() {
+			dropped[c.GetDropIndex()] = true
+		}
+		if !c.HasAddIndex() || !dropped[engine.AddedIndexName(table, c.GetAddIndex())] {
+			continue
+		}
+		index, comment := engine.AddedIndexName(table, c.GetAddIndex()), ""
+		if err := d.db.QueryRowContext(ctx, indexCommentSQL, table, index).Scan(&comment); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("failed to read the index's comment: %w", err)
+		}
+		if comment == "" {
+			continue
+		}
+		st := engine.DDL("COMMENT ON INDEX " + quote(index) + " IS " + engine.Literal(comment))
+		st.Change = i
+		at := slices.IndexFunc(stmts, func(st engine.Statement) bool { return st.Change > i })
+		if at < 0 {
+			at = len(stmts)
+		}
+		stmts = slices.Insert(stmts, at, st)
+	}
+	return stmts, nil
 }
 
 func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {

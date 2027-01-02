@@ -59,17 +59,17 @@ func owes(schema, table string, was *dbselectv1.Constraint, again, now *dbselect
 // triggerOwes is a trigger that goes for a new one, and that it is off where both are. One that doesn't compile fails
 // every write to its table.
 func triggerOwes(schema, table string, was *dbselectv1.Trigger, definition string, off bool) []engine.Owed {
-	old, now := engine.Literal(was.GetName()), ""
+	old, now := "("+engine.Literal(schema)+", "+engine.Literal(was.GetName())+")", ""
 	out := engine.Owed{What: "the trigger " + was.GetName() + " of " + table}
 	owner, name, _ := triggerName(definition)
 	if owner == "" {
 		owner = schema
 	}
 	if name != was.GetName() {
-		now = ", " + engine.Literal(name)
+		now = ", (" + engine.Literal(owner) + ", " + engine.Literal(name) + ")"
 		out.Back = append(out.Back, dropTrigger(quote(owner, name)))
 	}
-	out.There = "SELECT COUNT(*) FROM sys.all_triggers t WHERE t.table_owner = " + engine.Literal(schema) + " AND t.table_name = " + engine.Literal(table) + " AND t.trigger_name IN (" + old + now +
+	out.There = "SELECT COUNT(*) FROM sys.all_triggers t WHERE t.table_owner = " + engine.Literal(schema) + " AND t.table_name = " + engine.Literal(table) + " AND (t.owner, t.trigger_name) IN (" + old + now +
 		")\n  AND NOT EXISTS (SELECT 1 FROM sys.all_errors e WHERE e.owner = t.owner AND e.name = t.trigger_name AND e.type = 'TRIGGER')"
 	out.Back = append(out.Back, was.GetDefinition())
 	if was.GetEnabled() {

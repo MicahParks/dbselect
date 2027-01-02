@@ -70,7 +70,7 @@ WHERE i.table_owner = :1 AND i.table_name = :2 AND i.index_type <> 'LOB'
 ORDER BY i.index_name, ic.column_position`
 
 	triggersSQL = `
-SELECT trigger_name, status, description, when_clause, trigger_body
+SELECT trigger_name, owner, table_owner, status, description, when_clause, trigger_body
 FROM sys.all_triggers
 WHERE table_owner = :1 AND table_name = :2
 ORDER BY trigger_name`
@@ -287,14 +287,18 @@ func (d *DB) Definition(ctx context.Context, schema, name string) (string, error
 func (d *DB) triggers(ctx context.Context, target []any) ([]*dbselectv1.Trigger, error) {
 	var out []*dbselectv1.Trigger
 	err := d.each(ctx, triggersSQL, target, func(rows *sql.Rows) error {
-		var triggerName, status, description string
+		var triggerName, owner, tableOwner, status, description string
 		var when, body sql.NullString
-		if err := rows.Scan(&triggerName, &status, &description, &when, &body); err != nil {
+		if err := rows.Scan(&triggerName, &owner, &tableOwner, &status, &description, &when, &body); err != nil {
 			return err
+		}
+		definition := triggerDefinition(description, when.String, body.String)
+		if owner != tableOwner {
+			definition = ownedTrigger(definition, owner, tableOwner)
 		}
 		out = append(out, dbselectv1.Trigger_builder{
 			Name:       proto.String(triggerName),
-			Definition: proto.String(triggerDefinition(description, when.String, body.String)),
+			Definition: proto.String(definition),
 			Enabled:    proto.Bool(status == "ENABLED"),
 		}.Build())
 		return nil

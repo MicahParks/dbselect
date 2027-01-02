@@ -174,7 +174,9 @@ Oracle commits each DDL statement, so structure changes apply one at a time. At 
 - A dropped table goes to the recycle bin, so `FLASHBACK TABLE` can restore it.
 - A comment is `COMMENT ON`, a view's on the view itself.
 - A view's query is replaced by `CREATE OR REPLACE VIEW`. Its comments, keys, and triggers stay, and its columns keep their names. If one of its triggers can't compile with the new query, the view stays as it was, and the refusal names the trigger. Without `FORCE`, a query that doesn't compile is refused rather than made invalid. A materialized view's query can't be changed, since replacing it drops it.
-- A trigger is dropped and made again as one change, and disabled with `ALTER TRIGGER … DISABLE`.
+- A trigger is dropped and made again as one change, and disabled with `ALTER TRIGGER … DISABLE`. In another login's schema, dbSelect adds the schema to a trigger or a table that the statement names without one. Oracle would look for it in your own.
+- A trigger that is in another schema than its table is dropped, disabled, and enabled in that schema. If the table has one of the same name from its own schema too, change the one you mean in a query tab.
+- A view's query can't be changed while the view has a trigger in another schema. Oracle would drop that trigger, and you may not be allowed to make it again. The refusal names it.
 - A sequence restarts at a value you give, from Oracle 18c on.
 
 Oracle makes a trigger that doesn't compile anyway, as invalid, then refuses every write to its table. So dbSelect drops a trigger that didn't compile, shows its errors, and keeps the one it was to replace ([Change a trigger](/docs/schema#change-a-trigger)).

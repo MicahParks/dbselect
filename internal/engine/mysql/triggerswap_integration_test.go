@@ -338,8 +338,8 @@ func TestNamesSystemUser(t *testing.T) {
 			}
 			defer func() { _ = conn.Close() }()
 			for definer, want := range map[string]bool{"root@%": false, schema + "_app@%": true, "nobody@nowhere": false} {
-				if got := d.mayName(t.Context(), conn, definer); got != want {
-					t.Errorf("%s: %t", definer, got)
+				if got, err := d.mayName(t.Context(), conn, definer); err != nil || got != want {
+					t.Errorf("%s: %t, %v", definer, got, err)
 				}
 			}
 		})

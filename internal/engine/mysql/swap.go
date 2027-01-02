@@ -170,6 +170,8 @@ func sendWhole(ctx context.Context, conn *sql.Conn, statements []string) (int, e
 // swap replaces the object, or leaves the old one. Each statement before the drop may be refused, and the wait for the
 // lock stopped. From the drop on nothing is asked of the app, and a source refused all the same has the old one back.
 func (d *DB) swap(ctx context.Context, s swap) error {
+	ctx, end := outlasting(ctx)
+	defer end()
 	var cause error
 	var session int64
 	var settled, unsure, copied bool

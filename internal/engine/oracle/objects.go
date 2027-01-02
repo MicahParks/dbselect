@@ -38,8 +38,12 @@ const viewDDLSQL = `SELECT SYS.DBMS_METADATA.GET_DDL('VIEW', :1, :2) FROM sys.du
 // objects are the Alterer's hooks for comments, a view's query, and triggers, among a relation's changes. Each DDL
 // statement commits, so a trigger is dropped by a block that finds none no refusal, and Apply again after a refused
 // CREATE goes on. What it returns has what each block of them owes.
-func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, changes []*dbselectv1.TableChange) map[string][]engine.Owed {
+func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, changes []*dbselectv1.TableChange) (map[string][]engine.Owed, error) {
 	rel, owed := a.Rel, map[string][]engine.Owed{}
+	owners, err := d.ownersOf(ctx, schema, name, changes)
+	if err != nil {
+		return nil, err
+	}
 	a.Syntax = sqlsplit.Oracle
 	a.Comment = func(column, comment string) ([]string, error) {
 		target := "COLUMN " + rel + "." + quote(column)
@@ -68,7 +72,10 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops it")
 		}
 		if d.plan != nil {
-			was := d.plan.Relation(name)
+			was, err := d.makesAll(schema, d.plan.Relation(name))
+			if err != nil {
+				return nil, err
+			}
 			now := d.plannedView("CREATE OR REPLACE ", schema, name, query)
 			if kept != nil {
 				now = keptView(rel, kept, query)
@@ -77,6 +84,9 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		was, err := d.Relation(ctx, schema, name)
 		if err != nil {
+			return nil, err
+		}
+		if was, err = d.makesAll(schema, was); err != nil {
 			return nil, err
 		}
 		ddl, err := d.metadata(ctx, viewDDLSQL, name, schema)
@@ -113,12 +123,13 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		head = withoutColumns(head)
 		return replaced(strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")), nil
 	}
-	a.DropTrigger = func(trigger string) string { return dropTrigger(quote(schema, trigger)) }
+	of := func(trigger string) string { return quote(cmp.Or(owners[trigger], schema), trigger) }
+	a.DropTrigger = func(trigger string) string { return dropTrigger(of(trigger)) }
 	a.EnableTrigger = func(trigger string, enabled bool) string {
 		if enabled {
-			return "ALTER TRIGGER " + quote(schema, trigger) + " ENABLE"
+			return "ALTER TRIGGER " + of(trigger) + " ENABLE"
 		}
-		return "ALTER TRIGGER " + quote(schema, trigger) + " DISABLE"
+		return "ALTER TRIGGER " + of(trigger) + " DISABLE"
 	}
 	// A trigger that does not compile is made anyway, invalid, and every write to its table fails until it is
 	// fixed: so a new trigger is checked, and dropped with its errors named where it did not compile.
@@ -127,6 +138,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		return name
 	}
 	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
+		definition = d.triggerOf(schema, definition)
 		was, err := d.triggerNow(ctx, schema, name, trigger)
 		if err != nil {
 			return nil, err
@@ -139,6 +151,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		return append(stmts, compiled(schema, definition)...), nil
 	}
 	a.AddTrigger = func(definition string) ([]string, error) {
+		definition = d.triggerOf(schema, definition)
 		// One that says OR REPLACE may take the place of one that is there.
 		head, _, _ := sqlsplit.CutWord(definition, sqlsplit.Oracle, "TRIGGER")
 		if owner, trigger, ok := triggerName(definition); ok && (owner == "" || owner == schema) && sqlsplit.HasWord(head, sqlsplit.Oracle, "REPLACE") {
@@ -153,7 +166,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		return append([]string{definition}, compiled(schema, definition)...), nil
 	}
-	return owed
+	return owed, nil
 }
 
 // queryFirst is changes with a view's new query before the others, since the view's triggers go with the old one, and
@@ -365,12 +378,19 @@ func (d *DB) triggerNow(ctx context.Context, schema, table, trigger string) (*db
 			return nil, err
 		}
 	}
+	// Another schema's may be on the table too, under the name of its own.
+	var refused error
 	for _, t := range r.GetTriggers() {
-		if t.GetName() == trigger {
-			return t, nil
+		if t.GetName() != trigger {
+			continue
 		}
+		made, err := d.makesAgain(schema, t)
+		if err == nil {
+			return made, nil
+		}
+		refused = err
 	}
-	return nil, nil
+	return nil, refused
 }
 
 // replaceTrigger is a block that replaces a trigger, and makes the old one again where the new one is refused or does

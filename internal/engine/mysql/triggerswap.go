@@ -238,7 +238,12 @@ func (d *DB) planTrigger(ctx context.Context, conn *sql.Conn, schema, table, nam
 	if err := conn.QueryRowContext(ctx, "SELECT CURRENT_USER(), @@SESSION.sql_mode").Scan(&login, &mode); err != nil {
 		return plan, nil, err
 	}
-	names := login == was.definer || d.mayName(ctx, conn, was.definer)
+	names := login == was.definer
+	if !names {
+		if names, err = d.mayName(ctx, conn, was.definer); err != nil {
+			return plan, nil, fmt.Errorf("failed to read whether this login may name the trigger's definer: %w", err)
+		}
+	}
 	keepsDefiner := login != was.definer && !p.saysDefiner(syntax)
 	if keepsDefiner && names {
 		p.head = spaced(strings.TrimSpace(old.head)) + p.head
@@ -361,11 +366,17 @@ func (d *DB) replaceAtOnce(ctx context.Context, session madeUnder, statement str
 		if err := session.set(ctx, conn); err != nil {
 			return err
 		}
-		if _, err := conn.ExecContext(ctx, texts[0]); err != nil {
-			return &engine.RoutineRefused{Line: errorLine(err), Err: err}
-		}
-		return nil
+		return heard(conn.ExecContext(ctx, texts[0]))
 	})
+}
+
+// heard is what came of the one statement that replaces a program: refused, or not known where the answer was lost.
+func heard(_ sql.Result, err error) error {
+	err = engine.Alone(err, func(err error) bool { return describe(err) != nil && !sessionEnded(err) || unmade(err) })
+	if err == nil || errors.Is(err, engine.ErrCommitUnheard) {
+		return err
+	}
+	return &engine.RoutineRefused{Line: errorLine(err), Err: err}
 }
 
 // triggerSource is a trigger as SHOW CREATE has it.

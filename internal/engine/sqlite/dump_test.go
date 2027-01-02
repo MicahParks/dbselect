@@ -33,7 +33,7 @@ func TestPlanDump(t *testing.T) {
 			target: engine.ToolTarget{Params: engine.Params{URL: "sqlite:" + file}},
 			dump:   dbselectv1.DumpDatabaseRequest_builder{Tables: []*dbselectv1.TableName{table("a_b"), table(`we"ird`), table(`50%\off`)}}.Build(),
 			want: []string{"-readonly", "-batch", "-bail", file, `.dump "a\\_b" "we\"ird" "50\\%\\\\off"`, ".mode list",
-				`SELECT sql || ';' FROM sqlite_schema WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND tbl_name IN ('a_b', 'we"ird', '50%\off') ORDER BY type = 'trigger', name`},
+				`SELECT sql || ';' FROM sqlite_schema WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND tbl_name COLLATE NOCASE IN ('a_b', 'we"ird', '50%\off') ORDER BY type = 'trigger', name`},
 		},
 		"data only": {
 			target: engine.ToolTarget{Params: engine.Params{File: file}},
