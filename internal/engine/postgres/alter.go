@@ -184,7 +184,8 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 	if d.cockroach {
 		return d.cockroachApplyDDL(ctx, stmts)
 	}
-	err := d.inTx(ctx, func(pc *pgconn.PgConn) error {
+	err := d.inTx(ctx, func(tx pgx.Tx) error {
+		pc := tx.Conn().PgConn()
 		for _, st := range stmts {
 			var err error
 			if st.Alone {

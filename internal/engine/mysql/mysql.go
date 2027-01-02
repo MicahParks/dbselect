@@ -243,6 +243,12 @@ func describe(err error) *dbselectv1.QueryError {
 	}.Build()
 }
 
+// refusedWith reports the server's refusal by one of the numbers.
+func refusedWith(err error, numbers ...uint16) bool {
+	refused, ok := errors.AsType[*mysql.MySQLError](err)
+	return ok && slices.Contains(numbers, refused.Number)
+}
+
 // sessionEnded reports an error that says no more of a commit than a lost connection does: the server's as it shuts down or
 // ends the session, and a proxy's that lost the server. MaxScale gives the server's number for an ended session,
 // ProxySQL the clients' own, from 2000, or one from 9000, and Vitess 1105 for whatever it has no number for. TiDB says by
@@ -345,7 +351,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 	if p.SSH != nil {
 		d.info.SSHHost = p.SSH.Host
 	}
-	mariadb, looked := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, &looked{}
+	mariadb, looked := d.mariaDB(), &looked{}
 	d.Runner = sqldb.New(d.db, source, sqldb.Kit{
 		Dialect:       dialect,
 		Syntax:        d.syntax,
@@ -390,7 +396,7 @@ func (d *DB) HoldsLogin(ctx context.Context) error {
 
 // wrap is the open server as its engine: MariaDB's has its sequences.
 func (d *DB) wrap() engine.DB {
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		return &MariaDB{MySQL{d}}
 	}
 	return &MySQL{d}
@@ -413,7 +419,7 @@ SELECT SCHEMA_NAME, COALESCE(SCHEMA_NAME = DATABASE(), 0) FROM information_schem
 // RunDatabases are the server's databases, each a schema of the one connection and a target of its own.
 func (d *MySQL) RunDatabases(ctx context.Context) ([]*dbselectv1.Database, error) {
 	var out []*dbselectv1.Database
-	err := sqldb.Each(ctx, d.db, runDatabasesSQL, nil, func(rows *sql.Rows) error {
+	err := d.each(ctx, runDatabasesSQL, nil, func(rows *sql.Rows) error {
 		var name string
 		var current bool
 		if err := rows.Scan(&name, &current); err != nil {
@@ -441,6 +447,16 @@ func (Driver) Address(p engine.Params) (string, error) {
 
 func (d *DB) Info() engine.Info {
 	return d.info
+}
+
+func (d *DB) mariaDB() bool { return d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB }
+
+// product names the server in a sentence.
+func (d *DB) product() string {
+	if d.mariaDB() {
+		return "MariaDB"
+	}
+	return "MySQL"
 }
 
 func (d *DB) Close() {

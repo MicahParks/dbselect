@@ -144,19 +144,16 @@ WHERE is_hidden = 'YES' AND ($1 = '' OR (table_schema = $1 AND table_name = $2))
 // hidden is the hidden columns of a relation, or of every relation where schema is empty, by "schema.name".
 func (d *DB) hidden(ctx context.Context, schema, name string) (map[string][]string, error) {
 	out := make(map[string][]string)
-	rows, err := d.pool.Query(ctx, hiddenSQL, schema, name)
+	err := each(ctx, d.pool, hiddenSQL, []any{schema, name}, func(row pgx.CollectableRow) error {
+		var s, n, column string
+		err := row.Scan(&s, &n, &column)
+		out[s+"."+n] = append(out[s+"."+n], column)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list hidden columns: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var s, n, column string
-		if err := rows.Scan(&s, &n, &column); err != nil {
-			return nil, err
-		}
-		out[s+"."+n] = append(out[s+"."+n], column)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // hiddenKey is the part of a relation's row key that SELECT * leaves out, which a browse selects after it.

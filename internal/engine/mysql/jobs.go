@@ -135,13 +135,6 @@ func (d *DB) Jobs(ctx context.Context) (engine.Jobs, error) {
 	return out, nil
 }
 
-func (d *DB) product() string {
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
-		return "MariaDB"
-	}
-	return "MySQL"
-}
-
 func eventScheduler(product, state, account string, every bool) *dbselectv1.JobScheduler {
 	s := dbselectv1.JobScheduler_builder{
 		Name:  proto.String(product + " events"),
@@ -175,29 +168,22 @@ func accountSQL(account string) string {
 }
 
 func readEvents(ctx context.Context, conn *sql.Conn) ([]event, error) {
-	rows, err := conn.QueryContext(ctx, eventsSQL)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	var out []event
-	for rows.Next() {
+	err := sqldb.Each(ctx, conn, eventsSQL, nil, func(rows *sql.Rows) error {
 		var e event
 		err := rows.Scan(&e.schema, &e.name, &e.definer, &e.zone, &e.body, &e.comment, &e.status, &e.at, &e.every, &e.unit,
 			&e.starts, &e.ends, &e.last, &e.lastUTC, &e.now, &e.created, &e.altered)
-		if err != nil {
-			return nil, err
-		}
 		out = append(out, e)
-	}
-	return out, rows.Err()
+		return err
+	})
+	return out, err
 }
 
 // runningEvents is the events running now, by schema and name: none where the server refuses the statement, to a login
 // without SELECT on performance_schema, or has the performance schema off.
 func runningEvents(ctx context.Context, conn *sql.Conn) (map[[2]string]bool, error) {
 	running := make(map[[2]string]bool)
-	err := eachRow(ctx, conn, runningEventsSQL, func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, conn, runningEventsSQL, nil, func(rows *sql.Rows) error {
 		var schema, name sql.NullString
 		if err := rows.Scan(&schema, &name); err != nil {
 			return err
@@ -217,10 +203,10 @@ type eventFailure struct {
 // the server keeps it in a file alone, as MariaDB and MySQL before 8.0.22 do.
 func (d *DB) lastEventErrors(ctx context.Context, conn *sql.Conn) (map[string]eventFailure, error) {
 	failures := make(map[string]eventFailure)
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		return failures, nil
 	}
-	err := eachRow(ctx, conn, lastEventErrorsSQL, func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, conn, lastEventErrorsSQL, nil, func(rows *sql.Rows) error {
 		var at, data sql.NullString
 		if err := rows.Scan(&at, &data); err != nil {
 			return err
@@ -232,20 +218,6 @@ func (d *DB) lastEventErrors(ctx context.Context, conn *sql.Conn) (map[string]ev
 		return nil
 	})
 	return failures, unlessRefused(err)
-}
-
-func eachRow(ctx context.Context, q sqldb.Queryer, query string, row func(*sql.Rows) error, args ...any) error {
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		if err := row(rows); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
 }
 
 // unlessRefused is err but for the server's own refusal: a table the login may not read, or the server lacks.
@@ -404,7 +376,7 @@ func interval(value, unit string) (months int, seconds int64, ok bool) {
 // JobRuns is what the server's error log still holds of an event: MySQL's from 8.0.22 on, to a login that may read it.
 func (d *DB) JobRuns(ctx context.Context, job *dbselectv1.ServerJobKey, limit int) (engine.JobRuns, error) {
 	keeps := d.product() + " keeps no history of an event: only when it last ran, not how it went. "
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		return engine.JobRuns{Note: keeps + "A failure is written to the server's error log."}, nil
 	}
 	var zone string
@@ -413,7 +385,7 @@ func (d *DB) JobRuns(ctx context.Context, job *dbselectv1.ServerJobKey, limit in
 	}
 	who := "][" + job.GetSchema() + "." + job.GetName() + "] "
 	var runs []*dbselectv1.ServerJobRun
-	err := eachRow(ctx, d.db, eventErrorsSQL, func(rows *sql.Rows) error {
+	err := d.each(ctx, eventErrorsSQL, []any{who, limit + 1}, func(rows *sql.Rows) error {
 		var utc, clock, data sql.NullString
 		if err := rows.Scan(&utc, &clock, &data); err != nil {
 			return err
@@ -426,7 +398,7 @@ func (d *DB) JobRuns(ctx context.Context, job *dbselectv1.ServerJobKey, limit in
 			Message:   proto.String(message),
 		}.Build())
 		return nil
-	}, who, limit+1)
+	})
 	switch {
 	case err != nil && unlessRefused(err) == nil:
 		return engine.JobRuns{Note: keeps + "A failure is written to the server's error log, which this login may read here with SELECT on performance_schema.error_log, from MySQL 8.0.22 on."}, nil

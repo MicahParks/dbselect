@@ -72,6 +72,13 @@ func routineID(routineType, name string) string {
 	return routineType + " " + name
 }
 
+func routineKind(routineType string) dbselectv1.RoutineKind {
+	if routineType == "PROCEDURE" {
+		return dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
+	}
+	return dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
+}
+
 func (d *MySQL) Routines(ctx context.Context, schema string) ([]*dbselectv1.RoutineDetails, error) {
 	return d.readRoutines(ctx, schema, "", "")
 }
@@ -108,10 +115,6 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 		if err := rows.Scan(&routineType, &name, &returns, &comment, &body, &deterministic, &access, &security, &bodyLanguage, &language, &collated); err != nil {
 			return err
 		}
-		kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
-		if routineType == "PROCEDURE" {
-			kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
-		}
 		if language == "" || bodyLanguage == "SQL" {
 			language = "SQL"
 		}
@@ -120,7 +123,7 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 			Id:         proto.String(id),
 			Schema:     proto.String(schema),
 			Name:       proto.String(name),
-			Kind:       kind.Enum(),
+			Kind:       routineKind(routineType).Enum(),
 			ReturnType: proto.String(returns),
 			Language:   proto.String(language),
 			Comment:    proto.String(comment),
@@ -686,8 +689,7 @@ func (d *MySQL) swapRoutine(ctx context.Context, plan engine.RoutinePlan) error 
 		trial: trial, making: making, restore: sqlOf(plan.Restore), apart: apart, drop: drop, note: note,
 		standing: func(ctx context.Context, conn *sql.Conn) (standing, error) {
 			made, err := showCreate(ctx, conn, target)
-			var refused *mysql.MySQLError
-			if errors.As(err, &refused) && refused.Number == noRoutine {
+			if refusedWith(err, noRoutine) {
 				return neither, nil
 			}
 			if err != nil {

@@ -172,7 +172,7 @@ func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbse
 			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
 				return "DROP INDEX " + quote(c.GetName()), nil
 			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
-				if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+				if d.mariaDB() {
 					return "DROP CONSTRAINT " + quote(c.GetName()), nil
 				}
 				return "DROP CHECK " + quote(c.GetName()), nil
@@ -515,17 +515,30 @@ func updatesItself(definition string) bool {
 
 // redefault is a column's definition with its default replaced, or taken out where expression is empty.
 func redefault(definition, expression string) string {
+	return reattribute(definition, "DEFAULT", expression)
+}
+
+// recomment is a column's definition with its comment replaced, or taken out where comment is empty.
+func recomment(definition, comment string) string {
+	if comment != "" {
+		comment = literal(comment)
+	}
+	return reattribute(definition, "COMMENT", comment)
+}
+
+// reattribute is a column's definition with what follows word replaced, or taken out with it where value is empty.
+func reattribute(definition, word, value string) string {
 	words := attributes(definition)
 	kept := make([]string, 0, len(words)+2)
 	for i := 0; i < len(words); i++ {
-		if strings.EqualFold(words[i], "DEFAULT") && i+1 < len(words) {
+		if strings.EqualFold(words[i], word) && i+1 < len(words) {
 			i++
 			continue
 		}
 		kept = append(kept, words[i])
 	}
-	if expression != "" {
-		kept = append(kept, "DEFAULT", expression)
+	if value != "" {
+		kept = append(kept, word, value)
 	}
 	return strings.Join(kept, " ")
 }

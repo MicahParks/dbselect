@@ -48,22 +48,17 @@ WHERE c.relkind IN ('v', 'm')
 ORDER BY n.nspname, c.relname`
 
 func (d *PostgreSQL) BlockingViews(ctx context.Context, schema, table string, columns []string) ([]*dbselectv1.BlockingView, error) {
-	rows, err := d.pool.Query(ctx, inTheWaySQL, schema, table, jsonText(columns))
-	if err != nil {
-		return nil, fmt.Errorf("failed to read the views in the way: %w", err)
-	}
-	defer rows.Close()
 	type view struct {
 		schema, name string
 		uses         []uint32
 	}
 	views := map[uint32]*view{}
 	var oids []uint32
-	for rows.Next() {
+	err := each(ctx, d.pool, inTheWaySQL, []any{schema, table, jsonText(columns)}, func(row pgx.CollectableRow) error {
 		var oid, uses uint32
 		var v view
-		if err := rows.Scan(&oid, &uses, &v.schema, &v.name); err != nil {
-			return nil, err
+		if err := row.Scan(&oid, &uses, &v.schema, &v.name); err != nil {
+			return err
 		}
 		if views[oid] == nil {
 			views[oid] = &v
@@ -72,9 +67,10 @@ func (d *PostgreSQL) BlockingViews(ctx context.Context, schema, table string, co
 		if uses != 0 {
 			views[oid].uses = append(views[oid].uses, uses)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the views in the way: %w", err)
 	}
 	// One no other left uses is dropped next.
 	var order []uint32
@@ -223,21 +219,16 @@ func (d *PostgreSQL) viewStates(ctx context.Context, views []*dbselectv1.Blockin
 	if len(views) == 0 {
 		return nil, nil
 	}
-	conn, err := d.pool.Acquire(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to acquire connection: %w", err)
-	}
-	defer conn.Release()
-	tx, err := d.begin(ctx, conn)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback(ctx)
-	states, held, err := readViews(ctx, tx, views)
-	if err != nil {
-		return nil, err
-	}
-	described, err := describeObjects(ctx, tx, slices.DeleteFunc(slices.Clone(held), func(a address) bool { return a.oid == 0 }))
+	var states []viewState
+	var held []address
+	var described map[address]described
+	err := d.within(ctx, func(tx pgx.Tx) (err error) {
+		if states, held, err = readViews(ctx, tx, views); err != nil {
+			return err
+		}
+		described, err = describeObjects(ctx, tx, slices.DeleteFunc(slices.Clone(held), func(a address) bool { return a.oid == 0 }))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +278,7 @@ func readView(ctx context.Context, tx pgx.Tx, schema, name string, s *viewState,
 	if err := errors.Join(json.Unmarshal([]byte(options), &s.options), json.Unmarshal([]byte(ownerHas), &s.ownerHas)); err != nil {
 		return err
 	}
-	err = each(ctx, tx, viewGrantsSQL, s.oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, tx, viewGrantsSQL, []any{s.oid}, func(row pgx.CollectableRow) error {
 		var g viewGrant
 		err := row.Scan(&g.Column, &g.Grantee, &g.Privilege, &g.Grantable)
 		s.grants = append(s.grants, g)
@@ -296,7 +287,7 @@ func readView(ctx context.Context, tx pgx.Tx, schema, name string, s *viewState,
 	if err != nil {
 		return err
 	}
-	err = each(ctx, tx, viewColumnsSQL, s.oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, tx, viewColumnsSQL, []any{s.oid}, func(row pgx.CollectableRow) error {
 		var c viewColumn
 		err := row.Scan(&c.name, &c.fallback, &c.comment)
 		s.columns = append(s.columns, c)
@@ -306,7 +297,7 @@ func readView(ctx context.Context, tx pgx.Tx, schema, name string, s *viewState,
 		return err
 	}
 	for sql, parts := range map[string]*[]viewPart{viewRulesSQL: &s.rules, viewTriggersSQL: &s.triggers} {
-		err := each(ctx, tx, sql, s.oid, func(row pgx.CollectableRow) error {
+		err := each(ctx, tx, sql, []any{s.oid}, func(row pgx.CollectableRow) error {
 			var p viewPart
 			err := row.Scan(&p.name, &p.definition, &p.comment)
 			*parts = append(*parts, p)
@@ -316,7 +307,7 @@ func readView(ctx context.Context, tx pgx.Tx, schema, name string, s *viewState,
 			return err
 		}
 	}
-	err = each(ctx, tx, defaultGranteesSQL, s.oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, tx, defaultGranteesSQL, []any{s.oid}, func(row pgx.CollectableRow) error {
 		var to string
 		err := row.Scan(&to)
 		s.defaultsGiveTo = append(s.defaultsGiveTo, to)
@@ -325,25 +316,11 @@ func readView(ctx context.Context, tx pgx.Tx, schema, name string, s *viewState,
 	if err != nil {
 		return err
 	}
-	return each(ctx, tx, heldBySQL, s.oid, func(row pgx.CollectableRow) error {
+	return each(ctx, tx, heldBySQL, []any{s.oid}, func(row pgx.CollectableRow) error {
 		err := row.Scan(&held.class, &held.oid, &held.sub)
 		held.class = strings.TrimPrefix(held.class, "pg_catalog.")
 		return err
 	})
-}
-
-func each(ctx context.Context, tx pgx.Tx, sql string, oid uint32, read func(row pgx.CollectableRow) error) error {
-	rows, err := tx.Query(ctx, sql, oid)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		if err := read(rows); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
 }
 
 func (d *PostgreSQL) PlanRemake(ctx context.Context, views []*dbselectv1.BlockingView) (*engine.Remake, error) {
@@ -528,21 +505,18 @@ type remaking struct {
 }
 
 func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
-	conn, err := r.db.pool.Acquire(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("failed to acquire connection: %w", err)
-	}
-	defer conn.Release()
-	tx, err := r.db.begin(ctx, conn)
-	if err != nil {
+	if err := r.db.within(ctx, func(tx pgx.Tx) error { return r.apply(ctx, tx, stmts) }); err != nil {
 		return 0, err
 	}
-	defer tx.Rollback(ctx)
+	return len(stmts), nil
+}
+
+func (r remaking) apply(ctx context.Context, tx pgx.Tx, stmts []engine.Statement) error {
 	// Before PostgreSQL 18 a GRANT waits for no lock on the view, so one that lands before the DROP can only be seen
 	// from outside, once the DROP keeps any other out.
 	outside, err := pgx.ConnectConfig(ctx, r.db.console)
 	if err != nil {
-		return 0, fmt.Errorf("failed to open the connection that watches the views' grants: %w", err)
+		return fmt.Errorf("failed to open the connection that watches the views' grants: %w", err)
 	}
 	defer outside.Close(context.WithoutCancel(ctx))
 	for _, v := range r.views {
@@ -551,10 +525,10 @@ func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, 
 		_, err := tx.Exec(ctx, "ALTER VIEW "+ident(v.GetSchema(), v.GetName())+" SET SCHEMA "+ident(v.GetSchema()))
 		var refused *pgconn.PgError
 		if errors.As(err, &refused) && (refused.Code == "42P01" || refused.Code == "42809") {
-			return 0, fmt.Errorf("%w: %s", engine.ErrViewsChanged, refused.Message)
+			return fmt.Errorf("%w: %s", engine.ErrViewsChanged, refused.Message)
 		}
 		if err != nil {
-			return 0, err
+			return err
 		}
 	}
 	oids := make([]uint32, len(r.before))
@@ -563,42 +537,39 @@ func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, 
 	}
 	var acls, dropped string
 	if err := tx.QueryRow(ctx, aclsSQL, oids).Scan(&acls); err != nil {
-		return 0, fmt.Errorf("failed to read the views' grants: %w", err)
+		return fmt.Errorf("failed to read the views' grants: %w", err)
 	}
 	now, _, err := readViews(ctx, tx, r.views)
 	if errors.Is(err, engine.ErrRelationNotFound) {
-		return 0, fmt.Errorf("%w: %v", engine.ErrViewsChanged, err)
+		return fmt.Errorf("%w: %v", engine.ErrViewsChanged, err)
 	}
 	if err != nil {
-		return 0, err
+		return err
 	}
 	for i, s := range now {
 		if s.oid != r.before[i].oid || s.query != r.before[i].query || s.differs(r.before[i]) != "" || !slices.Equal(s.columns, r.before[i].columns) || !slices.Equal(s.rules, r.before[i].rules) {
-			return 0, fmt.Errorf("%w: %s.%s was altered since", engine.ErrViewsChanged, s.schema, s.name)
+			return fmt.Errorf("%w: %s.%s was altered since", engine.ErrViewsChanged, s.schema, s.name)
 		}
 	}
 	for _, st := range stmts {
-		if _, err := conn.Conn().PgConn().Exec(ctx, st.SQL).ReadAll(); err != nil {
-			return 0, err
+		if _, err := tx.Conn().PgConn().Exec(ctx, st.SQL).ReadAll(); err != nil {
+			return err
 		}
 	}
 	if err := r.db.askOn(ctx, outside, aclsSQL, oids).Scan(&dropped); err != nil {
-		return 0, fmt.Errorf("failed to read the views' grants: %w", err)
+		return fmt.Errorf("failed to read the views' grants: %w", err)
 	}
 	if dropped != acls {
-		return 0, fmt.Errorf("%w: another session changed a grant on one", engine.ErrViewsChanged)
+		return fmt.Errorf("%w: another session changed a grant on one", engine.ErrViewsChanged)
 	}
 	after, _, err := readViews(ctx, tx, r.views)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	for i, s := range after {
 		if what := s.differs(r.before[i]); what != "" {
-			return 0, fmt.Errorf("%w: %s.%s: %s", engine.ErrViewNotWhole, s.schema, s.name, what)
+			return fmt.Errorf("%w: %s.%s: %s", engine.ErrViewNotWhole, s.schema, s.name, what)
 		}
 	}
-	if err := commitTx(ctx, tx); err != nil {
-		return 0, err
-	}
-	return len(stmts), nil
+	return commitTx(ctx, tx)
 }

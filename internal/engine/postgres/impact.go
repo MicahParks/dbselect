@@ -129,7 +129,7 @@ func (d *PostgreSQL) Assess(ctx context.Context, schema, name string, changes []
 		return nil, fmt.Errorf("failed to read the table's size: %w", err)
 	}
 	a.version = version / 10000
-	err = d.each(ctx, impactColumnsSQL, oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, impactColumnsSQL, []any{oid}, func(row pgx.CollectableRow) error {
 		var column string
 		var c impactColumn
 		if err := row.Scan(&column, &c.oid, &c.mod, &c.domain, &c.notNull, &c.collation, &c.proved, &c.checked, &c.indexed, &c.foreign, &c.computed); err != nil {

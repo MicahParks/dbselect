@@ -424,8 +424,8 @@ func unlistedWrites(ctx context.Context, conn *sql.Conn, own []*held, looked *lo
 		case err == nil:
 		case errors.As(err, &refused) && i == 0:
 			return judged(ctx, conn, own, looked)
-		// 1142, 1143, and 1146: the login may not read the table, or one of its columns, or there is none.
-		case refused == nil || !slices.Contains([]uint16{1142, 1143, 1146}, refused.Number):
+		// The login may not read the table, or one of its columns, or there is none.
+		case !refusedWith(err, tablePrivilege, columnPrivilege, noTable):
 			return "dbSelect can't read what the server gives it beside its grants"
 		}
 	}
@@ -446,8 +446,7 @@ func judged(ctx context.Context, conn *sql.Conn, own []*held, looked *looked) st
 	// Refused for a database the login has nothing in, though there be none of the name.
 	opens := func(database string) bool {
 		_, err := conn.ExecContext(ctx, "SHOW CREATE DATABASE "+quote(database))
-		var refused *mysql.MySQLError
-		return !errors.As(err, &refused) || refused.Number != accessDeniedToDatabase
+		return !refusedWith(err, accessDeniedToDatabase)
 	}
 	// SELECT and SHOW VIEW on the whole server open every database, even where a partial revoke takes mysql away, and on
 	// TiDB SHOW DATABASES does too, mysql among them.

@@ -285,7 +285,7 @@ func (d *PostgreSQL) statementUnsupported(s plServer) string {
 }
 
 // debugged is the routine a call names and what stands in the way of its debugging.
-func (d *PostgreSQL) debugged(ctx context.Context, s plServer, schema, id string) (*plUnit, []*dbselectv1.DebugProblem, error) {
+func (d *PostgreSQL) debugged(ctx context.Context, schema, id string) (*plUnit, []*dbselectv1.DebugProblem, error) {
 	u, err := d.plUnit(ctx, schema, id)
 	if err != nil {
 		return nil, nil, err
@@ -338,7 +338,7 @@ func (d *PostgreSQL) CheckDebug(ctx context.Context, call *dbselectv1.DebugCall)
 	var w plWalk
 	switch call.WhichWhat() {
 	case dbselectv1.DebugCall_Routine_case:
-		u, problems, err := d.debugged(ctx, s, call.GetRoutine().GetSchema(), call.GetRoutine().GetId())
+		u, problems, err := d.debugged(ctx, call.GetRoutine().GetSchema(), call.GetRoutine().GetId())
 		if err != nil {
 			return nil, err
 		}
@@ -679,7 +679,7 @@ func (d *PostgreSQL) OpenDebug(ctx context.Context, call engine.DebugCall) (engi
 	r := &plRun{d: d, call: call, units: map[uint32]*plUnit{}, replaced: map[uint32]bool{}, watched: map[uint32]bool{}, done: make(chan struct{})}
 	if call.Routine != nil {
 		var more []*dbselectv1.DebugProblem
-		r.entry, more, err = d.debugged(ctx, server, call.Routine.GetSchema(), call.Routine.GetId())
+		r.entry, more, err = d.debugged(ctx, call.Routine.GetSchema(), call.Routine.GetId())
 		if err != nil {
 			return nil, err
 		}

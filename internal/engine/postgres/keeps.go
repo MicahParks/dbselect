@@ -124,10 +124,7 @@ func (d *DB) heldColumns(ctx context.Context, schema, name string) (map[string]h
 	failed := func(err error) (map[string]heldColumn, error) {
 		return nil, fmt.Errorf("failed to read the table's columns: %w", err)
 	}
-	rows, err := d.pool.Query(ctx, fmt.Sprintf(keepsSQL, d.compared()), schema, name)
-	if err != nil {
-		return failed(err)
-	}
+	rows, _ := d.pool.Query(ctx, fmt.Sprintf(keepsSQL, d.compared()), schema, name)
 	out, ids := map[string]heldColumn{}, map[string]string{}
 	deep, money := false, false
 	var c heldColumn
@@ -135,7 +132,7 @@ func (d *DB) heldColumns(ctx context.Context, schema, name string) (map[string]h
 	var id, declared string
 	var by engine.Compared
 	var cast bool
-	_, err = pgx.ForEachRow(rows, []any{&c.name, &c.number, &holds, &id, &declared, &by.Schema, &by.Type, &by.Equal, &cast}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&c.name, &c.number, &holds, &id, &declared, &by.Schema, &by.Type, &by.Equal, &cast}, func() error {
 		c.held = &heldType{declared: declared, by: by, cast: cast}
 		out[c.name] = c
 		deep, money = deep || holds, money || declared == "money"
@@ -183,14 +180,11 @@ func (d *DB) heldTypes(ctx context.Context, schema, name string) (map[string]hel
 	if !d.cockroach {
 		within += heldRangesSQL
 	}
-	rows, err := d.pool.Query(ctx, fmt.Sprintf(heldTypesSQL, within, d.compared()), schema, name)
-	if err != nil {
-		return nil, err
-	}
+	rows, _ := d.pool.Query(ctx, fmt.Sprintf(heldTypesSQL, within, d.compared()), schema, name)
 	out := map[string]heldRow{}
 	var id string
 	var r heldRow
-	_, err = pgx.ForEachRow(rows, []any{&id, &r.declared, &r.delimiter, &r.kind, &r.parts, &r.by.Schema, &r.by.Type, &r.by.Equal, &r.cast}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&id, &r.declared, &r.delimiter, &r.kind, &r.parts, &r.by.Schema, &r.by.Type, &r.by.Equal, &r.cast}, func() error {
 		out[id] = r
 		r.parts = nil
 		return nil

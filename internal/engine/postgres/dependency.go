@@ -160,19 +160,16 @@ func describeObjects(ctx context.Context, q queryer, of []address) (map[address]
 	if len(of) == 0 {
 		return out, nil
 	}
-	rows, err := q.Query(ctx, describeSQL, arrays(of)...)
+	err := each(ctx, q, describeSQL, arrays(of), func(row pgx.CollectableRow) error {
+		var o described
+		err := row.Scan(&o.class, &o.oid, &o.sub, &o.word, &o.schema, &o.table, &o.name, &o.id, &o.source, &o.on, &o.column)
+		out[o.address] = o
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to name what depends: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var o described
-		if err := rows.Scan(&o.class, &o.oid, &o.sub, &o.word, &o.schema, &o.table, &o.name, &o.id, &o.source, &o.on, &o.column); err != nil {
-			return nil, fmt.Errorf("failed to name what depends: %w", err)
-		}
-		out[o.address] = o
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // dependencyWords are the kinds describeSQL's words are.
@@ -470,21 +467,18 @@ func (d *DB) keysRetyped(ctx context.Context, at address, dataType string, among
 
 // columnNames are a relation's columns by number.
 func (d *DB) columnNames(ctx context.Context, oid uint32) (map[int]string, error) {
-	rows, err := d.pool.Query(ctx, "SELECT attnum, attname FROM pg_catalog.pg_attribute WHERE attrelid = $1 AND attnum > 0 AND NOT attisdropped", oid)
+	out := map[int]string{}
+	err := each(ctx, d.pool, "SELECT attnum, attname FROM pg_catalog.pg_attribute WHERE attrelid = $1 AND attnum > 0 AND NOT attisdropped", []any{oid}, func(row pgx.CollectableRow) error {
+		var number int
+		var name string
+		err := row.Scan(&number, &name)
+		out[number] = name
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the columns: %w", err)
 	}
-	defer rows.Close()
-	out := map[int]string{}
-	for rows.Next() {
-		var number int
-		var name string
-		if err := rows.Scan(&number, &name); err != nil {
-			return nil, err
-		}
-		out[number] = name
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // scan finds names in text: a bare one is folded to lower case.
@@ -530,19 +524,14 @@ func (d *DB) namedIn(ctx context.Context, q engine.DependencyQuery, at address) 
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.pool.Query(ctx, bodiesSQL, q.Object.GetName(), at.oid, q.Column)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read the routines' bodies: %w", err)
-	}
-	defer rows.Close()
 	// loose are the texts whose unqualified names the caller's search_path decides, where no schema nearer has the name.
 	var texts, loose []engine.Text
-	for rows.Next() {
+	err = each(ctx, d.pool, bodiesSQL, []any{q.Object.GetName(), at.oid, q.Column}, func(row pgx.CollectableRow) error {
 		var schema, name, id, prokind, body string
 		var path *string
 		var triggers bool
-		if err := rows.Scan(&schema, &name, &id, &prokind, &body, &path, &triggers); err != nil {
-			return nil, err
+		if err := row.Scan(&schema, &name, &id, &prokind, &body, &path, &triggers); err != nil {
+			return err
 		}
 		reaches := d.reaches(schema, path)
 		t := engine.Text{Object: engine.RoutineObject(schema, name, id, prokinds[prokind]), Text: body, Bare: reaches}
@@ -554,9 +543,10 @@ func (d *DB) namedIn(ctx context.Context, q engine.DependencyQuery, at address) 
 			t.Bare = func(string) bool { return true }
 			loose = append(loose, t)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the routines' bodies: %w", err)
 	}
 	var columns []string
 	for _, number := range slices.Sorted(keysOf(names)) {

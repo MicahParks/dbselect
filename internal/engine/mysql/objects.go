@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/go-sql-driver/mysql"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -141,23 +140,6 @@ func algorithmOf(created string) string {
 	return algorithm
 }
 
-// recomment is a column's definition with its comment replaced, or taken out where comment is empty.
-func recomment(definition, comment string) string {
-	words := attributes(definition)
-	kept := make([]string, 0, len(words)+2)
-	for i := 0; i < len(words); i++ {
-		if strings.EqualFold(words[i], "COMMENT") && i+1 < len(words) {
-			i++
-			continue
-		}
-		kept = append(kept, words[i])
-	}
-	if comment != "" {
-		kept = append(kept, "COMMENT", literal(comment))
-	}
-	return strings.Join(kept, " ")
-}
-
 // triggerDefinition is a trigger as CREATE TRIGGER makes it again: in its table's schema, which a trigger must be
 // in whatever the connection's database, its definer left out, so it becomes the login that runs it, and its
 // order among the table's others (FOLLOWS, PRECEDES) too.
@@ -189,9 +171,8 @@ func (d *MariaDB) Sequence(ctx context.Context, schema, name string) (*dbselectv
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrSequenceNotFound, schema, name)
 	}
 	dataType := "bigint"
-	var refused *mysql.MySQLError
 	err := d.db.QueryRowContext(ctx, sequenceTypeSQL, schema, name).Scan(&dataType)
-	if err != nil && (!errors.As(err, &refused) || refused.Number != unknownTable) {
+	if err != nil && !refusedWith(err, unknownTable) {
 		return nil, fmt.Errorf("failed to read the sequence's type: %w", err)
 	}
 	rel := quote(schema, name)

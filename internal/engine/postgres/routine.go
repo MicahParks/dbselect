@@ -88,9 +88,7 @@ func (d *PostgreSQL) Routine(ctx context.Context, schema, id string) (*dbselectv
 	return routines[0], nil
 }
 
-func (d *DB) readRoutines(ctx context.Context, q interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}, schema, id string) ([]*dbselectv1.RoutineDetails, error) {
+func (d *DB) readRoutines(ctx context.Context, q queryer, schema, id string) ([]*dbselectv1.RoutineDetails, error) {
 	rows, err := q.Query(ctx, readRoutinesSQL, schema, id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the routines: %w", err)

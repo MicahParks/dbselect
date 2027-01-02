@@ -60,7 +60,7 @@ func typesLost(dates, times, bytes, decimals bool) string {
 
 // doubts are the cells of a table's page whose text may be stored as another value.
 func (d *DB) doubts(ctx context.Context, result *dbselectv1.ResultSet) ([]sqldb.Doubt, error) {
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		// Its JSON is text.
 		return d.timeDoubts(ctx, result)
 	}

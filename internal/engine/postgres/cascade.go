@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -71,21 +70,15 @@ func (d *DB) PreviewDelete(ctx context.Context, schema, name string, keys []*dbs
 	if err != nil {
 		return nil, err
 	}
-	conn, err := d.pool.Acquire(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to acquire connection: %w", err)
-	}
-	defer conn.Release()
-	tx, err := d.begin(ctx, conn)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback(ctx)
-	walk, err := d.cascader(tx, columns).Walk(ctx, cascadeConn{conn.Conn().PgConn()}, schema, name, key, keys)
-	if err != nil {
-		return nil, err
-	}
-	return walk.Dependents(), nil
+	var dependents []*dbselectv1.DependentRows
+	err = d.within(ctx, func(tx pgx.Tx) error {
+		walk, err := d.cascader(tx, columns).Walk(ctx, cascadeConn{tx.Conn().PgConn()}, schema, name, key, keys)
+		if err == nil {
+			dependents = walk.Dependents()
+		}
+		return err
+	})
+	return dependents, err
 }
 
 // ApplyCascade runs the changes in one transaction: the keyed rows and everything that references them are deleted,
@@ -103,38 +96,27 @@ func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Cha
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	conn, err := d.pool.Acquire(ctx)
-	if err != nil {
-		return 0, nil, nil, fmt.Errorf("failed to acquire connection: %w", err)
-	}
-	defer conn.Release()
-	tx, err := d.begin(ctx, conn)
-	if err != nil {
-		return 0, nil, nil, err
-	}
-	defer tx.Rollback(ctx)
-	pc := conn.Conn().PgConn()
-	walk, err := d.cascader(tx, columns).Walk(ctx, cascadeConn{pc}, schema, name, key, c.Deletes)
-	if err != nil {
-		return 0, nil, nil, err
-	}
-	total, log, err := walk.Delete(ctx)
-	if err == nil {
-		err = d.run(ctx, pc, rest)
-	}
-	walk.Close(ctx)
+	var total uint64
+	var log []string
+	var dependents []*dbselectv1.DependentRows
+	err = d.inTx(ctx, func(tx pgx.Tx) error {
+		pc := tx.Conn().PgConn()
+		walk, err := d.cascader(tx, columns).Walk(ctx, cascadeConn{pc}, schema, name, key, c.Deletes)
+		if err != nil {
+			return err
+		}
+		total, log, err = walk.Delete(ctx)
+		if err == nil {
+			err = d.run(ctx, pc, rest)
+		}
+		walk.Close(ctx)
+		dependents = walk.Dependents()
+		return err
+	})
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	if err := commitTx(ctx, tx); err != nil {
-		return 0, nil, nil, err
-	}
-	return total + uint64(len(rest)), append(log, engine.Displays(rest)...), walk.Dependents(), nil
-}
-
-// queryer is asking or askingTx.
-type queryer interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	return total + uint64(len(rest)), append(log, engine.Displays(rest)...), dependents, nil
 }
 
 // cascadeConn runs a walk's statements on the transaction's connection.
@@ -174,21 +156,18 @@ func (c cascadeConn) Texts(ctx context.Context, query string, args []*dbselectv1
 	return out, nil
 }
 
-func referencingKeys(ctx context.Context, tx queryer, schema, name string) ([]engine.ForeignKey, error) {
-	rows, err := tx.Query(ctx, referencingSQL, schema, name)
+func referencingKeys(ctx context.Context, q queryer, schema, name string) ([]engine.ForeignKey, error) {
+	var out []engine.ForeignKey
+	err := each(ctx, q, referencingSQL, []any{schema, name}, func(row pgx.CollectableRow) error {
+		var fk engine.ForeignKey
+		var action string
+		err := row.Scan(&fk.Name, &fk.Schema, &fk.Table, &fk.Columns, &fk.Referenced, &action, &fk.Operators, &fk.Unhashed)
+		fk.OnDelete = deleteActions[action]
+		out = append(out, fk)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []engine.ForeignKey
-	for rows.Next() {
-		var fk engine.ForeignKey
-		var action string
-		if err := rows.Scan(&fk.Name, &fk.Schema, &fk.Table, &fk.Columns, &fk.Referenced, &action, &fk.Operators, &fk.Unhashed); err != nil {
-			return nil, err
-		}
-		fk.OnDelete = deleteActions[action]
-		out = append(out, fk)
-	}
-	return out, rows.Err()
+	return out, nil
 }

@@ -2,13 +2,8 @@ package mysql
 
 import (
 	"context"
-	"database/sql"
-	"errors"
-	"fmt"
 	"strings"
 	"unicode"
-
-	"github.com/go-sql-driver/mysql"
 )
 
 // misread reports a stored program's body that information_schema may not show as it was written: it shows a string's
@@ -41,27 +36,14 @@ func (d *DB) triggerBody(ctx context.Context, schema, name, shown string) (strin
 	if !misread(shown) {
 		return shown, nil
 	}
-	var created sql.NullString
-	err := d.each(ctx, "SHOW CREATE TRIGGER "+quote(schema, name), nil, func(rows *sql.Rows) error {
-		columns, err := rows.Columns()
-		if err != nil {
-			return err
-		}
-		// The columns after the statement are not the same on every version.
-		values := make([]any, len(columns))
-		for i := range values {
-			values[i] = new(sql.RawBytes)
-		}
-		values[2] = &created
-		return rows.Scan(values...)
-	})
-	if refused := (*mysql.MySQLError)(nil); errors.As(err, &refused) && refused.Number == noTrigger {
+	created, err := triggerSource(ctx, d.db, schema, name)
+	if refusedWith(err, noTrigger) {
 		return shown, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("failed to read the trigger %s: %w", name, err)
+		return "", err
 	}
-	if body, ok := bodyIn(created.String, shown); ok {
+	if body, ok := bodyIn(created, shown); ok {
 		return body, nil
 	}
 	return shown, nil

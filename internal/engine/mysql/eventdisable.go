@@ -12,6 +12,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
 // eventPatience is how late the scheduler may write an event's state back before it counts as not having to.
@@ -161,7 +162,7 @@ func (w *schedulerWatch) moved(counter string, n int64) bool {
 }
 
 func (w *schedulerWatch) idle(ctx context.Context, conn *sql.Conn) (bool, error) {
-	if w.d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if w.d.mariaDB() {
 		// Counted once the event's state is written.
 		ran, err := globalStatus(ctx, conn, "Executed_events")
 		if err != nil {
@@ -190,7 +191,7 @@ func (w *schedulerWatch) idle(ctx context.Context, conn *sql.Conn) (bool, error)
 // globalStatus is a counter of the server's, zero where it has none of the name.
 func globalStatus(ctx context.Context, conn *sql.Conn, name string) (int64, error) {
 	var n int64
-	err := eachRow(ctx, conn, "SHOW GLOBAL STATUS LIKE "+engine.Literal(name), func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, conn, "SHOW GLOBAL STATUS LIKE "+engine.Literal(name), nil, func(rows *sql.Rows) error {
 		var variable, value string
 		if err := rows.Scan(&variable, &value); err != nil {
 			return err
@@ -289,17 +290,14 @@ func alterEvent(ctx context.Context, conn *sql.Conn, alter string, e heldEvent) 
 		return "", err
 	}
 	if charset != e.charset || collation != e.collation {
-		var encoded []byte
-		var same bool
-		there, back := "CONVERT(? USING "+e.charset+")", "CONVERT(? USING utf8mb4)"
-		err := conn.QueryRowContext(ctx, "SELECT CAST("+there+" AS BINARY), CAST(CONVERT("+there+" USING utf8mb4) AS BINARY) = CAST("+back+" AS BINARY)", alter, alter, alter).Scan(&encoded, &same)
+		texts, taken, err := encoded(ctx, conn, e.charset, []string{alter})
 		if err != nil {
 			return "", err
 		}
-		if !same {
+		if !taken {
 			return "", fmt.Errorf("the event was made in the character set %s, which can't spell its name or its definer's: nothing was changed", e.charset)
 		}
-		alter = string(encoded)
+		alter = texts[0]
 		defer func() {
 			if _, back := conn.ExecContext(context.WithoutCancel(ctx), sessionCharset(charset, collation)); back != nil {
 				_ = conn.Raw(func(any) error { return driver.ErrBadConn })
@@ -313,7 +311,7 @@ func alterEvent(ctx context.Context, conn *sql.Conn, alter string, e heldEvent) 
 		return "", err
 	}
 	var messages []string
-	err = eachRow(ctx, conn, "SHOW WARNINGS", func(rows *sql.Rows) error {
+	err = sqldb.Each(ctx, conn, "SHOW WARNINGS", nil, func(rows *sql.Rows) error {
 		var level, message string
 		var code int
 		if err := rows.Scan(&level, &code, &message); err != nil {

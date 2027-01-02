@@ -176,7 +176,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if d.cockroach {
 		columns = cockroachColumnsSQL
 	}
-	err = d.each(ctx, columns, oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, columns, []any{oid}, func(row pgx.CollectableRow) error {
 		var c dbselectv1.ColumnDetails
 		var colName, dataType, typcategory, typname, defaultValue, colComment, identity, generated, collation, equal string
 		var attnum int16
@@ -222,7 +222,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, fmt.Errorf("failed to describe columns: %w", err)
 	}
 	if !d.cockroach && slices.ContainsFunc(r.GetColumns(), func(c *dbselectv1.ColumnDetails) bool { return c.GetIdentity() != "" }) {
-		err = d.each(ctx, identitiesSQL, oid, func(row pgx.CollectableRow) error {
+		err = each(ctx, d.pool, identitiesSQL, []any{oid}, func(row pgx.CollectableRow) error {
 			var column, settings string
 			if err := row.Scan(&column, &settings); err != nil {
 				return err
@@ -237,7 +237,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		}
 	}
 
-	err = d.each(ctx, constraintsSQL, oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, constraintsSQL, []any{oid}, func(row pgx.CollectableRow) error {
 		var conName, contype, definition, refSchema, refTable, deleteType, updateType string
 		var columns, refColumns []string
 		if err := row.Scan(&conName, &contype, &columns, &definition, &refSchema, &refTable, &refColumns, &deleteType, &updateType); err != nil {
@@ -284,7 +284,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 	r.SetRowKey(key)
 
-	err = d.each(ctx, indexesSQL, oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, indexesSQL, []any{oid}, func(row pgx.CollectableRow) error {
 		var idxName, definition, method string
 		var unique, primary bool
 		var idxSize int64
@@ -308,7 +308,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, fmt.Errorf("failed to describe indexes: %w", err)
 	}
 
-	err = d.each(ctx, triggersSQL, oid, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, triggersSQL, []any{oid}, func(row pgx.CollectableRow) error {
 		var trgName, definition string
 		var enabled bool
 		if err := row.Scan(&trgName, &definition, &enabled); err != nil {
@@ -358,7 +358,7 @@ func (d *DB) parents(ctx context.Context, r *dbselectv1.RelationDetails, oid uin
 		return nil
 	}
 	var says []string
-	err := d.each(ctx, parentsSQL, oid, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, parentsSQL, []any{oid}, func(row pgx.CollectableRow) error {
 		var partition bool
 		var name, schema, bounds string
 		if err := row.Scan(&partition, &name, &schema, &bounds); err != nil {

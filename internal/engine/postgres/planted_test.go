@@ -34,7 +34,7 @@ var raw = map[string]string{
 	"dataConn.ReadData": byDialect, "dataConn.ExecData": byDialect,
 	"DB.BeginImport": byDialect, "importer.Insert": byDialect, "importer.ask": byDialect, "dataConn.copyInto": byDialect,
 
-	"DB.ApplyDDL": theirs, "remaking.ApplyDDL": theirs, "PostgreSQL.planRemake": theirs, "one": theirs, "assessing.typeOf": theirs, "assessing.volatile": theirs,
+	"DB.ApplyDDL": theirs, "remaking.apply": theirs, "PostgreSQL.planRemake": theirs, "one": theirs, "assessing.typeOf": theirs, "assessing.volatile": theirs,
 	"DB.runStatement": theirs, "DB.commitTyped": theirs, "DB.runReadOnly": theirs, "DB.readLimited": theirs, "DB.explain": theirs, "explain": theirs, "DB.copyIn": theirs, "DB.describeTypes": theirs,
 
 	"DB.cockroachApplyDDL": "CockroachDB's alone", "DB.cockroachBack": "CockroachDB's alone", "DB.cockroachOwed": "CockroachDB's alone", "DB.cockroachCancel": "CockroachDB's alone", "DB.begin": "CockroachDB's alone",
@@ -123,11 +123,17 @@ func TestStatementsAreAsked(t *testing.T) {
 				if !ok {
 					return true
 				}
+				var on bytes.Buffer
+				if called, ok := call.Fun.(*ast.Ident); ok && called.Name == "each" {
+					if _ = printer.Fprint(&on, fset, call.Args[1]); past.MatchString(on.String()) {
+						found[name] = fset.Position(call.Pos())
+					}
+					return true
+				}
 				selector, ok := call.Fun.(*ast.SelectorExpr)
 				if !ok {
 					return true
 				}
-				var on bytes.Buffer
 				_ = printer.Fprint(&on, fset, selector.X)
 				query := selector.Sel.Name == "Query" || selector.Sel.Name == "QueryRow"
 				if slices.Contains(sends, selector.Sel.Name) || query && past.MatchString(on.String()) {

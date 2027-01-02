@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	"github.com/jackc/pgx/v5"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -44,40 +46,29 @@ func (d *DB) SchemaDiagram(ctx context.Context, schema string) (*dbselectv1.Sche
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.pool.Query(ctx, diagramColumnsSQL, schema)
-	if err != nil {
-		return nil, err
-	}
 	var columns []engine.DiagramColumn
-	for rows.Next() {
+	err = each(ctx, d.pool, diagramColumnsSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var c engine.DiagramColumn
-		if err := rows.Scan(&c.Table, &c.Name, &c.Type, &c.Nullable, &c.PrimaryKey); err != nil {
-			rows.Close()
-			return nil, err
+		if err := row.Scan(&c.Table, &c.Name, &c.Type, &c.Nullable, &c.PrimaryKey); err != nil {
+			return err
 		}
 		if slices.Contains(hidden[schema+"."+c.Table], c.Name) {
 			c = engine.DiagramColumn{Table: c.Table}
 		}
 		columns = append(columns, c)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows, err = d.pool.Query(ctx, diagramKeysSQL, schema)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var keys []engine.DiagramKey
-	for rows.Next() {
+	err = each(ctx, d.pool, diagramKeysSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var k engine.DiagramKey
-		if err := rows.Scan(&k.Name, &k.Table, &k.Columns, &k.RefSchema, &k.RefTable, &k.Referenced); err != nil {
-			return nil, err
-		}
+		err := row.Scan(&k.Name, &k.Table, &k.Columns, &k.RefSchema, &k.RefTable, &k.Referenced)
 		keys = append(keys, k)
-	}
-	if err := rows.Err(); err != nil {
+		return err
+	})
+	if err != nil {
 		return nil, err
 	}
 	return engine.BuildDiagram(schema, columns, keys), nil

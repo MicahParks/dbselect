@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-sql-driver/mysql"
-
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -45,7 +43,7 @@ func (d *MySQL) example(ctx context.Context, conn *sql.Conn, q engine.PlannedQue
 	switch {
 	case q.Typed:
 		text = q.GetQuery()
-	case text == "" && d.mariadb():
+	case text == "" && d.mariaDB():
 		err := conn.QueryRowContext(ctx, examplesSQL, q.GetId(), q.GetDatabase(), q.GetId(), q.GetDatabase()).Scan(&text)
 		if errors.Is(err, sql.ErrNoRows) || refusedRead(err) {
 			return "", passedExample
@@ -66,8 +64,7 @@ func (d *MySQL) example(ctx context.Context, conn *sql.Conn, q engine.PlannedQue
 
 // refusedRead reports a login that may not read a table, or a database.
 func refusedRead(err error) bool {
-	var denied *mysql.MySQLError
-	return errors.As(err, &denied) && slices.Contains([]uint16{1044, 1142, 1143}, denied.Number)
+	return refusedWith(err, accessDeniedToDatabase, tablePrivilege, columnPrivilege)
 }
 
 // rowsOf is a plain UPDATE or DELETE as the query of the rows it changes: a read-only transaction, which keeps planning
@@ -135,7 +132,7 @@ func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, q engine.PlannedQu
 	if err := d.othersCode(ctx, conn, q, query); err != nil {
 		return nil, err
 	}
-	if d.mariadb() {
+	if d.mariaDB() {
 		// A list of a thousand values is planned as a table joined, which hides what the column is compared with.
 		_, _ = conn.ExecContext(ctx, "SET SESSION in_predicate_conversion_threshold = 0")
 	} else {
@@ -158,7 +155,7 @@ func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, q engine.PlannedQu
 		return nil, err
 	}
 	data := []byte(text)
-	if d.mariadb() {
+	if d.mariaDB() {
 		data = escaped(text)
 		if err := sqldb.Each(ctx, conn, "EXPLAIN EXTENDED "+query, nil, func(*sql.Rows) error { return nil }); err != nil {
 			return nil, err
@@ -179,7 +176,7 @@ func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, q engine.PlannedQu
 	}); err != nil {
 		return nil, err
 	}
-	if !d.mariadb() {
+	if !d.mariaDB() {
 		if err := conn.QueryRowContext(ctx, "SELECT @@collation_connection").Scan(&p.collation); err != nil {
 			return nil, err
 		}
@@ -866,7 +863,7 @@ func (d *MySQL) columnsOf(ctx context.Context, conn *sql.Conn, table engine.Tabl
 			return err
 		}
 		f := engine.ColumnFact{Bytes: int(max(octets, fixedWidth)), Remedy: "ANALYZE TABLE " + rel + " UPDATE HISTOGRAM ON " + quote(name) + ";"}
-		if d.mariadb() {
+		if d.mariaDB() {
 			f.Remedy = "ANALYZE TABLE " + rel + " PERSISTENT FOR COLUMNS (" + quote(name) + ") INDEXES ();"
 		}
 		kind = strings.ToLower(kind)
@@ -903,7 +900,7 @@ func (d *MySQL) columnsOf(ctx context.Context, conn *sql.Conn, table engine.Tabl
 	if err != nil {
 		return nil, err
 	}
-	if d.mariadb() {
+	if d.mariaDB() {
 		err = sqldb.Each(ctx, conn, columnStatsSQL, args, func(rows *sql.Rows) error {
 			var name string
 			var distinct, nulls float64

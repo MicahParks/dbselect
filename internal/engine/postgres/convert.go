@@ -134,7 +134,7 @@ WHERE n.nspname = $1 AND a.attnum > 0 AND NOT a.attisdropped AND (t.typname = 'c
 
 func (d *PostgreSQL) Folded(ctx context.Context, schema string) (map[[2]string]bool, error) {
 	out := map[[2]string]bool{}
-	err := d.each(ctx, foldedSQL, schema, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, foldedSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var at [2]string
 		err := row.Scan(&at[0], &at[1])
 		out[at] = true
@@ -199,7 +199,7 @@ func (d *PostgreSQL) Convert(ctx context.Context, schema string) (*engine.Conver
 			return ok
 		}
 	}
-	err := d.each(ctx, takenSQL, schema, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, takenSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var name string
 		var table bool
 		if err := row.Scan(&name, &table); err != nil {
@@ -315,7 +315,7 @@ ORDER BY 1, 3, 2`
 
 func (d *PostgreSQL) Remains(ctx context.Context, schema string) ([]engine.Remainder, error) {
 	var out []engine.Remainder
-	err := d.each(ctx, remainsSQL, schema, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, remainsSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var r engine.Remainder
 		err := row.Scan(&r.Kind, &r.Name, &r.Table, &r.Source)
 		out = append(out, r)

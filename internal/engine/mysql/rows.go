@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-sql-driver/mysql"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -147,8 +146,7 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	}
 	result, err := d.readWhole(ctx, query("2 DESC, 1"))
 	const outOfSortMemory = 1038
-	var refused *mysql.MySQLError
-	if errors.As(err, &refused) && refused.Number == outOfSortMemory {
+	if refusedWith(err, outOfSortMemory) {
 		// MySQL sorts by no TEXT, BLOB, or JSON larger than its sort buffer.
 		result, err = d.readWhole(ctx, query("2 DESC"))
 	}

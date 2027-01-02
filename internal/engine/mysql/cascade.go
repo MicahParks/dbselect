@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
@@ -53,7 +52,7 @@ func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 		RecursiveUnion: true,
 		Recursive: func(insert string, depth uint64) string {
 			limit := min(depth+1, math.MaxUint32)
-			if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+			if d.mariaDB() {
 				return fmt.Sprintf("SET STATEMENT max_recursive_iterations = %d FOR %s", limit, insert)
 			}
 			return fmt.Sprintf("INSERT /*+ SET_VAR(cte_max_recursion_depth = %d) */%s", limit, strings.TrimPrefix(insert, "INSERT"))

@@ -47,10 +47,6 @@ func (m *MySQL) SSHTunnel() *sshtunnel.Tunnel {
 	return m.tunnel
 }
 
-func (m *DB) mariaDB() bool {
-	return m.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
-}
-
 // PlanDump runs mysqldump, or mariadb-dump on MariaDB, the SQL on its standard output: the connection's database,
 // chosen schemas each with its CREATE DATABASE, or one schema's chosen tables.
 func (m *MySQL) PlanDump(t engine.ToolTarget, d *dbselectv1.DumpDatabaseRequest) (engine.Invocation, error) {

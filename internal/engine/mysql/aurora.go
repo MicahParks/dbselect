@@ -41,7 +41,7 @@ func (d *MySQL) beside(ctx context.Context, f *engine.IndexFacts) {
 // aurora reads the other instances of an Amazon Aurora cluster, which read no log of this server's. Elsewhere it reads
 // nothing.
 func (d *MySQL) aurora(ctx context.Context, conn *sql.Conn, f *engine.IndexFacts) error {
-	if d.mariadb() {
+	if d.mariaDB() {
 		return nil
 	}
 	var is, lists, global int

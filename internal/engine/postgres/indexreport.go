@@ -183,10 +183,9 @@ func (d *DB) briefly(ctx context.Context, read func(pgx.Tx) error) error {
 
 // unlocked runs a read that opens the tables it names, given those another session has locked. A table locked after
 // they were listed stops the read, which is then tried again.
-func (d *DB) unlocked(ctx context.Context, read func(tx pgx.Tx, locked []int64) error) (names []string, err error) {
+func (d *DB) unlocked(ctx context.Context, read func(tx pgx.Tx, locked []int64) error) (err error) {
 	for range lockTries {
 		err = d.briefly(ctx, func(tx pgx.Tx) error {
-			names = nil
 			locked := []int64{}
 			rows, err := tx.Query(ctx, lockedSQL)
 			if err != nil {
@@ -195,7 +194,7 @@ func (d *DB) unlocked(ctx context.Context, read func(tx pgx.Tx, locked []int64) 
 			var id int64
 			var name string
 			if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-				locked, names = append(locked, id), append(names, name)
+				locked = append(locked, id)
 				return nil
 			}); err != nil {
 				return err
@@ -204,10 +203,10 @@ func (d *DB) unlocked(ctx context.Context, read func(tx pgx.Tx, locked []int64) 
 		})
 		var refused *pgconn.PgError
 		if !errors.As(err, &refused) || refused.Code != lockTimeout {
-			return names, err
+			return err
 		}
 	}
-	return names, err
+	return err
 }
 
 func (d *PostgreSQL) IndexFacts(ctx context.Context, schemas []string, step func(dbselectv1.IndexReportStep)) (*engine.IndexFacts, error) {
@@ -310,7 +309,7 @@ func (d *DB) reportIndexes(ctx context.Context, schemas []string, version int32)
 	}
 	var out []*engine.IndexFact
 	var skipped []string
-	_, err := d.unlocked(ctx, func(tx pgx.Tx, locked []int64) error {
+	err := d.unlocked(ctx, func(tx pgx.Tx, locked []int64) error {
 		out, skipped = nil, nil
 		rows, err := tx.Query(ctx, fmt.Sprintf(reportIndexesSQL, equalNulls), schemas, locked)
 		if err != nil {
@@ -465,7 +464,7 @@ func (d *PostgreSQL) DefineIndexes(ctx context.Context, indexes []*engine.IndexF
 			ids = append(ids, int64(x.ID))
 		}
 	}
-	_, err := d.unlocked(ctx, func(tx pgx.Tx, locked []int64) error {
+	err := d.unlocked(ctx, func(tx pgx.Tx, locked []int64) error {
 		rows, err := tx.Query(ctx, defineSQL, ids, locked)
 		if err != nil {
 			return err

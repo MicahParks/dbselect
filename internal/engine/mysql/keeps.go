@@ -9,7 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
@@ -28,7 +27,7 @@ func (d *DB) keeps(ctx context.Context, schema, name string) (map[string]sqldb.C
 			return err
 		}
 		c := sqldb.Column{Type: k.declared, Keep: k.of(kind)}
-		if kind == "timestamp" && d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+		if kind == "timestamp" && d.mariaDB() {
 			c.Read = readUTC
 		}
 		out[column] = c

@@ -131,10 +131,6 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		if !ok {
 			return nil
 		}
-		kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
-		if routineType == "PROCEDURE" {
-			kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
-		}
 		// MariaDB lists its packages beside its routines.
 		var id string
 		if routineType == "PROCEDURE" || routineType == "FUNCTION" {
@@ -142,7 +138,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		}
 		schema.SetRoutines(append(schema.GetRoutines(), dbselectv1.Routine_builder{
 			Name:       proto.String(name),
-			Kind:       kind.Enum(),
+			Kind:       routineKind(routineType).Enum(),
 			Arguments:  proto.String(arguments),
 			ReturnType: proto.String(returns),
 			Language:   proto.String("SQL"),

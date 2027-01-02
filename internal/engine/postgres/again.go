@@ -155,20 +155,17 @@ func (d *DB) triggerNow(ctx context.Context, schema, table, name string) ([]trig
 	if name == "" {
 		return nil, nil
 	}
-	rows, err := d.pool.Query(ctx, triggerNowSQL, schema, table, name)
+	var out []triggerNow
+	err := each(ctx, d.pool, triggerNowSQL, []any{schema, table, name}, func(row pgx.CollectableRow) error {
+		var t triggerNow
+		err := row.Scan(&t.schema, &t.table, &t.fires, &t.comment, &t.constraint, &t.extensions)
+		out = append(out, t)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the trigger %s: %w", name, err)
 	}
-	defer rows.Close()
-	var out []triggerNow
-	for rows.Next() {
-		var t triggerNow
-		if err := rows.Scan(&t.schema, &t.table, &t.fires, &t.comment, &t.constraint, &t.extensions); err != nil {
-			return nil, fmt.Errorf("failed to read the trigger %s: %w", name, err)
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // triggerAgain gives the trigger name, which was just made, what the one it takes the place of has, itself first and then

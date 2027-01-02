@@ -3,10 +3,7 @@ package mysql
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"strings"
-
-	"github.com/go-sql-driver/mysql"
 
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
@@ -60,14 +57,11 @@ func backslashEscapes(c *sql.Conn) (bool, error) {
 func readsName(ctx context.Context, conn *sql.Conn, quoted string) (bool, error) {
 	const unknownColumn, syntaxError = 1054, 1064
 	_, err := conn.ExecContext(ctx, "DO "+quoted)
-	var refused *mysql.MySQLError
 	switch {
-	case err == nil:
+	case err == nil, refusedWith(err, syntaxError):
 		return false, nil
-	case errors.As(err, &refused) && refused.Number == unknownColumn:
+	case refusedWith(err, unknownColumn):
 		return true, nil
-	case errors.As(err, &refused) && refused.Number == syntaxError:
-		return false, nil
 	}
 	return false, err
 }
@@ -75,6 +69,5 @@ func readsName(ctx context.Context, conn *sql.Conn, quoted string) (bool, error)
 // empty is the refusal of a /*! comment that holds code for another version alone.
 func empty(err error) bool {
 	const emptyQuery = 1065
-	var refused *mysql.MySQLError
-	return errors.As(err, &refused) && refused.Number == emptyQuery
+	return refusedWith(err, emptyQuery)
 }

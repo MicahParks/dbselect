@@ -234,7 +234,7 @@ func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.For
 func (d *DB) patience() string {
 	pause := strconv.Itoa(sqldb.Pause)
 	set := "SET SESSION time_zone = '+00:00', net_write_timeout = " + pause + ", net_read_timeout = " + pause + ", wait_timeout = " + pause
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		return set + ", max_statement_time = 0, idle_transaction_timeout = 0, idle_readonly_transaction_timeout = 0, idle_write_transaction_timeout = 0"
 	}
 	return set + ", max_execution_time = 0"
@@ -281,16 +281,12 @@ func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 
 // logsRows refuses a server that writes statements to its binary log: InnoDB takes no write there under READ COMMITTED.
 func logsRows(ctx context.Context, conn *sql.Conn) error {
-	rows, err := conn.QueryContext(ctx, "SHOW VARIABLES WHERE Variable_name = 'log_bin' AND Value = 'ON' OR Variable_name = 'binlog_format' AND Value = 'STATEMENT'")
-	if err != nil {
-		return fmt.Errorf("failed to read the binary log's format: %w", err)
-	}
-	defer rows.Close()
 	set := 0
-	for rows.Next() {
+	err := sqldb.Each(ctx, conn, "SHOW VARIABLES WHERE Variable_name = 'log_bin' AND Value = 'ON' OR Variable_name = 'binlog_format' AND Value = 'STATEMENT'", nil, func(*sql.Rows) error {
 		set++
-	}
-	if err := rows.Err(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("failed to read the binary log's format: %w", err)
 	}
 	if set == 2 {

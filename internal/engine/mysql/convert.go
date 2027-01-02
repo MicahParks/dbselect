@@ -14,7 +14,6 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
@@ -90,7 +89,7 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 	}
 	t := engine.ColumnType{Kind: column.Type.Kind, Scale: column.Type.Scale, Fraction: column.Type.Fraction}
 	t.Unsigned = strings.Contains(strings.ToLower(rest), "unsigned")
-	maria := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
+	maria := d.mariaDB()
 	switch name {
 	case "tinyint":
 		t.Bits = 8
@@ -156,18 +155,11 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 // has reports a type only one of the two engines has, or only since a version.
 func (d *DB) has(name string) bool {
 	since := map[string]string{"uuid": "10.7", "inet6": "10.5", "inet4": "10.10", "vector": "11.7"}
-	if d.info.Engine != dbselectv1.Engine_ENGINE_MARIADB {
+	if !d.mariaDB() {
 		since = map[string]string{"uuid": "", "inet6": "", "inet4": "", "vector": "9.0"}
 	}
 	version, some := since[name]
 	return !some || version != "" && d.since(version)
-}
-
-func (d *DB) title() string {
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
-		return "MariaDB"
-	}
-	return "MySQL"
 }
 
 // since reports a server of a version or a later one.
@@ -245,7 +237,7 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 	if err := d.db.QueryRowContext(ctx, convertSQL).Scan(&lower); err != nil {
 		return nil, fmt.Errorf("failed to read the server's settings: %w", err)
 	}
-	maria := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
+	maria := d.mariaDB()
 	text := engine.Literal
 	if !d.itself {
 		text = func(text string) string { return engine.Literal(escapes.Replace(text)) }
@@ -258,10 +250,10 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 		Unindexed: func(t engine.ColumnType) string {
 			switch {
 			case t.Kind == engine.KindJSON:
-				return d.title() + " indexes no JSON"
+				return d.product() + " indexes no JSON"
 			case (t.Kind == engine.KindText || t.Kind == engine.KindBytes) && !t.Fixed && len(t.Labels) == 0 &&
 				(t.Length == 0 || t.Unit == engine.UnitBytes || t.Length > longestVarchar):
-				return d.title() + " indexes text and bytes with no length only by their first characters"
+				return d.product() + " indexes text and bytes with no length only by their first characters"
 			}
 			return ""
 		},
@@ -346,7 +338,7 @@ func (d *DB) collate(t engine.ColumnType, folded, key bool) string {
 		return ""
 	}
 	collation := "utf8mb4_0900_as_cs"
-	switch maria := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB; {
+	switch maria := d.mariaDB(); {
 	case maria && folded && d.since("10.10"):
 		collation = "utf8mb4_uca1400_nopad_as_ci"
 	case maria && folded:
@@ -364,7 +356,7 @@ func (d *DB) collate(t engine.ColumnType, folded, key bool) string {
 }
 
 func (d *DB) typeFor(t engine.ColumnType, key bool) string {
-	maria := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
+	maria := d.mariaDB()
 	fraction := func(name string) string {
 		n := min(t.Fraction, 6)
 		switch t.Fraction {
@@ -474,7 +466,7 @@ func (d *DB) Remains(ctx context.Context, schema string) ([]engine.Remainder, er
 		})
 	}
 	err := list(remainsSQL, schema, schema, schema, schema)
-	if err == nil && d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if err == nil && d.mariaDB() {
 		err = list(mariaDBSequencesSQL, schema)
 	}
 	if err != nil {

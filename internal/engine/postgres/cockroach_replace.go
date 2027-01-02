@@ -172,7 +172,6 @@ func (*Cockroach) PlanFits(string, string, *dbselectv1.ConstraintSpec) (engine.S
 	return engine.Statement{}, false
 }
 
-// Owes is nothing: a statement that is cut short here is not put right.
 // Owes names a foreign key that goes in one statement and comes back in another.
 func (*Cockroach) Owes(schema, table string, r engine.Replacement) engine.Owed {
 	out := engine.Owed{

@@ -55,10 +55,7 @@ WHERE b.oid <> b.top AND NOT t.tgisinternal AND t.tgenabled <> 'D'
 ORDER BY 1`
 
 func (d *PostgreSQL) partitionTriggers(ctx context.Context, schema, name string) ([]string, error) {
-	rows, err := d.pool.Query(ctx, partitionTriggersSQL, schema, name)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read the triggers of the table's partitions: %w", err)
-	}
+	rows, _ := d.pool.Query(ctx, partitionTriggersSQL, schema, name)
 	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the triggers of the table's partitions: %w", err)
@@ -84,7 +81,7 @@ JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace`
 
 func (d *PostgreSQL) Partitions(ctx context.Context, schema string) (map[string]engine.PartitionOf, error) {
 	out := map[string]engine.PartitionOf{}
-	err := d.each(ctx, partitionsSQL, schema, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, partitionsSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var name string
 		var of engine.PartitionOf
 		err := row.Scan(&name, &of.Schema, &of.Table, &of.Key)

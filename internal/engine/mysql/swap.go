@@ -24,6 +24,7 @@ const (
 	notPreparable   = 1295
 	needsPrivilege  = 1227
 	tablePrivilege  = 1142
+	columnPrivilege = 1143
 )
 
 const (
@@ -138,8 +139,7 @@ func oneStatement(ctx context.Context, conn *sql.Conn, text string) error {
 	if err == nil {
 		return st.Close()
 	}
-	var refused *mysql.MySQLError
-	if errors.As(err, &refused) && refused.Number == notPreparable {
+	if refusedWith(err, notPreparable) {
 		return nil
 	}
 	return err
@@ -256,7 +256,7 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 			cause, unsure = err, at < 0
 			if at > 1 {
 				// The new one is there. What follows it was taken on the copy a moment before.
-				settled, err = each(context.WithoutCancel(ctx), conn, "the new source was saved", making[at:])
+				settled, err = sendEach(context.WithoutCancel(ctx), conn, "the new source was saved", making[at:])
 				return err
 			}
 			if at == 1 {
@@ -279,9 +279,9 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 	return d.settle(ctx, s, session, cause, unsure)
 }
 
-// each runs the statements that follow a source, its grants, whatever becomes of the one before, and returns those
+// sendEach runs the statements that follow a source, its grants, whatever becomes of the one before, and returns those
 // refused. answered is false where the connection was lost.
-func each(ctx context.Context, conn *sql.Conn, done string, statements []string) (answered bool, err error) {
+func sendEach(ctx context.Context, conn *sql.Conn, done string, statements []string) (answered bool, err error) {
 	var refused []string
 	var first error
 	for _, st := range statements {
@@ -354,13 +354,13 @@ func (d *DB) settle(ctx context.Context, s swap, session int64, cause error, uns
 			var answered bool
 			switch found {
 			case newStands:
-				if answered, again = each(ctx, conn, "the new source was saved", s.making[2:]); !answered {
+				if answered, again = sendEach(ctx, conn, "the new source was saved", s.making[2:]); !answered {
 					return again
 				}
 				return nil
 			case oldStands:
 				// What put it back may have ended before its grants.
-				if answered, again = each(ctx, conn, s.kept, s.restore[1:]); !answered {
+				if answered, again = sendEach(ctx, conn, s.kept, s.restore[1:]); !answered {
 					return again
 				}
 			default:

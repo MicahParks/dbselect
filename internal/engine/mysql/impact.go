@@ -88,7 +88,7 @@ func rowVersions(ctx context.Context, db *sql.DB, schema, name string) int {
 // Assess judges by rules TestImpact measures: the least each server accepts of ALGORITHM and LOCK for the change,
 // which is what it uses where the statement names neither.
 func (d *MySQL) Assess(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (*dbselectv1.TableImpact, error) {
-	a := assessing{mariaDB: d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, version: d.info.ServerVersion, schema: schema, name: name, columns: map[string]impactColumn{}}
+	a := assessing{mariaDB: d.mariaDB(), version: d.info.ServerVersion, schema: schema, name: name, columns: map[string]impactColumn{}}
 	_, _ = fmt.Sscanf(a.version, "%d.%d.%d", &a.major, &a.minor, &a.patch)
 	var rows, size sql.NullInt64
 	var mode string

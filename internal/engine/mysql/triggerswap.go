@@ -12,6 +12,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
@@ -119,14 +120,14 @@ ORDER BY ACTION_TIMING, EVENT_MANIPULATION, ACTION_ORDER, TRIGGER_NAME`
 // madeTriggers are a table's, in the order they fire in.
 func madeTriggers(ctx context.Context, conn *sql.Conn, schema, table string) ([]madeTrigger, error) {
 	var out []madeTrigger
-	err := eachRow(ctx, conn, madeTriggersSQL, func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, conn, madeTriggersSQL, []any{schema, table}, func(rows *sql.Rows) error {
 		var t madeTrigger
 		if err := rows.Scan(&t.name, &t.fires, &t.definer, &t.mode, &t.charset, &t.collation, &t.created); err != nil {
 			return err
 		}
 		out = append(out, t)
 		return nil
-	}, schema, table)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the table's triggers: %w", err)
 	}
@@ -337,7 +338,7 @@ func (d *DB) planTrigger(ctx context.Context, conn *sql.Conn, schema, table, nam
 // triggerStanding looks for the old trigger, and for one of the new one's name made since.
 func triggerStanding(ctx context.Context, conn *sql.Conn, schema string, was madeTrigger, named string) (standing, error) {
 	found := neither
-	err := eachRow(ctx, conn, "SELECT TRIGGER_NAME, COALESCE(CAST(CREATED AS CHAR), '') FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ?", func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, conn, "SELECT TRIGGER_NAME, COALESCE(CAST(CREATED AS CHAR), '') FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ?", []any{schema}, func(rows *sql.Rows) error {
 		var name, created string
 		if err := rows.Scan(&name, &created); err != nil {
 			return err
@@ -349,7 +350,7 @@ func triggerStanding(ctx context.Context, conn *sql.Conn, schema string, was mad
 			found = newStands
 		}
 		return nil
-	}, schema)
+	})
 	return found, err
 }
 
@@ -380,9 +381,9 @@ func heard(_ sql.Result, err error) error {
 }
 
 // triggerSource is a trigger as SHOW CREATE has it.
-func triggerSource(ctx context.Context, conn *sql.Conn, schema, name string) (string, error) {
+func triggerSource(ctx context.Context, q sqldb.Queryer, schema, name string) (string, error) {
 	var source sql.NullString
-	err := eachRow(ctx, conn, "SHOW CREATE TRIGGER "+quote(schema, name), func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, q, "SHOW CREATE TRIGGER "+quote(schema, name), nil, func(rows *sql.Rows) error {
 		columns, err := rows.Columns()
 		if err != nil {
 			return err

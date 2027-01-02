@@ -94,10 +94,7 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 	if err != nil {
 		return engine.DataTable{}, err
 	}
-	rows, err := d.pool.Query(ctx, domainsSQL, schema, name)
-	if err != nil {
-		return engine.DataTable{}, fmt.Errorf("failed to read the table's domains: %w", err)
-	}
+	rows, _ := d.pool.Query(ctx, domainsSQL, schema, name)
 	base := map[string]string{}
 	var column, declared, category string
 	_, err = pgx.ForEachRow(rows, []any{&column, &declared, &category}, func() error {

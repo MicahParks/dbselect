@@ -37,10 +37,7 @@ ORDER BY u.ord`
 
 // rowKey is the columns an edit finds a row by, or none.
 func (d *DB) rowKey(ctx context.Context, schema, name string) ([]string, error) {
-	rows, err := d.pool.Query(ctx, rowKeySQL, schema, name)
-	if err != nil {
-		return nil, fmt.Errorf("failed to look up the row key: %w", err)
-	}
+	rows, _ := d.pool.Query(ctx, rowKeySQL, schema, name)
 	columns, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return nil, fmt.Errorf("failed to look up the row key: %w", err)
@@ -85,13 +82,13 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 	if len(stmts) == 0 {
 		return errors.New("nothing to change")
 	}
-	return d.inTx(ctx, func(pc *pgconn.PgConn) error {
-		return d.run(ctx, pc, stmts)
+	return d.inTx(ctx, func(tx pgx.Tx) error {
+		return d.run(ctx, tx.Conn().PgConn(), stmts)
 	})
 }
 
-// inTx runs fn on one connection inside a transaction, committed when fn returns nil.
-func (d *DB) inTx(ctx context.Context, fn func(pc *pgconn.PgConn) error) error {
+// within runs fn in a transaction on one connection, rolled back unless fn commits it.
+func (d *DB) within(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to acquire connection: %w", err)
@@ -102,10 +99,17 @@ func (d *DB) inTx(ctx context.Context, fn func(pc *pgconn.PgConn) error) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if err := fn(conn.Conn().PgConn()); err != nil {
-		return err
-	}
-	return commitTx(ctx, tx)
+	return fn(tx)
+}
+
+// inTx is within, committed when fn returns nil.
+func (d *DB) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	return d.within(ctx, func(tx pgx.Tx) error {
+		if err := fn(tx); err != nil {
+			return err
+		}
+		return commitTx(ctx, tx)
+	})
 }
 
 // run requires each statement to change exactly one row.

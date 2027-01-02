@@ -34,7 +34,7 @@ WHERE n.nspname = $1 AND k.contype = 'f' AND k.condeferrable`
 
 func (d *PostgreSQL) FillRules(ctx context.Context, schema string) (engine.FillRules, error) {
 	keys := map[[2]string]bool{}
-	err := d.each(ctx, deferrableSQL, schema, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, deferrableSQL, []any{schema}, func(row pgx.CollectableRow) error {
 		var at [2]string
 		err := row.Scan(&at[0], &at[1])
 		keys[at] = true

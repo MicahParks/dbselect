@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/go-sql-driver/mysql"
-
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
@@ -43,8 +41,7 @@ func holdsReading(ctx context.Context, db *sql.DB) error {
 
 // refusedReading is err as errNotHeld where the server refused to make the session read-only.
 func refusedReading(err error) error {
-	var refused *mysql.MySQLError
-	if errors.As(err, &refused) && refused.Number == notSupported {
+	if refusedWith(err, notSupported) {
 		return errNotHeld
 	}
 	return err

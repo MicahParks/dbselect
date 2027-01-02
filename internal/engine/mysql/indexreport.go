@@ -3,14 +3,10 @@ package mysql
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"net"
-	"slices"
 	"strings"
 	"time"
-
-	"github.com/go-sql-driver/mysql"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -126,21 +122,11 @@ SELECT COALESCE(SUM(CASE WHEN VARIABLE_NAME = 'SLAVES_CONNECTED' THEN VARIABLE_V
 FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME IN ('SLAVES_CONNECTED', 'SLAVES_RUNNING')`
 )
 
-func (d *MySQL) mariadb() bool { return d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB }
-
-// product names the server in a sentence.
-func (d *MySQL) product() string {
-	if d.mariadb() {
-		return "MariaDB"
-	}
-	return "MySQL"
-}
-
 // briefly runs one read of the report's: a second's wait for a lock at most, and ten for the statement. The names a
 // SHOW CREATE TABLE writes are quoted in backticks whatever the server's own settings.
 func (d *MySQL) briefly(ctx context.Context, read func(context.Context, *sql.Conn) error) error {
 	limit := "SET SESSION max_execution_time = 10000"
-	if d.mariadb() {
+	if d.mariaDB() {
 		limit = "SET SESSION max_statement_time = 10"
 	}
 	return sqldb.Briefly(ctx, d.db, []string{"SET SESSION lock_wait_timeout = 1, sql_quote_show_create = 1, sql_mode = '', time_zone = '+00:00'", limit}, read)
@@ -169,7 +155,7 @@ func (d *MySQL) IndexFacts(ctx context.Context, schemas []string, step func(dbse
 	var kept, uptime int64
 	err := d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
 		status := "performance_schema.global_status"
-		if d.mariadb() {
+		if d.mariaDB() {
 			status = "information_schema.GLOBAL_STATUS"
 		}
 		var now string
@@ -199,7 +185,7 @@ func (d *MySQL) IndexFacts(ctx context.Context, schemas []string, step func(dbse
 	switch {
 	case kept == 1:
 		err = d.indexUse(ctx, schemas, f)
-	case d.mariadb():
+	case d.mariaDB():
 		err = d.userstat(ctx, schemas, f)
 	default:
 		f.Gap(d.schemaOff(dbselectv1.IndexReportStep_INDEX_REPORT_STEP_INDEX_USE))
@@ -229,7 +215,7 @@ func (d *MySQL) reportCatalog(ctx context.Context, schemas []string, f *engine.I
 		return fmt.Errorf("failed to read the tables: %w", err)
 	}
 	expression, hidden := "COALESCE(s.EXPRESSION, '')", "s.IS_VISIBLE = 'NO'"
-	if d.mariadb() {
+	if d.mariaDB() {
 		expression, hidden = "''", "s.IGNORED = 'YES'"
 	}
 	query := strings.Replace(strings.Replace(reportIndexesSQL, "%s", expression, 1), "%s", hidden, 1)
@@ -393,7 +379,7 @@ func (d *MySQL) indexUse(ctx context.Context, schemas []string, f *engine.IndexF
 			return err
 		}
 		status := instrumentedSQL
-		if d.mariadb() {
+		if d.mariaDB() {
 			status = strings.Replace(status, "performance_schema.global_status", "information_schema.GLOBAL_STATUS", 1)
 		}
 		if err := conn.QueryRowContext(ctx, status).Scan(&instrumented, &lost); err != nil {
@@ -524,7 +510,7 @@ func (d *MySQL) userstat(ctx context.Context, schemas []string, f *engine.IndexF
 
 func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
 	query, readers := mysqlReplicasSQL, mysqlReadersSQL
-	if d.mariadb() {
+	if d.mariaDB() {
 		query, readers = mariadbReplicasSQL, mariadbReadersSQL
 	}
 	return d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
@@ -550,7 +536,7 @@ func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
 		}); err != nil {
 			return err
 		}
-		if !d.mariadb() {
+		if !d.mariaDB() {
 			f.Replicas = len(f.LogReaders)
 		}
 		f.LogReaders = ofReplicas(f.LogReaders, f.Replicas)
@@ -570,7 +556,7 @@ func ofReplicas(readers []engine.LogReader, replicas int) []engine.LogReader {
 // group reads the cluster or the replication group the server is a member of.
 func (d *MySQL) group(ctx context.Context, conn *sql.Conn, f *engine.IndexFacts) error {
 	queries := []string{groupSQL, fmt.Sprintf(clusterSQL, "performance_schema.global_status")}
-	if d.mariadb() {
+	if d.mariaDB() {
 		queries = []string{fmt.Sprintf(clusterSQL, "information_schema.GLOBAL_STATUS")}
 	}
 	for _, query := range queries {
@@ -626,9 +612,7 @@ func (d *MySQL) schemaOff(step dbselectv1.IndexReportStep) *dbselectv1.ReportGap
 // refused is a part a statement could not read: where the login may not, with the grant it needs.
 func (d *MySQL) refused(ctx context.Context, step dbselectv1.IndexReportStep, err error) *dbselectv1.ReportGap {
 	gap := engine.UnreadPart(d, step, err)
-	var denied *mysql.MySQLError
-	// 1044 and 1142: access denied to a database, and to a table.
-	if !errors.As(err, &denied) || !slices.Contains([]uint16{1044, 1142}, denied.Number) {
+	if !refusedWith(err, accessDeniedToDatabase, tablePrivilege) {
 		return gap
 	}
 	gap.SetMessage("This login may not read performance_schema.")
@@ -685,7 +669,7 @@ func keyLine(definition, name string) string {
 
 func (d *MySQL) IndexSpelling() engine.IndexSpelling {
 	hide, show := "INVISIBLE", "VISIBLE"
-	if d.mariadb() {
+	if d.mariaDB() {
 		hide, show = "IGNORED", "NOT IGNORED"
 	}
 	return engine.IndexSpelling{
@@ -799,7 +783,7 @@ func (d *MySQL) QueryTexts(ctx context.Context, _ bool, queries []*engine.QueryC
 		byKey[q.Key], ids[i] = q, q.ID
 	}
 	sample := "COALESCE(QUERY_SAMPLE_TEXT, '')"
-	if d.mariadb() {
+	if d.mariaDB() {
 		sample = "''"
 	}
 	return d.eachOf(ctx, strings.Replace(digestTextsSQL, "%s", sample, 1), ids, func(rows *sql.Rows) error {

@@ -111,7 +111,7 @@ func waitsOnMetadata(a *dbselectv1.BackendActivity) bool {
 // lockWaits is each waiting thread's holders by its id. A statement the server refuses adds none: a login
 // without the privilege, a table the server lacks, a plugin not loaded.
 func (d *DB) lockWaits(ctx context.Context, metadata bool) (map[int64][]int64, error) {
-	mariadb := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
+	mariadb := d.mariaDB()
 	statements := []string{rowWaitsSQL}
 	if mariadb {
 		statements = []string{mariadbRowWaitsSQL}
@@ -133,12 +133,7 @@ func (d *DB) lockWaits(ctx context.Context, metadata bool) (map[int64][]int64, e
 }
 
 func (d *DB) pairs(ctx context.Context, statement string, waits map[int64][]int64) error {
-	rows, err := d.db.QueryContext(ctx, statement)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
+	return d.each(ctx, statement, nil, func(rows *sql.Rows) error {
 		var waiter, holder sql.NullInt64
 		if err := rows.Scan(&waiter, &holder); err != nil {
 			return err
@@ -146,8 +141,8 @@ func (d *DB) pairs(ctx context.Context, statement string, waits map[int64][]int6
 		if waiter.Valid && holder.Valid {
 			waits[waiter.Int64] = append(waits[waiter.Int64], holder.Int64)
 		}
-	}
-	return rows.Err()
+		return nil
+	})
 }
 
 // thread is one row of the process list. A client's thread is idle while its command is Sleep and active

@@ -147,7 +147,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 
 	checkTable := ""
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		checkTable = mariaDBCheckTable
 	}
 	var constraint *dbselectv1.Constraint
@@ -301,7 +301,7 @@ var printed = strings.NewReplacer(`\\`, `\`, `\'`, `'`, `\n`, "\n", `\r`, "\r", 
 // expression is an expression of the information_schema as the server takes it back. MySQL's is escaped once more
 // than SQL is, _utf8mb4\'a\' for _utf8mb4'a'; MariaDB's is not.
 func (d *DB) expression(text string) string {
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		return d.shown(text)
 	}
 	return d.shown(printed.Replace(text))
@@ -314,7 +314,7 @@ var currentTime = regexp.MustCompile(`(?i)^(current_timestamp|now|localtime|loca
 // literal's value bare, and an expression's text without its parentheses; MariaDB's writes the expression.
 func (d *DB) defaultOf(value, columnType, extra string) string {
 	switch {
-	case d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB:
+	case d.mariaDB():
 		return d.shown(value)
 	case strings.Contains(strings.ToUpper(extra), "DEFAULT_GENERATED"):
 		if currentTime.MatchString(value) {

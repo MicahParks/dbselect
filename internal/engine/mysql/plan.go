@@ -24,7 +24,7 @@ func (*DB) Explains() {}
 // (8.0.18 and later); MariaDB's EXPLAIN FORMAT=JSON, or ANALYZE FORMAT=JSON. ANALYZE runs the statement, in a
 // transaction rolled back after.
 func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
-	mariadb := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
+	mariadb := d.mariaDB()
 	prefix := "EXPLAIN FORMAT=TREE "
 	switch {
 	case mariadb && analyze:
@@ -71,7 +71,7 @@ func (d *DB) planOf(query string) sqldb.PlanReader {
 	if strings.TrimSpace(rest) == "" {
 		return nil
 	}
-	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+	if d.mariaDB() {
 		switch {
 		case format != "JSON":
 			return nil

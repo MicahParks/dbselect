@@ -84,7 +84,7 @@ func (d *MySQL) othersCode(ctx context.Context, conn *sql.Conn, q engine.Planned
 	}
 	// readsAll is the right to read every function.
 	readsAll := "SHOW_ROUTINE"
-	if d.mariadb() {
+	if d.mariaDB() {
 		readsAll = "SELECT"
 	}
 	trusted := slices.Clone(theServers)

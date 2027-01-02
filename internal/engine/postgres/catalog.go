@@ -84,7 +84,7 @@ var prokinds = map[string]dbselectv1.RoutineKind{
 func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Schema, error) {
 	var ordered []*dbselectv1.Schema
 	byName := make(map[string]*dbselectv1.Schema)
-	err := d.each(ctx, schemasSQL, includeSystem, func(row pgx.CollectableRow) error {
+	err := each(ctx, d.pool, schemasSQL, []any{includeSystem}, func(row pgx.CollectableRow) error {
 		var name string
 		var system bool
 		if err := row.Scan(&name, &system); err != nil {
@@ -99,7 +99,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		return nil, fmt.Errorf("failed to list schemas: %w", err)
 	}
 
-	err = d.each(ctx, d.relationsSQL(), includeSystem, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, d.relationsSQL(), []any{includeSystem}, func(row pgx.CollectableRow) error {
 		var schema, name, relkind, comment string
 		var tuples float64
 		if err := row.Scan(&schema, &name, &relkind, &comment, &tuples); err != nil {
@@ -129,7 +129,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 			relations[s.GetName()+"."+r.GetName()] = r
 		}
 	}
-	err = d.each(ctx, columnNamesSQL, includeSystem, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, columnNamesSQL, []any{includeSystem}, func(row pgx.CollectableRow) error {
 		var schema, name string
 		var columns []string
 		if err := row.Scan(&schema, &name, &columns); err != nil {
@@ -144,7 +144,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		return nil, fmt.Errorf("failed to list columns: %w", err)
 	}
 
-	err = d.each(ctx, routinesSQL, includeSystem, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, routinesSQL, []any{includeSystem}, func(row pgx.CollectableRow) error {
 		var schema, name, prokind, result, language, comment string
 		// Both are NULL for a routine dropped since the query began.
 		var args, id *string
@@ -174,7 +174,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		return nil, fmt.Errorf("failed to list routines: %w", err)
 	}
 
-	err = d.each(ctx, sequencesSQL, includeSystem, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, sequencesSQL, []any{includeSystem}, func(row pgx.CollectableRow) error {
 		var schema, name, dataType string
 		if err := row.Scan(&schema, &name, &dataType); err != nil {
 			return err
@@ -191,7 +191,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		return nil, fmt.Errorf("failed to list sequences: %w", err)
 	}
 
-	err = d.each(ctx, enumsSQL, includeSystem, func(row pgx.CollectableRow) error {
+	err = each(ctx, d.pool, enumsSQL, []any{includeSystem}, func(row pgx.CollectableRow) error {
 		var schema, name string
 		var labels []string
 		if err := row.Scan(&schema, &name, &labels); err != nil {
@@ -211,9 +211,14 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 	return ordered, nil
 }
 
-// each runs a metadata query and calls fn for every row.
-func (d *DB) each(ctx context.Context, sql string, arg any, fn func(row pgx.CollectableRow) error) error {
-	rows, err := d.pool.Query(ctx, sql, arg)
+// queryer is asking or askingTx.
+type queryer interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// each runs a catalog query and hands every row to fn.
+func each(ctx context.Context, q queryer, sql string, args []any, fn func(row pgx.CollectableRow) error) error {
+	rows, err := q.Query(ctx, sql, args...)
 	if err != nil {
 		return err
 	}
