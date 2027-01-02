@@ -22,8 +22,8 @@ var keepsDigits = []string{"DECIMAL_SUM", "COUNT", "LENGTH", "TYPEOF", "QUOTE", 
 const calculates = "+-*/%|&~"
 
 type digitsReader struct {
-	sql    []rune
-	tokens []sqlsplit.Token
+	sql []rune
+	tokens
 	// known reports the name of a column of digits, and column that of any.
 	known, column func(name string) bool
 	// aliases are the names a statement gives such columns.
@@ -34,20 +34,6 @@ type digitsReader struct {
 	met     []int
 	covered map[int]bool
 }
-
-func (d *digitsReader) mark(i int, marks string) bool {
-	return i >= 0 && i < len(d.tokens) && d.tokens[i].Kind == sqlsplit.Mark && strings.Contains(marks, d.tokens[i].Text)
-}
-
-func (d *digitsReader) word(i int, words ...string) bool {
-	return i >= 0 && i < len(d.tokens) && d.tokens[i].Kind == sqlsplit.Word && slices.Contains(words, strings.ToUpper(d.tokens[i].Text))
-}
-
-func (d *digitsReader) named(i int) bool {
-	return i >= 0 && i < len(d.tokens) && (d.tokens[i].Kind == sqlsplit.Word || d.tokens[i].Kind == sqlsplit.Quoted)
-}
-
-func (d *digitsReader) name(i int) string { return d.tokens[i].Name(sqlsplit.SQLite).Text }
 
 // digits is the column of digits named from the token at i on, and the token after it.
 func (d *digitsReader) digits(i int) (end int, ok bool) {
@@ -238,16 +224,6 @@ func (d *digitsReader) left(i int) bool {
 	return false
 }
 
-// past is the token after the parenthesis that closes the one at i.
-func (d *digitsReader) past(i int) int {
-	for end := i + 1; end < len(d.tokens); end++ {
-		if d.mark(end, ")") && d.tokens[end].Depth == d.tokens[i].Depth {
-			return end + 1
-		}
-	}
-	return len(d.tokens)
-}
-
 // function is the name of the one that the token at i is an argument of.
 func (d *digitsReader) function(i int) string {
 	depth := d.tokens[i].Depth
@@ -370,7 +346,7 @@ func (s *statement) checkDigits(sql string) (map[string]int, error) {
 			})
 		}
 	}
-	d := &digitsReader{sql: []rune(sql), tokens: sqlsplit.Tokens(sql, sqlsplit.SQLite), known: is(true), column: is(false)}
+	d := &digitsReader{sql: []rune(sql), tokens: tokensOf(sql), known: is(true), column: is(false)}
 	if err := d.check(); err != nil {
 		return nil, err
 	}

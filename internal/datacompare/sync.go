@@ -3,13 +3,10 @@ package datacompare
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
-	"hash"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -22,18 +19,6 @@ const (
 	flushBytes = 4 << 20
 	// scriptRows is how many rows an insert of a script holds.
 	scriptRows = 100
-	// keptBytes is how much of a table's work is kept for its next step: past it, the step reads the table again.
-	keptBytes = 8 << 20
-	// linkBytes is how much is kept, past keptBytes, of the keys and the links of a table that references itself or
-	// waits for another: its second step needs no more, and need not read the table as its first one left it.
-	linkBytes = 64 << 20
-	// heldBytes bounds what the tables of a sync keep between them.
-	heldBytes = 128 << 20
-	// lineBytes is about how long a script's line grows before a list goes on in the next: SQL*Plus drops a line past
-	// 2,499 characters.
-	lineBytes = 1000
-	// cascadeDepth is how many foreign keys a count of what a delete takes with it follows, one after another.
-	cascadeDepth = 6
 )
 
 // TableSelection is what a sync writes of one pair, by its place in the plan.
@@ -58,21 +43,6 @@ type Selection struct {
 	Cascades []Cascade
 }
 
-// Cascade is rows a delete reaches through a foreign key that none of the selected differences names.
-type Cascade struct {
-	Schema, Table, Constraint string
-	// Action is the key's: "cascade", "set null", or "set default".
-	Action string
-	Rows   uint64
-	// More is a chain of keys longer than was followed.
-	More bool
-}
-
-func (c Cascade) covers(other Cascade) bool {
-	return c.Schema == other.Schema && c.Table == other.Table && c.Constraint == other.Constraint && c.Action == other.Action &&
-		c.Rows >= other.Rows && (c.More || !other.More)
-}
-
 // ErrReadOnly is a sync of a target whose connection was opened read-only.
 var ErrReadOnly = errors.New("the target's connection is read-only")
 
@@ -83,17 +53,6 @@ func (e *SelectionError) Error() string { return e.reason }
 
 func selectionError(format string, args ...any) error {
 	return &SelectionError{reason: fmt.Sprintf(format, args...)}
-}
-
-// CascadeError is a sync that kept nothing, since its deletes reach rows no one agreed to.
-type CascadeError struct{ Cascades []Cascade }
-
-func (e *CascadeError) Error() string {
-	parts := make([]string, len(e.Cascades))
-	for i, c := range e.Cascades {
-		parts[i] = fmt.Sprintf("%d of %s (%s, on delete %s)", c.Rows, c.Table, c.Constraint, c.Action)
-	}
-	return "the deletes reach rows that were not selected: " + strings.Join(parts, ", ")
 }
 
 // ChangedError is a sync that kept nothing, since rows are not as they were when they were compared.
@@ -146,82 +105,6 @@ type SyncedTable struct {
 	New uint64
 	// Altered are the rows a trigger of the target's changed as they were written.
 	Altered uint64
-}
-
-// op is a difference to write, its values its own.
-type op struct {
-	kind           Kind
-	source, target [][]byte
-	changed        []int
-	rekeyed        bool
-}
-
-func (o *op) size() int {
-	n := 64
-	for _, row := range [][][]byte{o.source, o.target} {
-		for _, v := range row {
-			n += len(v) + 24
-		}
-	}
-	return n
-}
-
-func opOf(d *diff) *op {
-	own := func(row [][]byte) [][]byte {
-		if row == nil {
-			return nil
-		}
-		n := 0
-		for _, v := range row {
-			n += len(v)
-		}
-		out, buf := make([][]byte, len(row)), make([]byte, 0, n)
-		for i, v := range row {
-			if v != nil {
-				start := len(buf)
-				buf = append(buf, v...)
-				out[i] = buf[start:len(buf):len(buf)]
-			}
-		}
-		return out
-	}
-	return &op{kind: d.kind, source: own(d.source), target: own(d.target), changed: slices.Clone(d.changed), rekeyed: d.rekeyed}
-}
-
-// work is one table of a sync.
-type work struct {
-	r     *TableResult
-	t     *Table
-	place int
-	// kinds are those with a row picked, ids and all their Picks', and rows how many each comes to.
-	kinds [kinds]bool
-	ids   [kinds]map[ID]bool
-	all   [kinds]bool
-	rows  [kinds]uint64
-	// rel is the table a row is inserted into, and from what its own rows are read and changed in.
-	rel, from string
-	// sure is a key the target itself keeps unique.
-	sure bool
-	// still are the columns left out that MySQL would change with every update, each set to itself.
-	still []string
-	// lateIn are the places of the columns that reference a row a later insert may bring: they are set once every
-	// row is there. lateOut reference one a delete takes first: they are set to NULL before any delete.
-	lateIn, lateOut []int
-	// parent is the place of the one column that references the table's own key, or below zero.
-	parent int
-	// own writes a target's key value back as the target reads it.
-	own []valuePair
-
-	kept   []*op
-	bytes  int
-	merged bool
-	whole  bool
-	// links are kept's rows with their keys and late columns alone, and linked whether they are every one.
-	links      []*op
-	linksBytes int
-	linked     bool
-	touched    [kinds]bool
-	out        SyncedTable
 }
 
 type syncer struct {
@@ -391,114 +274,6 @@ func (s *syncer) statements(statements []string) error {
 	return nil
 }
 
-// works checks the selection against what was compared, and puts its tables in the order their rows are inserted.
-func (r *Result) works(sel Selection) ([]*work, error) {
-	var works []*work
-	seen := map[int]bool{}
-	for _, chosen := range sel.Tables {
-		if chosen.Table < 0 || chosen.Table >= len(r.Tables) || seen[chosen.Table] {
-			return nil, selectionError("no table %d was compared", chosen.Table)
-		}
-		seen[chosen.Table] = true
-		tr := r.Tables[chosen.Table]
-		t := tr.Table
-		if t.Why != "" || tr.Err != nil {
-			return nil, selectionError("a table that was not compared cannot be synced")
-		}
-		name := t.Target.Name
-		if t.Target.NoSync != "" {
-			return nil, selectionError("%s cannot be synced: %s", name, t.Target.NoSync)
-		}
-		if why := tr.NoSync(); why != "" {
-			return nil, selectionError("%s cannot be synced: %s", name, why)
-		}
-		w := &work{r: tr, t: t, place: chosen.Table, rel: r.Plan.Target.relation(name), from: r.Plan.Target.from(t.Target), parent: -1, out: SyncedTable{Table: chosen.Table}}
-		for k, pick := range chosen.Picks {
-			w.all[k], w.ids[k] = pick.All, make(map[ID]bool, len(pick.IDs))
-			for _, id := range pick.IDs {
-				w.ids[k][id] = true
-			}
-			count, named := tr.found[k].count, uint64(len(w.ids[k]))
-			if w.rows[k] = named; pick.All {
-				w.rows[k] = count - min(count, named)
-			}
-			if named > count || w.rows[k] != pick.Rows {
-				return nil, selectionError("%d rows to %s in %s were checked, and the sync was asked for %d of its %d", pick.Rows, Kind(k), name, w.rows[k], count)
-			}
-			w.kinds[k] = w.rows[k] > 0
-		}
-		if w.kinds[Insert] && t.Target.NoInsert != "" {
-			return nil, selectionError("%s takes no insert: %s", name, t.Target.NoInsert)
-		}
-		if w.kinds == [kinds]bool{} {
-			continue
-		}
-		for _, k := range t.keys {
-			c := t.column(k).Target
-			w.own = append(w.own, pairOf(c.Type, c.Type))
-		}
-		w.sure = slices.Equal(slices.Sorted(slices.Values(t.KeyNames())), slices.Sorted(slices.Values(t.Target.Key)))
-		for _, c := range t.Columns {
-			if c.Left && c.Target.Always {
-				column := r.Plan.Target.database().DataDialect().Quote(c.Target.Name)
-				w.still = append(w.still, column+" = "+column)
-			}
-		}
-		works = append(works, w)
-	}
-	if len(works) == 0 {
-		return nil, selectionError("nothing is selected")
-	}
-	return order(works), nil
-}
-
-// order puts each table after those its foreign keys reference, and has the columns that reference what comes later
-// written late.
-func order(works []*work) []*work {
-	tables := make([]*engine.DataTable, len(works))
-	for i, w := range works {
-		tables[i] = w.t.Target
-	}
-	places := engine.KeyOrder(tables)
-	keys := engine.LateKeys(tables, places)
-	out := make([]*work, len(works))
-	for i, place := range places {
-		w := works[place]
-		out[i] = w
-		for _, fk := range keys[place] {
-			to := works[slices.IndexFunc(tables, func(t *engine.DataTable) bool { return t.Schema == fk.RefSchema && t.Name == fk.RefTable })]
-			var late []int
-			for _, name := range fk.Columns {
-				i := slices.IndexFunc(w.t.compared, func(c int) bool { return w.t.Columns[c].Target.Name == name })
-				if i >= 0 && w.t.column(i).Target.Nullable && !w.t.isKey(i) {
-					late = append(late, i)
-				}
-			}
-			if to.kinds[Insert] {
-				w.lateIn = union(w.lateIn, late)
-			}
-			if to.kinds[Delete] {
-				w.lateOut = union(w.lateOut, late)
-			}
-			if to == w && len(late) == 1 && len(fk.Columns) == 1 && slices.Equal(fk.RefColumns, w.t.KeyNames()) &&
-				w.t.column(late[0]).Target.Type.Kind == w.t.column(w.t.keys[0]).Target.Type.Kind {
-				w.parent = late[0]
-			}
-		}
-		w.linked = len(w.lateIn)+len(w.lateOut) > 0
-	}
-	return out
-}
-
-func union(a, b []int) []int {
-	for _, i := range b {
-		if !slices.Contains(a, i) {
-			a = append(a, i)
-		}
-	}
-	return a
-}
-
 // write inserts and updates, a referenced table before those that reference it, then deletes the other way round.
 func (s *syncer) write(ctx context.Context) error {
 	first := map[*work]bool{}
@@ -538,132 +313,6 @@ func (s *syncer) write(ctx context.Context) error {
 				return err
 			}
 		}
-	}
-	return nil
-}
-
-// link is the op with its key, its late columns, and the columns every update sets, and no more.
-func (w *work) link(o *op) *op {
-	out := &op{kind: o.kind, changed: o.changed, rekeyed: o.rekeyed}
-	of := func(row [][]byte) [][]byte {
-		if row == nil {
-			return nil
-		}
-		some := make([][]byte, len(row))
-		for i := range row {
-			if w.t.isKey(i) || w.t.column(i).Target.Always || slices.Contains(w.lateIn, i) || slices.Contains(w.lateOut, i) {
-				some[i] = bytes.Clone(row[i])
-			}
-		}
-		return some
-	}
-	out.source, out.target = of(o.source), of(o.target)
-	return out
-}
-
-// each hands on the table's selected differences of the kinds wanted. The first time it reads both sides again, and
-// refuses the sync unless every difference that was compared is there as it was. links is a step that needs no more
-// of a row than its link.
-func (s *syncer) each(ctx context.Context, w *work, want [kinds]bool, links bool, fn func(o *op) error) error {
-	if w.whole || (links && w.merged && w.linked) {
-		kept := w.kept
-		if !w.whole {
-			kept = w.links
-		}
-		for _, o := range kept {
-			if want[o.kind] {
-				if err := fn(o); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-	check, first := want, !w.merged
-	if first {
-		check = w.kinds
-	}
-	for k := range check {
-		check[k] = check[k] && w.kinds[k]
-		if check[k] && w.touched[k] && s.target.Moves() != "" {
-			return fmt.Errorf("%s has too many rows to %s for a database without snapshot isolation, since its rows reference each other: sync it alone, or allow snapshot isolation", w.t.Target.Name, Kind(k))
-		}
-	}
-	var matched, picked [kinds]uint64
-	var digests [kinds]hash.Hash
-	for k := range digests {
-		digests[k] = sha256.New()
-	}
-	keep := first
-	_, err := w.t.mergeKeys(ctx, s.res.Plan, w.r.rekeyed, s.source, s.target, nil, nil, func(d *diff) error {
-		if !check[d.kind] {
-			return nil
-		}
-		id := idOf(d)
-		found := &w.r.found[d.kind]
-		switch {
-		case found.over:
-			digests[d.kind].Write(id[:])
-		case !found.has(id):
-			if first {
-				w.out.New++
-			}
-			return nil
-		}
-		matched[d.kind]++
-		if w.ids[d.kind][id] == w.all[d.kind] {
-			return nil
-		}
-		picked[d.kind]++
-		if !keep && !want[d.kind] && (!first || !w.linked) {
-			return nil
-		}
-		o := opOf(d)
-		if first && w.linked {
-			link := w.link(o)
-			w.linksBytes += link.size()
-			if s.held += link.size(); w.linksBytes > linkBytes || s.held > heldBytes {
-				s.held -= w.linksBytes
-				w.linked, w.links = false, nil
-			} else {
-				w.links = append(w.links, link)
-			}
-		}
-		if keep {
-			w.bytes += o.size()
-			if s.held += o.size(); w.bytes > keptBytes || s.held > heldBytes {
-				s.held -= w.bytes
-				keep, w.kept = false, nil
-			} else {
-				w.kept = append(w.kept, o)
-			}
-		}
-		if !want[d.kind] {
-			return nil
-		}
-		return fn(o)
-	})
-	if err != nil {
-		return err
-	}
-	for k := range check {
-		if !check[k] {
-			continue
-		}
-		found := &w.r.found[k]
-		if found.over && !bytes.Equal(digests[k].Sum(nil), found.digest.Sum(nil)) {
-			return &ChangedError{Table: w.t.Target.Name, Kind: Kind(k)}
-		}
-		if matched[k] != found.count {
-			return &ChangedError{Table: w.t.Target.Name, Kind: Kind(k), Rows: found.count - matched[k]}
-		}
-		if picked[k] != w.rows[k] {
-			return selectionError("%d of the rows to %s in %s that were checked are none that were compared", w.rows[k]-min(w.rows[k], picked[k]), Kind(k), w.t.Target.Name)
-		}
-	}
-	if w.merged, w.whole = true, keep; keep && w.links != nil {
-		s.held -= w.linksBytes
-		w.links = nil
 	}
 	return nil
 }
@@ -759,29 +408,6 @@ func (s *syncer) identity(w *work) bool {
 	return false
 }
 
-// deferred are the columns of a row to insert or update that wait for the row they reference.
-func (w *work) deferred(o *op) []int {
-	var out []int
-	for _, i := range w.lateIn {
-		switch {
-		case o.kind == Insert && w.t.column(i).pair.null(o.source[i]),
-			o.kind == Update && !slices.Contains(o.changed, i),
-			i == w.parent && o.kind == Insert && w.parentFirst(o):
-			continue
-		}
-		out = append(out, i)
-	}
-	return out
-}
-
-// parentFirst is a row that references its own table's row before it in the key's order, which is there by then.
-func (w *work) parentFirst(o *op) bool {
-	key := w.t.column(w.t.keys[0])
-	parent, _, ok := w.t.column(w.parent).key.source.convert(nil, o.source[w.parent])
-	own, _, ownOK := key.key.source.convert(nil, o.source[w.t.keys[0]])
-	return ok && ownOK && key.compareKeys(parent, own) <= 0
-}
-
 // inserts writes new rows. Those that leave the same columns to the table's defaults go together, since only a column
 // that a statement does not name gets one.
 func (s *syncer) inserts(ctx context.Context, w *work, ops []*op) error {
@@ -801,17 +427,6 @@ func (s *syncer) inserts(ctx context.Context, w *work, ops []*op) error {
 	return nil
 }
 
-// leaves are the columns that the row leaves to their defaults.
-func (w *work) leaves(o *op) []int {
-	var out []int
-	for i := range w.t.compared {
-		if w.t.leaves(o.source, i) {
-			out = append(out, i)
-		}
-	}
-	return out
-}
-
 func (s *syncer) insert(ctx context.Context, w *work, ops []*op, left []int) error {
 	if !w.touched[Insert] && s.identity(w) && s.d.IdentityInsert != nil {
 		if err := s.plain(ctx, s.d.IdentityInsert(w.rel, true)); err != nil {
@@ -822,7 +437,7 @@ func (s *syncer) insert(ctx context.Context, w *work, ops []*op, left []int) err
 	if !w.sure {
 		// No unique key of the target's stops a row another session has inserted since, or one its database takes for
 		// the same.
-		wanted := w.byName(ops, w.t.nameOf)
+		wanted := byName(ops, w.t.nameOf)
 		st, columns := s.selectRows(w, ops, true)
 		err := s.rows.ReadData(ctx, st, columns, func(row [][]byte) error {
 			if wanted[w.t.keyName(false, row)] == nil {
@@ -872,11 +487,7 @@ func (s *syncer) insert(ctx context.Context, w *work, ops []*op, left []int) err
 		}
 		return st.done(into + " VALUES " + st.list(tuples, ", "))
 	}
-	per := len(ops)
-	if s.script == nil && s.d.InsertBatch == 1 {
-		per = 1
-	}
-	if err := s.run(ctx, w, Insert, ops, per, build); err != nil {
+	if err := s.run(ctx, w, Insert, ops, s.together(ops), build); err != nil {
 		return err
 	}
 	return s.confirm(ctx, w, Insert, ops, func(o *op, i int) ([]byte, bool) {
@@ -885,6 +496,14 @@ func (s *syncer) insert(ctx context.Context, w *work, ops []*op, left []int) err
 		}
 		return o.source[i], !slices.Contains(left, i)
 	})
+}
+
+// together is how many of the rows one statement holds: every one, but for an engine that takes them one at a time.
+func (s *syncer) together(ops []*op) int {
+	if s.script == nil && s.d.InsertBatch == 1 {
+		return 1
+	}
+	return len(ops)
 }
 
 func (s *syncer) updates(ctx context.Context, w *work, ops []*op) error {
@@ -1007,11 +626,7 @@ func (s *syncer) deletes(ctx context.Context, w *work, lock bool) error {
 		if err := s.reach(ctx, w, ops, spreading); err != nil {
 			return err
 		}
-		per := len(ops)
-		if s.script == nil && s.d.InsertBatch == 1 {
-			per = 1
-		}
-		err := s.run(ctx, w, Delete, ops, per, func(ops []*op) (engine.DataStatement, error) {
+		err := s.run(ctx, w, Delete, ops, s.together(ops), func(ops []*op) (engine.DataStatement, error) {
 			st := &statement{d: s.d, script: s.script != nil}
 			where := st.where(w, keysOf(ops, w.key))
 			return st.done("DELETE FROM " + w.from + " WHERE " + where)
@@ -1028,64 +643,6 @@ func (s *syncer) deletes(ctx context.Context, w *work, lock bool) error {
 		return err
 	}
 	return q.end()
-}
-
-func keysOf(ops []*op, key func(o *op) [][]byte) [][][]byte {
-	out := make([][][]byte, len(ops))
-	for i, o := range ops {
-		out[i] = key(o)
-	}
-	return out
-}
-
-// targetKey is the key of the target's row as a parameter takes it. A value goes back as it was read: a CHAR is matched
-// with its padding, which Oracle compares, and a time of SQLite's as the text it was stored as. A boolean alone may be
-// read in a form its column is not written in.
-func (w *work) targetKey(o *op) [][]byte {
-	out := make([][]byte, len(w.t.keys))
-	for i, k := range w.t.keys {
-		if out[i] = o.target[k]; w.t.column(k).Target.Type.Kind == engine.KindBool {
-			out[i] = w.own[i].written(o.target[k])
-		}
-	}
-	return out
-}
-
-// key is the key of the target's row, or of the row to insert, as a parameter takes it.
-func (w *work) key(o *op) [][]byte {
-	if o.target != nil {
-		return w.targetKey(o)
-	}
-	return w.sourceKey(o)
-}
-
-func (w *work) sourceKey(o *op) [][]byte {
-	out := make([][]byte, len(w.t.keys))
-	for i, k := range w.t.keys {
-		out[i] = w.t.column(k).pair.written(o.source[k])
-	}
-	return out
-}
-
-// byName are the ops by the key of the row each writes, in the form keyName gives it.
-func (w *work) byName(ops []*op, name func(o *op) string) map[string]*op {
-	out := make(map[string]*op, len(ops))
-	for _, o := range ops {
-		out[name(o)] = o
-	}
-	return out
-}
-
-// keptAs is the key a row has once it is written.
-func (w *work) keptAs(o *op) string {
-	if o.rekeyed {
-		return w.t.keyName(true, o.source)
-	}
-	return w.t.nameOf(o)
-}
-
-func (w *work) ambiguous() error {
-	return fmt.Errorf("%s does not name one row of %s: its database takes two of the values for the same", strings.Join(w.t.KeyNames(), ", "), w.t.Target.Name)
 }
 
 // selectRows reads the target's rows of the ops' keys, and with hold keeps them as they are until the sync ends.
@@ -1112,7 +669,7 @@ func (s *syncer) lock(ctx context.Context, w *work, ops []*op) error {
 	if s.writer == nil && w.sure {
 		return nil
 	}
-	wanted := w.byName(ops, w.t.nameOf)
+	wanted := byName(ops, w.t.nameOf)
 	st, columns := s.selectRows(w, ops, true)
 	var changed uint64
 	err := s.rows.ReadData(ctx, st, columns, func(row [][]byte) error {
@@ -1147,7 +704,7 @@ func (s *syncer) confirm(ctx context.Context, w *work, kind Kind, ops []*op, set
 	if s.writer == nil {
 		return nil
 	}
-	wanted := w.byName(ops, w.keptAs)
+	wanted := byName(ops, w.keptAs)
 	st, columns := s.selectRows(w, ops, false)
 	var a, b []byte
 	err := s.writer.ReadData(ctx, st, columns, func(row [][]byte) error {
@@ -1186,228 +743,6 @@ func (s *syncer) confirm(ctx context.Context, w *work, kind Kind, ops []*op, set
 		}
 	}
 	return nil
-}
-
-func quoted(c *engine.DataColumn, v []byte) string {
-	if v == nil {
-		return "NULL"
-	}
-	return strconv.Quote(cut(showText(c, v, 80), 80))
-}
-
-func spreads(fk engine.ForeignKey) bool {
-	return fk.OnDelete == "cascade" || fk.OnDelete == "set null" || fk.OnDelete == "set default"
-}
-
-// reach counts the rows still there that deleting ops takes or changes through a foreign key.
-func (s *syncer) reach(ctx context.Context, w *work, ops []*op, keys []engine.ForeignKey) error {
-	if len(keys) == 0 {
-		return nil
-	}
-	db, q := s.res.Plan.Target.database(), s.d.Quote
-	type step struct {
-		fk    engine.ForeignKey
-		outer *step
-		depth int
-	}
-	// where is the rows of the step's table, named c and its depth, that reference a row the one before it holds.
-	var where func(at *step, st *statement) string
-	where = func(at *step, st *statement) string {
-		if at == nil {
-			return st.whereOf(w, "c0", keysOf(ops, w.targetKey))
-		}
-		from := w.from
-		if at.outer != nil {
-			from = q(at.outer.fk.Schema, at.outer.fk.Table)
-		}
-		eq := make([]string, len(at.fk.Columns))
-		for i, c := range at.fk.Columns {
-			eq[i] = fmt.Sprintf("c%d.%s %s c%d.%s", at.depth-1, q(at.fk.Referenced[i]), s.d.Op(at.fk.Operator(i), "="), at.depth, q(c))
-		}
-		return fmt.Sprintf("EXISTS (SELECT 1 FROM %s c%d WHERE %s AND (%s))", from, at.depth-1, strings.Join(eq, " AND "), where(at.outer, st))
-	}
-	steps := make([]*step, len(keys))
-	for i, fk := range keys {
-		steps[i] = &step{fk: fk, depth: 1}
-	}
-	for len(steps) > 0 {
-		at := steps[0]
-		steps = steps[1:]
-		st := &statement{d: s.d}
-		count, err := st.done(fmt.Sprintf("SELECT %s(*) FROM %s c%d WHERE %s", s.d.Func("COUNT"), q(at.fk.Schema, at.fk.Table), at.depth, where(at, st)))
-		if err != nil {
-			return err
-		}
-		var rows uint64
-		err = s.writer.ReadData(ctx, count, []engine.DataColumn{{Type: engine.DataType{Kind: engine.KindNumber}}}, func(row [][]byte) error {
-			_, err := fmt.Sscan(string(row[0]), &rows)
-			return err
-		})
-		if err != nil {
-			return fmt.Errorf("failed to count the rows of %s a delete reaches: %w", at.fk.Table, err)
-		}
-		if rows == 0 {
-			continue
-		}
-		more := at.fk.OnDelete == "cascade" && at.depth == cascadeDepth
-		s.found(Cascade{Schema: at.fk.Schema, Table: at.fk.Table, Constraint: at.fk.Name, Action: at.fk.OnDelete, Rows: rows, More: more})
-		if at.fk.OnDelete != "cascade" || more {
-			continue
-		}
-		next, err := db.Referencing(ctx, at.fk.Schema, at.fk.Table)
-		if err != nil {
-			return err
-		}
-		for _, fk := range next {
-			if spreads(fk) {
-				steps = append(steps, &step{fk: fk, outer: at, depth: at.depth + 1})
-			}
-		}
-	}
-	return nil
-}
-
-func (s *syncer) found(c Cascade) {
-	for i := range s.cascades {
-		at := &s.cascades[i]
-		if at.Schema == c.Schema && at.Table == c.Table && at.Constraint == c.Constraint && at.Action == c.Action {
-			at.Rows, at.More = at.Rows+c.Rows, at.More || c.More
-			return
-		}
-	}
-	s.cascades = append(s.cascades, c)
-}
-
-// uncovered are the rows reached that no one has agreed to.
-func (s *syncer) uncovered(agreed []Cascade) []Cascade {
-	return slices.DeleteFunc(slices.Clone(s.cascades), func(c Cascade) bool {
-		return slices.ContainsFunc(agreed, func(a Cascade) bool { return a.covers(c) })
-	})
-}
-
-// statement is one being written, its values parameters, or literals in a script.
-type statement struct {
-	d      engine.DataDialect
-	script bool
-	args   []any
-	err    error
-}
-
-// given is what the target is given of a row's value at place i. It is an error where the target would keep another
-// and say nothing, but for what a trigger may see to.
-func (st *statement) given(w *work, o *op, i int) []byte {
-	c := w.t.column(i)
-	v := c.pair.written(o.source[i])
-	switch {
-	case v == nil && !c.Target.Nullable && len(w.t.Target.Triggers) == 0:
-		st.err = errors.Join(st.err, fmt.Errorf("%s is NOT NULL, and would be NULL", c.Target.Name))
-	case v != nil && c.Target.Refuse != nil:
-		if err := c.Target.Refuse(v); err != nil {
-			st.err = errors.Join(st.err, fmt.Errorf("%s cannot hold %s: %w", c.Target.Name, quoted(c.Target, v), err))
-		}
-	}
-	return v
-}
-
-// list joins parts, in a script over as many lines as keep each short.
-func (st *statement) list(parts []string, sep string) string {
-	if !st.script {
-		return strings.Join(parts, sep)
-	}
-	var b strings.Builder
-	line := 0
-	for i, part := range parts {
-		if i > 0 {
-			if b.WriteString(sep); line+len(part) > lineBytes {
-				b.WriteByte('\n')
-				line = 0
-			}
-		}
-		b.WriteString(part)
-		if at := strings.LastIndexByte(part, '\n'); at >= 0 {
-			line = len(part) - at
-		} else {
-			line += len(part)
-		}
-	}
-	return b.String()
-}
-
-// matched is a value a column is compared with.
-func (st *statement) matched(c *engine.DataColumn, v []byte) string {
-	if c.Match == nil {
-		return st.value(c, v)
-	}
-	bare := *c
-	bare.Write = nil
-	return c.Match(st.value(&bare, v))
-}
-
-func (st *statement) value(c *engine.DataColumn, v []byte) string {
-	if st.script {
-		if v == nil {
-			return "NULL"
-		}
-		literal, err := st.d.Literal(*c, v)
-		st.err = errors.Join(st.err, err)
-		return literal
-	}
-	switch {
-	case v == nil && (c.Write != nil || st.d.InsertBatch > 1):
-		// A parameter of no type is not every type's NULL.
-		return "NULL"
-	case v == nil:
-		st.args = append(st.args, nil)
-	case c.Arg != nil:
-		arg, err := c.Arg(v)
-		st.err = errors.Join(st.err, err)
-		st.args = append(st.args, arg)
-	case c.Type.Kind == engine.KindBytes:
-		st.args = append(st.args, v)
-	default:
-		st.args = append(st.args, string(v))
-	}
-	return render(c.Write, st.d.Param(len(st.args)))
-}
-
-func (st *statement) where(w *work, keys [][][]byte) string { return st.whereOf(w, "", keys) }
-
-// whereOf matches the rows of the keys, in the table or as alias names it.
-func (st *statement) whereOf(w *work, alias string, keys [][][]byte) string {
-	columns := make([]*engine.DataColumn, len(w.t.keys))
-	names := make([]string, len(w.t.keys))
-	for i, k := range w.t.keys {
-		columns[i] = w.t.column(k).Target
-		if names[i] = st.d.Quote(columns[i].Name); alias != "" {
-			names[i] = alias + "." + names[i]
-		}
-	}
-	if len(columns) == 1 {
-		values := make([]string, len(keys))
-		for i, key := range keys {
-			values[i] = st.matched(columns[0], key[0])
-		}
-		if len(values) == 1 {
-			return st.d.Equals(names[0], columns[0].By, values[0])
-		}
-		return st.d.OneOf(names[0], columns[0].By, values, st.list)
-	}
-	rows := make([]string, len(keys))
-	for i, key := range keys {
-		eq := make([]string, len(key))
-		for n, v := range key {
-			eq[n] = st.d.Equals(names[n], columns[n].By, st.matched(columns[n], v))
-		}
-		rows[i] = strings.Join(eq, " AND ")
-	}
-	if len(rows) == 1 {
-		return rows[0]
-	}
-	return "(" + st.list(rows, ") OR (") + ")"
-}
-
-func (st *statement) done(sql string) (engine.DataStatement, error) {
-	return engine.DataStatement{SQL: sql, Args: st.args}, st.err
 }
 
 // plain runs a statement of no row's.
@@ -1520,34 +855,6 @@ func (s *syncer) gone(ctx context.Context, w *work, ops []*op) (bool, error) {
 	gone := true
 	err := s.writer.ReadData(ctx, st, columns, func([][]byte) error { gone = false; return nil })
 	return gone, err
-}
-
-// shown is a row's key, a column and its value each.
-func (w *work) shown(o *op) []string {
-	out := make([]string, len(w.t.keys))
-	for i, k := range w.t.keys {
-		c := w.t.column(k)
-		if o.target != nil {
-			out[i] = c.Target.Name + " = " + cut(showText(c.Target, o.target[k], 80), 80)
-		} else {
-			out[i] = c.Target.Name + " = " + cut(showText(c.Source, o.source[k], 80), 80)
-		}
-	}
-	return out
-}
-
-// numbered are the columns a sequence may number of a table that rows were inserted into.
-func (w *work) numbered() []string {
-	if !w.touched[Insert] {
-		return nil
-	}
-	var columns []string
-	for i := range w.t.compared {
-		if c := w.t.column(i).Target; c.Type.Kind == engine.KindNumber && (c.Identity || w.t.isKey(i)) {
-			columns = append(columns, c.Name)
-		}
-	}
-	return columns
 }
 
 // sequenceScript is what moves the sequences in a script: before its transaction ends, and after it.

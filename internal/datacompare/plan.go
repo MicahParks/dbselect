@@ -148,6 +148,14 @@ type Column struct {
 	pair, key valuePair
 }
 
+// of is the column of one side.
+func (c *Column) of(source bool) *engine.DataColumn {
+	if source {
+		return c.Source
+	}
+	return c.Target
+}
+
 // Plan is the tables of two schemas, paired.
 type Plan struct {
 	Source, Target Side
@@ -529,11 +537,7 @@ func (t *Table) read(side Side, source bool, keys []int, clause string) (engine.
 	d := side.database().DataDialect()
 	var columns []engine.DataColumn
 	for i := range t.compared {
-		if c := t.column(i); source {
-			columns = append(columns, *c.Source)
-		} else {
-			columns = append(columns, *c.Target)
-		}
+		columns = append(columns, *t.column(i).of(source))
 	}
 	if !source {
 		for _, c := range t.beside {

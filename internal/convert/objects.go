@@ -2,6 +2,7 @@ package convert
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,21 +18,15 @@ import (
 // name gives each table and column its name in the target: in the target's own case, or as the source has it where
 // the customer asked for that or where two names differ by case alone and the target tells them apart.
 func (p *Plan) name(spec Spec) {
-	fold := func(name string) string {
-		if p.made.Fold == nil || p.exact || p.oneEngine() {
-			return name
-		}
-		return p.made.Fold(name)
-	}
 	give := func(names []string, given func(i int) string, byCase bool) []string {
 		out := make([]string, len(names))
 		for i, name := range names {
 			if out[i] = given(i); out[i] != "" {
 				continue
 			}
-			out[i] = fold(name)
+			out[i] = p.fold(name)
 			for j, other := range names {
-				if i != j && byCase && fold(other) == out[i] {
+				if i != j && byCase && p.fold(other) == out[i] {
 					out[i] = name
 				}
 			}
@@ -79,6 +74,14 @@ func (p *Plan) name(spec Spec) {
 	}
 }
 
+// fold is a name in the target's own case, where the customer did not ask for the source's.
+func (p *Plan) fold(name string) string {
+	if p.made.Fold == nil || p.exact || p.oneEngine() {
+		return name
+	}
+	return p.made.Fold(name)
+}
+
 // one reports two names the target takes for the same.
 func one(a, b string, byCase bool) bool { return a == b || !byCase && strings.EqualFold(a, b) }
 
@@ -119,10 +122,7 @@ func (p *Plan) names() *namer {
 // give is the source's own name where it is free, else one made of the table and the columns. scope is the table for
 // an object whose name is free in another.
 func (n *namer) give(scope, own, table string, columns []string, suffix string) string {
-	fold := n.p.made.Fold
-	if fold == nil || n.p.exact || n.p.oneEngine() {
-		fold = func(name string) string { return name }
-	}
+	fold := n.p.fold
 	free := func(name string) bool {
 		key := strings.ToLower(name)
 		if name == "" || n.p.length(name) > n.p.made.NameLength || n.used[key] || n.used[scope+"\x00"+key] {
@@ -661,7 +661,7 @@ func (c *Column) literal(w *writer, e *expr) string {
 		if e.op != opBytes {
 			return w.fail("it is no literal of bytes")
 		}
-		raw, err := unhex(text)
+		raw, err := hex.DecodeString(text)
 		if err != nil || c.holds.Kind != engine.KindBytes {
 			return w.fail("it is no literal of bytes")
 		}

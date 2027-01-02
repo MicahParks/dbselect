@@ -2,8 +2,6 @@ package across
 
 import (
 	"strings"
-
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // SQLite's max() and min() find their value by the column's collation, and then drop it, as a subquery in parentheses
@@ -25,7 +23,7 @@ func (s *statement) collated(sql string) []edit {
 	if len(collations) == 0 {
 		return nil
 	}
-	d := &digitsReader{tokens: sqlsplit.Tokens(sql, sqlsplit.SQLite)}
+	d := &digitsReader{tokens: tokensOf(sql)}
 	var out []edit
 	given := map[int]bool{}
 	// A name that a statement gives such a column has its collation too, and may stand before or after where it is given.

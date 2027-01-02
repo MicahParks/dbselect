@@ -258,7 +258,7 @@ func (p *Plan) references(ctx context.Context, out *Outcome, place int, m *Made,
 			progress(place, StageReferences, m.Rows)
 			told = true
 		}
-		if to := slices.IndexFunc(p.Tables, func(t *Table) bool { return t.Target == o.references }); out.Tables[to] == nil || !out.Tables[to].Created {
+		if !out.there(o.references) {
 			m.Left = append(m.Left, Left{Kind: o.Kind, Name: o.Name, Table: m.Table.Source, Why: "the table it references, " + o.references + ", was not made", Source: o.SQL.SQL})
 			continue
 		}

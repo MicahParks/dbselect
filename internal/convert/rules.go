@@ -22,7 +22,7 @@ type Rule struct {
 // Rules reads a check's condition, as an engine's catalog holds it, as rules that must all hold. It is false where
 // any part of the condition is not one.
 func Rules(e dbselectv1.Engine, condition string, columns []string) ([]Rule, bool) {
-	root := parse(condition, columns, e == dbselectv1.Engine_ENGINE_MYSQL || e == dbselectv1.Engine_ENGINE_MARIADB)
+	root := parse(condition, columns, mysql(e))
 	if root == nil {
 		return nil, false
 	}

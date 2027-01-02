@@ -219,16 +219,13 @@ func (s *statement) close() {
 
 // explained is a statement without the EXPLAIN it begins with.
 func explained(sql string) string {
-	tokens := sqlsplit.Tokens(sql, sqlsplit.SQLite)
-	word := func(i int, is string) bool {
-		return i < len(tokens) && tokens[i].Kind == sqlsplit.Word && strings.EqualFold(tokens[i].Text, is)
-	}
-	if !word(0, "EXPLAIN") {
+	t := tokensOf(sql)
+	if !t.word(0, "EXPLAIN") {
 		return sql
 	}
-	from := tokens[0].End
-	if word(1, "QUERY") && word(2, "PLAN") {
-		from = tokens[2].End
+	from := t[0].End
+	if t.word(1, "QUERY") && t.word(2, "PLAN") {
+		from = t[2].End
 	}
 	return string([]rune(sql)[from:])
 }

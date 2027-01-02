@@ -42,11 +42,7 @@ type rekeyed struct {
 func (t *Table) keyName(source bool, row [][]byte) string {
 	var out []byte
 	for _, k := range t.keys {
-		conv := &t.column(k).key.target
-		if source {
-			conv = &t.column(k).key.source
-		}
-		v, _, _ := conv.convert(nil, row[k])
+		v, _, _ := t.column(k).key.of(source).convert(nil, row[k])
 		out = append(binary.AppendUvarint(out, uint64(len(v))), v...)
 	}
 	return string(out)
@@ -90,11 +86,7 @@ func (t *Table) loosely(source bool, row [][]byte) (near string, far bool) {
 	var out []byte
 	for _, k := range t.keys {
 		c := t.column(k)
-		conv := &c.key.target
-		if source {
-			conv = &c.key.source
-		}
-		v, _, _ := conv.convert(nil, row[k])
+		v, _, _ := c.key.of(source).convert(nil, row[k])
 		if kind := c.Target.Type.Kind; kind != engine.KindText && kind != engine.KindOwn {
 			out = append(append(out, v...), 0)
 			continue

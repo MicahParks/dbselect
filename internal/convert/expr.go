@@ -1,7 +1,6 @@
 package convert
 
 import (
-	"encoding/hex"
 	"slices"
 	"strconv"
 	"strings"
@@ -791,12 +790,11 @@ func (w *writer) textual(e *expr) bool {
 
 // length writes a length, which one engine counts in characters and another in bytes.
 func (w *writer) length(e *expr) string {
-	mysql := w.source == dbselectv1.Engine_ENGINE_MYSQL || w.source == dbselectv1.Engine_ENGINE_MARIADB
 	of := w.value(e.args[0], nil)
 	switch {
 	case !w.textual(e.args[0]):
 		return w.fail("it measures what is no text, or is padded")
-	case mysql && e.text == "length":
+	case mysql(w.source) && e.text == "length":
 		return w.fail("it counts bytes")
 	case e.text == "len" && w.target == dbselectv1.Engine_ENGINE_ORACLE:
 		return w.fail("it counts no space at the end")
@@ -916,5 +914,3 @@ func (w *writer) value(e *expr, c *Column) string {
 	}
 	return w.fail("it has no translation")
 }
-
-func unhex(text string) ([]byte, error) { return hex.DecodeString(text) }

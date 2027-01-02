@@ -37,13 +37,9 @@ func (t *Table) sortedBy(source bool) func(out []byte, value func(k int) []byte)
 		out = append(out, 1)
 		for _, k := range t.keys {
 			c := t.column(k)
-			conv := &c.key.target
-			if source {
-				conv = &c.key.source
-			}
 			var ok bool
 			if v := value(k); !c.key.nothing(v) {
-				*buf, _, ok = conv.convert((*buf)[:0], v)
+				*buf, _, ok = c.key.of(source).convert((*buf)[:0], v)
 			}
 			if !ok {
 				return append(out[:start], 0)

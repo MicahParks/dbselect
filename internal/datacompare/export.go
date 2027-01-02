@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,11 +60,7 @@ func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progr
 	var bytes []bool
 	for i := range table.Columns {
 		c := &table.Columns[i]
-		key := false
-		for _, k := range table.Key {
-			key = key || k == c.Name
-		}
-		why := c.Computed
+		key, why := slices.Contains(table.Key, c.Name), c.Computed
 		switch {
 		case c.Type.Kind == engine.KindNone:
 			why = c.Type.Why

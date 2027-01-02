@@ -1,7 +1,6 @@
 package across
 
 import (
-	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -45,16 +44,12 @@ var before = []string{
 // aliased are the names, in lower case, that a statement may give something else than the column of that name.
 func aliased(sql string) map[string]bool {
 	out := map[string]bool{}
-	tokens := sqlsplit.Tokens(sql, sqlsplit.SQLite)
-	for i := 1; i < len(tokens); i++ {
-		if k := tokens[i].Kind; k != sqlsplit.Word && k != sqlsplit.Quoted {
+	t := tokensOf(sql)
+	for i := 1; i < len(t); i++ {
+		if !t.named(i) || t[i-1].Kind == sqlsplit.Mark && !t.mark(i-1, ")") || t.word(i-1, before...) {
 			continue
 		}
-		last := tokens[i-1]
-		if last.Kind == sqlsplit.Mark && last.Text != ")" || last.Kind == sqlsplit.Word && slices.Contains(before, strings.ToUpper(last.Text)) {
-			continue
-		}
-		out[strings.ToLower(tokens[i].Name(sqlsplit.SQLite).Text)] = true
+		out[strings.ToLower(t.name(i))] = true
 	}
 	return out
 }

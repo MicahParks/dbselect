@@ -423,11 +423,7 @@ func (t *Table) values(source bool, from [][]byte) []Value {
 	}
 	out := make([]Value, len(from))
 	for i, v := range from {
-		c := t.column(i).Target
-		if source {
-			c = t.column(i).Source
-		}
-		out[i] = t.value(c, v)
+		out[i] = t.value(t.column(i).of(source), v)
 	}
 	return out
 }

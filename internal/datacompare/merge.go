@@ -290,10 +290,7 @@ func (s *side) readKey() (bool, error) {
 	order := 0
 	for i, k := range s.table.keys {
 		c := s.table.column(k)
-		value, conv := s.ahead.values[k], &c.key.target
-		if s.source {
-			conv = &c.key.source
-		}
+		value := s.ahead.values[k]
 		if s.source && s.ahead.edit() != nil && c.key.nothing(value) {
 			return false, s.keyless(k)
 		}
@@ -304,7 +301,7 @@ func (s *side) readKey() (bool, error) {
 			return false, s.keyError("some rows are NULL there, and a NULL names no row")
 		}
 		var ok bool
-		if s.ahead.key[i], _, ok = conv.convert(s.ahead.key[i][:0], value); !ok {
+		if s.ahead.key[i], _, ok = c.key.of(s.source).convert(s.ahead.key[i][:0], value); !ok {
 			if s.source && s.ahead.edit() != nil {
 				return false, s.keyless(k)
 			}
@@ -329,15 +326,8 @@ func (s *side) readKey() (bool, error) {
 
 // skip is the row ahead with the value at place i that keeps it from being compared.
 func (s *side) skip(i int, why string) Skip {
-	r := s.ahead
-	c := s.table.column(i)
-	column, name := c.Target, c.Target.Name
-	if s.source {
-		column = c.Source
-	}
-	out := Skip{Number: r.number(), Column: name, Reason: why, Key: true}
-	out.Value = s.table.value(column, r.values[i])
-	return out
+	r, c := s.ahead, s.table.column(i)
+	return Skip{Number: r.number(), Column: c.Target.Name, Value: s.table.value(c.of(s.source), r.values[i]), Reason: why, Key: true}
 }
 
 // number is the row's place in its file, zero in a database.
@@ -358,11 +348,7 @@ func (r *row) malformed() string {
 func (s *side) shown() string {
 	values := make([]string, len(s.table.keys))
 	for i, k := range s.table.keys {
-		c := s.table.column(k).Target
-		if s.source {
-			c = s.table.column(k).Source
-		}
-		values[i] = showText(c, s.ahead.values[k], 80)
+		values[i] = showText(s.table.column(k).of(s.source), s.ahead.values[k], 80)
 	}
 	return strings.Join(values, ", ")
 }
@@ -370,11 +356,7 @@ func (s *side) shown() string {
 func (s *side) keyError(reason string) error {
 	columns := make([]string, len(s.table.keys))
 	for i, k := range s.table.keys {
-		c := s.table.column(k).Target
-		if s.source {
-			c = s.table.column(k).Source
-		}
-		columns[i] = c.Name
+		columns[i] = s.table.column(k).of(s.source).Name
 	}
 	return &KeyError{Columns: columns, Side: s.name(), Reason: reason}
 }

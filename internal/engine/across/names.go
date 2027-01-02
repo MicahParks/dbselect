@@ -75,57 +75,34 @@ var endsFrom = []string{"SELECT", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", 
 
 // namesOf reads a statement's names.
 func namesOf(sql string) *names {
-	tokens := sqlsplit.Tokens(sql, sqlsplit.SQLite)
+	t := tokensOf(sql)
 	out := &names{own: map[string]bool{}, with: map[string]bool{}}
-	isMark := func(i int, mark string) bool {
-		return i >= 0 && i < len(tokens) && tokens[i].Kind == sqlsplit.Mark && tokens[i].Text == mark
-	}
-	word := func(i int) string {
-		if i < 0 || i >= len(tokens) || tokens[i].Kind != sqlsplit.Word {
-			return ""
-		}
-		return strings.ToUpper(tokens[i].Text)
-	}
-	named := func(i int) bool {
-		return i >= 0 && i < len(tokens) && (tokens[i].Kind == sqlsplit.Word || tokens[i].Kind == sqlsplit.Quoted)
-	}
-	name := func(i int) string { return tokens[i].Name(sqlsplit.SQLite).Text }
-	// past is the token after the parenthesis that closes the one at i.
-	past := func(i int) int {
-		depth := tokens[i].Depth
-		for i++; i < len(tokens); i++ {
-			if isMark(i, ")") && tokens[i].Depth == depth {
-				return i + 1
-			}
-		}
-		return i
-	}
 	// A WITH's tables: name AS (, or name (columns) AS (.
-	for i := range tokens {
-		if !named(i) || word(i-1) != "WITH" && word(i-1) != "RECURSIVE" && !isMark(i-1, ",") {
+	for i := range t {
+		if !t.named(i) || !t.word(i-1, "WITH", "RECURSIVE") && !t.mark(i-1, ",") {
 			continue
 		}
 		next := i + 1
-		if isMark(next, "(") {
-			next = past(next)
+		if t.mark(next, "(") {
+			next = t.past(next)
 		}
-		if word(next) != "AS" {
+		if !t.word(next, "AS") {
 			continue
 		}
-		for next++; word(next) == "NOT" || word(next) == "MATERIALIZED"; next++ {
+		for next++; t.word(next, "NOT", "MATERIALIZED"); next++ {
 		}
-		if isMark(next, "(") {
-			out.with[strings.ToLower(name(i))], out.own[strings.ToLower(name(i))] = true, true
+		if t.mark(next, "(") {
+			out.with[strings.ToLower(t.name(i))], out.own[strings.ToLower(t.name(i))] = true, true
 		}
 	}
 	// In a FROM, a table is named after it, after a JOIN, and after a comma, within parentheses too.
 	type frame struct{ from, expects bool }
 	stack := []frame{{}}
-	for i := 0; i < len(tokens); {
+	for i := 0; i < len(t); {
 		f := &stack[len(stack)-1]
 		switch {
-		case isMark(i, "("):
-			if list := literals(tokens[i+1:]); len(list) > 1 {
+		case t.mark(i, "("):
+			if list := literals(t[i+1:]); len(list) > 1 {
 				out.lists = append(out.lists, list)
 			}
 			child := frame{from: f.expects, expects: f.expects}
@@ -133,58 +110,57 @@ func namesOf(sql string) *names {
 			stack = append(stack, child)
 			i++
 			continue
-		case isMark(i, ")"):
+		case t.mark(i, ")"):
 			if len(stack) > 1 {
 				stack = stack[:len(stack)-1]
 			}
 			i++
 			continue
-		case isMark(i, ","):
+		case t.mark(i, ","):
 			f.expects = f.from
 			i++
 			continue
-		case !named(i):
+		case !t.named(i):
 			i++
 			continue
 		}
-		c := chain{parts: []string{name(i)}, at: tokens[i].Offset, end: tokens[i].End}
+		c := chain{parts: []string{t.name(i)}, at: t[i].Offset, end: t[i].End}
 		next := i + 1
-		for isMark(next, ".") {
-			if isMark(next+1, "*") {
+		for t.mark(next, ".") {
+			if t.mark(next+1, "*") {
 				c.star = true
 				break
 			}
-			if !named(next + 1) {
+			if !t.named(next + 1) {
 				break
 			}
-			c.parts, c.end = append(c.parts, name(next+1)), tokens[next+1].End
+			c.parts, c.end = append(c.parts, t.name(next+1)), t[next+1].End
 			next += 2
 		}
 		if len(c.parts) == 1 && !c.star {
-			w := word(i)
 			switch {
-			case f.expects && !slices.Contains(endsFrom, w):
-			case w == "FROM" && (word(i-1) != "DISTINCT" || word(i-2) != "IS" && word(i-2) != "NOT"):
+			case f.expects && !t.word(i, endsFrom...):
+			case t.word(i, "FROM") && (!t.word(i-1, "DISTINCT") || !t.word(i-2, "IS", "NOT")):
 				f.from, f.expects = true, true
 				i = next
 				continue
-			case w == "JOIN":
+			case t.word(i, "JOIN"):
 				f.from, f.expects = true, true
 				i = next
 				continue
-			case w == "IN" && named(next):
+			case t.word(i, "IN") && t.named(next):
 				i = next
-				in := chain{parts: []string{name(i)}, at: tokens[i].Offset, end: tokens[i].End, table: true, inList: true}
-				for next = i + 1; isMark(next, ".") && named(next+1); next += 2 {
-					in.parts, in.end = append(in.parts, name(next+1)), tokens[next+1].End
+				in := chain{parts: []string{t.name(i)}, at: t[i].Offset, end: t[i].End, table: true, inList: true}
+				for next = i + 1; t.mark(next, ".") && t.named(next+1); next += 2 {
+					in.parts, in.end = append(in.parts, t.name(next+1)), t[next+1].End
 				}
-				if !isMark(next, "(") {
+				if !t.mark(next, "(") {
 					out.chains = append(out.chains, in)
 				}
 				i = next
 				continue
 			default:
-				if slices.Contains(endsFrom, w) {
+				if t.word(i, endsFrom...) {
 					f.from, f.expects = false, false
 				}
 				i = next
@@ -197,20 +173,20 @@ func namesOf(sql string) *names {
 			continue
 		}
 		f.expects = false
-		if isMark(next, "(") {
+		if t.mark(next, "(") {
 			// A function that returns rows, as json_each.
 			i = next
 			continue
 		}
 		c.table = true
-		if word(next) == "AS" {
+		if t.word(next, "AS") {
 			next++
-			if named(next) || next < len(tokens) && tokens[next].Kind == sqlsplit.Literal {
-				c.alias = aliasOf(tokens[next])
+			if t.named(next) || next < len(t) && t[next].Kind == sqlsplit.Literal {
+				c.alias = aliasOf(t[next])
 				next++
 			}
-		} else if named(next) && !slices.Contains(clauses, word(next)) || next < len(tokens) && tokens[next].Kind == sqlsplit.Literal {
-			c.alias = aliasOf(tokens[next])
+		} else if t.named(next) && !t.word(next, clauses...) || next < len(t) && t[next].Kind == sqlsplit.Literal {
+			c.alias = aliasOf(t[next])
 			next++
 		}
 		if c.alias != "" {

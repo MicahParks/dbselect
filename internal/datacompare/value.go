@@ -91,6 +91,14 @@ type valuePair struct {
 	float     bool
 }
 
+// of is what reads the values of one side.
+func (p *valuePair) of(source bool) *converter {
+	if source {
+		return &p.source
+	}
+	return &p.target
+}
+
 func pairOf(src, dst engine.DataType) valuePair {
 	json := src.Kind == engine.KindJSON || dst.Kind == engine.KindJSON
 	trim := dst.Padded || (src.Padded && dst.Kind == engine.KindText)
@@ -714,6 +722,27 @@ func parseMinutes(v []byte) (time.Duration, []byte, bool) {
 	return d, v[i:], true
 }
 
+// span reads a time of day, 24:00:00 its end, or a span as MySQL keeps one: up to 838 hours, and below zero.
+func span(v []byte) (time.Duration, bool) {
+	negative := len(v) > 0 && v[0] == '-'
+	if negative {
+		v = v[1:]
+	}
+	at := bytes.IndexByte(v, ':')
+	if at < 2 || at > 3 {
+		return 0, false
+	}
+	hours, ok := number(v[:at])
+	d, rest, clock := parseMinutes(v[at:])
+	if !ok || !clock || len(rest) > 0 {
+		return 0, false
+	}
+	if d += time.Duration(hours) * time.Hour; negative {
+		d = -d
+	}
+	return d, true
+}
+
 // parseOffset reads nothing, Z, UTC, +02, +0200, +02:00, or +02:00:00, after a space or not, in seconds.
 func parseOffset(v []byte) (int, bool) {
 	v = bytes.TrimLeft(v, " ")
@@ -744,27 +773,18 @@ func parseOffset(v []byte) (int, bool) {
 	return sign * seconds, true
 }
 
-// time reads a day's time, 24:00:00 its end, or a span as MySQL keeps one: up to 838 hours, and below zero.
+// time writes what span reads, with two digits of hours at least.
 func (c *converter) time(out, v []byte) (_ []byte, rounded, ok bool) {
-	negative := len(v) > 0 && v[0] == '-'
-	if negative {
-		v = v[1:]
-	}
-	at := bytes.IndexByte(v, ':')
-	if at < 2 || at > 3 {
-		return out, false, false
-	}
-	hours, ok := number(v[:at])
-	d, rest, clock := parseMinutes(v[at:])
-	if !ok || !clock || len(rest) > 0 {
+	d, ok := span(v)
+	if !ok {
 		return out, false, false
 	}
 	midnight := lastClock.Truncate(24 * time.Hour)
-	t := midnight.Add(time.Duration(hours)*time.Hour + d)
+	t := midnight.Add(max(d, -d))
 	kept := roundTime(t, lastClock, c.to.Fraction)
 	rounded = !kept.Equal(t)
 	whole := int(kept.Sub(midnight) / time.Hour)
-	if negative && !kept.Equal(midnight) {
+	if d < 0 && !kept.Equal(midnight) {
 		out = append(out, '-')
 	}
 	if whole < 10 {

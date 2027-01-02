@@ -319,11 +319,11 @@ func (p *Plan) oneEngine() bool { return p.Source.DB.Info().Engine == p.Target.D
 
 // family is a pair whose types are one engine's, MySQL's and MariaDB's.
 func (p *Plan) family() bool {
-	mysql := func(db engine.DB) bool {
-		e := db.Info().Engine
-		return e == dbselectv1.Engine_ENGINE_MYSQL || e == dbselectv1.Engine_ENGINE_MARIADB
-	}
-	return p.oneEngine() || mysql(p.Source.DB) && mysql(p.Target.DB)
+	return p.oneEngine() || mysql(p.Source.DB.Info().Engine) && mysql(p.Target.DB.Info().Engine)
+}
+
+func mysql(e dbselectv1.Engine) bool {
+	return e == dbselectv1.Engine_ENGINE_MYSQL || e == dbselectv1.Engine_ENGINE_MARIADB
 }
 
 // columns reads each of a table's columns in terms no engine owns, and says which stay behind.
@@ -397,7 +397,7 @@ func (p *Plan) read(ctx context.Context, t *Table, c *Column, data engine.DataCo
 	kind := data.Type.Kind
 	_, _, exists := p.Target.DB.ColumnType(declared)
 	switch {
-	case p.family() && exists && kind != engine.KindNone && (len(c.details.GetEnumLabels()) == 0 || p.mysql()):
+	case p.family() && exists && kind != engine.KindNone && (len(c.details.GetEnumLabels()) == 0 || mysql(p.Target.DB.Info().Engine)):
 		if kind == engine.KindOwn && !p.oneEngine() {
 			break
 		}
@@ -452,11 +452,6 @@ func (p *Plan) carry(c *Column) bool {
 	c.from = carried{t: as, column: column, carried: true}
 	c.Notes = append(c.Notes, fmt.Sprintf("%s is kept as %s.", c.SourceType, words))
 	return true
-}
-
-func (p *Plan) mysql() bool {
-	e := p.Target.DB.Info().Engine
-	return e == dbselectv1.Engine_ENGINE_MYSQL || e == dbselectv1.Engine_ENGINE_MARIADB
 }
 
 var titles = map[dbselectv1.Engine]string{
@@ -708,8 +703,7 @@ func (p *Plan) parse(text string, columns []string) *expr {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	e := p.Source.DB.Info().Engine
-	return parse(text, columns, e == dbselectv1.Engine_ENGINE_MYSQL || e == dbselectv1.Engine_ENGINE_MARIADB)
+	return parse(text, columns, mysql(p.Source.DB.Info().Engine))
 }
 
 // meaning says what a value means otherwise in its new type.

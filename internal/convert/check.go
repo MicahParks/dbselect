@@ -797,6 +797,15 @@ func (p *Plan) twice(ctx context.Context, reader engine.DataReader, t *Table, ou
 	return nil
 }
 
+// chosen is the source's table, or those columns of the rows its condition chooses, which may name the table.
+func (p *Plan) chosen(t *Table, columns []string) string {
+	name, where := p.Source.DB.DataDialect().Quote(p.Source.Schema, t.Source), t.where()
+	if where == "" {
+		return name
+	}
+	return "(SELECT " + strings.Join(columns, ", ") + " FROM " + name + where + ")"
+}
+
 // orphans finds a foreign key's rows that reference none by the target's rules: SQLite may never have checked them,
 // and a source that takes no notice of case takes one text for another.
 func (p *Plan) orphans(ctx context.Context, reader engine.DataReader, t *Table, out *Checked) error {
@@ -807,14 +816,15 @@ func (p *Plan) orphans(ctx context.Context, reader engine.DataReader, t *Table, 
 			continue
 		}
 		asks := false
-		var known, joined []string
+		var known, joined, own, theirs []string
 		for i, name := range fk.Columns {
 			c, ref := t.column(name), to.column(fk.RefColumns[i])
 			if c == nil || ref == nil || c.Why != "" || ref.Why != "" {
 				asks = false
 				break
 			}
-			a, b := "c."+d.Quote(name), "p."+d.Quote(ref.Source)
+			own, theirs = append(own, d.Quote(name)), append(theirs, d.Quote(ref.Source))
+			a, b := "c."+own[i], "p."+theirs[i]
 			known = append(known, a+" IS NOT NULL")
 			asks = asks || c.from.t.Loose || c.folded
 			if c.folded && c.from.column.Order != nil {
@@ -825,8 +835,8 @@ func (p *Plan) orphans(ctx context.Context, reader engine.DataReader, t *Table, 
 		if !asks {
 			continue
 		}
-		rows, err := count(ctx, reader, "SELECT "+d.Func("COUNT")+"(*) FROM "+d.Quote(p.Source.Schema, t.Source)+" c WHERE "+strings.Join(known, " AND ")+
-			" AND NOT EXISTS (SELECT 1 FROM "+d.Quote(p.Source.Schema, to.Source)+" p WHERE "+strings.Join(joined, " AND ")+")")
+		rows, err := count(ctx, reader, "SELECT "+d.Func("COUNT")+"(*) FROM "+p.chosen(t, own)+" c WHERE "+strings.Join(known, " AND ")+
+			" AND NOT EXISTS (SELECT 1 FROM "+p.chosen(to, theirs)+" p WHERE "+strings.Join(joined, " AND ")+")")
 		if err != nil {
 			return fmt.Errorf("failed to look for rows that reference none: %w", err)
 		}

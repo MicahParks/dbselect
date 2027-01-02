@@ -458,16 +458,12 @@ func (t *Table) digestOf(values [][]byte, source bool, leave []bool) string {
 			continue
 		}
 		p := &t.column(i).pair
-		conv, none := &p.target, p.null(v)
-		if source {
-			conv, none = &p.source, p.nothing(v)
-		}
-		if none {
+		if source && p.nothing(v) || p.null(v) {
 			out = append(out, 0)
 			continue
 		}
 		var ok bool
-		if scratch, _, ok = conv.convert(scratch[:0], v); !ok {
+		if scratch, _, ok = p.of(source).convert(scratch[:0], v); !ok {
 			scratch = append(scratch[:0], v...)
 		}
 		out = append(binary.AppendUvarint(append(out, 1), uint64(len(scratch))), scratch...)

@@ -107,11 +107,7 @@ func (o *reporter) text(source bool, i int, v []byte) Value {
 	if v == nil {
 		return nothing
 	}
-	c := o.t.column(i).Target
-	if source {
-		c = o.t.column(i).Source
-	}
-	return Value{Text: showText(c, v, math.MaxInt-1)}
+	return Value{Text: showText(o.t.column(i).of(source), v, math.MaxInt-1)}
 }
 
 func (o *reporter) write(r reported) error {

@@ -13,21 +13,28 @@ const unmade = "the run ended first"
 // inlineKey is a foreign key in the statement that makes the table, for an engine that adds none later.
 type inlineKey struct{ name, references string }
 
-// failed reports a table that was tried and is not there. One not reached yet may still come.
-func (o *Outcome) failed(target string) bool {
+// tried is what the run made of a table, by the target's name, nil for one it has not come to, which may still come.
+func (o *Outcome) tried(target string) *Made {
 	i := slices.IndexFunc(o.Plan.Tables, func(t *Table) bool { return t.Target == target })
-	return i >= 0 && o.Tables[i] != nil && !o.Tables[i].Created
+	if i < 0 {
+		return nil
+	}
+	return o.Tables[i]
 }
 
+// there reports a table the run made.
 func (o *Outcome) there(target string) bool {
-	i := slices.IndexFunc(o.Plan.Tables, func(t *Table) bool { return t.Target == target })
-	return i >= 0 && o.Tables[i] != nil && o.Tables[i].Created
+	m := o.tried(target)
+	return m != nil && m.Created
 }
 
 // without is the table less the keys in its statement to tables that failed before it: SQLite refuses each row of a
 // table with such a key. It is the table itself where there are none.
 func (o *Outcome) without(t *Table, m *Made) (*Table, error) {
-	gone := func(key inlineKey) bool { return key.references != t.Target && o.failed(key.references) }
+	gone := func(key inlineKey) bool {
+		to := o.tried(key.references)
+		return key.references != t.Target && to != nil && !to.Created
+	}
 	if !slices.ContainsFunc(t.links, gone) {
 		return t, nil
 	}

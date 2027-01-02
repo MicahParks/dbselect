@@ -119,24 +119,3 @@ func momentsWithin(a, b []byte, distance time.Duration) (near, moments bool) {
 	}
 	return max(m-n, n-m) <= distance, true
 }
-
-// span is a time as the time converter writes one: 15:04:05.999, and past a day or below zero as MySQL has them.
-func span(v []byte) (time.Duration, bool) {
-	negative := len(v) > 0 && v[0] == '-'
-	if negative {
-		v = v[1:]
-	}
-	at := bytes.IndexByte(v, ':')
-	if at < 2 || at > 3 {
-		return 0, false
-	}
-	hours, ok := number(v[:at])
-	d, rest, clock := parseMinutes(v[at:])
-	if !ok || !clock || len(rest) > 0 {
-		return 0, false
-	}
-	if d += time.Duration(hours) * time.Hour; negative {
-		d = -d
-	}
-	return d, true
-}

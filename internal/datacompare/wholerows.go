@@ -32,12 +32,8 @@ func (t *Table) canon(row []byte, values [][]byte, fromSource bool, scratch *[]b
 			row = append(row, 0)
 			continue
 		}
-		conv := &pair.target
-		if fromSource {
-			conv = &pair.source
-		}
 		class := byte(1)
-		out, less, ok := conv.convert((*scratch)[:0], v)
+		out, less, ok := pair.of(fromSource).convert((*scratch)[:0], v)
 		if !ok {
 			class, less, out = 2, false, append((*scratch)[:0], v...)
 		}
