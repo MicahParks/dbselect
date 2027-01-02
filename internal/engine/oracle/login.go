@@ -37,10 +37,15 @@ func loginScript(login engine.Login, schemas []string, major int) (string, error
 	for i, schema := range schemas {
 		owners[i] = engine.Literal(schema)
 	}
-	b.WriteString("BEGIN\n")
+	b.WriteString("DECLARE\n  failed NUMBER;\n  there NUMBER;\nBEGIN\n")
 	b.WriteString("  FOR o IN (SELECT owner, object_name FROM sys.all_objects WHERE owner IN (" + strings.Join(owners, ", ") + ") AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW') AND object_name NOT LIKE 'BIN$%') LOOP\n")
-	b.WriteString(`    EXECUTE IMMEDIATE 'GRANT READ ON "' || o.owner || '"."' || o.object_name || '" TO ` + strings.ReplaceAll(user, "'", "''") + "';\n")
-	b.WriteString("  END LOOP;\n")
-	b.WriteString("END;\n/\n")
+	b.WriteString("    BEGIN\n")
+	b.WriteString(`      EXECUTE IMMEDIATE 'GRANT READ ON "' || o.owner || '"."' || o.object_name || '" TO ` + strings.ReplaceAll(user, "'", "''") + "';\n")
+	b.WriteString("    EXCEPTION WHEN OTHERS THEN\n")
+	b.WriteString("      -- Pass over a view with errors, which nobody can read, and what was dropped meanwhile.\n")
+	b.WriteString("      failed := SQLCODE;\n")
+	b.WriteString("      SELECT COUNT(*) INTO there FROM sys.all_objects WHERE owner = o.owner AND object_name = o.object_name;\n")
+	b.WriteString("      IF failed <> -4063 AND (failed <> -942 OR there > 0) THEN\n        RAISE;\n      END IF;\n")
+	b.WriteString("    END;\n  END LOOP;\nEND;\n/\n")
 	return b.String(), nil
 }

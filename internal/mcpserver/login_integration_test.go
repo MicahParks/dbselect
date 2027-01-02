@@ -34,11 +34,12 @@ func TestAILoginOnServers(t *testing.T) {
 			admin:     config.Login{Username: "system", Password: "dbselect-sys"},
 			login:     scripted,
 			dropLogin: []string{"DROP USER dbselect_ai_mcp CASCADE"},
-			setup:     []string{"CREATE TABLE ai_login_test (id NUMBER)", "INSERT INTO ai_login_test VALUES (1)", "COMMIT"},
-			teardown:  []string{"DROP TABLE ai_login_test PURGE"},
-			who:       "SELECT USER AS who, COUNT(*) AS n FROM dbselect.ai_login_test",
-			write:     "INSERT INTO dbselect.ai_login_test VALUES (2)",
-			refused:   refused,
+			// A view with errors takes no grant, and the script goes on past it.
+			setup:    []string{"CREATE TABLE ai_login_test (id NUMBER)", "INSERT INTO ai_login_test VALUES (1)", "COMMIT", "CREATE FORCE VIEW ai_login_broken AS SELECT id FROM ai_login_none"},
+			teardown: []string{"DROP TABLE ai_login_test PURGE", "DROP VIEW ai_login_broken"},
+			who:      "SELECT USER AS who, COUNT(*) AS n FROM dbselect.ai_login_test",
+			write:    "INSERT INTO dbselect.ai_login_test VALUES (2)",
+			refused:  refused,
 		}
 	}
 	tests := map[string]aiLoginCase{
