@@ -415,10 +415,10 @@ SELECT 2`,
 			sql:    "SELECT 'a\\'; SELECT /* b /* c */ 2",
 			want:   []Statement{{"SELECT 'a\\'", 0, 11}, {"SELECT /* b /* c */ 2", 13, 21}},
 		},
-		"MySQL: DO is a statement and END FOR closes a block": {
+		"MySQL: DO is a statement, and MariaDB's END FOR closes no block": {
 			syntax: MySQL,
-			sql:    "DO 0; CREATE PROCEDURE p() BEGIN SELECT 1; END FOR; SELECT 2",
-			want:   []Statement{{"DO 0", 0, 4}, {"CREATE PROCEDURE p() BEGIN SELECT 1; END FOR", 6, 44}, {"SELECT 2", 52, 8}},
+			sql:    "DO 0; CREATE PROCEDURE p() BEGIN FOR i IN 1..2 DO SELECT i; END FOR; DELETE FROM t; END; SELECT 2",
+			want:   []Statement{{"DO 0", 0, 4}, {"CREATE PROCEDURE p() BEGIN FOR i IN 1..2 DO SELECT i; END FOR; DELETE FROM t; END", 6, 81}, {"SELECT 2", 89, 8}},
 		},
 		"Oracle: a block runs to a lone slash and keeps its END;": {
 			syntax: Oracle,

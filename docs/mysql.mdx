@@ -33,7 +33,7 @@ Vitess and TiDB answer as MySQL does, but don't hold a connection to reading. So
 
 ## In the SQL editor
 
-Statements are split on semicolons, except inside quotes, backticks, and comments, `#` comments included. A `CREATE PROCEDURE`, `FUNCTION`, `TRIGGER`, or `EVENT` keeps the semicolons between its `BEGIN` and `END`, so no `DELIMITER` is needed:
+Statements are split on semicolons, except inside quotes, backticks, and comments, `#` comments included. A `CREATE PROCEDURE`, `FUNCTION`, `TRIGGER`, or `EVENT` keeps the semicolons of its body, whether that is a `BEGIN … END`, an `IF`, a `CASE`, or a loop, and so does a MariaDB `BEGIN NOT ATOMIC … END`, so no `DELIMITER` is needed:
 
 ```sql
 CREATE PROCEDURE touch(IN item_id INT)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/dbml"
@@ -200,12 +201,14 @@ func TestFileExpression(t *testing.T) {
 	}
 	refused := []string{
 		"", ";", "0; DROP TABLE a", "0 -- a", "0 /* a */", "(SELECT 1)", "0 NOT NULL", "0 PRIMARY KEY", "0, b int", "0) , (1", "'a", "'a\\'", "$$a$$", "a b", "DEFAULT 1",
-		"0 CHECK (true)", "now() ON UPDATE now()", "1 COLLATE x UNIQUE", "exec('a')", "a AS b", "(0", "0)", "f(", "CASE 1", "a.", "'a' 'b'", "@@version", "{fn now()}",
+		"0 CHECK (true)", "now() ON UPDATE now()", "1 COLLATE x UNIQUE", "exec('a')", "a AS b", "(0", "0)", "f(", "CASE 1", "a.", "'a' 'b'", "@@version", "{fn now()}", "٣",
 		strings.Repeat("(", 100) + "1" + strings.Repeat(")", 100), strings.Repeat("1+", maxExpression) + "1",
 	}
 	for _, text := range refused {
 		if err := fileWords.expression(text); err == nil {
 			t.Errorf("%.60s was allowed", text)
+		} else if !utf8.ValidString(err.Error()) {
+			t.Errorf("%.60s is refused with %q, which no message can hold", text, err)
 		}
 	}
 }

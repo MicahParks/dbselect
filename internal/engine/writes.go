@@ -33,16 +33,34 @@ var batchPairs = []string{
 	"BEGIN CONVERSATION", "BEGIN DIALOG", "ADD SIGNATURE", "ADD COUNTER",
 }
 
-// kept follow a SET of what outlasts the session: a login's password, a server's or a cluster's setting, and
-// Firebird's sequences and index statistics. MariaDB's SET STATEMENT runs the statement after its FOR.
-var kept = []string{"PASSWORD", "GLOBAL", "PERSIST", "PERSIST_ONLY", "CLUSTER", "GENERATOR", "STATISTICS", "STATEMENT"}
+// kept follow a SET of what outlasts the session: a login's password or default role, a server's or a cluster's setting,
+// and Firebird's sequences and index statistics. MariaDB's SET STATEMENT runs the statement after its FOR.
+var kept = []string{"PASSWORD", "DEFAULT", "GLOBAL", "PERSIST", "PERSIST_ONLY", "CLUSTER", "GENERATOR", "STATISTICS", "STATEMENT"}
+
+// keptLater are those that a SET of several settings may name after its first.
+var keptLater = []string{"GLOBAL", "PERSIST", "PERSIST_ONLY"}
+
+// setKeeps reports a SET of what outlasts the session. words are in upper case.
+func setKeeps(words []string, syntax sqlsplit.Syntax) bool {
+	if syntax.GoBatches {
+		// T-SQL's SET STATISTICS is the session's, and @global a variable.
+		return false
+	}
+	return len(words) > 1 && slices.Contains(kept, words[1]) ||
+		syntax.CodeInComments && slices.ContainsFunc(words, func(w string) bool { return slices.Contains(keptLater, w) })
+}
 
 // measured are the words that make an EXPLAIN run its statement: PostgreSQL takes the second for the first.
 var measured = []string{"ANALYZE", "ANALYSE"}
 
-// runsNothing reports an EXPLAIN that only plans. words are in upper case.
-func runsNothing(words []string) bool {
-	return words[0] == "EXPLAIN" && !slices.ContainsFunc(words, func(w string) bool { return slices.Contains(measured, w) })
+// runsNothing reports sql, which begins with EXPLAIN, as one that only plans. PostgreSQL takes an option in quotes too:
+// EXPLAIN ("analyze").
+func runsNothing(sql string, syntax sqlsplit.Syntax) bool {
+	_, rest := sqlsplit.CutLead(sql, syntax, "EXPLAIN")
+	if options, _, ok := sqlsplit.CutParens(rest, syntax); ok && slices.ContainsFunc(sqlsplit.Names(options, syntax), func(n sqlsplit.Name) bool { return n.Quoted }) {
+		return false
+	}
+	return !slices.ContainsFunc(measured, func(word string) bool { return sqlsplit.HasWord(sql, syntax, word) })
 }
 
 // rowLocks are words of a read that locks the rows it reads and holds no word of writes, as FOR UPDATE and LOCK
@@ -81,9 +99,12 @@ func MayWrite(sql string, syntax sqlsplit.Syntax) bool {
 	switch lead := words[0]; {
 	case syntax.SlashUnits && (lead == "BEGIN" || lead == "DECLARE"),
 		lead == "BEGIN" && second == "NOT",
-		lead == "SET" && slices.Contains(kept, second):
+		// MySQL's replication, and a transaction that another session prepared.
+		lead == "START" && second != "TRANSACTION",
+		(lead == "COMMIT" || lead == "ROLLBACK") && second == "PREPARED",
+		lead == "SET" && setKeeps(words, syntax):
 		return true
-	case runsNothing(words):
+	case lead == "EXPLAIN" && runsNothing(sql, syntax):
 		return false
 	case lead == "EXPLAIN" && slices.Contains(words, "REFRESH"):
 		return true

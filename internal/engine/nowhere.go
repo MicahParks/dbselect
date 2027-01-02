@@ -56,7 +56,7 @@ func WithoutWhere(sql string, syntax sqlsplit.Syntax) []NoWhere {
 		return nil
 	case !s.batch && slices.Contains(definitions, lead):
 		return nil
-	case lead == "EXPLAIN" && !slices.ContainsFunc(measured, s.has):
+	case lead == "EXPLAIN" && runsNothing(sql, syntax):
 		return nil
 	}
 	s.block = syntax.SlashUnits && (lead == "BEGIN" || lead == "DECLARE") || syntax.PSQL && lead == "EXECUTE" && s.word(1) == "BLOCK"
@@ -93,15 +93,6 @@ func (s scan) mark(i int) string {
 		return ""
 	}
 	return s.tokens[i].Text
-}
-
-func (s scan) has(word string) bool {
-	for i := range s.tokens {
-		if s.word(i) == word {
-			return true
-		}
-	}
-	return false
 }
 
 // program reports a batch that defines a program, whose statements are the definition's.

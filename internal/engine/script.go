@@ -53,9 +53,19 @@ func (p ExecParams) Script(syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
 		items = []sqlsplit.Item{sqlsplit.ItemAt(items, *p.Cursor)}
 	}
 	var refused CommandsRefused
+	// breaks are where the lines end: a script of many commands the run cannot hold is not read through for each.
+	var breaks []int
 	for _, it := range items {
 		for _, r := range p.refusals(it) {
-			r.Line = strings.Count(string([]rune(p.SQL)[:r.Offset]), "\n") + 1
+			if refused.Refusals == nil {
+				for i, c := range []rune(p.SQL) {
+					if c == '\n' {
+						breaks = append(breaks, i)
+					}
+				}
+			}
+			before, _ := slices.BinarySearch(breaks, r.Offset)
+			r.Line = before + 1
 			refused.Refusals = append(refused.Refusals, r)
 		}
 	}

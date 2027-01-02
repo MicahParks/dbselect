@@ -43,7 +43,8 @@ type Syntax struct {
 	CodeInComments bool
 	// MetaCommands refuses a statement that starts with a backslash, as psql's commands do.
 	MetaCommands bool
-	// Blocks keeps the semicolons between BEGIN and END in a CREATE TRIGGER, PROCEDURE, FUNCTION, or EVENT.
+	// Blocks keeps the semicolons of the body of a CREATE TRIGGER, PROCEDURE, FUNCTION, or EVENT, and those of a block
+	// outside one. Neither BEGIN nor END is reserved there, so either may be a column's name.
 	Blocks bool
 	// GoBatches ends a statement at a line that holds GO alone, as sqlcmd and SSMS end a batch. GO with a count
 	// is not one: it reaches the server, which refuses it.
@@ -111,7 +112,6 @@ var ErrMetaCommand = errors.New("psql meta-commands are not supported")
 var (
 	programs      = []string{"TRIGGER", "PROCEDURE", "FUNCTION", "EVENT"}
 	batchPrograms = []string{"TRIGGER", "PROCEDURE", "PROC", "FUNCTION"}
-	endsOther     = []string{"IF", "LOOP", "WHILE", "REPEAT"}
 	plsqlUnits    = []string{"PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "TYPE", "LIBRARY", "JAVA"}
 	psqlStarts    = []string{"CREATE", "ALTER", "RECREATE", "EXECUTE"}
 	psqlUnits     = []string{"PROCEDURE", "FUNCTION", "TRIGGER", "PACKAGE", "BLOCK"}
@@ -168,17 +168,21 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 		end := -1
 		repeat := 0
 		token := false
+		// above is where in read.out the comments over a command belong, should they hide code.
+		above := 0
 		words := 0
 		create, program, ownsSemicolons, paren := false, false, false, false
 		body, closed := false, false
 		var lead [7]string
 		depth := 0
 		var sqlBody sqlBody
+		var blocks blocks
 		for i < len(r) && end < 0 {
 			c := r[i]
 			if commands && !token {
+				above = len(read.out)
 				if next := read.command(i); next > i {
-					i = next
+					end, i = i, next
 					break
 				}
 			}
@@ -188,7 +192,7 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 				end = i
 				i += len(term)
 			case c == ';' && string(term) == ";":
-				if depth == 0 && !ownsSemicolons && !sqlBody.holds(i) && (!syntax.BatchBlocks || nextWord(r, i+1, syntax) != "ELSE") {
+				if depth == 0 && !blocks.holds(i) && !ownsSemicolons && !sqlBody.holds(i) && (!syntax.BatchBlocks || nextWord(r, i+1, syntax) != "ELSE") {
 					end = i
 				}
 				i++
@@ -199,6 +203,11 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 				i = skipLine(r, i+1)
 			case quote > i:
 				i = quote
+				token = true
+				blocks.before = "'"
+			case c == '<' && at(r, i+1) == '<' && !token && syntax.SlashUnits:
+				// A label, whose block's first word is the statement's.
+				i = labelEnd(r, i)
 				token = true
 			case c == '\\' && !token && syntax.MetaCommands:
 				if !commands {
@@ -218,11 +227,13 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 			case c == '_' || unicode.IsLetter(c):
 				j := wordEnd(r, i, syntax)
 				word := strings.ToUpper(string(r[i:j]))
-				if next := wholeWord(r, j); syntax.Delimiter && !token && word == "DELIMITER" && next != "" {
-					term = []rune(next)
-					end = i
-					i = skipLine(r, j)
-					break
+				if syntax.Delimiter && !token && word == "DELIMITER" {
+					if next := wholeWord(r, j); next != "" {
+						term = []rune(next)
+						end = i
+						i = skipLine(r, j)
+						break
+					}
 				}
 				if syntax.GoBatches && word == "GO" && aloneOnLine(r, i, j) {
 					end = i
@@ -250,7 +261,7 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 				if syntax.SQLBodies {
 					sqlBody.word(r, i, j, words, word, syntax)
 				}
-				if syntax.BatchBlocks {
+				if syntax.BatchBlocks && !marked(r, i) {
 					switch {
 					case word == "BEGIN" && !slices.Contains(notBlocks, nextWord(r, j, syntax)), word == "CASE":
 						depth++
@@ -281,14 +292,13 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 				switch {
 				case !syntax.Blocks:
 				case words == 1:
-					create = word == "CREATE"
+					create, program = word == "CREATE", blocks.leads(r, j, word, syntax)
 				case !program:
 					program = create && !paren && words <= programWithin && slices.Contains(programs, word)
-				case word == "BEGIN" || word == "CASE":
-					depth++
-				case word == "END" && depth > 0 && !slices.Contains(endsOther, wordAfter(r, j)):
-					depth--
+				case sqlBody.parens == 0:
+					blocks.word(r, i, j, word, syntax)
 				}
+				blocks.before = word
 				token = true
 				i = j
 			default:
@@ -301,6 +311,7 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 				}
 				if !unicode.IsSpace(c) {
 					token = true
+					blocks.before = string(c)
 				}
 				i++
 			}
@@ -313,9 +324,11 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 		if !token && !HidesCode(text, syntax) {
 			text = ""
 		}
-		if next, ok := setTerm(text); ok && syntax.SetTerm {
-			term = []rune(next)
-			continue
+		if syntax.SetTerm {
+			if next, ok := setTerm(r[skipSpace(r, start, syntax):max(end, start)]); ok {
+				term = []rune(next)
+				continue
+			}
 		}
 		if text != "" {
 			i = read.statement(Item{Statement: Statement{SQL: text, Offset: start, Length: len([]rune(text))}}, i, commands)
@@ -327,6 +340,10 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 				}
 				syntax = next
 				read.syntax = next
+			}
+			if !token && commands {
+				last := len(read.out) - 1
+				read.out = slices.Insert(read.out[:last], above, read.out[last])
 			}
 		}
 		if repeat > 0 {
@@ -635,7 +652,7 @@ func skipQuote(r []rune, i int, syntax Syntax) int {
 	case syntax.QQuotes && isQQuote(r, i) && !identRune(at(r, i-1)):
 		return skipQQuote(r, i)
 	case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'' && !identRune(at(r, i-1)):
-		return skipQuoted(r, i+1, '\'', true)
+		return skipEscaped(r, i+1)
 	case c == '\'':
 		return skipQuoted(r, i, c, syntax.BackslashEscapes)
 	case c == '"':
@@ -722,8 +739,12 @@ func unquote(r []rune, close rune, escapes bool) string {
 }
 
 // setTerm reads isql's SET TERM x: the terminator it sets.
-func setTerm(text string) (string, bool) {
-	fields := strings.Fields(text)
+func setTerm(text []rune) (string, bool) {
+	// No statement this short is anything else, and a long one is not read through for it.
+	if len(text) < len("SET TERM x") || !strings.EqualFold(string(text[:3]), "SET") {
+		return "", false
+	}
+	fields := strings.Fields(string(text))
 	if len(fields) != 3 || !strings.EqualFold(fields[0], "SET") || !strings.EqualFold(fields[1], "TERM") {
 		return "", false
 	}
@@ -740,6 +761,21 @@ func wholeWord(r []rune, i int) string {
 		j++
 	}
 	return string(r[i:j])
+}
+
+// marked reports a word at i that is a T-SQL variable's or a temporary table's, its @ or # before it: @end.
+func marked(r []rune, i int) bool {
+	return at(r, i-1) == '@' || at(r, i-1) == '#'
+}
+
+// labelEnd is the index after the <<label>> that opens at i, or after its first two characters where it is none.
+func labelEnd(r []rune, i int) int {
+	for j := i + 2; j < len(r) && r[j] != '\n' && r[j] != ';'; j++ {
+		if r[j] == '>' && at(r, j+1) == '>' {
+			return j + 2
+		}
+	}
+	return i + 2
 }
 
 // endsUnit reports a PSQL module's last END at r[:i]: the terminator or the text's end follows it, past comments.
@@ -888,6 +924,29 @@ func skipQuoted(r []rune, i int, q rune, backslash bool) int {
 		}
 	}
 	return min(i, len(r))
+}
+
+// skipEscaped is skipQuoted of an E'…' string, and of the strings after it that a line break alone stands before: the
+// server reads them as its next parts, a backslash in them too.
+func skipEscaped(r []rune, i int) int {
+	for {
+		i = skipQuoted(r, i, '\'', true)
+		next, broken := i, false
+		for next < len(r) {
+			if r[next] == '-' && at(r, next+1) == '-' {
+				next = skipLine(r, next)
+			} else if unicode.IsSpace(r[next]) {
+				broken = broken || r[next] == '\n' || r[next] == '\r'
+				next++
+			} else {
+				break
+			}
+		}
+		if !broken || at(r, next) != '\'' {
+			return i
+		}
+		i = next
+	}
 }
 
 // skipQQuote returns the index after an Oracle q'X…X' string that opens at i, N prefix and all. An opening

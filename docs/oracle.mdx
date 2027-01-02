@@ -85,7 +85,7 @@ A SQL statement ends at a semicolon or at a line holding only `/`. Oracle refuse
 
 A PL/SQL unit runs to a line holding only `/`, or to the end of the text, with its own `END;` kept, as in SQL\*Plus. These are PL/SQL units:
 
-- a block that starts with `BEGIN` or `DECLARE`
+- a block that starts with `BEGIN` or `DECLARE`, or with a `<<label>>` before either
 - a `WITH FUNCTION` query
 - a `CREATE` or `CREATE OR REPLACE` of a procedure, function, or package
 - the same of a trigger, type, library, or Java source

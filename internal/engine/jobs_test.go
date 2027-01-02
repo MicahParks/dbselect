@@ -29,6 +29,7 @@ func TestNextCron(t *testing.T) {
 		"a value out of range":              {schedule: "60 * * * *", now: "2026-03-04 00:00:00"},
 		"a range backward":                  {schedule: "0 5-3 * * *", now: "2026-03-04 00:00:00"},
 		"a step of none":                    {schedule: "*/0 * * * *", now: "2026-03-04 00:00:00"},
+		"a step past any number":            {schedule: "0 0 1-5/9223372036854775807 * *", now: "2026-03-04 00:00:00", want: "2026-04-01 00:00:00"},
 		"empty":                             {now: "2026-03-04 00:00:00"},
 	}
 	for name, tt := range tests {

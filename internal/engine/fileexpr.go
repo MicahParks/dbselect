@@ -79,7 +79,7 @@ func (w FileWords) exprTokens(text string) ([]exprToken, error) {
 				return nil, err
 			}
 			out, at = append(out, exprToken{exprQuoted, rest[:end]}), at+end
-		case unicode.IsDigit(r) || r == '.' && len(rest) > 1 && rest[1] >= '0' && rest[1] <= '9':
+		case r >= '0' && r <= '9' || r == '.' && len(rest) > 1 && rest[1] >= '0' && rest[1] <= '9':
 			end := 1
 			for end < len(rest) && (rest[end] >= '0' && rest[end] <= '9' || rest[end] == '.' || rest[end] == 'e' || rest[end] == 'E' ||
 				(rest[end] == '-' || rest[end] == '+') && (rest[end-1] == 'e' || rest[end-1] == 'E')) {

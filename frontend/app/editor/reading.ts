@@ -160,7 +160,15 @@ function afterQuoted(text: string, i: number, reading: Reading): number {
     }
   }
   if (reading.escapeStrings && (c === "e" || c === "E") && text[i + 1] === "'") {
-    return afterQuote(text, i + 1, "'", true);
+    let end = afterQuote(text, i + 1, "'", true);
+    // A string that only a line break stands before is its next part, in which a backslash escapes too.
+    for (;;) {
+      const gap = /^(?:\s|--[^\n]*(?=\n|$))*/.exec(text.slice(end))![0];
+      if (!/[\n\r]/.test(gap) || text[end + gap.length] !== "'") {
+        return end;
+      }
+      end = afterQuote(text, end + gap.length, "'", true);
+    }
   }
   if (c === "'" || c === '"') {
     return afterQuote(text, i, c, reading.backslash ?? false);

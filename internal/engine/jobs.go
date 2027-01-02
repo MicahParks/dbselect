@@ -169,7 +169,7 @@ func cronValues(word string, f cronField) ([]bool, bool) {
 			if err != nil || n < 1 {
 				return nil, false
 			}
-			step = n
+			step = min(n, f.high+1)
 		}
 		first, last := f.low, f.high
 		if span != "*" {
