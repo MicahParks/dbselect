@@ -34,9 +34,9 @@ func (d *dumpDB) DataTable(ctx context.Context, schema, name string) (engine.Dat
 	if err := s.rowsOf(schema, name); err != nil {
 		return engine.DataTable{}, err
 	}
-	t := s.written(schema, name)
-	if t == nil {
-		return engine.DataTable{}, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+	t, err := s.written(schema, name)
+	if err != nil {
+		return engine.DataTable{}, err
 	}
 	soon, cancel := context.WithTimeout(ctx, readyWait)
 	defer cancel()
@@ -84,13 +84,16 @@ func postgresType(declared string) string {
 
 // written is a table by the name the dump has it under, by which it is paired with a database's own, or by its name
 // here.
-func (s *dumpSource) written(schema, name string) *dumpTable {
+func (s *dumpSource) written(schema, name string) (*dumpTable, error) {
 	for _, t := range s.Tables() {
 		if t := t.(*dumpTable); t.schema == schema && t.Table.Name == name {
-			return t
+			return t, nil
 		}
 	}
-	return s.table(schema, name)
+	if t := s.table(schema, name); t != nil {
+		return t, nil
+	}
+	return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 }
 
 func (d *dumpDB) DataReader(context.Context, bool) (engine.DataReader, error) {
@@ -106,11 +109,8 @@ func (d *dumpSchema) DataTables() []string {
 	s, release := d.open()
 	defer release()
 	var out []string
-	for _, t := range s.Tables() {
-		// A partition's rows are its table's.
-		if t := t.(*dumpTable); t.schema == d.schema && !t.Partition() && !t.Foreign() {
-			out = append(out, t.Table.Name)
-		}
+	for _, t := range s.tablesIn(d.schema) {
+		out = append(out, t.Table.Name)
 	}
 	return out
 }
@@ -151,9 +151,9 @@ type keptRow struct {
 }
 
 func (r *dumpReader) ReadWritten(ctx context.Context, table, where string, columns []string, key func(out []byte, values [][]byte) []byte, row func(r engine.WrittenRow) error) error {
-	t := r.dump.written(r.schema, table)
-	if t == nil {
-		return fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, r.schema, table)
+	t, err := r.dump.written(r.schema, table)
+	if err != nil {
+		return err
 	}
 	places := make([]int, len(columns))
 	for i, name := range columns {
@@ -162,7 +162,7 @@ func (r *dumpReader) ReadWritten(ctx context.Context, table, where string, colum
 			return err
 		}
 	}
-	tests, err := r.tests(ctx, t, r.schema, where)
+	tests, err := r.tests(ctx, t, where)
 	if err != nil {
 		return err
 	}

@@ -724,7 +724,6 @@ func (d *Dump) addTable(t *Table) error {
 			d.note(Secret, t.Line, t.Name+"."+c.Name+" holds accounts' passwords", nil)
 		}
 	}
-	t.place = len(d.tables)
 	d.tables = append(d.tables, t)
 	d.byName[key(t.Database, t.Schema, t.Name)] = t
 	d.wake()

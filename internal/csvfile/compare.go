@@ -119,7 +119,7 @@ func Compare(ctx context.Context, a, b *File, how Comparison) (*Compared, error)
 	defer back()
 	fit := max(1, held/int64(hashedSize+8*near))
 	passes := max(1, (rows+fit-1)/fit)
-	c := &comparer{Comparison: how, passes: uint64(passes), near: near}
+	c := &comparer{Comparison: how, passes: uint64(passes)}
 	for i := range c.seeds {
 		c.seeds[i] = maphash.MakeSeed()
 	}
@@ -156,7 +156,6 @@ func (c *Compared) count(of *Compared) {
 type comparer struct {
 	Comparison
 	passes uint64
-	near   int
 	seeds  [3]maphash.Seed
 	read   atomic.Int64
 	work   int64

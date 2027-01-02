@@ -256,17 +256,6 @@ func (p *pass) rowsOf(t *Table, at, started int64, inside *body) error {
 
 var tab = []byte{'\t'}
 
-// passOver reads past the rows of a COPY that is not read.
-func (p *pass) passOver() error {
-	for {
-		if _, more, err := p.row(); err != nil && !errors.Is(err, errLongRow) {
-			return err
-		} else if !more {
-			return nil
-		}
-	}
-}
-
 // extent is where the next rows of a table go: its last where they are near it, else another. It is called under the
 // lock, and only the pass that made it writes to it until it is published.
 func (p *pass) extent(t *Table, at int64, inside *body) *extent {

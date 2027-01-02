@@ -111,9 +111,9 @@ func (*backupConvert) DataWriter(context.Context) (engine.DataWriter, error) {
 func (d *backupConvert) Relation(_ context.Context, schema, name string) (*dbselectv1.RelationDetails, error) {
 	s, release := d.open()
 	defer release()
-	t := s.written(schema, name)
-	if t == nil {
-		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+	t, err := s.written(schema, name)
+	if err != nil {
+		return nil, err
 	}
 	return d.relation(s, t), nil
 }
@@ -213,9 +213,9 @@ func (d *backupConvert) relation(s *backupSource, t *backupTable) *dbselectv1.Re
 func (d *backupConvert) DataTable(_ context.Context, schema, name string) (engine.DataTable, error) {
 	s, release := d.open()
 	defer release()
-	t := s.written(schema, name)
-	if t == nil {
-		return engine.DataTable{}, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+	t, err := s.written(schema, name)
+	if err != nil {
+		return engine.DataTable{}, err
 	}
 	at := 0
 	out := engine.DataTableOf(d.relation(s, t), func(c *dbselectv1.ColumnDetails) engine.DataColumn {
@@ -343,9 +343,9 @@ func (r *backupRowReader) ReadData(ctx context.Context, st engine.DataStatement,
 	if st.Rows == nil {
 		return errors.New("a backup's rows are read by no SQL")
 	}
-	t := r.backup.written(r.schema, st.Rows.Table)
-	if t == nil {
-		return fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, r.schema, st.Rows.Table)
+	t, err := r.backup.written(r.schema, st.Rows.Table)
+	if err != nil {
+		return err
 	}
 	if err := t.whole(ctx); err != nil {
 		return err
@@ -356,20 +356,16 @@ func (r *backupRowReader) ReadData(ctx context.Context, st engine.DataStatement,
 			return fmt.Errorf("%s has no column %s that is read", st.Rows.Table, name)
 		}
 	}
-	var keep func(number int64) bool
-	if strings.TrimSpace(st.Rows.Where) != "" {
-		set, err := r.db.MatchingOf(ctx, r.schema, t.name, st.Rows.Where)
-		if err != nil {
-			return err
-		}
-		keep = set.Has
+	among, err := r.matching(ctx, r.schema, t.name, st.Rows.Where)
+	if err != nil {
+		return err
 	}
 	values := t.valuesOf(places, func(out []byte, at, i int, v bakfile.Value) ([]byte, error) {
 		return t.appendGiven(out, at, v, columns[i].Type.Kind)
 	})
 	if st.Rows.Key != nil {
 		var key []byte
-		return t.failed(ctx, t.inOrder(ctx, keep, func(from *bakfile.Rows) ([]byte, [][]byte, error) {
+		return t.failed(ctx, t.inOrder(ctx, among, func(from *bakfile.Rows) ([]byte, [][]byte, error) {
 			made, err := values(from)
 			if err != nil {
 				return nil, nil, err
@@ -384,7 +380,7 @@ func (r *backupRowReader) ReadData(ctx context.Context, st engine.DataStatement,
 	}
 	defer rows.Close()
 	for number := int64(0); rows.Next(ctx); number++ {
-		if keep != nil && !keep(number) {
+		if among != nil && !among.Has(number) {
 			continue
 		}
 		made, err := values(rows)

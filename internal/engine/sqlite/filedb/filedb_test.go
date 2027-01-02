@@ -381,7 +381,7 @@ func TestBrowse(t *testing.T) {
 	if err != nil || !more || len(values) != 1 || values[0].GetValue().GetText() != "1" || values[0].GetCount() != 2 {
 		t.Errorf("its values are %v, %v, %v", values, more, err)
 	}
-	set, err := d.Matching(t.Context(), "my orders", `"Total price" > 5 -- a comment`)
+	set, err := d.Matching(t.Context(), sqlite.Schema, "my orders", `"Total price" > 5 -- a comment`)
 	if err != nil || set.Len() != 3 || !set.Has(0) || !set.Has(1) || set.Has(2) || !set.Has(4) || set.Has(500) {
 		t.Errorf("the rows a condition holds for are %v, %v", set, err)
 	}

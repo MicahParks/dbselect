@@ -106,8 +106,12 @@ func describe(err error) *dbselectv1.QueryError {
 // openError is every file of a connection refused.
 type openError struct {
 	files []*dbselectv1.UnopenedFile
-	// why is the error of one that is a connection of its own.
+	// why is the error of one that was asked for by itself.
 	why error
+}
+
+func refusedFile(path string, err error) *openError {
+	return &openError{files: []*dbselectv1.UnopenedFile{unopenedFile(path, err)}, why: err}
 }
 
 func (e *openError) Error() string {
@@ -219,7 +223,11 @@ func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &DB{current: h, live: []*held{h}, consoles: map[*console]struct{}{}, unopened: unopened}, nil
+	return openHeld(h, unopened), nil
+}
+
+func openHeld(h *held, unopened []*dbselectv1.UnopenedFile) *DB {
+	return &DB{current: h, live: []*held{h}, consoles: map[*console]struct{}{}, unopened: unopened}
 }
 
 // openAll opens files together. One that before has open as it is asked for is not read again, unless it changed on
@@ -647,5 +655,5 @@ func preview(ctx context.Context, file *dbselectv1.DataFile, passwords map[strin
 	if err == nil {
 		return preview, nil
 	}
-	return nil, &openError{files: []*dbselectv1.UnopenedFile{unopenedFile(path, err)}}
+	return nil, refusedFile(path, err)
 }

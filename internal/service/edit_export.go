@@ -38,6 +38,7 @@ func (s *Service) ExportForEditing(ctx context.Context, req *dbselectv1.ExportFo
 	if err != nil {
 		return exportFileError(err)
 	}
+	defer func() { _ = finish(false) }()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	counted := &countingWriter{w: file}

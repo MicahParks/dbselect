@@ -111,11 +111,11 @@ func (a *archive) texts(into ...*string) error {
 
 // entry is one of the list's.
 type entry struct {
-	id                     int64
-	tag, what, sql         string
-	copy, schema           string
-	place                  int64
-	placed, data, unplaced bool
+	id               int64
+	tag, what, sql   string
+	copy, schema     string
+	place            int64
+	placed, unplaced bool
 	// file is the one its rows are in, beside the list.
 	file string
 }
@@ -338,77 +338,86 @@ func (a *archive) entry() (entry, error) {
 	default:
 		return e, refuse("is a pg_dump archive whose list of tables is damaged")
 	}
-	e.data = e.placed || e.unplaced
 	return e, nil
 }
 
 // takeEntry takes in one of the list's entries. It is called under the lock.
 func (d *Dump) takeEntry(a *archive, e entry, st *state, byID map[int64]*Table) error {
-	if e.what == "TABLE DATA" || e.what == "BLOBS" || e.what == "BLOB" || e.what == "BLOB METADATA" || e.what == "LARGE OBJECT" || e.what == "BLOB COMMENTS" {
-		if e.what != "TABLE DATA" {
-			d.note(LargeObject, 0, e.tag, []byte(e.sql))
-			return nil
-		}
-		t := d.byName[key(st.database, e.schema, e.tag)]
-		names, columns := []string(nil), []string(nil)
-		if e.copy != "" {
-			r := newReader(overText([]byte(e.copy+"\n")), postgres, *st)
-			it, err := r.next()
-			if err != nil || it.kind != itemRows || r.body == nil || r.body.unreadable {
-				d.note(Statement, 0, e.tag, []byte(e.copy))
-				return nil
-			}
-			names, columns = it.name, r.body.columns
-		}
-		if len(names) > 0 {
-			// Its rows may be loaded through the table it is a part of.
-			if through := d.table(names, st); through != nil && through != t && t != nil {
-				d.attachRows(through, t)
-			}
-		}
-		if t == nil {
-			t = &Table{dump: d}
-			t.Schema, t.Name = e.schema, valid([]byte(e.tag))
-			for _, name := range columns {
-				t.Columns = append(t.Columns, Column{Name: valid([]byte(name))})
-			}
-			d.facts.DataOnly = true
-			if e.copy == "" {
-				d.note(Statement, 0, e.tag+": rows with neither a definition nor the names of their columns", nil)
-				return nil
-			}
-			if err := d.addTable(t); err != nil {
-				return err
-			}
-		}
-		if t.lazy {
-			d.note(Statement, 0, "a second set of rows for "+t.Name, nil)
-			return nil
-		}
-		t.lazy, t.reached = true, true
-		t.copied, t.copies = e.copy != "", columns
-		byID[e.id] = t
-		if a.members != nil {
-			m, err := a.members.find(e.file)
-			if err != nil {
-				return err
-			}
-			if t.file = e.file; m == nil {
-				t.missing = true
-				return nil
-			}
-			m.inserts = !t.copied
-			m.keeps(d.room)
-			t.stream, t.member, t.file = m, m, m.name
-			return nil
-		}
-		b := &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
-		if a.how != unpacked {
-			b.points = d.room.points(a.how, b.raw)
-		}
-		t.stream = b
+	switch e.what {
+	case "TABLE DATA":
+		return d.takeRows(a, e, st, byID)
+	case "BLOBS", "BLOB", "BLOB METADATA", "LARGE OBJECT", "BLOB COMMENTS":
+		d.note(LargeObject, 0, e.tag, []byte(e.sql))
 		return nil
 	}
+	return d.takeDefinition(e, st)
+}
+
+// takeRows takes in where the rows of a table are.
+func (d *Dump) takeRows(a *archive, e entry, st *state, byID map[int64]*Table) error {
+	t := d.byName[key(st.database, e.schema, e.tag)]
+	var columns []string
+	if e.copy != "" {
+		r := newReader(overText([]byte(e.copy+"\n")), postgres, *st)
+		it, err := r.next()
+		if err != nil || it.kind != itemRows || r.body == nil || r.body.unreadable {
+			d.note(Statement, 0, e.tag, []byte(e.copy))
+			return nil
+		}
+		columns = r.body.columns
+		if t != nil && len(it.name) > 0 {
+			// Its rows may be loaded through the table it is a part of.
+			if through := d.table(it.name, st); through != nil && through != t {
+				d.attach(through, t)
+			}
+		}
+	}
+	if t == nil {
+		t = &Table{dump: d}
+		t.Schema, t.Name = e.schema, valid([]byte(e.tag))
+		for _, name := range columns {
+			t.Columns = append(t.Columns, Column{Name: valid([]byte(name))})
+		}
+		d.facts.DataOnly = true
+		if e.copy == "" {
+			d.note(Statement, 0, e.tag+": rows with neither a definition nor the names of their columns", nil)
+			return nil
+		}
+		if err := d.addTable(t); err != nil {
+			return err
+		}
+	}
+	if t.lazy {
+		d.note(Statement, 0, "a second set of rows for "+t.Name, nil)
+		return nil
+	}
+	t.lazy, t.reached = true, true
+	t.copied, t.copies = e.copy != "", columns
+	byID[e.id] = t
+	if a.members != nil {
+		m, err := a.members.find(e.file)
+		if err != nil {
+			return err
+		}
+		if t.file = e.file; m == nil {
+			t.missing = true
+			return nil
+		}
+		m.inserts = !t.copied
+		m.keeps(d.room)
+		t.stream, t.member, t.file = m, m, m.name
+		return nil
+	}
+	b := &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
+	if a.how != unpacked {
+		b.points = d.room.points(a.how, b.raw)
+	}
+	t.stream = b
+	return nil
+}
+
+// takeDefinition takes in the statements that make one of the dump's objects.
+func (d *Dump) takeDefinition(e entry, st *state) error {
 	if e.sql == "" {
 		return nil
 	}
@@ -442,14 +451,6 @@ func (d *Dump) takeEntry(a *archive, e entry, st *state, byID map[int64]*Table) 
 			d.note(Statement, 0, e.what+" "+e.tag, []byte(e.sql))
 			return nil
 		}
-	}
-}
-
-// attachRows has a table show rows that the dump holds under one of its parts, which are both's already where the dump
-// says it is one.
-func (d *Dump) attachRows(parent, part *Table) {
-	if part.parent == nil {
-		d.attach(parent, part)
 	}
 }
 

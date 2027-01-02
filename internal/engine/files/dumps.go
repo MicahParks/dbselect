@@ -47,17 +47,13 @@ func openDump(ctx context.Context, files []*dbselectv1.DataFile) (engine.DB, boo
 	if err != nil {
 		return nil, true, err
 	}
-	db := &DB{current: h, live: []*held{h}, consoles: map[*console]struct{}{}}
-	return &dumpDB{DB: db, inner: db}, true, nil
+	return &dumpDB{openLone(h, errAlone)}, true, nil
 }
 
 func holdDump(ctx context.Context, path string) (*held, error) {
-	refused := func(err error) error {
-		return &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: &path, Reason: proto.String(reason(err))}.Build()}}
-	}
 	dump, err := dumpfile.Open(absolute(path))
 	if err != nil {
-		return nil, refused(err)
+		return nil, refusedFile(path, err)
 	}
 	soon, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
@@ -77,7 +73,7 @@ func holdDump(ctx context.Context, path string) (*held, error) {
 	db, err := filedb.Open(ctx, s)
 	if err != nil {
 		dump.Close()
-		return nil, refused(err)
+		return nil, refusedFile(path, err)
 	}
 	return &held{db: db, source: &source{}, dump: s}, nil
 }
@@ -375,11 +371,8 @@ func (t *dumpTable) row(r *dumpfile.Rows) *dbselectv1.Row {
 	return row.Build()
 }
 
-// dumpDB is a dump open as a connection. It names no plan of a statement, which would be SQLite's of a file.
-type dumpDB struct {
-	engine.DB
-	inner *DB
-}
+// dumpDB is a dump open as a connection.
+type dumpDB struct{ loneDB }
 
 var (
 	_ engine.DumpFile         = (*dumpDB)(nil)
@@ -396,12 +389,6 @@ func (d *dumpDB) open() (*dumpSource, func()) {
 	h, release := d.inner.hold()
 	return h.dump, release
 }
-
-// Hold is its tables, for a query that reads them beside another connection's.
-func (d *dumpDB) Hold() (filedb.Source, func()) { return d.inner.Hold() }
-
-func (*dumpDB) QueriesReadOnly() {}
-func (*dumpDB) OpensReadOnly()   {}
 
 func (d *dumpDB) Describe(err error) *dbselectv1.QueryError {
 	if view, ok := errors.AsType[*noRowsError](err); ok {
@@ -422,22 +409,8 @@ func (d *dumpDB) OpenFiles() ([]*dbselectv1.DataFile, []*dbselectv1.UnopenedFile
 	return []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: proto.String(s.dump.Path()), Dump: proto.Bool(true)}.Build()}, nil
 }
 
-func (d *dumpDB) OpenFile(string) (*dbselectv1.OpenFile, error) { return nil, errAlone }
-
 func (d *dumpDB) RowsProgress(schema, name string) (float64, bool) {
 	return d.inner.RowsProgress(schema, name)
-}
-
-func (d *dumpDB) FileProblems(context.Context, string) ([]*dbselectv1.FileProblem, error) {
-	return nil, nil
-}
-
-func (d *dumpDB) SummarizeColumn(context.Context, string, string) (*dbselectv1.ColumnSummary, error) {
-	return nil, errAlone
-}
-
-func (*dumpDB) FindRow(context.Context, string, uint64) (uint64, bool, error) {
-	return 0, false, errAlone
 }
 
 // SetFiles reads the same dump again from its start.
@@ -446,7 +419,7 @@ func (d *dumpDB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile, _ m
 	defer release()
 	path := before.dump.dump.Path()
 	if len(files) != 1 || absolute(files[0].GetPath()) != path {
-		return &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: &path, Reason: proto.String(errAlone.Error())}.Build()}}
+		return refusedFile(path, errAlone)
 	}
 	next, err := holdDump(ctx, path)
 	if err != nil {
@@ -468,15 +441,7 @@ func (d *dumpDB) Catalog(context.Context, bool) ([]*dbselectv1.Schema, error) {
 }
 
 func (s *dumpSource) catalog() []*dbselectv1.Schema {
-	var out []*dbselectv1.Schema
-	named := map[string]*dbselectv1.Schema{}
-	schema := func(name string) *dbselectv1.Schema {
-		if named[name] == nil {
-			named[name] = dbselectv1.Schema_builder{Name: proto.String(name)}.Build()
-			out = append(out, named[name])
-		}
-		return named[name]
-	}
+	schema, sorted := schemas()
 	for _, t := range s.Tables() {
 		t := t.(*dumpTable)
 		relation := dbselectv1.Relation_builder{Name: &t.name, Kind: t.relation().Enum(), EstimatedRows: proto.Float64(-1), Comment: proto.String(t.Comment())}
@@ -511,11 +476,10 @@ func (s *dumpSource) catalog() []*dbselectv1.Schema {
 			in.SetEnumTypes(append(in.GetEnumTypes(), dbselectv1.EnumType_builder{Name: &o.Name, Labels: o.Labels}.Build()))
 		}
 	}
-	slices.SortStableFunc(out, func(a, b *dbselectv1.Schema) int { return strings.Compare(a.GetName(), b.GetName()) })
-	if len(out) == 0 {
+	if len(sorted()) == 0 {
 		schema(s.schema)
 	}
-	return out
+	return sorted()
 }
 
 func routineID(o dumpfile.Object) string { return o.Name + "(" + o.Arguments + ")" }
@@ -535,6 +499,17 @@ func (t *dumpTable) relation() dbselectv1.RelationKind {
 		return dbselectv1.RelationKind_RELATION_KIND_FOREIGN_TABLE
 	}
 	return dbselectv1.RelationKind_RELATION_KIND_TABLE
+}
+
+// tablesIn are a schema's whose rows are their own: a partition's are its table's, and a foreign one's another server's.
+func (s *dumpSource) tablesIn(schema string) []*dumpTable {
+	var out []*dumpTable
+	for _, t := range s.Tables() {
+		if t := t.(*dumpTable); t.schema == schema && !t.Partition() && !t.Foreign() {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func (s *dumpSource) table(schema, name string) *dumpTable {

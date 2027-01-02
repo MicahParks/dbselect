@@ -32,20 +32,23 @@ type backupSchema struct {
 func (d *backupDB) InSchema(schema string) engine.DataSource { return &backupSchema{d, schema} }
 
 // written is a table by its own name, by which it is paired with a database's, or by its name here.
-func (s *backupSource) written(schema, name string) *backupTable {
+func (s *backupSource) written(schema, name string) (*backupTable, error) {
 	for _, t := range s.tables {
 		if t := t.(*backupTable); t.schema == schema && t.Table.Name == name {
-			return t
+			return t, nil
 		}
 	}
-	return s.table(schema, name)
+	if t := s.table(schema, name); t != nil {
+		return t, nil
+	}
+	return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 }
 
 func (d *backupDB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
 	s, release := d.open()
 	defer release()
-	t := s.written(schema, name)
-	if t == nil {
+	t, err := s.written(schema, name)
+	if err != nil {
 		_, err := s.rowsOf(schema, name)
 		return engine.DataTable{}, err
 	}
@@ -213,9 +216,9 @@ func (t *backupTable) valuesOf(places []int, text func(out []byte, at, i int, v 
 }
 
 func (r *backupReader) ReadWritten(ctx context.Context, table, where string, columns []string, key func(out []byte, values [][]byte) []byte, row func(r engine.WrittenRow) error) error {
-	t := r.backup.written(r.schema, table)
-	if t == nil {
-		return fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, r.schema, table)
+	t, err := r.backup.written(r.schema, table)
+	if err != nil {
+		return err
 	}
 	places := make([]int, len(columns))
 	for i, name := range columns {
@@ -223,17 +226,13 @@ func (r *backupReader) ReadWritten(ctx context.Context, table, where string, col
 			return fmt.Errorf("%s.%s has no column %s", r.schema, table, name)
 		}
 	}
-	var keep func(number int64) bool
-	if where != "" {
-		set, err := r.db.MatchingOf(ctx, r.schema, t.name, where)
-		if err != nil {
-			return err
-		}
-		keep = set.Has
+	among, err := r.matching(ctx, r.schema, t.name, where)
+	if err != nil {
+		return err
 	}
 	values := t.valuesOf(places, func(out []byte, at, _ int, v bakfile.Value) ([]byte, error) { return t.appendWritten(out, at, v), nil })
 	var made []byte
-	err := t.inOrder(ctx, keep, func(from *bakfile.Rows) ([]byte, [][]byte, error) {
+	err = t.inOrder(ctx, among, func(from *bakfile.Rows) ([]byte, [][]byte, error) {
 		read, err := values(from)
 		if err != nil {
 			return nil, nil, err

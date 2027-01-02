@@ -88,7 +88,7 @@ func newReader(s *scanner, d dialect, st state) *reader {
 
 // commandText is a psql command, or DELIMITER, in a line of its own.
 func (r *reader) command(it item) (item, error) {
-	text, _ := r.restOfLine()
+	text := r.restOfLine()
 	it.kind, it.text = itemCommand, []byte(text)
 	if r.dialect == mysql {
 		if d := strings.TrimSpace(text[len("DELIMITER"):]); d != "" && len(d) <= 16 {
@@ -145,11 +145,9 @@ var connectedName = regexp.MustCompile(`(?:^|\s)dbname\s*=\s*('(?:[^'\\]|\\.)*'|
 
 // next is what stands after the last item, or after its rows.
 func (r *reader) next() (item, error) {
-	for r.body != nil {
-		if _, more, err := r.row(); err != nil && !errors.Is(err, errLongRow) {
+	if r.body != nil {
+		if err := r.passOver(); err != nil {
 			return item{}, err
-		} else if !more {
-			break
 		}
 	}
 	r.limit, r.long, r.keep = longestStatement, false, -1
@@ -179,7 +177,7 @@ func (r *reader) next() (item, error) {
 				r.skipLine()
 				continue
 			}
-			text, _ := r.restOfLine()
+			text := r.restOfLine()
 			it.kind, it.text = itemComment, []byte(text)
 			return it, r.failed()
 		}
@@ -485,6 +483,17 @@ func (r *reader) row() (row []byte, more bool, err error) {
 		return nil, true, errLongRow
 	}
 	return r.buf[r.keep+1 : r.pos-1], true, nil
+}
+
+// passOver reads past the rest of the body's rows.
+func (r *reader) passOver() error {
+	for {
+		if _, more, err := r.row(); err != nil && !errors.Is(err, errLongRow) {
+			return err
+		} else if !more {
+			return nil
+		}
+	}
 }
 
 // another moves to an INSERT's next row, and is false where the statement ends.

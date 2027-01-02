@@ -308,6 +308,20 @@ func TestExport(t *testing.T) {
 	}
 }
 
+func TestExportCancelled(t *testing.T) {
+	d := shop(t)
+	for _, where := range []string{"", "true"} {
+		found := false
+		_ = d.ExportRows(t.Context(), "e", engine.RowsParams{Schema: "main", Name: "Products", Where: where}, func([]*dbselectv1.ResultColumn, []*dbselectv1.Row) error {
+			found = d.Cancel("e")
+			return nil
+		})
+		if !found || d.Cancel("e") {
+			t.Errorf("where %q: found while it ran %v, and after", where, found)
+		}
+	}
+}
+
 // TestCells holds a page to what it can show, and an export and SQL to a value that cannot be read.
 func TestCells(t *testing.T) {
 	long := make([]byte, 20<<20)

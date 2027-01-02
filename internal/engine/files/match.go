@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"slices"
 
 	"github.com/MicahParks/dbselect/internal/crash"
@@ -40,9 +39,9 @@ func (d *dumpSchema) inSchema() string { return d.schema }
 func (d *dumpSchema) writtenKinds(ctx context.Context, table string, columns []string) ([]engine.DataType, error) {
 	s, release := d.open()
 	defer release()
-	t := s.written(d.schema, table)
-	if t == nil {
-		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, d.schema, table)
+	t, err := s.written(d.schema, table)
+	if err != nil {
+		return nil, err
 	}
 	types := d.typesOf(s, d.schema)
 	named, err := types.DataTable(ctx, d.schema, t.Table.Name)

@@ -148,7 +148,7 @@ func (s *scanner) skipLine() bool {
 }
 
 // restOfLine reads a line of at most a few thousand bytes that are kept, without its end, and all of a longer one.
-func (s *scanner) restOfLine() (string, bool) {
+func (s *scanner) restOfLine() string {
 	var out []byte
 	for {
 		i := bytes.IndexByte(s.buf[s.pos:s.end], '\n')
@@ -162,10 +162,10 @@ func (s *scanner) restOfLine() (string, bool) {
 		s.pos += len(part)
 		if i >= 0 {
 			s.pos++
-			return string(bytes.TrimSuffix(out, []byte{'\r'})), true
+			return string(bytes.TrimSuffix(out, []byte{'\r'}))
 		}
 		if !s.fill() {
-			return string(out), false
+			return string(out)
 		}
 	}
 }

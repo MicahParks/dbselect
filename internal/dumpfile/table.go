@@ -63,7 +63,6 @@ type Table struct {
 	Inherits    []string
 
 	dump   *Dump
-	place  int
 	parent *Table
 	// about is the table's comment, and notes its columns', by their places, which most dumps hold after the rows.
 	about string
@@ -434,21 +433,10 @@ func (r *Rows) step() ([]byte, error) {
 			t := d.table(it.name, &r.reader.state)
 			d.mu.Unlock()
 			if t != r.table && !r.table.lazy {
-				if err := r.pass(); err != nil {
+				if err := r.reader.passOver(); err != nil {
 					return nil, err
 				}
 			}
-		}
-	}
-}
-
-// pass reads past rows of another table's.
-func (r *Rows) pass() error {
-	for {
-		if _, more, err := r.reader.row(); err != nil && !errors.Is(err, errLongRow) {
-			return err
-		} else if !more {
-			return nil
 		}
 	}
 }

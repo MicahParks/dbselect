@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"sync/atomic"
+
+	"github.com/MicahParks/dbselect/internal/infile"
 )
 
 const (
@@ -40,37 +42,28 @@ type source struct {
 }
 
 func openSource(path string) (*source, error) {
-	// Opening a pipe waits for its writer.
-	info, err := os.Stat(path)
-	if err == nil && !info.Mode().IsRegular() {
-		err = errors.New("it is not a file")
-	}
+	f, info, err := infile.Open(path)
 	if err != nil {
-		return nil, err
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	if info, err = f.Stat(); err != nil {
-		_ = f.Close()
 		return nil, err
 	}
 	return &source{path: path, file: f, info: info, size: info.Size()}, nil
 }
 
 // changed is a ChangedError where the file is no longer what was opened.
-func (s *source) changed() error {
-	now, err := os.Stat(s.path)
+func (s *source) changed() error { return changedSince(s.info, s.path, os.Stat) }
+
+// changedSince is a ChangedError where the file that stat finds at a path is not as it was.
+func changedSince(was fs.FileInfo, path string, stat func(path string) (fs.FileInfo, error)) error {
+	now, err := stat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return &ChangedError{s.path, "was deleted"}
+		return &ChangedError{path, "was deleted"}
 	case err != nil:
 		return err
-	case !os.SameFile(now, s.info):
-		return &ChangedError{s.path, "was replaced"}
-	case now.Size() != s.size, !now.ModTime().Equal(s.info.ModTime()):
-		return &ChangedError{s.path, "was changed"}
+	case !os.SameFile(now, was):
+		return &ChangedError{path, "was replaced"}
+	case now.Size() != was.Size(), !now.ModTime().Equal(was.ModTime()):
+		return &ChangedError{path, "was changed"}
 	}
 	return nil
 }

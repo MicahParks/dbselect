@@ -209,22 +209,20 @@ const (
 )
 
 func (d *backupDB) ExportRows(ctx context.Context, queryID string, p engine.RowsParams, send func(columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) error) error {
-	s, release := d.open()
+	h, release := d.inner.hold()
 	defer release()
-	t, err := s.rowsOf(p.Schema, p.Name)
+	t, err := h.backup.rowsOf(p.Schema, p.Name)
 	if err != nil {
 		return err
 	}
-	if lost, err := t.Lost(ctx); err != nil {
-		return t.failed(ctx, err)
-	} else if lost > 0 {
-		return &backupError{&bakfile.CutError{What: "the backup is cut short, and " + t.name + " is not all in it"}}
+	if err := t.whole(ctx); err != nil {
+		return err
 	}
 	if !plain(p) {
-		return d.inner.ExportRows(ctx, queryID, p, send)
+		return h.db.ExportRows(ctx, queryID, p, send)
 	}
-	ctx, stop := d.exporting(ctx, queryID)
-	defer stop()
+	ctx, done := h.db.Exporting(ctx, queryID)
+	defer done()
 	columns := filedb.ResultColumns(t.columns)
 	rows, err := t.Table.Scan(ctx, 0)
 	if err != nil {
@@ -249,7 +247,7 @@ func (d *backupDB) ExportRows(ctx context.Context, queryID string, p engine.Rows
 	}
 	err = rows.Err()
 	if err == nil {
-		err = s.backup.Changed()
+		err = h.backup.backup.Changed()
 	}
 	if err != nil {
 		return t.failed(ctx, err)
@@ -257,37 +255,10 @@ func (d *backupDB) ExportRows(ctx context.Context, queryID string, p engine.Rows
 	return send(columns, batch)
 }
 
-// exporting has Cancel stop an export by its query's ID.
-func (d *backupDB) exporting(ctx context.Context, queryID string) (context.Context, func()) {
-	ctx, cancel := context.WithCancel(ctx)
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.exports == nil {
-		d.exports = map[string]context.CancelFunc{}
-	}
-	d.exports[queryID] = cancel
-	return ctx, func() {
-		cancel()
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		delete(d.exports, queryID)
-	}
-}
-
-func (d *backupDB) Cancel(queryID string) bool {
-	d.mu.Lock()
-	cancel := d.exports[queryID]
-	d.mu.Unlock()
-	if cancel != nil {
-		cancel()
-		return true
-	}
-	return d.inner.Cancel(queryID)
-}
-
-// inOrder hands on a table's rows by the order of their keys, those of one key in the table's order. It holds as many of
-// the least as fit in memory, and reads the table again for the next, or once for all of them where it is in order.
-func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool, read func(r *bakfile.Rows) (key []byte, row [][]byte, err error), send func(row [][]byte, number int64) error) error {
+// inOrder hands on a table's rows among some, every row where that is nil, by the order of their keys, those of one key in
+// the table's order. It holds as many of the least as fit in memory, and reads the table again for the next, or once for
+// all of them where it is in order.
+func (t *backupTable) inOrder(ctx context.Context, among *filedb.RowSet, read func(r *bakfile.Rows) (key []byte, row [][]byte, err error), send func(row [][]byte, number int64) error) error {
 	type held struct {
 		key    []byte
 		number int64
@@ -314,7 +285,7 @@ func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool,
 			}
 			defer rows.Close()
 			for number := int64(0); rows.Next(ctx); number++ {
-				if keep != nil && !keep(number) {
+				if among != nil && !among.Has(number) {
 					continue
 				}
 				key, row, err := read(rows)
@@ -367,21 +338,21 @@ func (t *backupTable) inOrder(ctx context.Context, keep func(number int64) bool,
 		last = least[len(least)-1]
 		last.row = nil
 		if first && ordered {
-			return t.from(ctx, last.number+1, keep, read, send)
+			return t.from(ctx, last.number+1, among, read, send)
 		}
 		first = false
 	}
 }
 
-// from hands on a table's rows from one of them on, in the table's order.
-func (t *backupTable) from(ctx context.Context, number int64, keep func(number int64) bool, read func(r *bakfile.Rows) (key []byte, row [][]byte, err error), send func(row [][]byte, number int64) error) error {
+// from hands on a table's rows among some from one of them on, in the table's order.
+func (t *backupTable) from(ctx context.Context, number int64, among *filedb.RowSet, read func(r *bakfile.Rows) (key []byte, row [][]byte, err error), send func(row [][]byte, number int64) error) error {
 	rows, err := t.Table.Scan(ctx, number)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for ; rows.Next(ctx); number++ {
-		if keep != nil && !keep(number) {
+		if among != nil && !among.Has(number) {
 			continue
 		}
 		_, row, err := read(rows)

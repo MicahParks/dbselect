@@ -43,15 +43,11 @@ func openBackup(ctx context.Context, files []*dbselectv1.DataFile, password stri
 	if err != nil {
 		return nil, true, err
 	}
-	db := &DB{current: h, live: []*held{h}, consoles: map[*console]struct{}{}}
-	return &backupDB{DB: db, inner: db}, true, nil
+	return &backupDB{openLone(h, errBackupAlone)}, true, nil
 }
 
 func holdBackup(ctx context.Context, files []*dbselectv1.DataFile) (*held, error) {
-	refused := func(err error) error {
-		path := files[0].GetPath()
-		return &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: &path, Reason: proto.String(reason(err))}.Build()}, why: err}
-	}
+	refused := func(err error) error { return refusedFile(files[0].GetPath(), err) }
 	var paths []string
 	for _, f := range files {
 		if at := absolute(f.GetPath()); !slices.Contains(paths, at) {
@@ -394,14 +390,7 @@ func (r *backupRows) Value(i int) filedb.Value {
 }
 
 // backupDB is a backup open as a connection.
-type backupDB struct {
-	engine.DB
-	inner *DB
-
-	mu sync.Mutex
-	// exports stop the exports that run, by query ID.
-	exports map[string]context.CancelFunc
-}
+type backupDB struct{ loneDB }
 
 var (
 	_ engine.DumpFile         = (*backupDB)(nil)
@@ -417,12 +406,6 @@ func (d *backupDB) open() (*backupSource, func()) {
 	h, release := d.inner.hold()
 	return h.backup, release
 }
-
-// Hold is its tables, for a query that reads them beside another connection's.
-func (d *backupDB) Hold() (filedb.Source, func()) { return d.inner.Hold() }
-
-func (*backupDB) QueriesReadOnly() {}
-func (*backupDB) OpensReadOnly()   {}
 
 func (d *backupDB) Describe(err error) *dbselectv1.QueryError {
 	if errors.As(err, new(*backupViewError)) || errors.As(err, new(*backupError)) {
@@ -458,20 +441,6 @@ func (d *backupDB) OpenFiles() ([]*dbselectv1.DataFile, []*dbselectv1.UnopenedFi
 	return out, nil
 }
 
-func (d *backupDB) OpenFile(string) (*dbselectv1.OpenFile, error) { return nil, errBackupAlone }
-
-func (d *backupDB) FileProblems(context.Context, string) ([]*dbselectv1.FileProblem, error) {
-	return nil, nil
-}
-
-func (d *backupDB) SummarizeColumn(context.Context, string, string) (*dbselectv1.ColumnSummary, error) {
-	return nil, errBackupAlone
-}
-
-func (*backupDB) FindRow(context.Context, string, uint64) (uint64, bool, error) {
-	return 0, false, errBackupAlone
-}
-
 // SetFiles reads the same backup again, or another set of it.
 func (d *backupDB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile, _ map[string]string) error {
 	before, release := d.inner.hold()
@@ -479,7 +448,7 @@ func (d *backupDB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile, _
 	own := before.backup.paths()
 	for _, f := range files {
 		if at := absolute(f.GetPath()); !slices.Contains(own, at) {
-			return &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: &at, Reason: proto.String(errBackupAlone.Error())}.Build()}}
+			return refusedFile(at, errBackupAlone)
 		}
 	}
 	if len(files) == 0 {
@@ -537,15 +506,7 @@ func (s *backupSource) Missing(name string) error {
 func (d *backupDB) Catalog(context.Context, bool) ([]*dbselectv1.Schema, error) {
 	s, release := d.open()
 	defer release()
-	var out []*dbselectv1.Schema
-	named := map[string]*dbselectv1.Schema{}
-	schema := func(name string) *dbselectv1.Schema {
-		if named[name] == nil {
-			named[name] = dbselectv1.Schema_builder{Name: proto.String(name)}.Build()
-			out = append(out, named[name])
-		}
-		return named[name]
-	}
+	schema, sorted := schemas()
 	schema(s.schema)
 	for _, t := range s.tables {
 		t := t.(*backupTable)
@@ -565,8 +526,7 @@ func (d *backupDB) Catalog(context.Context, bool) ([]*dbselectv1.Schema, error) 
 			in.SetRoutines(append(in.GetRoutines(), dbselectv1.Routine_builder{Name: &m.Name, Id: &m.Name, Kind: moduleKinds[m.Kind].Enum(), Language: proto.String("SQL")}.Build()))
 		}
 	}
-	slices.SortStableFunc(out, func(a, b *dbselectv1.Schema) int { return strings.Compare(a.GetName(), b.GetName()) })
-	return out, nil
+	return sorted(), nil
 }
 
 var moduleKinds = map[string]dbselectv1.RoutineKind{

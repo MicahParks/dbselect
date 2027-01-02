@@ -69,22 +69,11 @@ func (d *dumpConvert) Info() engine.Info {
 
 func (d *dumpConvert) postgres() bool { return d.of == dbselectv1.Engine_ENGINE_POSTGRESQL }
 
-// tables are the schema's whose rows are converted: a partition's are its table's.
-func (d *dumpConvert) tables(s *dumpSource) []*dumpTable {
-	var out []*dumpTable
-	for _, t := range s.Tables() {
-		if t := t.(*dumpTable); t.schema == d.schema && !t.Partition() && !t.Foreign() {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
 func (d *dumpConvert) Catalog(context.Context, bool) ([]*dbselectv1.Schema, error) {
 	s, release := d.open()
 	defer release()
 	out := dbselectv1.Schema_builder{Name: &d.schema}
-	for _, t := range d.tables(s) {
+	for _, t := range s.tablesIn(d.schema) {
 		out.Relations = append(out.Relations, dbselectv1.Relation_builder{Name: &t.Table.Name, Kind: t.relation().Enum()}.Build())
 	}
 	return []*dbselectv1.Schema{out.Build()}, nil
@@ -94,7 +83,7 @@ func (d *dumpConvert) SchemaDiagram(context.Context, string) (*dbselectv1.Schema
 	s, release := d.open()
 	defer release()
 	out := dbselectv1.SchemaDiagram_builder{}
-	for _, t := range d.tables(s) {
+	for _, t := range s.tablesIn(d.schema) {
 		out.Tables = append(out.Tables, dbselectv1.DiagramTable_builder{Name: &t.Table.Name}.Build())
 	}
 	return out.Build(), nil
@@ -128,9 +117,9 @@ func (d *dumpConvert) declared(name string) string {
 func (d *dumpConvert) Relation(_ context.Context, schema, name string) (*dbselectv1.RelationDetails, error) {
 	s, release := d.open()
 	defer release()
-	t := s.written(schema, name)
-	if t == nil {
-		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+	t, err := s.written(schema, name)
+	if err != nil {
+		return nil, err
 	}
 	return d.relation(s, t), nil
 }
@@ -204,9 +193,9 @@ func (d *dumpConvert) unread(s *dumpSource, t *dumpTable, shape *dumpfile.Shape)
 func (d *dumpConvert) DataTable(_ context.Context, schema, name string) (engine.DataTable, error) {
 	s, release := d.open()
 	defer release()
-	t := s.written(schema, name)
-	if t == nil {
-		return engine.DataTable{}, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+	t, err := s.written(schema, name)
+	if err != nil {
+		return engine.DataTable{}, err
 	}
 	own := map[string]dumpfile.Column{}
 	for _, c := range t.Table.Columns {
@@ -261,7 +250,7 @@ func (d *dumpConvert) Folded(context.Context, string) (map[[2]string]bool, error
 	s, release := d.open()
 	defer release()
 	out := map[[2]string]bool{}
-	for _, t := range d.tables(s) {
+	for _, t := range s.tablesIn(d.schema) {
 		if d.postgres() {
 			for _, c := range t.Table.Columns {
 				if d.declared(c.Type) == "citext" {
@@ -344,9 +333,9 @@ func (r *dumpRowReader) ReadData(ctx context.Context, st engine.DataStatement, c
 	if st.Rows == nil {
 		return errors.New("a dump's rows are read by no SQL")
 	}
-	t := r.dump.written(r.convert.schema, st.Rows.Table)
-	if t == nil {
-		return fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, r.convert.schema, st.Rows.Table)
+	t, err := r.dump.written(r.convert.schema, st.Rows.Table)
+	if err != nil {
+		return err
 	}
 	places := make([]int, len(st.Rows.Columns))
 	for i, name := range st.Rows.Columns {
@@ -354,7 +343,7 @@ func (r *dumpRowReader) ReadData(ctx context.Context, st engine.DataStatement, c
 			return fmt.Errorf("%s has no column %s", st.Rows.Table, name)
 		}
 	}
-	tests, err := r.tests(ctx, t, r.convert.schema, st.Rows.Where)
+	tests, err := r.tests(ctx, t, st.Rows.Where)
 	if err != nil {
 		return err
 	}
@@ -417,12 +406,9 @@ func (r *dumpRowReader) ReadData(ctx context.Context, st engine.DataStatement, c
 }
 
 // tests are those of a condition in SQL, none where there is none.
-func (h *held) tests(ctx context.Context, t *dumpTable, schema, where string) ([]rowTest, error) {
-	if strings.TrimSpace(where) == "" {
-		return nil, nil
-	}
-	set, err := h.db.MatchingOf(ctx, schema, t.name, where)
-	if err != nil {
+func (h *held) tests(ctx context.Context, t *dumpTable, where string) ([]rowTest, error) {
+	set, err := h.matching(ctx, t.schema, t.name, where)
+	if set == nil {
 		return nil, err
 	}
 	tests, _, err := t.tests(filedb.Query{Where: set})

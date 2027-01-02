@@ -54,7 +54,6 @@ type Dump struct {
 	source *source
 	sql    dialect
 	how    packing
-	custom bool
 	ctx    context.Context
 	stop   context.CancelFunc
 	reads  crash.WaitGroup
@@ -276,7 +275,7 @@ func Open(path string) (*Dump, error) {
 		return nil, err
 	}
 	d := &Dump{
-		source: s, how: how, custom: custom, news: make(chan struct{}), room: newRoom(),
+		source: s, how: how, news: make(chan struct{}), room: newRoom(),
 		byName: map[string]*Table{}, objects: map[string]*Object{}, types: map[string]userType{},
 	}
 	d.ctx, d.stop = context.WithCancel(context.Background())

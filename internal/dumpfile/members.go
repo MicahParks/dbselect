@@ -96,18 +96,8 @@ func (m *member) changed() error {
 	if m.tar != nil {
 		return nil
 	}
-	now, err := os.Lstat(m.path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return &ChangedError{m.path, "was deleted"}
-	case err != nil:
-		return err
-	case !os.SameFile(now, m.info):
-		return &ChangedError{m.path, "was replaced"}
-	case now.Size() != m.size, !now.ModTime().Equal(m.info.ModTime()):
-		return &ChangedError{m.path, "was changed"}
-	}
-	return nil
+	// A link put in its place is not followed.
+	return changedSince(m.info, m.path, os.Lstat)
 }
 
 // keeps has points kept of a member that is compressed.

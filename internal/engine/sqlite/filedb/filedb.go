@@ -354,27 +354,33 @@ func (d *DB) Cancel(queryID string) bool {
 	return d.sql.Cancel(queryID)
 }
 
+// Exporting has Cancel stop an export by its query's ID, until done.
+func (d *DB) Exporting(ctx context.Context, queryID string) (exporting context.Context, done func()) {
+	ctx, stop := context.WithCancel(ctx)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.exports[queryID] = stop
+	return ctx, func() {
+		stop()
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		delete(d.exports, queryID)
+	}
+}
+
 // exportPage is how many rows an export reads at a time of a table that only scans. SQL reads past the rows before
 // each page, so few pages are quicker.
 const exportPage = 50_000
 
 // ExportRows reads the table to its end first, by Ready or a count: a page may be of one that can't be read so far.
 func (d *DB) ExportRows(ctx context.Context, queryID string, p engine.RowsParams, send func(columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) error) (err error) {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
+	ctx, done := d.Exporting(ctx, queryID)
+	defer done()
 	defer func() {
 		// SQLite has an error of its own for it.
 		if err != nil && ctx.Err() != nil {
 			err = ctx.Err()
 		}
-	}()
-	d.mu.Lock()
-	d.exports[queryID] = stop
-	d.mu.Unlock()
-	defer func() {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		delete(d.exports, queryID)
 	}()
 	t, err := d.table(p.Schema, p.Name)
 	if err != nil {
@@ -465,12 +471,7 @@ func (d *DB) whereFirst(ctx context.Context, t Table, condition string, q *Query
 }
 
 // Matching is the rows of a table a condition in SQL holds for.
-func (d *DB) Matching(ctx context.Context, name, condition string) (*RowSet, error) {
-	return d.MatchingOf(ctx, sqlite.Schema, name, condition)
-}
-
-// MatchingOf is Matching for a table of any schema.
-func (d *DB) MatchingOf(ctx context.Context, schema, name, condition string) (*RowSet, error) {
+func (d *DB) Matching(ctx context.Context, schema, name, condition string) (*RowSet, error) {
 	t, err := d.table(schema, name)
 	if err != nil {
 		return nil, err

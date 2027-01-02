@@ -17,8 +17,7 @@ const indexMemory = 1 << 30
 // index is a table's rows by their values in a column, with the columns a statement reads: what a join looks a row up
 // in. It is one statement's, and in memory.
 type index struct {
-	seed   maphash.Seed
-	column int
+	seed maphash.Seed
 	// anyCase is an AnyCase column.
 	anyCase bool
 	// first is the last row of each hash, and next the one before each, from 1.
@@ -105,7 +104,7 @@ func (c *cursor) nextMatch() error {
 }
 
 func (c *cursor) build(column int, used uint64) (*index, error) {
-	x := &index{seed: maphash.MakeSeed(), column: column, first: map[uint64]uint32{}, anyCase: c.columns[column].AnyCase}
+	x := &index{seed: maphash.MakeSeed(), first: map[uint64]uint32{}, anyCase: c.columns[column].AnyCase}
 	ctx := c.session.ctx
 	rows, err := c.Scan(ctx, 0)
 	if err != nil {

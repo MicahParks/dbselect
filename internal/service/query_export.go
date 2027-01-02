@@ -67,6 +67,7 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	if err != nil {
 		return exportFileError(err)
 	}
+	defer func() { _ = finish(false) }()
 	var losses func() *dbselectv1.ParquetLosses
 	var written func() uint64
 	if parquet {
@@ -89,7 +90,6 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 		p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed()
 		p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed())
 		if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
-			_ = finish(false)
 			return err
 		}
 		if req.HasCursor() {

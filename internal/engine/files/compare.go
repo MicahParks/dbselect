@@ -13,6 +13,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/editbook"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
 
@@ -49,12 +50,12 @@ func (h *held) written(table string) (writtenTable, error) {
 	return c, nil
 }
 
-// matching are the rows of the table under a condition in SQL, nil where there is none.
-func (h *held) matching(ctx context.Context, table, where string) (*filedb.RowSet, error) {
+// matching are the rows of a table under a condition in SQL, nil where there is none.
+func (h *held) matching(ctx context.Context, schema, table, where string) (*filedb.RowSet, error) {
 	if strings.TrimSpace(where) == "" {
 		return nil, nil
 	}
-	return h.db.Matching(ctx, table, where)
+	return h.db.Matching(ctx, schema, table, where)
 }
 
 func (d *DB) DataTables() []string {
@@ -142,7 +143,7 @@ func (r *writtenReader) ReadWritten(ctx context.Context, table, where string, co
 	if err != nil {
 		return err
 	}
-	rows, err := r.matching(ctx, table, where)
+	rows, err := r.matching(ctx, sqlite.Schema, table, where)
 	if err != nil {
 		return err
 	}
@@ -253,7 +254,7 @@ func (d *DB) MatchWritten(ctx context.Context, table string, other engine.Writte
 		if err := tables[i].file.Wait(ctx); err != nil {
 			return nil, err
 		}
-		rows, err := h.matching(ctx, side.table, side.where)
+		rows, err := h.matching(ctx, sqlite.Schema, side.table, side.where)
 		if err != nil {
 			return nil, err
 		}

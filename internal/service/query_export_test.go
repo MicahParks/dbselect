@@ -14,9 +14,11 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/files"
 	"github.com/MicahParks/dbselect/internal/resultfile"
+	"github.com/MicahParks/dbselect/internal/session"
 )
 
 func TestExportRun(t *testing.T) {
@@ -129,5 +131,54 @@ func TestKeepsDumpFolder(t *testing.T) {
 		if err := keepsDataFiles(db, filepath.Join(t.TempDir(), "3476.dat.gz")); err != nil {
 			t.Errorf("a file elsewhere: %v", err)
 		}
+	}
+}
+
+type someDB struct{ engine.DB }
+
+// breaking is a database whose every read of a table's rows panics.
+type breaking struct {
+	engine.DataComparer
+	someDB
+}
+
+func (breaking) Info() engine.Info { return engine.Info{Engine: dbselectv1.Engine_ENGINE_SQLITE} }
+
+func (breaking) ExportRows(context.Context, string, engine.RowsParams, func([]*dbselectv1.ResultColumn, []*dbselectv1.Row) error) error {
+	panic("a row that breaks")
+}
+
+// TestExportPanics leaves no file where an export panics, which the server answers and runs on after.
+func TestExportPanics(t *testing.T) {
+	sess := session.NewManager(session.Idle{}).Create()
+	sess.Add("c", breaking{}, "", session.Marks{})
+	ctx := session.NewContext(t.Context(), sess)
+	for name, export := range map[string]func(path string) error{
+		"to read": func(path string) error {
+			return (&Service{}).ExportQuery(ctx, dbselectv1.ExportQueryRequest_builder{
+				ConnectionId: proto.String("c"), QueryId: proto.String("q"), Path: &path,
+				Format: dbselectv1.ExportFormat_EXPORT_FORMAT_CSV.Enum(), Rows: &dbselectv1.GetRowsRequest{},
+			}.Build(), dbselectv1connect.DbSelectServiceExportQueryServerStream{})
+		},
+		"to edit": func(path string) error {
+			return (&Service{}).ExportForEditing(ctx, dbselectv1.ExportForEditingRequest_builder{
+				ConnectionId: proto.String("c"), Table: proto.String("t"), Path: &path,
+			}.Build(), dbselectv1connect.DbSelectServiceExportForEditingServerStream{})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			folder := t.TempDir()
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Error("the export did not panic")
+					}
+				}()
+				t.Errorf("the export ended: %v", export(filepath.Join(folder, "rows")))
+			}()
+			if left, err := os.ReadDir(folder); err != nil || len(left) > 0 {
+				t.Errorf("the folder holds %v, %v", left, err)
+			}
+		})
 	}
 }

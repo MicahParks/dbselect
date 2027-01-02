@@ -203,12 +203,11 @@ func (t *csvTable) summarize(ctx context.Context, column string) (*dbselectv1.Co
 // query is the grid's query as the reader takes it.
 func (t *csvTable) query(q filedb.Query) (csvfile.Query, error) {
 	out := csvfile.Query{Key: q.Condition}
-	place := t.column
 	for _, f := range q.Filters {
 		filter := csvfile.Filter{Column: csvfile.AnyColumn}
 		var err error
 		if f.GetColumn() != "" {
-			if filter.Column, err = place(f.GetColumn()); err != nil {
+			if filter.Column, err = t.column(f.GetColumn()); err != nil {
 				return out, err
 			}
 		}
@@ -246,7 +245,7 @@ func (t *csvTable) query(q filedb.Query) (csvfile.Query, error) {
 		out.Filters = append(out.Filters, csvfile.Filter{Test: func(r *csvfile.Row) bool { return rows.Has(r.Number) }})
 	}
 	for _, s := range q.Sort {
-		column, err := place(s.GetColumn())
+		column, err := t.column(s.GetColumn())
 		if err != nil {
 			return out, err
 		}
@@ -367,9 +366,9 @@ func (t *csvTable) CountRows(ctx context.Context, q filedb.Query) (uint64, error
 }
 
 func (t *csvTable) Distinct(ctx context.Context, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
-	i := slices.IndexFunc(t.file.Columns(), func(c csvfile.Column) bool { return c.Name == column })
-	if i < 0 {
-		return nil, false, fmt.Errorf("the file has no column %q", column)
+	i, err := t.column(column)
+	if err != nil {
+		return nil, false, err
 	}
 	values, n, err := t.file.Distinct(ctx, i, int(limit))
 	if err != nil {

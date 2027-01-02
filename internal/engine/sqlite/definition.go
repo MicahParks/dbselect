@@ -181,9 +181,8 @@ type clause struct {
 	columns []string
 	// check is a check's condition.
 	check string
-	// references and referenced are a foreign key's table and columns, none where it names the primary key.
+	// references is a foreign key's table.
 	references    string
-	referenced    []string
 	autoincrement bool
 }
 
@@ -194,8 +193,7 @@ func (c *clause) constraint() bool {
 
 type columnDef struct {
 	name string
-	// nameEnd is where the name ends; typeStart and typeEnd the type's text, both nameEnd where it has none.
-	nameEnd            int
+	// typeStart and typeEnd are the type's text, both where the name ends where it has none.
 	typeStart, typeEnd int
 	part               *part
 }
@@ -423,7 +421,7 @@ func (p *parser) column(d *definition, pt *part) error {
 	if err != nil {
 		return err
 	}
-	c := &columnDef{name: name.name(), nameEnd: name.end, typeStart: name.end, typeEnd: name.end, part: pt}
+	c := &columnDef{name: name.name(), typeStart: name.end, typeEnd: name.end, part: pt}
 	pt.column = c
 	d.columns = append(d.columns, c)
 	first := p.i
@@ -596,7 +594,7 @@ func (p *parser) references(cl *clause) error {
 	}
 	cl.references = t.name()
 	if p.symbol("(") {
-		if cl.referenced, err = p.names(); err != nil {
+		if _, err := p.names(); err != nil {
 			return err
 		}
 	}

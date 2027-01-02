@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"google.golang.org/protobuf/proto"
 
@@ -108,10 +107,6 @@ func describe(err error) *dbselectv1.QueryError {
 type DB struct {
 	*filedb.DB
 	source *source
-
-	mu sync.Mutex
-	// exports stop the exports that run, by query ID.
-	exports map[string]context.CancelFunc
 }
 
 var (
@@ -141,7 +136,7 @@ func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		s.Close()
 		return nil, err
 	}
-	return &DB{DB: db, source: s, exports: map[string]context.CancelFunc{}}, nil
+	return &DB{DB: db, source: s}, nil
 }
 
 // Info names the Access that made the file, where the engine beneath says which SQLite reads it.
@@ -331,16 +326,8 @@ func (d *DB) ExportRows(ctx context.Context, queryID string, p engine.RowsParams
 	if len(p.Filters) > 0 || len(p.Sort) > 0 || strings.TrimSpace(p.Where) != "" {
 		return d.DB.ExportRows(ctx, queryID, p, func(_ []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) error { return send(columns, rows) })
 	}
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	d.mu.Lock()
-	d.exports[queryID] = stop
-	d.mu.Unlock()
-	defer func() {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		delete(d.exports, queryID)
-	}()
+	ctx, done := d.Exporting(ctx, queryID)
+	defer done()
 	read, err := t.scan(ctx, 0)
 	if err != nil {
 		return readError(ctx, err)
@@ -373,17 +360,6 @@ func (d *DB) ExportRows(ctx context.Context, queryID string, p engine.RowsParams
 	}
 	// The last is sent though it is empty: it has the columns.
 	return send(columns, out)
-}
-
-func (d *DB) Cancel(queryID string) bool {
-	d.mu.Lock()
-	stop, ok := d.exports[queryID]
-	d.mu.Unlock()
-	if ok {
-		stop()
-		return true
-	}
-	return d.DB.Cancel(queryID)
 }
 
 func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, condition string) (uint64, error) {
