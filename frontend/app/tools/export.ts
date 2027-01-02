@@ -8,7 +8,7 @@ import {
   type GetRowsRequestSchema,
   type ParquetLosses,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { engineText, speaksSql } from "~/lib/engine";
+import { engineText, takesInserts } from "~/lib/engine";
 import { utf16Index } from "~/lib/text";
 import { requested, type Parameters } from "~/workspace/parameters";
 import { reducer, type Lifecycle } from "./lifecycle";
@@ -60,7 +60,7 @@ export interface FileFormat {
 
 /**
  * formatsOf are the formats an engine's rows are written in: the files its result grid downloads, but for Excel,
- * whose workbook is made whole on the page. INSERT statements are for an engine that speaks SQL.
+ * whose workbook is made whole on the page. INSERT statements are for an engine whose SQL takes them.
  */
 export function formatsOf(engine: Engine): FileFormat[] {
   const formats: FileFormat[] = [
@@ -73,7 +73,7 @@ export function formatsOf(engine: Engine): FileFormat[] {
     },
     { id: "parquet", label: "Parquet", extension: ".parquet", format: ExportFormat.PARQUET },
   ];
-  if (speaksSql(engine)) {
+  if (takesInserts(engine)) {
     formats.push({ id: "sql", label: "SQL", extension: ".sql", format: ExportFormat.SQL });
   }
   return formats;

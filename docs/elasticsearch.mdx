@@ -80,7 +80,9 @@ A page of rows shows each document as Elasticsearch stores its fields. A field o
 
 Each page holds **Rows per page** rows ([General](/docs/settings#general)), and you can page as far as you like. Past 10,000 rows, Elasticsearch's deepest page by an offset, dbSelect reads on with `search_after` in a point in time. A table's row count is exact.
 
-A filter matches text without minding case. On a `text` field it matches the field's `keyword` multi-field, since Elasticsearch's SQL matches no pattern against analyzed text. Elasticsearch refuses a filter on a `text` field without one.
+A filter matches text without minding case. On a `text` field it matches the field's `keyword` multi-field, since Elasticsearch's SQL matches no pattern against analyzed text.
+
+A `text` field without one has no filter and no sort in its header, since Elasticsearch refuses both. Neither do binary values, places, and shapes.
 
 [**Filter where … = this**](/docs/tables#filter-with-a-where-clause) finds such a field's text, or one over 256 characters, as a phrase with `MATCH`. So it can find longer texts that hold it too. Binary values, places, shapes, and a field's list of values don't have it.
 

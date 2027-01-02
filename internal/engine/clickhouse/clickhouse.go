@@ -210,6 +210,9 @@ func describe(err error) *dbselectv1.QueryError {
 	if qe := kerberos.Describe(err); qe != nil {
 		return qe
 	}
+	if change, ok := errors.AsType[*changeError](err); ok {
+		return dbselectv1.QueryError_builder{Message: proto.String(change.Error())}.Build()
+	}
 	var unread *unreadableType
 	if errors.As(err, &unread) {
 		return dbselectv1.QueryError_builder{Message: proto.String(unread.Error())}.Build()
@@ -397,10 +400,6 @@ func (d *DB) Console(ctx context.Context) (engine.Console, error) {
 
 func (d *DB) Cancel(queryID string) bool {
 	return d.runner.Cancel(queryID)
-}
-
-func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
-	return d.runner.ApplyDDL(ctx, stmts)
 }
 
 // options turns the fields, or a clickhouse:// URL in the driver's own terms, into the driver's settings.

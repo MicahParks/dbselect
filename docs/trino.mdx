@@ -111,7 +111,12 @@ Choose a sort before you page through a table. Without one, Trino returns rows i
 
 Above **Exact count threshold** ([General](/docs/settings#general)), a table's row count is its connector's statistics. Below it, or if the connector keeps none, the rows are counted.
 
-A filter compares a value as its column's type, and a text filter ignores case.
+A filter compares a value as its column's type, and a text filter ignores case. An array, a map, or a row is searched as the JSON that its cell shows, and a `varbinary` as its hex.
+
+Some types have less in their column's header:
+
+- **No filter**: geometries, sketches such as `HyperLogLog`, and an array, a map, or a row that holds a type without JSON, such as `uuid`
+- **No sort**: geometries, sketches, maps, and `json`
 
 [**Filter where … = this**](/docs/tables#filter-with-a-where-clause) compares an array, a map, or a row as JSON. The menu leaves it out if the type holds a `varbinary`, `uuid`, `ipaddress`, `time`, or interval, or a row whose fields have no names.
 

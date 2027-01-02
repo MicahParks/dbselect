@@ -13,27 +13,33 @@ import (
 // columnsSQL reads a relation's columns from the tables Trino's JDBC driver reads them from: the one place that
 // has a column's comment beside its type.
 const columnsSQL = `
-SELECT column_name, ordinal_position, type_name, is_nullable, column_def, remarks
+SELECT column_name, ordinal_position, type_name, is_nullable, remarks
 FROM system.jdbc.columns
 WHERE table_cat = ? AND table_schem = ? AND table_name = ?
 ORDER BY ordinal_position`
 
+// defaultsSQL reads the columns' defaults, which system.jdbc.columns leaves empty.
+const defaultsSQL = `
+SELECT column_name, column_default
+FROM %s.information_schema.columns
+WHERE table_schema = ? AND table_name = ? AND column_default IS NOT NULL`
+
 // column is one of a relation's columns.
 type column struct {
-	name, dataType, defaultValue, comment string
-	ordinal                               uint32
-	nullable                              bool
+	name, dataType, comment string
+	ordinal                 uint32
+	nullable                bool
 }
 
 func (d *DB) columns(ctx context.Context, schema, name string) ([]column, error) {
 	var out []column
 	err := d.each(ctx, columnsSQL, []any{d.catalog, schema, name}, func(rows *sql.Rows) error {
 		var c column
-		var nullable, defaultValue, comment sql.NullString
-		if err := rows.Scan(&c.name, &c.ordinal, &c.dataType, &nullable, &defaultValue, &comment); err != nil {
+		var nullable, comment sql.NullString
+		if err := rows.Scan(&c.name, &c.ordinal, &c.dataType, &nullable, &comment); err != nil {
 			return err
 		}
-		c.nullable, c.defaultValue, c.comment = nullable.String != "NO", defaultValue.String, comment.String
+		c.nullable, c.comment = nullable.String != "NO", comment.String
 		out = append(out, c)
 		return nil
 	})
@@ -80,6 +86,17 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if err != nil {
 		return nil, err
 	}
+	defaults := map[string]string{}
+	if err := d.each(ctx, fmt.Sprintf(defaultsSQL, quote(d.catalog)), []any{schema, name}, func(rows *sql.Rows) error {
+		var column, value string
+		if err := rows.Scan(&column, &value); err != nil {
+			return err
+		}
+		defaults[column] = value
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("failed to list the columns' defaults: %w", err)
+	}
 	for _, c := range columns {
 		r.SetColumns(append(r.GetColumns(), dbselectv1.ColumnDetails_builder{
 			Name:         new(c.name),
@@ -87,7 +104,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			DataType:     new(c.dataType),
 			Category:     categoryOf(c.dataType).Enum(),
 			Nullable:     new(c.nullable),
-			DefaultValue: new(c.defaultValue),
+			DefaultValue: new(defaults[c.name]),
 			Comment:      new(c.comment),
 		}.Build()))
 	}

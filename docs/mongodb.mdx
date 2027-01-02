@@ -163,7 +163,7 @@ The **FILTER** box above the rows takes a filter document, such as `{status: "sh
 
 ### Edit documents
 
-dbSelect finds a document by its `_id`, and an edit keeps each field's type. Text typed into a number field must be a number, into a date field a date, and into an object or array field Extended JSON.
+dbSelect finds a document by its `_id`, and an edit keeps each field's type. An `_id` never changes: delete the document and insert it again under another. Text typed into a number field must be a number, into a date field a date, and into an object or array field Extended JSON.
 
 **Unset field**, on a cell's menu, removes the field from its document. A new row reads each field by the types the collection's documents hold. If you leave its `_id` empty, dbSelect makes one.
 

@@ -46,7 +46,7 @@ Click a table or a view to open it in a tab. The head of the tab shows:
 - **Query this table**: a new query tab on a `SELECT` of the table
 - **ER diagram**: the [schema's diagram](/docs/schema#see-a-schema-s-er-diagram), centered on this table
 - **Dump…**: the table to a file, with the database's own tool ([Dump and restore](/docs/dump-and-restore))
-- **Copy name**: the table's name, quoted for the database
+- **Copy name**: the table's name, as the database's own statements take it
 
 ## Browse the rows
 
@@ -58,7 +58,7 @@ The **Rows** tab shows one page of rows at a time. Use the pager at the bottom t
 | **Largest page**                            | 1,000   | the most rows one page can hold                 |
 | **Exact count threshold**                   | 100,000 | tables estimated below this are counted exactly |
 
-Click a column's header to sort by it. **Refresh rows**, on the toolbar, reads the page again.
+Click a column's header to sort by it. A column whose type the database can't put in order, such as `json` on PostgreSQL® or `xml` on SQL Server, has no sort. **Refresh rows**, on the toolbar, reads the page again.
 
 The pager names the rows on the page and how many there are, such as `26–50 of 1,200`.
 
@@ -91,9 +91,11 @@ Each column's header has a filter that suits its type:
 | Column type        | Filter                                                    |
 | ------------------ | --------------------------------------------------------- |
 | Numbers            | a range, from a minimum to a maximum, either one optional |
-| Dates and times    | a range of dates                                          |
+| Dates              | a range of dates                                          |
 | Booleans and enums | a set of values to keep                                   |
 | Everything else    | text the value contains                                   |
+
+A time of day, such as `17:45`, is matched as text. A column of a type that the database can't search, such as Elasticsearch's `geo_point`, has no filter.
 
 <Shot
   name="table-column-filter"
@@ -113,7 +115,7 @@ While a condition is applied, the word **WHERE** turns blue. The column filters 
 
 To filter by a value you can see, right-click its cell and choose **Filter where … = this**. On an empty cell, the item is **Filter where … IS NULL**.
 
-Either one adds the condition to the box with `AND`, where you can edit it. It finds the cell's row on every type that has the item. For a type without an `=` of its own, such as a `json` column of PostgreSQL®, dbSelect writes what the database does compare: `"doc"::text = '{"a": 1}'`.
+Either one adds the condition to the box with `AND`, where you can edit it. It finds the cell's row on every type that has the item. For a type without an `=` of its own, such as a `json` column of PostgreSQL, dbSelect writes what the database does compare: `"doc"::text = '{"a": 1}'`.
 
 Anyone who may create objects in a PostgreSQL database can give it another `=`. Where that one could be taken for the column's own, the condition names the schema of the right one: `"code" OPERATOR(pg_catalog.=) 'A1'`.
 
@@ -180,7 +182,7 @@ Each database's page says which of its types hold bytes.
 
 ### Rows as SQL
 
-**Copy as SQL literal**, **Copy row as INSERT**, and [**Download SQL**](#export-rows) write each value as the database's own literal for its type, such as `x'00ff'` for bytes on MySQL. Run on that database, the statement stores the same values.
+**Copy as SQL literal**, **Copy row as INSERT**, and [**Download SQL**](#export-rows) write each value as the database's own literal for its type, such as `x'00ff'` for bytes on MySQL. Run on that database, the statement stores the same values. Elasticsearch and OpenSearch have no `INSERT`, so they offer only the literal.
 
 - **Columns the database fills.** An `INSERT` from a table's page leaves out generated and computed columns, and an identity that takes no value, such as PostgreSQL's `GENERATED ALWAYS`. A comment above it names them. The database gives the new row its own values there, so a key it fills is a new one. An identity that takes a value, such as MySQL's `AUTO_INCREMENT`, keeps the row's.
 - **From a query.** A query's result doesn't say which columns the database fills, except for SQL Server's `rowversion`. Take the others out of the `SELECT`.
@@ -192,7 +194,7 @@ Every change you make to a table's rows is staged: it shows in the grid, marked,
 
 Each table keeps its own pending changes. You can page, sort, filter, and switch tabs without losing them.
 
-- **Change a value**: click a cell, then choose **Edit**. Type the new value, or turn on **NULL**, and choose **Save**. You can also right-click the cell and choose **Edit value…**.
+- **Change a value**: click a cell, then choose **Edit**. Type the new value, or turn on **NULL**, and choose **Save**. You can also right-click the cell and choose **Edit value…**. A column the database fills itself, such as a generated one, can't be changed.
 - **Add a row**: choose **Insert**, fill in the form, and choose **Insert row**.
 - **Delete rows**: select them with their checkboxes and choose **Delete**, or right-click a row and choose **Delete row**. A deleted row stays in the grid, struck through, until you commit.
 

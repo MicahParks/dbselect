@@ -10,7 +10,7 @@ import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import type { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { errorMessage } from "~/lib/api";
 import { downloadFile } from "~/lib/download";
-import { engineText, speaksSql } from "~/lib/engine";
+import { engineText, takesInserts } from "~/lib/engine";
 import { countUsage } from "~/lib/reporting";
 import { countOf } from "~/lib/text";
 import type { GridRow } from "./cells";
@@ -143,7 +143,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
       },
     },
   ];
-  if (speaksSql(engine)) {
+  if (takesInserts(engine)) {
     saves.push({
       id: "sql",
       label: "Download SQL",

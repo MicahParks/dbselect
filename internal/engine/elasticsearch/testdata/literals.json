@@ -1,0 +1,373 @@
+[
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.123Z",
+    "literal": "CAST('2026-01-31T10:30:00.123Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "-5",
+    "literal": "-5"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "0.1",
+    "literal": "0.1"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "10.0.0.1",
+    "literal": "'10.0.0.1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "it's",
+    "literal": "'it''s'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "-9223372036854775808",
+    "literal": "-9223372036854775808"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.123456789Z",
+    "literal": "CAST('2026-01-31T10:30:00.123456789Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "1.25",
+    "literal": "1.25"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "true",
+    "literal": "true"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10T00:00:00.000Z",
+    "literal": "CAST('1815-12-10T00:00:00.000Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "5",
+    "literal": "5"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "1.0E300",
+    "literal": "1.0E300"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "::1",
+    "literal": "'::1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "36",
+    "literal": "'36'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "literal": "9223372036854775807"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.000Z",
+    "literal": "CAST('2026-01-31T10:30:00.000Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "-0.01",
+    "literal": "-0.01"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "false",
+    "literal": "false"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "datetime",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.123Z",
+    "literal": "CAST('2026-01-31T10:30:00.123Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "datetime",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.123456789Z",
+    "literal": "CAST('2026-01-31T10:30:00.123456789Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31T00:00:00.000Z",
+    "literal": "CAST('2026-01-31T00:00:00.000Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "time",
+    "category": "DATETIME",
+    "value": "10:30:00.123Z",
+    "literal": "CAST('10:30:00.123Z' AS TIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "datetime",
+    "category": "DATETIME",
+    "value": "1815-12-10T00:00:00.000Z",
+    "literal": "CAST('1815-12-10T00:00:00.000Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "datetime",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.000Z",
+    "literal": "CAST('2026-01-31T10:30:00.000Z' AS DATETIME)"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "dataType": "time",
+    "category": "DATETIME",
+    "value": "00:00:00.000Z",
+    "literal": "CAST('00:00:00.000Z' AS TIME)"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00.123",
+    "literal": "TIMESTAMP('2026-01-31 10:30:00.123')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "-5",
+    "literal": "-5"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "0.1",
+    "literal": "0.1"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "10.0.0.1",
+    "literal": "'10.0.0.1'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "it's",
+    "literal": "'it''s'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "-9223372036854775808",
+    "literal": "-9223372036854775808"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00.123456789",
+    "literal": "TIMESTAMP('2026-01-31 10:30:00.123456789')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "1.25",
+    "literal": "1.25"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "true",
+    "literal": "true"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10 00:00:00",
+    "literal": "TIMESTAMP('1815-12-10 00:00:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "5",
+    "literal": "5"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "1.0E300",
+    "literal": "1.0E300"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "::1",
+    "literal": "'::1'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "36",
+    "literal": "'36'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "literal": "9223372036854775807"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00",
+    "literal": "TIMESTAMP('2026-01-31 10:30:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "-0.01",
+    "literal": "-0.01"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "false",
+    "literal": "false"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "1.25",
+    "literal": "1.25"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "timestamp",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00.123",
+    "literal": "TIMESTAMP('2026-01-31 10:30:00.123')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "timestamp",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00.123456789",
+    "literal": "TIMESTAMP('2026-01-31 10:30:00.123456789')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31",
+    "literal": "'2026-01-31'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "time",
+    "category": "DATETIME",
+    "value": "10:30:00.123",
+    "literal": "TIME('10:30:00.123')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "-0.01",
+    "literal": "-0.01"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "timestamp",
+    "category": "DATETIME",
+    "value": "1815-12-10 00:00:00",
+    "literal": "TIMESTAMP('1815-12-10 00:00:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "timestamp",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00",
+    "literal": "TIMESTAMP('2026-01-31 10:30:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10",
+    "literal": "'1815-12-10'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "dataType": "time",
+    "category": "DATETIME",
+    "value": "00:00:00",
+    "literal": "TIME('00:00:00')"
+  }
+]

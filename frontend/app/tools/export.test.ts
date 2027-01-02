@@ -33,7 +33,7 @@ function options(change: Partial<Options> = {}): Options {
 }
 
 describe("formatsOf", () => {
-  it("offers INSERT statements to an engine that speaks SQL alone", () => {
+  it("offers INSERT statements to an engine whose SQL takes them alone", () => {
     const tests: Record<string, { engine: Engine; want: string[] }> = {
       PostgreSQL: {
         engine: Engine.POSTGRESQL,
@@ -48,6 +48,14 @@ describe("formatsOf", () => {
         want: ["CSV .csv", "Extended JSON .json", "Parquet .parquet"],
       },
       Redis: { engine: Engine.REDIS, want: ["CSV .csv", "JSON .json", "Parquet .parquet"] },
+      Elasticsearch: {
+        engine: Engine.ELASTICSEARCH,
+        want: ["CSV .csv", "JSON .json", "Parquet .parquet"],
+      },
+      OpenSearch: {
+        engine: Engine.OPENSEARCH,
+        want: ["CSV .csv", "JSON .json", "Parquet .parquet"],
+      },
     };
     for (const [name, tt] of Object.entries(tests)) {
       expect(

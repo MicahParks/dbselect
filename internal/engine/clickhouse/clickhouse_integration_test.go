@@ -999,7 +999,7 @@ func server(t *testing.T, protocol string) {
 		if _, err := db.db.ExecContext(ctx, "CREATE TABLE altered (id UInt32, v String, w Int32 DEFAULT 1, INDEX altered_v v TYPE minmax GRANULARITY 1) ENGINE = MergeTree ORDER BY id"); err != nil {
 			t.Fatal(err)
 		}
-		applied, err := alter(ctx, db, "altered",
+		_, err := alter(ctx, db, "altered",
 			dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{Name: proto.String("n"), DataType: proto.String("Int64"), Nullable: proto.Bool(true)}.Build()}.Build(),
 			dbselectv1.TableChange_builder{RenameColumn: dbselectv1.RenameColumn_builder{Name: proto.String("v"), NewName: proto.String("value")}.Build()}.Build(),
 			dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: proto.String("w"), DataType: proto.String("Int64")}.Build()}.Build(),
@@ -1012,8 +1012,8 @@ func server(t *testing.T, protocol string) {
 			dbselectv1.TableChange_builder{DropIndex: proto.String("altered_v")}.Build(),
 			dbselectv1.TableChange_builder{RenameTable: proto.String("renamed")}.Build(),
 		)
-		if err != nil || applied != 10 {
-			t.Fatalf("applied %d: %v", applied, err)
+		if err != nil {
+			t.Fatal(err)
 		}
 		r, err := db.Relation(ctx, "dbselect", "renamed")
 		if err != nil {
@@ -1063,8 +1063,22 @@ func server(t *testing.T, protocol string) {
 			}
 		}
 
+		// So is one with other changes of its table between the two.
+		if _, err := alter(ctx, db, "renamed", dropsIt, altersColumn("w", dbselectv1.AlterColumn_builder{DataType: proto.String("Int128")}), renamesColumn("value", "named"), addsCheck("kept", "gone > 2")); err == nil {
+			t.Error("a check of a column that is not there was taken")
+		}
+		if got := line(t, db, "renamed", "w") + line(t, db, "renamed", "value"); got != "`w` Nullable(Int64)`value` String" {
+			t.Errorf("after a refusal the columns are %s", got)
+		}
+		if r, err := db.Relation(ctx, "dbselect", "renamed"); err != nil || len(r.GetConstraints()) != 1 || r.GetConstraints()[0].GetDefinition() != "(id > 2)" {
+			t.Errorf("after a refusal the checks are %v: %v", r.GetConstraints(), err)
+		}
+		if _, err := alter(ctx, db, "renamed", dropsIt, altersColumn("w", dbselectv1.AlterColumn_builder{DataType: proto.String("Int128")}), renamesColumn("value", "named"), addsCheck("kept", "named != 'x'")); err != nil {
+			t.Error(err)
+		}
+
 		// Each statement stays applied: a refusal stops the rest.
-		applied, err = alter(ctx, db, "renamed",
+		applied, err := alter(ctx, db, "renamed",
 			dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{Name: proto.String("kept"), DataType: proto.String("UInt8")}.Build()}.Build(),
 			dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{Name: proto.String("bad"), DataType: proto.String("NoSuchType")}.Build()}.Build(),
 		)

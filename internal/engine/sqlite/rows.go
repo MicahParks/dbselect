@@ -1,9 +1,12 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -115,18 +118,53 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	if err != nil {
 		return nil, false, err
 	}
-	return d.distinct(ctx, rel, column, limit)
+	columns, err := d.columns(ctx, name)
+	if err != nil {
+		return nil, false, err
+	}
+	return d.distinct(ctx, rel, columns, column, limit)
 }
 
-func (d *DB) distinct(ctx context.Context, rel, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
-	// A result shows a value as a filter finds it, which a cast of a BLOB to text is not.
-	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d", quote(column), rel, limit+1)
+func (d *DB) distinct(ctx context.Context, rel string, columns []columnInfo, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
+	// A result shows a value as a filter finds it, which a cast of a BLOB to text is not. A filter finds all that are
+	// shown alike, by the column's collation, which the inner groups are by.
+	v := quote(column)
+	groups := v
+	// 1 and 1.0 are equal and shown apart. Only a column that converts nothing holds both, and no index groups by this.
+	if i := slices.IndexFunc(columns, func(c columnInfo) bool { return strings.EqualFold(c.name, column) }); i < 0 || columns[i].keeps {
+		groups += ", typeof(" + v + ")"
+	}
+	shown := "CASE typeof(v) WHEN 'blob' THEN '\\x' || lower(hex(v)) WHEN 'real' THEN " + printed + "v) ELSE CAST(v AS TEXT) END"
+	query := "SELECT v, SUM(n) FROM (SELECT " + v + " AS v, COUNT(*) AS n FROM " + rel + " GROUP BY " + groups + ")" +
+		" GROUP BY " + shown + " ORDER BY 2 DESC, 1 LIMIT " + strconv.FormatUint(uint64(limit)+1, 10)
 	result, err := d.ReadAll(sqldb.Exactly(ctx), d.db, query)
 	if err != nil {
 		return nil, false, err
 	}
 	values, truncated := engine.Distinct(result, limit)
-	return values, truncated, nil
+	return shownOnce(values), truncated, nil
+}
+
+// shownOnce adds up the values shown alike that SQLite's own functions tell apart: text that is not UTF-8 is shown as
+// bytes are.
+func shownOnce(values []*dbselectv1.DistinctValue) []*dbselectv1.DistinctValue {
+	type shown struct {
+		text string
+		null bool
+	}
+	first := map[shown]*dbselectv1.DistinctValue{}
+	out := slices.DeleteFunc(values, func(v *dbselectv1.DistinctValue) bool {
+		key := shown{text: v.GetValue().GetText(), null: v.GetValue().GetIsNull()}
+		other, again := first[key]
+		if !again {
+			first[key] = v
+			return false
+		}
+		other.SetCount(other.GetCount() + v.GetCount())
+		return true
+	})
+	slices.SortStableFunc(out, func(a, b *dbselectv1.DistinctValue) int { return cmp.Compare(b.GetCount(), a.GetCount()) })
+	return out
 }
 
 // hexBytes reads a BLOB from the text a result shows it as, \x and its hex: unhex makes text that is not hex NULL,

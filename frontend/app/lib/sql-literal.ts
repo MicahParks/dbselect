@@ -83,6 +83,25 @@ export function storedLiteral(engine: Engine, column: ValueColumn, cell: StoredC
       return trinoLiteral(column.dataType ?? "", value) ?? plain;
     case Engine.ORACLE:
       return oracleLiteral(column, value, plain.sql);
+    case Engine.ELASTICSEARCH:
+    case Engine.OPENSEARCH:
+      return { sql: searchLiteral(engine, column, value, plain.sql) };
+  }
+  return plain;
+}
+
+/**
+ * searchLiteral is a value as its field's own type: OpenSearch compares text with no number, and finds no date by it. A
+ * field's several values are shown as a list, which stays text.
+ */
+function searchLiteral(engine: Engine, column: ValueColumn, value: string, plain: string): string {
+  switch (column.category) {
+    case TypeCategory.NUMBER:
+      return /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(value) ? value : plain;
+    case TypeCategory.BOOL:
+      return /^(true|false)$/.test(value) ? value : plain;
+    case TypeCategory.DATETIME:
+      return searchTime(engine, value, plain);
   }
   return plain;
 }
@@ -126,6 +145,17 @@ function hexOf(text: string): string {
   return Array.from(new TextEncoder().encode(text), (b) => b.toString(16).padStart(2, "0")).join(
     "",
   );
+}
+
+function searchTime(engine: Engine, value: string, plain: string): string {
+  const open = engine === Engine.OPENSEARCH;
+  if (/^-?\d+-\d\d-\d\d[T ]/.test(value)) {
+    return open ? `TIMESTAMP(${plain})` : `CAST(${plain} AS DATETIME)`;
+  }
+  if (/^\d\d:\d\d/.test(value)) {
+    return open ? `TIME(${plain})` : `CAST(${plain} AS TIME)`;
+  }
+  return plain;
 }
 
 /** clickHouseLiteral casts what is no UTF-8 in a type that is not text, which a result shows as the bytes of its text. */

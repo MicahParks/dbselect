@@ -16,7 +16,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { notify } from "~/components/toast";
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
-import { engineText, speaksSql } from "~/lib/engine";
+import { engineText, speaksSql, takesInserts } from "~/lib/engine";
 import { own, selectedValue } from "~/lib/events";
 import { filledColumns, noted, storedLiteral, type StoredColumn } from "~/lib/sql-literal";
 import { useWorkspace } from "~/workspace/context";
@@ -192,7 +192,7 @@ export function CellMenuItems({
         <Icon icon={faFileCsv} />
         Copy row as CSV
       </wa-dropdown-item>
-      {speaksSql(engine) && (
+      {takesInserts(engine) && (
         <wa-dropdown-item value="copy-insert">
           <Icon icon={faTableRows} />
           Copy row as INSERT

@@ -3,8 +3,8 @@ package clickhouse
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -16,7 +16,12 @@ import (
 // declared is a column spec as ClickHouse declares it: a column takes NULL only by saying so.
 func declared(c *dbselectv1.ColumnSpec) *dbselectv1.ColumnSpec {
 	out := proto.CloneOf(c)
-	if c.GetNullable() && !nullable(c.GetDataType()) {
+	switch {
+	case !c.GetNullable() || nullable(c.GetDataType()):
+	case wraps(strings.TrimSpace(c.GetDataType()), "LowCardinality"):
+		// It takes NULL within it, and is refused with NULL after it.
+		out.SetDataType(withNull(c.GetDataType(), true))
+	default:
 		out.SetDataType(strings.TrimSpace(c.GetDataType()) + " NULL")
 	}
 	return out
@@ -136,16 +141,18 @@ func unsupported(what string) error {
 
 func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
 	rel := quote(schema, name)
-	// types are the columns' types as the changes planned before leave them.
-	types := map[string]string{}
+	columns := &altering{d: d, schema: schema, table: name, rel: rel}
+	if slices.ContainsFunc(changes, (*dbselectv1.TableChange).HasAlterColumn) {
+		if err := columns.read(ctx); err != nil {
+			return nil, err
+		}
+	}
 	planned := make([]*dbselectv1.TableChange, len(changes))
 	for i, change := range changes {
+		planned[i] = change
 		switch change.WhichChange() {
 		case dbselectv1.TableChange_AddColumn_case:
-			add := change.GetAddColumn()
-			types[add.GetName()] = withNull(add.GetDataType(), add.GetNullable() || nullable(add.GetDataType()))
-			planned[i] = dbselectv1.TableChange_builder{AddColumn: declared(add)}.Build()
-			continue
+			planned[i] = dbselectv1.TableChange_builder{AddColumn: declared(change.GetAddColumn())}.Build()
 		case dbselectv1.TableChange_AddConstraint_case:
 			add := change.GetAddConstraint()
 			if add.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK {
@@ -155,10 +162,8 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 				named := proto.CloneOf(add)
 				named.SetName(name + "_check_" + strings.ReplaceAll(newID(), "-", "")[:8])
 				planned[i] = dbselectv1.TableChange_builder{AddConstraint: named}.Build()
-				continue
 			}
 		}
-		planned[i] = change
 	}
 	a := engine.Alterer{
 		Dialect: dialect,
@@ -174,7 +179,7 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			return "ALTER TABLE " + rel + " DROP INDEX " + quote(index)
 		},
 		AlterColumn: func(c *dbselectv1.AlterColumn) ([]string, error) {
-			return d.alterColumn(ctx, schema, name, rel, c, types)
+			return columns.column(ctx, c)
 		},
 		DropConstraint: func(c *dbselectv1.DropConstraint) (string, error) {
 			if c.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK {
@@ -183,95 +188,66 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			return "DROP CONSTRAINT " + quote(c.GetName()), nil
 		},
 	}
-	stmts, err := a.Plan(planned)
-	if err != nil {
-		return nil, err
+	if len(planned) == 0 {
+		return a.Plan(planned)
+	}
+	var stmts []engine.Statement
+	for i := range planned {
+		one, err := a.Plan(planned[i : i+1])
+		if err != nil {
+			return nil, err
+		}
+		for _, st := range one {
+			st.Change, st.Checks = i, strings.HasPrefix(st.SQL, checks)
+			stmts = append(stmts, st)
+		}
+		columns.follow(changes[i])
 	}
 	return checksTogether(stmts, planned, "ALTER TABLE "+rel+" "), nil
 }
 
-// checksTogether makes one statement of the drops and additions of checks that follow each other: refused, it leaves the
-// checks as they were.
+// checksTogether makes one ALTER of what lies from the first check dropped to the last one added, so that a refusal leaves
+// the checks as they were. What reads or writes rows for a change runs before it.
 func checksTogether(stmts []engine.Statement, changes []*dbselectv1.TableChange, alter string) []engine.Statement {
-	var out []engine.Statement
-	for from := 0; from < len(stmts); {
-		var drops, adds bool
-		to := from
-		for ; to < len(stmts); to++ {
-			c := changes[stmts[to].Change]
-			if !c.HasDropConstraint() && !c.HasAddConstraint() || !strings.HasPrefix(stmts[to].SQL, alter) {
-				break
-			}
-			drops, adds = drops || c.HasDropConstraint(), adds || c.HasAddConstraint()
+	drops := func(st engine.Statement) bool { return changes[st.Change].HasDropConstraint() }
+	adds := func(st engine.Statement) bool { return changes[st.Change].HasAddConstraint() }
+	from := slices.IndexFunc(stmts, drops)
+	to := len(stmts)
+	for to > 0 && !adds(stmts[to-1]) {
+		to--
+	}
+	if from < 0 || to <= from {
+		return stmts
+	}
+	var before []engine.Statement
+	var clauses []string
+	var also []int
+	// touched are the columns changed: ClickHouse changes one only once in an ALTER, and not beside its rename.
+	touched := map[string]bool{}
+	for _, st := range stmts[from:to] {
+		c := changes[st.Change]
+		if c.HasRenameColumn() && touched[c.GetRenameColumn().GetName()] || !strings.HasPrefix(st.SQL, alter) && !st.Checks {
+			return stmts
 		}
-		if !drops || !adds {
-			to = max(to, from+1)
-			out = append(out, stmts[from:to]...)
-			from = to
+		if st.Checks || strings.HasSuffix(st.SQL, synced) {
+			before = append(before, st)
 			continue
 		}
-		var clauses []string
-		var also []int
-		for _, st := range stmts[from:to] {
-			clauses = append(clauses, strings.TrimPrefix(st.SQL, alter))
-			also = append(also, st.Change)
-		}
-		one := engine.DDL(alter + strings.Join(clauses, ", "))
-		one.Change, one.Also = also[0], also
-		out = append(out, one)
-		from = to
-	}
-	return out
-}
-
-// alterColumn changes a column with MODIFY COLUMN. Its nullability is its type's, Nullable(T): a new type keeps
-// the nullability the column has unless that changes too, and a change of nullability alone declares the type it
-// has with or without it. types are the columns' types as the changes planned before leave them.
-func (d *DB) alterColumn(ctx context.Context, schema, table, rel string, c *dbselectv1.AlterColumn, types map[string]string) ([]string, error) {
-	modify := "ALTER TABLE " + rel + " MODIFY COLUMN " + quote(c.GetName())
-	var out []string
-	removeDefault := c.HasDefaultValue() && strings.TrimSpace(c.GetDefaultValue()) == ""
-	if removeDefault {
-		out = append(out, modify+" REMOVE DEFAULT")
-	}
-	setDefault := ""
-	if c.HasDefaultValue() && !removeDefault {
-		setDefault = " DEFAULT " + strings.TrimSpace(c.GetDefaultValue())
-	}
-	if !c.HasDataType() && !c.HasNullable() {
-		if setDefault != "" {
-			out = append(out, modify+setDefault)
-		}
-		if len(out) == 0 {
-			return nil, errors.New("a column to change needs what changes")
-		}
-		return out, nil
-	}
-	current, ok := types[c.GetName()]
-	if !ok {
-		columns, err := d.columns(ctx, schema, table)
-		if err != nil {
-			return nil, err
-		}
-		for _, col := range columns {
-			if col.name == c.GetName() {
-				current, ok = col.dataType, true
+		if name := c.GetAlterColumn().GetName(); name != "" {
+			if touched[name] {
+				return stmts
 			}
+			touched[name] = true
 		}
-		if !ok {
-			return nil, fmt.Errorf("%w: column %s", engine.ErrRelationNotFound, c.GetName())
+		if c.HasRenameColumn() {
+			touched[c.GetRenameColumn().GetNewName()] = true
 		}
+		clauses = append(clauses, strings.TrimPrefix(st.SQL, alter))
+		also = append(also, st.Change)
 	}
-	dataType, null := current, nullable(current)
-	if c.HasDataType() {
-		dataType = strings.TrimSpace(c.GetDataType())
-	}
-	if c.HasNullable() {
-		null = c.GetNullable()
-	}
-	dataType = withNull(dataType, null)
-	types[c.GetName()] = dataType
-	return append(out, modify+" "+dataType+setDefault), nil
+	one := engine.DDL(alter + strings.Join(clauses, ", "))
+	one.Change, one.Also = also[0], also
+	return slices.Concat(stmts[:from], before, []engine.Statement{one}, stmts[to:])
 }
 
 // withNull is a type that takes NULL or does not: Nullable(T) inside any LowCardinality.

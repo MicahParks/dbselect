@@ -1,6 +1,7 @@
 package trino
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -20,14 +21,30 @@ func selected(c column) string {
 	return name
 }
 
+// hexBytes reads a varbinary from the text a result shows it as, \x and its hex, which Trino casts to nothing and from
+// nothing.
+var hexBytes = engine.Bytes{
+	Decode: func(param string) string { return `from_hex(replace(` + param + `, '\x', ''))` },
+	Hex:    func(expr string) string { return "lower(to_hex(" + expr + "))" },
+}
+
 // typed is the dialect for a relation of these columns: a filter's value is text, which Trino compares with
-// nothing but text, so each is cast to its column's type.
+// nothing but text, so each is cast to its column's type. What is shown as JSON is searched as JSON.
 func typed(columns []column) engine.Dialect {
-	types := make(map[string]string, len(columns))
+	types, bytes, shown := make(map[string]string, len(columns)), map[string]engine.Bytes{}, map[string]string{}
 	for _, c := range columns {
 		types[c.name] = c.dataType
+		switch name := quote(c.name); typeOf(c.dataType).Base {
+		case "varbinary":
+			bytes[c.name] = hexBytes
+		case "json":
+			shown[name] = "lower(json_format(" + name + "))"
+		case "array", "map", "row":
+			shown[name] = "lower(json_format(CAST(" + name + " AS json)))"
+		}
 	}
-	d := dialect
+	d := dialect.WithBytes(bytes)
+	d.Text = func(expr string) string { return cmp.Or(shown[expr], dialect.Text(expr)) }
 	d.Value = func(column, param string) string {
 		dataType, ok := types[column]
 		if !ok {

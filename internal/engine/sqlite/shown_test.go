@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +54,23 @@ func TestShownAlike(t *testing.T) {
 			shown := read()
 			if len(shown) != len(tt.values) {
 				t.Fatalf("%d rows", len(shown))
+			}
+			listed, _, err := db.DistinctValues(ctx, Schema, "alike_shown", "v", 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			counts, rows := map[string]int{}, map[string]int{}
+			for _, v := range listed {
+				if _, twice := counts[v.GetValue().GetText()]; twice {
+					t.Errorf("%q is listed twice", v.GetValue().GetText())
+				}
+				counts[v.GetValue().GetText()] = int(v.GetCount())
+			}
+			for _, text := range shown {
+				rows[text]++
+			}
+			if !maps.Equal(counts, rows) {
+				t.Errorf("the values are listed as %v, want %v", counts, rows)
 			}
 			for n, text := range shown {
 				var alike []string

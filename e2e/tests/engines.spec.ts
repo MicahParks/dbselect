@@ -1892,6 +1892,29 @@ test("Trino's form: its port under TLS, its catalog, and a read-only session", a
   await expect(port).toHaveValue("8099");
 });
 
+for (const [name, saved] of [
+  ["Elasticsearch", savedElasticsearchName],
+  ["OpenSearch", savedOpenSearchName],
+] as const) {
+  test(`${name}'s rows are copied and saved as no INSERT, which its SQL lacks`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await connectSaved(page, saved);
+    await runQuery(page, "SELECT id FROM e2e_customers WHERE id = 7");
+    await expect(page.getByText("1 row", { exact: true })).toBeVisible();
+    await page.getByRole("gridcell", { name: "7", exact: true }).click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Copy row as JSON" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /INSERT/ })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Copy as SQL literal" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("7");
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Download CSV" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /SQL/ })).toHaveCount(0);
+  });
+}
+
 test("Elasticsearch's form: no database, an API key, a Cloud ID, and the cluster opened", async ({
   page,
 }) => {

@@ -213,6 +213,9 @@ interface FileCells {
 export interface ColumnOptions {
   sortable: boolean;
   filterable: boolean;
+  /** unsorted and unfiltered are the columns, by name, that take no sort and no filter where the others do. */
+  unsorted?: ReadonlySet<string>;
+  unfiltered?: ReadonlySet<string>;
   /** pending draws the rows' pending changes: an edited cell, a deleted row, a new row and its defaults. */
   pending?: boolean;
   /** enumLabels supplies set-filter options per column name for enum columns in server mode. */
@@ -235,7 +238,7 @@ export function gridColumns(
       width: Math.max(widths[col.category] ?? 160, header, file?.shown ? SHOWN_WIDTH : 0),
       minWidth: Math.max(72, Math.min(header, 320)),
       maxWidth: 640,
-      sortable: opts.sortable,
+      sortable: opts.sortable && !opts.unsorted?.has(col.name),
       resizable: true,
       align: col.category === TypeCategory.NUMBER ? "end" : "start",
       formatter: absentFormatter(formatterFor(col.category)),
@@ -250,7 +253,7 @@ export function gridColumns(
       def.formatter = pendingFormatter(absentFormatter(formatterFor(col.category)), i);
       def.cellClass = (_value, row) => (cellEdited(row as GridRow, i) ? "pg-edited" : "");
     }
-    if (opts.filterable) {
+    if (opts.filterable && !opts.unfiltered?.has(col.name)) {
       def.filterable = true;
       def.filterType = filterTypeFor(col.category);
       if (col.category === TypeCategory.BOOL) {

@@ -43,6 +43,8 @@ interface EngineText {
    * values as SQL, and its query tab has no Format.
    */
   sql?: boolean;
+  /** inserts is false where the engine's SQL has no INSERT, and only reads: nothing offers its rows as one. */
+  inserts?: boolean;
   /** keyPattern is an engine whose rows' condition is a key pattern, as SCAN MATCH takes it, not a WHERE clause. */
   keyPattern?: boolean;
   /** loginScript says what the read-only login dialog writes, where that is not SQL. */
@@ -351,6 +353,7 @@ const text: Record<Engine, EngineText> = {
     types: [],
     idType: "",
     keys: false,
+    inserts: false,
   },
   [Engine.OPENSEARCH]: {
     name: "OpenSearch",
@@ -364,6 +367,7 @@ const text: Record<Engine, EngineText> = {
     types: [],
     idType: "",
     keys: false,
+    inserts: false,
   },
   [Engine.FILES]: {
     name: "Data files",
@@ -441,9 +445,14 @@ export function engineText(engine: Engine): EngineText {
   return text[engine];
 }
 
-/** speaksSql is an engine whose language is SQL, which its rows and values may be copied and exported as. */
+/** speaksSql is an engine whose language is SQL, which its values may be copied as. */
 export function speaksSql(engine: Engine): boolean {
   return text[engine].sql !== false;
+}
+
+/** takesInserts is an engine whose SQL has an INSERT, which its rows may be copied and exported as. */
+export function takesInserts(engine: Engine): boolean {
+  return speaksSql(engine) && text[engine].inserts !== false;
 }
 
 /** can reports a capability the server granted this connection; the server refuses the rest. */

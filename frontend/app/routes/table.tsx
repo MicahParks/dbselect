@@ -59,7 +59,7 @@ import { ReadAsDialog } from "~/files/read-as-dialog";
 import { RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { errorMessage } from "~/lib/api";
-import { can, speaksSql } from "~/lib/engine";
+import { can, engineText, speaksSql } from "~/lib/engine";
 import { selectedValue } from "~/lib/events";
 import { catalogQuery, invalidateCatalog, relationQuery, useSession } from "~/lib/session";
 import { qualify } from "~/lib/syntax";
@@ -230,13 +230,16 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   const structureChanges = structureCount(useChanges(structure, table));
 
   const qualified = qualify(connection.engine, schema, name);
+  // A MongoDB command names a collection alone, and no Redis command names the table its keys are shown as.
+  const words = engineText(connection.engine);
+  const copied = words.keyPattern ? "" : words.extendedJSON ? name : qualified;
   const diagrams = can(connection, Capability.ER_DIAGRAM) && r.kind !== RelationKind.VIEW;
   const queries = speaksSql(connection.engine);
   const openDiagram = () => void navigate(diagramHref(connection.id, schema, name));
   const openQuery = () =>
     void navigate(tabHref(connection.id, store.newQueryTab(`SELECT * FROM ${qualified}`)));
   const copyName = () =>
-    void navigator.clipboard.writeText(qualified).then(() => notify(`Copied ${qualified}`));
+    void navigator.clipboard.writeText(copied).then(() => notify(`Copied ${copied}`));
   // The database's own tool dumps one table where it can, on a saved connection alone.
   const dumps = can(connection, Capability.DUMP_RESTORE) && traits?.dump?.tables === true;
   const dumpWhy = connection.savedName === "" ? "save the connection to dump it" : "";
@@ -294,6 +297,9 @@ function Described({ relation: r }: { relation: RelationDetails }) {
     can(connection, Capability.TEST_DATA) &&
     (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
   const fillWhy = testDataWhy(connection);
+
+  const works = queries || diagrams || documents || dumps || fills || compares || converts;
+  const acts = works || file !== undefined || copied !== "";
 
   const actions: Record<string, () => void> = {
     convert: () => setConverting(true),
@@ -441,14 +447,18 @@ function Described({ relation: r }: { relation: RelationDetails }) {
             },
           ]
         : []),
-      {
-        id: "table:copy-name",
-        group,
-        label: "Copy name",
-        detail: qualified,
-        icon: faCopy,
-        run: copyName,
-      },
+      ...(copied === ""
+        ? []
+        : [
+            {
+              id: "table:copy-name",
+              group,
+              label: "Copy name",
+              detail: copied,
+              icon: faCopy,
+              run: copyName,
+            },
+          ]),
     ];
   });
 
@@ -512,149 +522,159 @@ function Described({ relation: r }: { relation: RelationDetails }) {
             {r.owner !== "" && <span title="Owner">{r.owner}</span>}
           </div>
         )}
-        <wa-dropdown
-          className="table-menu"
-          placement="bottom-end"
-          onwa-select={(e) => actions[selectedValue(e)]?.()}
-        >
-          <wa-button slot="trigger" id={menu} appearance="plain" size="s">
-            <FontAwesomeIcon icon={faEllipsisVertical} />
-            <span className="wa-visually-hidden">Table actions</span>
-          </wa-button>
-          {queries && (
-            <wa-dropdown-item value="query">
-              <FontAwesomeIcon slot="icon" icon={faTerminal} fixedWidth />
-              Query this table
-              <span slot="details" className="text-quiet">
-                a SELECT in a new tab
-              </span>
-            </wa-dropdown-item>
-          )}
-          {diagrams && (
-            <wa-dropdown-item value="diagram">
-              <FontAwesomeIcon slot="icon" icon={faDiagramProject} fixedWidth />
-              ER diagram
-              <span slot="details" className="text-quiet">
-                centered on this table
-              </span>
-            </wa-dropdown-item>
-          )}
-          {documents && (
-            <wa-dropdown-item value="document">
-              <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
-              Document this table…
-              <span slot="details" className="text-quiet">
-                as HTML or Markdown
-              </span>
-            </wa-dropdown-item>
-          )}
-          {dumps && (
-            <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
-              <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
-              Dump…
-              <span slot="details" className="text-quiet">
-                {dumpWhy || "with the database's own tool"}
-              </span>
-            </wa-dropdown-item>
-          )}
-          {fills && (
-            <wa-dropdown-item value="test-data" disabled={fillWhy !== ""}>
-              <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
-              Generate test data…
-              <span slot="details" className="text-quiet">
-                {fillWhy === "" ? "made-up rows, added to it" : "this session is read-only"}
-              </span>
-            </wa-dropdown-item>
-          )}
-          {compares && (
-            <wa-dropdown-item value="compare" disabled={unread !== ""}>
-              <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
-              {wholeFile ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
-              <span slot="details" className="text-quiet">
-                {unread ||
-                  (wholeFile
-                    ? `to find what it has and the ${wordOf(connection)} does not`
-                    : file
-                      ? "with another file or a table"
-                      : "with another schema's")}
-              </span>
-            </wa-dropdown-item>
-          )}
-          {compares && !file && (
-            <wa-dropdown-item value="compare-file" disabled={unread !== ""}>
-              <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
-              Compare with a file…
-              <span slot="details" className="text-quiet">
-                CSV, Excel, JSON, a dump, or a backup
-              </span>
-            </wa-dropdown-item>
-          )}
-          {file && (
-            <>
-              <wa-dropdown-item value="read-as">
-                <FontAwesomeIcon slot="icon" icon={fileIcon(file.file?.path ?? "")} fixedWidth />
-                Read as…
-                <span slot="details" className="text-quiet">
-                  {readAsWords[kindOf(file)]}
-                </span>
-              </wa-dropdown-item>
-              {adds !== "" && (
-                <wa-dropdown-item value="add-table">
-                  <FontAwesomeIcon slot="icon" icon={faPlus} fixedWidth />
-                  Add a table…
+        {acts && (
+          <>
+            <wa-dropdown
+              className="table-menu"
+              placement="bottom-end"
+              onwa-select={(e) => actions[selectedValue(e)]?.()}
+            >
+              <wa-button slot="trigger" id={menu} appearance="plain" size="s">
+                <FontAwesomeIcon icon={faEllipsisVertical} />
+                <span className="wa-visually-hidden">Table actions</span>
+              </wa-button>
+              {queries && (
+                <wa-dropdown-item value="query">
+                  <FontAwesomeIcon slot="icon" icon={faTerminal} fixedWidth />
+                  Query this table
                   <span slot="details" className="text-quiet">
-                    of {adds}
+                    a SELECT in a new tab
                   </span>
                 </wa-dropdown-item>
               )}
-              {fileActions.remove && (
-                <wa-dropdown-item value="remove-table">
-                  <FontAwesomeIcon slot="icon" icon={faMinus} fixedWidth />
-                  Remove this table
+              {diagrams && (
+                <wa-dropdown-item value="diagram">
+                  <FontAwesomeIcon slot="icon" icon={faDiagramProject} fixedWidth />
+                  ER diagram
                   <span slot="details" className="text-quiet">
-                    the file is not touched
+                    centered on this table
                   </span>
                 </wa-dropdown-item>
               )}
-              <wa-dropdown-item value="reopen">
-                <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
-                Open it again
-                <span slot="details" className="text-quiet">
-                  as it is on disk now
-                </span>
-              </wa-dropdown-item>
-              <wa-dropdown-item value="close">
-                <FontAwesomeIcon slot="icon" icon={faXmark} fixedWidth />
-                Close file
-                <span slot="details" className="text-quiet">
-                  {(file.sheetFacts?.sheets ?? 1) > 1
-                    ? "every sheet of it; the file is not touched"
-                    : "closes it here; the file is not touched"}
-                </span>
-              </wa-dropdown-item>
-            </>
-          )}
-          {converts && (
-            <wa-dropdown-item value="convert">
-              <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
-              Convert to another database…
-              <span slot="details" className="text-quiet">
-                this table, or its schema
-              </span>
-            </wa-dropdown-item>
-          )}
-          {(queries || diagrams || dumps || fills || compares || converts) && (
-            <wa-divider></wa-divider>
-          )}
-          <wa-dropdown-item value="copy">
-            <FontAwesomeIcon slot="icon" icon={faCopy} fixedWidth />
-            Copy name
-            <span slot="details" className="text-quiet mono">
-              {qualified}
-            </span>
-          </wa-dropdown-item>
-        </wa-dropdown>
-        <wa-tooltip for={menu}>Table actions</wa-tooltip>
+              {documents && (
+                <wa-dropdown-item value="document">
+                  <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
+                  Document this table…
+                  <span slot="details" className="text-quiet">
+                    as HTML or Markdown
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {dumps && (
+                <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
+                  <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
+                  Dump…
+                  <span slot="details" className="text-quiet">
+                    {dumpWhy || "with the database's own tool"}
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {fills && (
+                <wa-dropdown-item value="test-data" disabled={fillWhy !== ""}>
+                  <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
+                  Generate test data…
+                  <span slot="details" className="text-quiet">
+                    {fillWhy === "" ? "made-up rows, added to it" : "this session is read-only"}
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {compares && (
+                <wa-dropdown-item value="compare" disabled={unread !== ""}>
+                  <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
+                  {wholeFile ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
+                  <span slot="details" className="text-quiet">
+                    {unread ||
+                      (wholeFile
+                        ? `to find what it has and the ${wordOf(connection)} does not`
+                        : file
+                          ? "with another file or a table"
+                          : "with another schema's")}
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {compares && !file && (
+                <wa-dropdown-item value="compare-file" disabled={unread !== ""}>
+                  <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
+                  Compare with a file…
+                  <span slot="details" className="text-quiet">
+                    CSV, Excel, JSON, a dump, or a backup
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {file && (
+                <>
+                  <wa-dropdown-item value="read-as">
+                    <FontAwesomeIcon
+                      slot="icon"
+                      icon={fileIcon(file.file?.path ?? "")}
+                      fixedWidth
+                    />
+                    Read as…
+                    <span slot="details" className="text-quiet">
+                      {readAsWords[kindOf(file)]}
+                    </span>
+                  </wa-dropdown-item>
+                  {adds !== "" && (
+                    <wa-dropdown-item value="add-table">
+                      <FontAwesomeIcon slot="icon" icon={faPlus} fixedWidth />
+                      Add a table…
+                      <span slot="details" className="text-quiet">
+                        of {adds}
+                      </span>
+                    </wa-dropdown-item>
+                  )}
+                  {fileActions.remove && (
+                    <wa-dropdown-item value="remove-table">
+                      <FontAwesomeIcon slot="icon" icon={faMinus} fixedWidth />
+                      Remove this table
+                      <span slot="details" className="text-quiet">
+                        the file is not touched
+                      </span>
+                    </wa-dropdown-item>
+                  )}
+                  <wa-dropdown-item value="reopen">
+                    <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
+                    Open it again
+                    <span slot="details" className="text-quiet">
+                      as it is on disk now
+                    </span>
+                  </wa-dropdown-item>
+                  <wa-dropdown-item value="close">
+                    <FontAwesomeIcon slot="icon" icon={faXmark} fixedWidth />
+                    Close file
+                    <span slot="details" className="text-quiet">
+                      {(file.sheetFacts?.sheets ?? 1) > 1
+                        ? "every sheet of it; the file is not touched"
+                        : "closes it here; the file is not touched"}
+                    </span>
+                  </wa-dropdown-item>
+                </>
+              )}
+              {converts && (
+                <wa-dropdown-item value="convert">
+                  <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
+                  Convert to another database…
+                  <span slot="details" className="text-quiet">
+                    this table, or its schema
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {copied !== "" && (
+                <>
+                  {works && <wa-divider></wa-divider>}
+                  <wa-dropdown-item value="copy">
+                    <FontAwesomeIcon slot="icon" icon={faCopy} fixedWidth />
+                    Copy name
+                    <span slot="details" className="text-quiet mono">
+                      {copied}
+                    </span>
+                  </wa-dropdown-item>
+                </>
+              )}
+            </wa-dropdown>
+            <wa-tooltip for={menu}>Table actions</wa-tooltip>
+          </>
+        )}
       </TableHead>
       <TabPanel base={base} name="rows" active={view === "rows"} className="table-panel">
         <RowsPanel

@@ -36,7 +36,7 @@ import { RelationKind, RowEdits, type RelationDetails } from "~/gen/dbselect/v1/
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { type Dump, type DumpTable, DumpTableState } from "~/gen/dbselect/v1/dump_pb";
 import { DbfDeleted, JsonRows, type OpenFile } from "~/gen/dbselect/v1/files_pb";
-import type { RowCount } from "~/gen/dbselect/v1/result_pb";
+import { type RowCount, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import {
   cellAbsent,
   cellEdited,
@@ -80,7 +80,9 @@ import { formatCount } from "~/lib/text";
 import { testDataWhy, useOpenTestData } from "~/test-data/entry";
 import { openExport } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
+import { filters as filtersBy, sorts, timeOfDay } from "./column-tools";
 import { columnFilters, sortKeys } from "./filters";
+import { fixedColumn } from "./fixed-column";
 import { type EditExport, EditExportDialog } from "./edit-export-dialog";
 import { ImportDialog } from "./import-dialog";
 import { insertId, isSent, keyOf, overlay, pendingCount, rowKeyId, type Value } from "./pending";
@@ -234,8 +236,13 @@ export function RowsPanel({
   const table = tableId(schema, name);
   const changes = useChanges(pending, table);
   const columnNames = useMemo(() => relation.columns.map((c) => c.name), [relation]);
+  // A time of day is filtered as its text, where a date's filter asks for days.
   const columnsInfo = useMemo(
-    () => relation.columns.map((c) => ({ name: c.name, category: c.category })),
+    () =>
+      relation.columns.map((c) => ({
+        name: c.name,
+        category: timeOfDay(c.dataType) ? TypeCategory.TEXT : c.category,
+      })),
     [relation],
   );
   const viewerColumns = useMemo(
@@ -258,6 +265,11 @@ export function RowsPanel({
       ),
     [relation],
   );
+  const { unsorted, unfiltered } = useMemo(() => {
+    const without = (takes: typeof sorts) =>
+      new Set(relation.columns.filter((c) => !takes(connection.engine, c)).map((c) => c.name));
+    return { unsorted: without(sorts), unfiltered: without(filtersBy) };
+  }, [connection.engine, relation]);
   // searched is the text every column is searched for, which the box may have moved on from.
   const searched = useRef(searchFirst);
   const entered = useRef(false);
@@ -278,6 +290,8 @@ export function RowsPanel({
     () =>
       gridColumns(columnsInfo, {
         sortable: !fixed,
+        unsorted,
+        unfiltered,
         filterable: !fixed,
         pending: true,
         enumLabels,
@@ -290,7 +304,17 @@ export function RowsPanel({
             }
           : undefined,
       }),
-    [columnsInfo, enumLabels, isFile, fixed, digits, generated, file?.sheet?.shown],
+    [
+      columnsInfo,
+      unsorted,
+      unfiltered,
+      enumLabels,
+      isFile,
+      fixed,
+      digits,
+      generated,
+      file?.sheet?.shown,
+    ],
   );
   const { rowKey } = relation;
   // layout is the table's columns in their order. All the grid holds by a column's place goes when it changes.
@@ -898,10 +922,19 @@ export function RowsPanel({
     row && rowState(row) === "inserted"
       ? insertReason
       : editReason || (row && rowKeyId(row) === "" ? NO_KEY : "");
+  /** fixedFor is why one column of a row takes no change: a new row's key does, until it is committed. */
+  const fixedFor = (row: GridRow | undefined, column: RowsViewer["columns"][number] | undefined) =>
+    column
+      ? fixedColumn(
+          connection.engine,
+          column,
+          row && rowState(row) === "inserted" ? [] : relation.rowKey,
+        )
+      : "";
   const viewerReason =
     editReason === "" && viewed && rowState(viewed) === "deleted"
       ? "This row is marked for deletion. Keep it to edit it."
-      : reasonFor(viewed);
+      : reasonFor(viewed) || fixedFor(viewed, viewer?.columns[viewer.col]);
 
   // Drawn again as a commit starts and ends, and asked at each press: a menu may be open as one starts.
   useSyncExternalStore(pending.subscribe, () => pending.sent(table));
@@ -1002,7 +1035,11 @@ export function RowsPanel({
     });
     // A document may lack a field, which an edit can make it: Cell.absent.
     const unset: MenuAction[] =
-      documents && editReason === "" && column && !cellAbsent(row, cell.col)
+      documents &&
+      editReason === "" &&
+      column &&
+      !cellAbsent(row, cell.col) &&
+      fixedFor(row, column) === ""
         ? [
             {
               label: "Unset field",
@@ -1592,7 +1629,9 @@ export function RowsPanel({
         onClose={() => setMenu(null)}
         onView={(cell) => openViewer(cell)}
         onEdit={
-          menuRow && reasonFor(menuRow) === "" && rowState(menuRow) !== "deleted"
+          menuRow &&
+          (reasonFor(menuRow) || fixedFor(menuRow, viewerColumns[menu.cell.col])) === "" &&
+          rowState(menuRow) !== "deleted"
             ? (cell) => openViewer(cell, true)
             : undefined
         }

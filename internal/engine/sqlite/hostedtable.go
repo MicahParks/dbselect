@@ -61,5 +61,5 @@ func (d *DB) CountOf(ctx context.Context, t HostedTable, filters []*dbselectv1.C
 
 // DistinctValuesOf is DistinctValues for a HostedTable.
 func (d *DB) DistinctValuesOf(ctx context.Context, t HostedTable, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
-	return d.distinct(ctx, t.Name, column, limit)
+	return d.distinct(ctx, t.Name, t.columns(), column, limit)
 }
