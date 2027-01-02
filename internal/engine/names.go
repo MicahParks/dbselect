@@ -155,7 +155,12 @@ func redactURL(raw string, asEarlier bool) (string, error) {
 		pairs = strings.ReplaceAll(pairs, ";", "&")
 	}
 	query, _ := url.ParseQuery(pairs)
-	redacted := false
+	// A pair with a ; in it is in no query, and encoding the rest leaves it out.
+	redacted := !asEarlier && slices.ContainsFunc(strings.FieldsFunc(pairs, func(r rune) bool { return r == '&' || r == ';' }), func(pair string) bool {
+		key, _, _ := strings.Cut(pair, "=")
+		key, err := url.QueryUnescape(key)
+		return err == nil && slices.Contains(secrets, strings.ToLower(key))
+	})
 	for key, values := range query {
 		switch name := strings.ToLower(key); {
 		case slices.Contains(secrets, name):

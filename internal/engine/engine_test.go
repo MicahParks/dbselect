@@ -309,39 +309,41 @@ func TestRedactURL(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		"a user's password":             {url: "postgres://admin:hunter2@db.example.com:5432/prod", want: "postgres://admin@db.example.com:5432/prod"},
-		"no password":                   {url: "postgres://admin@db.example.com/prod?sslmode=require", want: "postgres://admin@db.example.com/prod?sslmode=require"},
-		"no user":                       {url: "postgres://db.example.com/prod", want: "postgres://db.example.com/prod"},
-		"an empty password":             {url: "postgres://admin:@db.example.com/prod", want: "postgres://admin@db.example.com/prod"},
-		"a password parameter":          {url: "postgres://db.example.com/prod?user=admin&password=hunter2&sslmode=require", want: "postgres://db.example.com/prod?sslmode=require&user=admin"},
-		"a key's password":              {url: "postgresql://admin@db.example.com/prod?sslpassword=hunter2", want: "postgresql://admin@db.example.com/prod"},
-		"an escaped password":           {url: "postgres://admin:p%40ss%2Fword@db.example.com/prod", want: "postgres://admin@db.example.com/prod"},
-		"mysql":                         {url: "mysql://root:hunter2@127.0.0.1:3306/app?tls=required", want: "mysql://root@127.0.0.1:3306/app?tls=required"},
-		"mariadb":                       {url: "mariadb://root:hunter2@127.0.0.1/app", want: "mariadb://root@127.0.0.1/app"},
-		"a file has none":               {url: "sqlite:/data/a:b.db", want: "sqlite:/data/a:b.db"},
-		"sql server, both ways":         {url: "sqlserver://sa:hunter2@db:1433?database=app&Password=hunter2", want: "sqlserver://sa@db:1433?database=app"},
-		"oracle and its wallet":         {url: "oracle://app:hunter2@db:1521/FREEPDB1?WALLET=%2Fw&WALLET+PASSWORD=hunter2", want: "oracle://app@db:1521/FREEPDB1?WALLET=%2Fw"},
-		"trino and its tokens":          {url: "trino://app:hunter2@db:8443/hive?SSL=true&accessToken=hunter2&oauth2ClientSecret=hunter2&source=x", want: "trino://app@db:8443/hive?SSL=true&source=x"},
-		"trino's keys and credentials":  {url: "trino://app@db:8443?SSLClientKey=hunter2&extra_credentials=k%3Ahunter2", want: "trino://app@db:8443"},
-		"mongodb's secrets":             {url: "mongodb+srv://app:hunter2@c.example.net/shop?authMechanismProperties=AWS_SESSION_TOKEN:hunter2&tlsCertificateKeyFilePassword=hunter2&w=majority", want: "mongodb+srv://app@c.example.net/shop?w=majority"},
-		"mongodb's key by its old name": {url: "mongodb://app@db/shop?sslClientCertificateKeyPassword=hunter2&w=1", want: "mongodb://app@db/shop?w=1"},
-		"mongodb's other separator":     {url: "mongodb://app@db/shop?w=1;tlsCertificateKeyFilePassword=hunter2;ssl=true", want: "mongodb://app@db/shop?ssl=true&w=1"},
-		"mongodb's, and no secret":      {url: "mongodb://app@db/shop?w=1;ssl=true", want: "mongodb://app@db/shop?w=1;ssl=true"},
-		"sql server's new password":     {url: "sqlserver://sa:hunter2@db?Change+Password=hunter3", want: "sqlserver://sa@db"},
-		"oracle by the system's login":  {url: "oracle://db/s?AUTH+TYPE=OS&OS+USER=me&OS+PASS=hunter2&os%20password%20hash=hunter2", want: "oracle://db/s?AUTH+TYPE=OS&OS+USER=me"},
-		"oracle's token":                {url: "oracle://db/s?TOKEN=hunter2&TOKEN+PRIVATE+KEY=hunter2&TOKEN+FILE=%2Ft", want: "oracle://db/s?TOKEN+FILE=%2Ft"},
-		"clickhouse's proxy":            {url: "clickhouse://app@db/d?http_proxy=http%3A%2F%2Fme%3Ahunter2%40proxy%3A3128&secure=true", want: "clickhouse://app@db/d?http_proxy=http%3A%2F%2Fme%40proxy%3A3128&secure=true"},
-		"a proxy without a password":    {url: "clickhouse://db/d?secure=true&http_proxy=http://proxy:3128", want: "clickhouse://db/d?secure=true&http_proxy=http://proxy:3128"},
-		"elasticsearch's API key":       {url: "elasticsearch://db:9200?tls=verify&api_key=aGk6dGhlcmU=", want: "elasticsearch://db:9200?tls=verify"},
-		"an https URL's password":       {url: "https://elastic:hunter2@db:9200", want: "https://elastic@db:9200"},
-		"keyword and value":             {url: "host=db.example.com user=admin password=hunter2 dbname=prod", want: "host=db.example.com user=admin dbname=prod"},
-		"a quoted value":                {url: `host=h password='hun ter\'2' user='a b'`, want: `host=h user='a b'`},
-		"spaces around the sign":        {url: "host = h  password = hunter2\tsslpassword=x", want: "host=h"},
-		"keyword and value without one": {url: "host=h dbname=d", want: "host=h dbname=d"},
-		"a URL that does not parse":     {url: "postgres://admin:hunter2@[db/prod", wantErr: true},
-		"a quote left open":             {url: "host=h password='hunter2", wantErr: true},
-		"text that is neither":          {url: "db.example.com", wantErr: true},
-		"empty":                         {url: "", want: ""},
+		"a user's password":                {url: "postgres://admin:hunter2@db.example.com:5432/prod", want: "postgres://admin@db.example.com:5432/prod"},
+		"no password":                      {url: "postgres://admin@db.example.com/prod?sslmode=require", want: "postgres://admin@db.example.com/prod?sslmode=require"},
+		"no user":                          {url: "postgres://db.example.com/prod", want: "postgres://db.example.com/prod"},
+		"an empty password":                {url: "postgres://admin:@db.example.com/prod", want: "postgres://admin@db.example.com/prod"},
+		"a password parameter":             {url: "postgres://db.example.com/prod?user=admin&password=hunter2&sslmode=require", want: "postgres://db.example.com/prod?sslmode=require&user=admin"},
+		"a key's password":                 {url: "postgresql://admin@db.example.com/prod?sslpassword=hunter2", want: "postgresql://admin@db.example.com/prod"},
+		"an escaped password":              {url: "postgres://admin:p%40ss%2Fword@db.example.com/prod", want: "postgres://admin@db.example.com/prod"},
+		"mysql":                            {url: "mysql://root:hunter2@127.0.0.1:3306/app?tls=required", want: "mysql://root@127.0.0.1:3306/app?tls=required"},
+		"mariadb":                          {url: "mariadb://root:hunter2@127.0.0.1/app", want: "mariadb://root@127.0.0.1/app"},
+		"a file has none":                  {url: "sqlite:/data/a:b.db", want: "sqlite:/data/a:b.db"},
+		"sql server, both ways":            {url: "sqlserver://sa:hunter2@db:1433?database=app&Password=hunter2", want: "sqlserver://sa@db:1433?database=app"},
+		"oracle and its wallet":            {url: "oracle://app:hunter2@db:1521/FREEPDB1?WALLET=%2Fw&WALLET+PASSWORD=hunter2", want: "oracle://app@db:1521/FREEPDB1?WALLET=%2Fw"},
+		"trino and its tokens":             {url: "trino://app:hunter2@db:8443/hive?SSL=true&accessToken=hunter2&oauth2ClientSecret=hunter2&source=x", want: "trino://app@db:8443/hive?SSL=true&source=x"},
+		"trino's keys and credentials":     {url: "trino://app@db:8443?SSLClientKey=hunter2&extra_credentials=k%3Ahunter2", want: "trino://app@db:8443"},
+		"mongodb's secrets":                {url: "mongodb+srv://app:hunter2@c.example.net/shop?authMechanismProperties=AWS_SESSION_TOKEN:hunter2&tlsCertificateKeyFilePassword=hunter2&w=majority", want: "mongodb+srv://app@c.example.net/shop?w=majority"},
+		"mongodb's key by its old name":    {url: "mongodb://app@db/shop?sslClientCertificateKeyPassword=hunter2&w=1", want: "mongodb://app@db/shop?w=1"},
+		"mongodb's other separator":        {url: "mongodb://app@db/shop?w=1;tlsCertificateKeyFilePassword=hunter2;ssl=true", want: "mongodb://app@db/shop?ssl=true&w=1"},
+		"mongodb's, and no secret":         {url: "mongodb://app@db/shop?w=1;ssl=true", want: "mongodb://app@db/shop?w=1;ssl=true"},
+		"a secret after another separator": {url: "sqlserver://sa@db?database=app;password=hunter2&encrypt=true", want: "sqlserver://sa@db?encrypt=true"},
+		"another separator, and no secret": {url: "sqlserver://sa@db?database=app;x=1", want: "sqlserver://sa@db?database=app;x=1"},
+		"sql server's new password":        {url: "sqlserver://sa:hunter2@db?Change+Password=hunter3", want: "sqlserver://sa@db"},
+		"oracle by the system's login":     {url: "oracle://db/s?AUTH+TYPE=OS&OS+USER=me&OS+PASS=hunter2&os%20password%20hash=hunter2", want: "oracle://db/s?AUTH+TYPE=OS&OS+USER=me"},
+		"oracle's token":                   {url: "oracle://db/s?TOKEN=hunter2&TOKEN+PRIVATE+KEY=hunter2&TOKEN+FILE=%2Ft", want: "oracle://db/s?TOKEN+FILE=%2Ft"},
+		"clickhouse's proxy":               {url: "clickhouse://app@db/d?http_proxy=http%3A%2F%2Fme%3Ahunter2%40proxy%3A3128&secure=true", want: "clickhouse://app@db/d?http_proxy=http%3A%2F%2Fme%40proxy%3A3128&secure=true"},
+		"a proxy without a password":       {url: "clickhouse://db/d?secure=true&http_proxy=http://proxy:3128", want: "clickhouse://db/d?secure=true&http_proxy=http://proxy:3128"},
+		"elasticsearch's API key":          {url: "elasticsearch://db:9200?tls=verify&api_key=aGk6dGhlcmU=", want: "elasticsearch://db:9200?tls=verify"},
+		"an https URL's password":          {url: "https://elastic:hunter2@db:9200", want: "https://elastic@db:9200"},
+		"keyword and value":                {url: "host=db.example.com user=admin password=hunter2 dbname=prod", want: "host=db.example.com user=admin dbname=prod"},
+		"a quoted value":                   {url: `host=h password='hun ter\'2' user='a b'`, want: `host=h user='a b'`},
+		"spaces around the sign":           {url: "host = h  password = hunter2\tsslpassword=x", want: "host=h"},
+		"keyword and value without one":    {url: "host=h dbname=d", want: "host=h dbname=d"},
+		"a URL that does not parse":        {url: "postgres://admin:hunter2@[db/prod", wantErr: true},
+		"a quote left open":                {url: "host=h password='hunter2", wantErr: true},
+		"text that is neither":             {url: "db.example.com", wantErr: true},
+		"empty":                            {url: "", want: ""},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -354,6 +356,12 @@ func TestRedactURL(t *testing.T) {
 			}
 			if err != nil || got != tt.want {
 				t.Errorf("got %q, %v, want %q", got, err, tt.want)
+			}
+			// A keyring finds its secret by the URL beside it, which an earlier version may have written.
+			if earlier, err := RedactURLAsEarlier(tt.url); err != nil {
+				t.Error(err)
+			} else if again, err := RedactURL(earlier); err != nil || again != got {
+				t.Errorf("of the URL kept earlier: %q, %v, want %q", again, err, got)
 			}
 		})
 	}
