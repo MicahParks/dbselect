@@ -168,7 +168,8 @@ export function sqlLiteral(engine: Engine, value: string | null, column: TypedCo
   let text = value;
   let prefix = "";
   if (backslashes(engine)) {
-    text = text.replaceAll("\\", "\\\\");
+    // A client may end the statement at a zero byte.
+    text = text.replaceAll("\\", "\\\\").replaceAll("\0", "\\0");
   } else if (postgresFamily(engine) && text.includes("\\")) {
     prefix = "E";
     text = text.replaceAll("\\", "\\\\");
@@ -180,5 +181,24 @@ export function sqlLiteral(engine: Engine, value: string | null, column: TypedCo
   } else if (engine === Engine.ORACLE && type.endsWith(" time zone")) {
     prefix = "TIMESTAMP ";
   }
-  return `${prefix}'${text.replaceAll("'", "''")}'`;
+  text = `${prefix}'${text.replaceAll("'", "''")}'`;
+  return engine === Engine.SQLSERVER ? unbroken(text) : text;
+}
+
+/** SQLSERVER_JOINED is the longest text that SQL Server joins without one of its parts being NVARCHAR(MAX). */
+const SQLSERVER_JOINED = 4000;
+
+/** unbroken cuts a literal of SQL Server's after each backslash that ends a line, which leaves the line break out. */
+function unbroken(literal: string): string {
+  const [first = "", ...rest] = literal.split(/(?<=\\)(?=\r?\n)/);
+  if (rest.length === 0) {
+    return literal;
+  }
+  const whole = literal.slice(2, -1).replaceAll("''", "'").length > SQLSERVER_JOINED;
+  return [
+    whole ? `CONVERT(NVARCHAR(MAX), ${first}')` : `${first}'`,
+    ...rest.map((part) => `N'${part}`),
+  ]
+    .map((part, i) => (i === 0 || i === rest.length ? part : `${part}'`))
+    .join(" + ");
 }

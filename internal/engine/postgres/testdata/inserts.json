@@ -1,0 +1,8421 @@
+[
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "Conditioned Mood",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "Conditioned Mood[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"so so\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"so so\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '9223372036854775807');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1,2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1,2}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{101}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{101}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean",
+        "category": "BOOL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "t"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 't');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{t,NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{t,NULL}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'\\\\x00ff');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"\\\\x00ff\",NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"\\\\\\\\x00ff\",NULL}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀;--/*"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '😀;--/*');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a    "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a    ');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'ab   ');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 BC');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'infinity');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-Infinity');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{NaN,-Infinity,0.1}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{NaN,-Infinity,0.1}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.1/8"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10.0.0.1/8');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2001:db8::1/64"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2001:db8::1/64');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1 years +2 days -00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-1 years +2 days -00:00:00.000001');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "00:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '00:00:00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 year -2 days +03:04:05.6"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 year -2 days +03:04:05.6');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.50, \"b\": [null, \"it's \\\\ \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a\": 1.50, \"b\": [null, \"it''s \\\\\\\\ \"]}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\u0000\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\\\\\u0000\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "name",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5.00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5.00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1.50}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1.50}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "oid",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.2345679e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.2345679e+06');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "refcursor",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regclass",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "4294967075"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '4294967075');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regproc[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NULL"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NULL');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb\t\\"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"NULL\",\"\",\"{\",\" a\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"NULL\",\"\",\"{\",\" a\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a,b\",NULL,\"\\\"c\\\\\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00+05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00+05:30');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00.5');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "24:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '24:00:00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 10:30:00+00 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 10:30:00+00 BC');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1800-01-01 00:00:00+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1800-01-01 00:00:00+00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 05:00:00.123456+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 05:00:00.123456+00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"2024-01-15 10:30:00+00\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"2024-01-15 10:30:00+00\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-infinity');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsquery",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a' & 'b'"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'' & ''b''');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsvector",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a':1 'b':2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'':1 ''b'':2');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER",
+        "identity": "always"
+      },
+      {
+        "name": "own",
+        "dataType": "bigint",
+        "category": "NUMBER",
+        "identity": "by default"
+      },
+      {
+        "name": "n",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "bigint",
+        "category": "NUMBER",
+        "generated": "n * 2"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: \"id\", \"twice\"\nINSERT INTO copied_to (\"own\", \"n\") VALUES ('7', '21');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "Conditioned Mood",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "Conditioned Mood[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"so so\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"so so\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '9223372036854775807');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1,2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1,2}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying(8)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying(8)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying(8)[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{101}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{101}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(3)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean",
+        "category": "BOOL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "t"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 't');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{t,NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{t,NULL}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'\\\\x00ff');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"\\\\x00ff\",NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"\\\\\\\\x00ff\",NULL}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀;--/*"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '😀;--/*');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a    "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a    ');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'ab   ');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 BC');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'infinity');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-Infinity');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{NaN,-Infinity,0.1}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{NaN,-Infinity,0.1}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.1/8"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10.0.0.1/8');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2001:db8::1/64"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2001:db8::1/64');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1 years +2 days -00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-1 years +2 days -00:00:00.000001');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "00:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '00:00:00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 year -2 days +03:04:05.6"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 year -2 days +03:04:05.6');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.50, \"b\": [null, \"it's \\\\ \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a\": 1.50, \"b\": [null, \"it''s \\\\\\\\ \"]}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\u0000\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\\\\\u0000\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "name",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric(10,2)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5.00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5.00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric(10,2)[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1.50}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1.50}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "oid",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.2345679e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.2345679e+06');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "refcursor",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regclass",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "4294967075"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '4294967075');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regproc[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NULL"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NULL');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb\t\\"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"NULL\",\"\",\"{\",\" a\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"NULL\",\"\",\"{\",\" a\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a,b\",NULL,\"\\\"c\\\\\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00+05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00+05:30');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00.5');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "24:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '24:00:00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 10:30:00+00 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 10:30:00+00 BC');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1800-01-01 00:00:00+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1800-01-01 00:00:00+00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 05:00:00.123456+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 05:00:00.123456+00');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"2024-01-15 10:30:00+00\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"2024-01-15 10:30:00+00\"}');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-infinity');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(3) without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsquery",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a' & 'b'"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'' & ''b''');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsvector",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a':1 'b':2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'':1 ''b'':2');\n"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Mood\"",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Mood\"[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"so so\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"so so\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Pair\"",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(,\"it's \"\"x\"\" \\\\ (\",)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'(,\"it''s \"\"x\"\" \\\\\\\\ (\",)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Pair\"",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1,\"a, b\",\"{\"\"a\"\": 1}\")"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1,\"a, b\",\"{\"\"a\"\": 1}\")');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Pair\"[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"(1,a,)\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"(1,a,)\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"char\"",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"char\"",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "aclitem[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{=r/dbselect}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{=r/dbselect}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '9223372036854775807');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{101}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{101}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean",
+        "category": "BOOL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "t"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 't');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{t,NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{t,NULL}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "box",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1,1),(0,0)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1,1),(0,0)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'\\\\x00ff');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"\\\\x00ff\",NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"\\\\\\\\x00ff\",NULL}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀;--/*"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '😀;--/*');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a    "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a    ');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'ab   ');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "cidr",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.0/8"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10.0.0.0/8');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "circle",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<(0,0),1>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '<(0,0),1>');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "conditioned_number[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1.50}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1.50}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 BC');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'infinity');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "daterange[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"[2024-01-01,2024-02-01)\",empty}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"[2024-01-01,2024-02-01)\",empty}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-Infinity');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{NaN,-Infinity,0.1}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{NaN,-Infinity,0.1}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.1/8"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10.0.0.1/8');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2001:db8::1/64"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2001:db8::1/64');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int2vector",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 2');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int4range",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,5)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[1,5)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[0:1][1:2]={{1,2},{3,4}}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[0:1][1:2]={{1,2},{3,4}}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1,2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1,2}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1 years +2 days -00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-1 years +2 days -00:00:00.000001');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "00:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '00:00:00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 year -2 days +03:04:05.6"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 year -2 days +03:04:05.6');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1,  \"b\": [null, \"it's \\\\ \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a\": 1,  \"b\": [null, \"it''s \\\\\\\\ \"]}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"a\": 1}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"{\\\"a\\\": 1}\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"{\\\\\"a\\\\\": 1}\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.50, \"b\": [null, \"it's \\\\ \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a\": 1.50, \"b\": [null, \"it''s \\\\\\\\ \"]}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\u0000\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\\\\\u0000\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"{\\\"a\\\": 1}\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"{\\\\\"a\\\\\": 1}\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonpath",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "$.\"a\"[*]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '$.\"a\"[*]');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "line",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1,2,3}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1,2,3}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "lseg",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[(0,0),(1,1)]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[(0,0),(1,1)]');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "macaddr",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "08:00:2b:01:02:03"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '08:00:2b:01:02:03');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "macaddr8",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "08:00:2b:01:02:03:04:05"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '08:00:2b:01:02:03:04:05');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "money",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "$1,234,567.89"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '$1,234,567.89');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "money",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-$1,234.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-$1,234.50');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "name",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5.00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5.00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1.50}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1.50}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nummultirange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{[1,2),[3,4)}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{[1,2),[3,4)}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numrange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1.5,2.5]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1.5,2.5]');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "oid",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "oidvector",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 2');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "path",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "((0,0),(1,1))"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '((0,0),(1,1))');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "pg_lsn",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "16/B374D848"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '16/B374D848');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "pg_snapshot",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:20:10,14"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:20:10,14');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "point",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1.5,-2)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1.5,-2)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "point[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"(1.5,-2)\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"(1.5,-2)\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "polygon",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "((0,0),(1,1),(1,0))"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '((0,0),(1,1),(1,0))');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.2345679e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.2345679e+06');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "refcursor",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regclass",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "pg_class"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'pg_class');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regproc[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regtype",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "integer"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'integer');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NULL"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NULL');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb\t\\"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"NULL\",\"\",\"{\",\" a\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"NULL\",\"\",\"{\",\" a\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a,b\",NULL,\"\\\"c\\\\\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(0,1)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(0,1)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00+05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00+05:30');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00.5');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "24:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '24:00:00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 10:30:00+00 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 10:30:00+00 BC');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1800-01-01 00:00:00+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1800-01-01 00:00:00+00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 05:00:00.123456+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 05:00:00.123456+00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"2024-01-15 10:30:00+00\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"2024-01-15 10:30:00+00\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-infinity');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsquery",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a' & 'b'"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'' & ''b''');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsrange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00.5\",infinity)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[\"2024-01-15 10:30:00.5\",infinity)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tstzrange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00+00\",)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[\"2024-01-15 10:30:00+00\",)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsvector",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a':1 'b':2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'':1 ''b'':2');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '7');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a> <b/>\n</a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '<a> <b/>\n</a>');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a>it's</a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '<a>it''s</a>');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER",
+        "identity": "always"
+      },
+      {
+        "name": "own",
+        "dataType": "integer",
+        "category": "NUMBER",
+        "identity": "by default"
+      },
+      {
+        "name": "n",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "integer",
+        "category": "NUMBER",
+        "generated": "(n * 2)"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: \"id\", \"twice\"\nINSERT INTO copied_to (\"own\", \"n\") VALUES ('7', '21');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Mood\"",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Mood\"[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"so so\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"so so\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Pair\"",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(,\"it's \"\"x\"\" \\\\ (\",)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'(,\"it''s \"\"x\"\" \\\\\\\\ (\",)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Pair\"",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1,\"a, b\",\"{\"\"a\"\": 1}\")"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1,\"a, b\",\"{\"\"a\"\": 1}\")');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"Conditioned Pair\"[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"(1,a,)\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"(1,a,)\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"char\"",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "\"char\"",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "aclitem[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{=r/dbselect}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{=r/dbselect}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '9223372036854775807');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying(8)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying(8)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit varying(8)[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{101}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{101}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(3)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "101"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '101');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean",
+        "category": "BOOL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "t"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 't');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{t,NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{t,NULL}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "box",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1,1),(0,0)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1,1),(0,0)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'\\\\x00ff');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bytea[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"\\\\x00ff\",NULL}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"\\\\\\\\x00ff\",NULL}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character varying(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀;--/*"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '😀;--/*');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a    "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a    ');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "character(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'ab   ');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "cidr",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.0/8"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10.0.0.0/8');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "circle",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<(0,0),1>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '<(0,0),1>');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "conditioned_json",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"a\": 1}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "conditioned_mood",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "conditioned_number",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "conditioned_number[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1.50}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1.50}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 BC');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'infinity');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "daterange[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"[2024-01-01,2024-02-01)\",empty}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"[2024-01-01,2024-02-01)\",empty}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-Infinity');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double precision[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{NaN,-Infinity,0.1}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{NaN,-Infinity,0.1}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.1/8"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10.0.0.1/8');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2001:db8::1/64"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2001:db8::1/64');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int2vector",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 2');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int4range",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,5)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[1,5)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[0:1][1:2]={{1,2},{3,4}}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[0:1][1:2]={{1,2},{3,4}}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1,2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1,2}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1 years +2 days -00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-1 years +2 days -00:00:00.000001');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "00:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '00:00:00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 year -2 days +03:04:05.6"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 year -2 days +03:04:05.6');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1,  \"b\": [null, \"it's \\\\ \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a\": 1,  \"b\": [null, \"it''s \\\\\\\\ \"]}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"{\\\"a\\\": 1}\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"{\\\\\"a\\\\\": 1}\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.50, \"b\": [null, \"it's \\\\ \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a\": 1.50, \"b\": [null, \"it''s \\\\\\\\ \"]}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\u0000\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"n\": 12345678901234567890.123456789, \"s\": \"é\\\\\\\\u0000\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonb[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"{\\\"a\\\": 1}\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"{\\\\\"a\\\\\": 1}\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "jsonpath",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "$.\"a\"[*]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '$.\"a\"[*]');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "line",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1,2,3}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1,2,3}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "lseg",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[(0,0),(1,1)]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[(0,0),(1,1)]');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "macaddr",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "08:00:2b:01:02:03"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '08:00:2b:01:02:03');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "macaddr8",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "08:00:2b:01:02:03:04:05"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '08:00:2b:01:02:03:04:05');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "money",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "$1,234,567.89"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '$1,234,567.89');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "money",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-$1,234.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-$1,234.50');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "name",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric(10,2)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5.00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-5.00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric(10,2)[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{1.50}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{1.50}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nummultirange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{[1,2),[3,4)}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{[1,2),[3,4)}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numrange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1.5,2.5]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1.5,2.5]');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "oid",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "oidvector",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1 2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1 2');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "path",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "((0,0),(1,1))"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '((0,0),(1,1))');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "pg_lsn",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "16/B374D848"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '16/B374D848');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "pg_snapshot",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:20:10,14"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:20:10,14');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "point",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(1.5,-2)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(1.5,-2)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "point[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"(1.5,-2)\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"(1.5,-2)\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "polygon",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "((0,0),(1,1),(1,0))"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '((0,0),(1,1),(1,0))');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.2345679e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1.2345679e+06');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NaN');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "refcursor",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regclass",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "pg_class"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'pg_class');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regproc[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "regtype",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "integer"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'integer');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NULL"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'NULL');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb\t\\"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'a\r\nb\t\\\\');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"NULL\",\"\",\"{\",\" a\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"NULL\",\"\",\"{\",\" a\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a,b\",NULL,\"\\\"c\\\\\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "(0,1)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '(0,1)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00+05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00+05:30');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '10:30:00.5');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "24:00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '24:00:00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0044-03-15 10:30:00+00 BC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '0044-03-15 10:30:00+00 BC');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1800-01-01 00:00:00+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '1800-01-01 00:00:00+00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 05:00:00.123456+00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 05:00:00.123456+00');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp with time zone[]",
+        "category": "ARRAY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"2024-01-15 10:30:00+00\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '{\"2024-01-15 10:30:00+00\"}');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '-infinity');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(3) without time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsquery",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a' & 'b'"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'' & ''b''');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsrange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00.5\",infinity)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[\"2024-01-15 10:30:00.5\",infinity)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tstzrange",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00+00\",)"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '[\"2024-01-15 10:30:00+00\",)');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tsvector",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "'a':1 'b':2"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '''a'':1 ''b'':2');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '7');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a> <b/>\n</a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '<a> <b/>\n</a>');\n"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a>it's</a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES ('1', '<a>it''s</a>');\n"
+  }
+]

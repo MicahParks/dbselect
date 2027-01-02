@@ -1,0 +1,2979 @@
+[
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9223372036854775808);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "20240115"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 20240115);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 7);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 9223372036854775807);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -1.5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-4.9406564584124654e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -4.9406564584124654e-324);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 0.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 0.1);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0e+300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.0e+300);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 2.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.84976030188"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 862310.84976030188);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '-Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "007"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '007');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0x10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '0x10');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0e+300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '1.0e+300');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '1.5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1e300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '1e300');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '2.0');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '2024-01-15 10:30:00');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5.0');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00FF",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00FF');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xABC",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\xABC');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xff41",
+        "class": "ENCODED"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'ff41' AS TEXT));\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\u0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'00' AS TEXT));\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb 😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a\r\nb 😀');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000b"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'610062' AS TEXT));\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "five"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'five');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it's \\"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'it''s \\');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'it''s');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "text"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'text');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 0.1);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "007"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '007');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0e+300",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '1.0e+300');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0e+300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.0e+300);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1e300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '1e300');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.0",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '2.0');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 2.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.84976030188"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 862310.84976030188);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'it''s');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '1.5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ANY",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -1.5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '-Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xABC",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\xABC');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "text"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'text');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "BOOLEAN",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "DATE",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "20240115"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 20240115);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "DATETIME",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '2024-01-15 10:30:00');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "DECIMAL(10,2)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INT",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "five"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'five');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9223372036854775808);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0x10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '0x10');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 9223372036854775807);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "INTEGER",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "NUMERIC",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-4.9406564584124654e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -4.9406564584124654e-324);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '-Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, -9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 0.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 0.1);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0e+300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 1.0e+300);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 2.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5.0);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.84976030188"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 862310.84976030188);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 9e999);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "REAL",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "STRING",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 7);\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Inf"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'Inf');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00FF",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00FF');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '\\x00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, x'00ff');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xff41",
+        "class": "ENCODED"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'ff41' AS TEXT));\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\u0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'00' AS TEXT));\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\r\nb 😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a\r\nb 😀');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000b"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(x'610062' AS TEXT));\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "TEXT",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it's \\"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'it''s \\');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INT",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "VARCHAR(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5.0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '5.0');\n"
+  },
+  {
+    "engine": "SQLITE",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "INTEGER",
+        "category": "NUMBER",
+        "identity": "rowid"
+      },
+      {
+        "name": "n",
+        "dataType": "",
+        "category": "UNSPECIFIED"
+      },
+      {
+        "name": "twice",
+        "dataType": "",
+        "category": "UNSPECIFIED",
+        "generated": "stored",
+        "beyond": "AS (n * 2) STORED"
+      },
+      {
+        "name": "thrice",
+        "dataType": "INT",
+        "category": "NUMBER",
+        "generated": "virtual",
+        "beyond": "AS (n * 3) VIRTUAL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "7"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "63"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: \"twice\", \"thrice\"\nINSERT INTO copied_to (\"id\", \"n\") VALUES (7, 21);\n"
+  }
+]

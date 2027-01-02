@@ -93,6 +93,10 @@ A table's row count is DynamoDB's estimate, which it updates about every six hou
 
 Edits are staged, then [committed](/docs/tables#commit-your-changes) all or none, in one DynamoDB transaction of at most 100 changes.
 
+**Copy row as INSERT** writes an item as PartiQL, `INSERT INTO "orders" VALUE {…}`, without the attributes it lacks. PartiQL has no literal for a binary value, so the item gets `NULL` there, and [a comment](/docs/tables#rows-as-sql) marks it as not exact. So is a set or a binary value inside a map or a list, which is written as a list or as text.
+
+DynamoDB refuses a statement of more than 8,192 characters.
+
 dbSelect finds an item by the table's key, which a change can't set. To change a key, delete the item and insert it again.
 
 A cell's value is read as its column's type, and a JSON value as a map or a list. **Unset field**, on a cell's menu, removes an attribute from the item.

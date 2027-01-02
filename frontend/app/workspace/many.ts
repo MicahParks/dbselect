@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
 import {
+  type CellClass,
   ResultColumnSchema,
   TypeCategory,
   type QueryError,
@@ -173,6 +174,17 @@ export class ManyRows extends StoredRows {
   }
 
   value(row: number, col: number): Value {
+    const at = this.placeOf(row, col);
+    return at && (col === 0 ? at.part.name : at.part.rows.value(at.row, at.col));
+  }
+
+  classOf(row: number, col: number): CellClass | undefined {
+    const at = col === 0 ? undefined : this.placeOf(row, col);
+    return at?.part.rows.classOf(at.row, at.col);
+  }
+
+  /** placeOf is where a cell is among the answers' own, undefined for a column that its answer lacks. */
+  private placeOf(row: number, col: number) {
     let low = 0;
     let high = this.parts.length - 1;
     while (low < high) {
@@ -187,11 +199,8 @@ export class ManyRows extends StoredRows {
     if (!part || row < 0 || row >= this.length) {
       return undefined;
     }
-    if (col === 0) {
-      return part.name;
-    }
-    const place = part.places[col - 1]!;
-    return place < 0 ? undefined : part.rows.value(row - part.start, place);
+    const place = col === 0 ? 0 : part.places[col - 1]!;
+    return place < 0 ? undefined : { part, row: row - part.start, col: place };
   }
 }
 

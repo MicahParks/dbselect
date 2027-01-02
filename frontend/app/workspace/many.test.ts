@@ -2,7 +2,13 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
 import { ConnectionSchema } from "~/gen/dbselect/v1/connection_pb";
-import { ResultColumnSchema, RowSchema, TypeCategory } from "~/gen/dbselect/v1/result_pb";
+import {
+  CellClass,
+  ResultColumnSchema,
+  RowSchema,
+  TypeCategory,
+} from "~/gen/dbselect/v1/result_pb";
+import { cellClass } from "~/grid/cells";
 import { ResultRows } from "~/grid/result-rows";
 import {
   answeredOf,
@@ -77,6 +83,16 @@ describe("a run's one grid", () => {
     expect([rows.value(0, 2), rows.value(0, 3)]).toEqual([null, undefined]);
     expect([rows.value(1, 1), rows.value(1, 2), rows.value(1, 3)]).toEqual(["2", undefined, "eu"]);
     expect(rows.at(1)).toEqual({ __i: 1, __lacking: "no column", c0: "b", c1: "2", c3: "eu" });
+  });
+  it("keeps what a value is beside its text, wherever its column lands", () => {
+    const classed = answer("b", [["v"], ["id"]], []);
+    const of = { text: "42", class: CellClass.TEXT };
+    classed.rows!.append([create(RowSchema, { cells: [{ text: "x" }, of] })]);
+    const { rows } = drawn([answer("a", [["id"]], [["1"]]), classed]);
+    expect([rows.at(0), rows.at(1)].map((row) => cellClass(row!, 1))).toEqual([
+      undefined,
+      CellClass.TEXT,
+    ]);
   });
   it("keeps two columns of one name two", () => {
     const { heads, rows } = drawn([

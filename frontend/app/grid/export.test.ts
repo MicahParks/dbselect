@@ -46,7 +46,7 @@ describe("export", () => {
     expect(qualify(Engine.OPENSEARCH, "docker-cluster", "t")).toBe("`t`");
   });
   it("renders an INSERT a row, with NULLs", () => {
-    expect(rowInsert(Engine.POSTGRESQL, '"shop"."t"', columns, row)).toBe(
+    expect(rowInsert(Engine.POSTGRESQL, '"shop"."t"', columns, row).sql).toBe(
       'INSERT INTO "shop"."t" ("id", "Note Text") VALUES (\'1\', NULL);',
     );
     expect(resultInserts(Engine.MYSQL, "t", columns, [row, row2])).toBe(

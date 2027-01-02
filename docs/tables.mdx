@@ -149,8 +149,8 @@ Click a cell to open its whole value in a drawer beside the grid, however long i
 Right-click a cell for its menu:
 
 - **View value**, and **Edit value…** on a row you can edit
-- **Copy value**, **Copy as SQL literal** (the value quoted for the database's SQL), and **Copy column name**
-- **Copy row as JSON**, **Copy row as CSV**, and **Copy row as INSERT**
+- **Copy value**, **Copy as SQL literal** ([the value in the database's SQL](#rows-as-sql)), and **Copy column name**
+- **Copy row as JSON**, **Copy row as CSV**, and [**Copy row as INSERT**](#rows-as-sql)
 - the filter, **Filter where … = this**
 
 The same menu is under **More** (⋮) at the top of the drawer, for a touch screen.
@@ -176,9 +176,15 @@ dbSelect shows a value of bytes as `\x` and its hex, such as `\x00ff`. On databa
 - Edits, deletes, and cascades find a row by a key of bytes, such as a 16-byte UUID, as by any other key.
 - A contains filter on bytes matches the hex you see.
 
-**Copy as SQL literal**, **Copy row as INSERT**, and [**Download SQL**](#export-rows) write bytes as the database's own literal, such as `x'00ff'` on MySQL. Run on that database, the statement stores the same bytes.
-
 Each database's page says which of its types hold bytes.
+
+### Rows as SQL
+
+**Copy as SQL literal**, **Copy row as INSERT**, and [**Download SQL**](#export-rows) write each value as the database's own literal for its type, such as `x'00ff'` for bytes on MySQL. Run on that database, the statement stores the same values.
+
+- **Columns the database fills.** An `INSERT` from a table's page leaves out generated and computed columns, and an identity that takes no value, such as PostgreSQL's `GENERATED ALWAYS`. A comment above it names them. The database gives the new row its own values there, so a key it fills is a new one. An identity that takes a value, such as MySQL's `AUTO_INCREMENT`, keeps the row's.
+- **From a query.** A query's result doesn't say which columns the database fills, except for SQL Server's `rowversion`. Take the others out of the `SELECT`.
+- **Values that aren't exact.** Some values can't be written in full, such as a `FLOAT` of which a MySQL query shows six digits. A comment after the value gives the reason, such as `/* Not exact: a result shows six digits of a FLOAT */`. When you copy, the message mentions it too.
 
 ## Edit rows
 
@@ -374,7 +380,7 @@ The file is read where it is on your disk, so choose it from a folder on this ma
 
 - **Download CSV**, **Download JSON**, or **Download Excel**. The Excel workbook's numbers and dates are typed cells, as for [a query's result](/docs/sql-editor#export-a-result).
 - **Download Parquet**: each column keeps [its type](/docs/sql-editor#types-in-a-parquet-file).
-- **Download SQL**: the rows as `INSERT` statements into the table.
+- **Download SQL**: [the rows as `INSERT` statements](#rows-as-sql) into the table.
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or every row shown, to paste into an issue or a document.
 
 A file is named for the table, such as `public.orders.csv`. To save every row of a large table, choose **Query this table** and [export every row to a file](/docs/sql-editor#export-every-row-to-a-file). To copy one row, right-click it and choose **Copy row as JSON**, **Copy row as CSV**, or **Copy row as INSERT**.

@@ -88,6 +88,59 @@ func (x TypeCategory) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+// CellClass is what a value is where neither its text nor its column's type tells. A column of SQLite's may hold 42 and
+// '42', and an attribute of DynamoDB's 42 in one item and '42' in another, which a result shows alike.
+type CellClass int32
+
+const (
+	CellClass_CELL_CLASS_UNSPECIFIED CellClass = 0
+	// TEXT is text that reads as a number, or as bytes are shown.
+	CellClass_CELL_CLASS_TEXT CellClass = 1
+	// NUMBER is a number in a result's column of text.
+	CellClass_CELL_CLASS_NUMBER CellClass = 2
+	// ENCODED is a value shown as another is: text that is not UTF-8, as its bytes, and a document of DynamoDB's with a set
+	// or bytes in it, as JSON.
+	CellClass_CELL_CLASS_ENCODED CellClass = 3
+)
+
+// Enum value maps for CellClass.
+var (
+	CellClass_name = map[int32]string{
+		0: "CELL_CLASS_UNSPECIFIED",
+		1: "CELL_CLASS_TEXT",
+		2: "CELL_CLASS_NUMBER",
+		3: "CELL_CLASS_ENCODED",
+	}
+	CellClass_value = map[string]int32{
+		"CELL_CLASS_UNSPECIFIED": 0,
+		"CELL_CLASS_TEXT":        1,
+		"CELL_CLASS_NUMBER":      2,
+		"CELL_CLASS_ENCODED":     3,
+	}
+)
+
+func (x CellClass) Enum() *CellClass {
+	p := new(CellClass)
+	*p = x
+	return p
+}
+
+func (x CellClass) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CellClass) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_result_proto_enumTypes[1].Descriptor()
+}
+
+func (CellClass) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_result_proto_enumTypes[1]
+}
+
+func (x CellClass) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 // RowProblem is how a data file's row is not as its others are: more fields than the header, fewer, or bytes that the
 // encoding cannot read.
 type RowProblem int32
@@ -130,11 +183,11 @@ func (x RowProblem) String() string {
 }
 
 func (RowProblem) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[1].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[2].Descriptor()
 }
 
 func (RowProblem) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[1]
+	return &file_dbselect_v1_result_proto_enumTypes[2]
 }
 
 func (x RowProblem) Number() protoreflect.EnumNumber {
@@ -193,11 +246,11 @@ func (x ParameterType) String() string {
 }
 
 func (ParameterType) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[2].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[3].Descriptor()
 }
 
 func (ParameterType) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[2]
+	return &file_dbselect_v1_result_proto_enumTypes[3]
 }
 
 func (x ParameterType) Number() protoreflect.EnumNumber {
@@ -240,11 +293,11 @@ func (x PlanUnit) String() string {
 }
 
 func (PlanUnit) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[3].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[4].Descriptor()
 }
 
 func (PlanUnit) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[3]
+	return &file_dbselect_v1_result_proto_enumTypes[4]
 }
 
 func (x PlanUnit) Number() protoreflect.EnumNumber {
@@ -290,11 +343,11 @@ func (x PlanWarning) String() string {
 }
 
 func (PlanWarning) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[4].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[5].Descriptor()
 }
 
 func (PlanWarning) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[4]
+	return &file_dbselect_v1_result_proto_enumTypes[5]
 }
 
 func (x PlanWarning) Number() protoreflect.EnumNumber {
@@ -339,11 +392,11 @@ func (x TransactionState) String() string {
 }
 
 func (TransactionState) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[5].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[6].Descriptor()
 }
 
 func (TransactionState) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[5]
+	return &file_dbselect_v1_result_proto_enumTypes[6]
 }
 
 func (x TransactionState) Number() protoreflect.EnumNumber {
@@ -563,6 +616,7 @@ type Cell struct {
 	xxx_hidden_Absent      bool                   `protobuf:"varint,3,opt,name=absent"`
 	xxx_hidden_Note        *string                `protobuf:"bytes,4,opt,name=note"`
 	xxx_hidden_Shown       *string                `protobuf:"bytes,5,opt,name=shown"`
+	xxx_hidden_Class       CellClass              `protobuf:"varint,6,opt,name=class,enum=dbselect.v1.CellClass"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -638,29 +692,43 @@ func (x *Cell) GetShown() string {
 	return ""
 }
 
+func (x *Cell) GetClass() CellClass {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 5) {
+			return x.xxx_hidden_Class
+		}
+	}
+	return CellClass_CELL_CLASS_UNSPECIFIED
+}
+
 func (x *Cell) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *Cell) SetIsNull(v bool) {
 	x.xxx_hidden_IsNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
 }
 
 func (x *Cell) SetAbsent(v bool) {
 	x.xxx_hidden_Absent = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *Cell) SetNote(v string) {
 	x.xxx_hidden_Note = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
 func (x *Cell) SetShown(v string) {
 	x.xxx_hidden_Shown = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *Cell) SetClass(v CellClass) {
+	x.xxx_hidden_Class = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
 }
 
 func (x *Cell) HasText() bool {
@@ -698,6 +766,13 @@ func (x *Cell) HasShown() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
+func (x *Cell) HasClass() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
 func (x *Cell) ClearText() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Text = nil
@@ -723,6 +798,11 @@ func (x *Cell) ClearShown() {
 	x.xxx_hidden_Shown = nil
 }
 
+func (x *Cell) ClearClass() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Class = CellClass_CELL_CLASS_UNSPECIFIED
+}
+
 type Cell_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -734,6 +814,8 @@ type Cell_builder struct {
 	Note *string
 	// shown is a workbook's cell as Excel shows it, where that is known and is not text.
 	Shown *string
+	// class is said only where the value's text and its column's type tell another.
+	Class *CellClass
 }
 
 func (b0 Cell_builder) Build() *Cell {
@@ -741,24 +823,28 @@ func (b0 Cell_builder) Build() *Cell {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Text = b.Text
 	}
 	if b.IsNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
 		x.xxx_hidden_IsNull = *b.IsNull
 	}
 	if b.Absent != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_Absent = *b.Absent
 	}
 	if b.Note != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_Note = b.Note
 	}
 	if b.Shown != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
 		x.xxx_hidden_Shown = b.Shown
+	}
+	if b.Class != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_Class = *b.Class
 	}
 	return m0
 }
@@ -5330,13 +5416,14 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x125\n" +
 	"\bcategory\x18\x03 \x01(\x0e2\x19.dbselect.v1.TypeCategoryR\bcategory\x12\x1c\n" +
 	"\tprecision\x18\x04 \x01(\rR\tprecision\x12\x14\n" +
-	"\x05scale\x18\x05 \x01(\rR\x05scale\"u\n" +
+	"\x05scale\x18\x05 \x01(\rR\x05scale\"\xa3\x01\n" +
 	"\x04Cell\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x17\n" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\x12\x16\n" +
 	"\x06absent\x18\x03 \x01(\bR\x06absent\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x12\x14\n" +
-	"\x05shown\x18\x05 \x01(\tR\x05shown\"y\n" +
+	"\x05shown\x18\x05 \x01(\tR\x05shown\x12,\n" +
+	"\x05class\x18\x06 \x01(\x0e2\x16.dbselect.v1.CellClassR\x05class\"y\n" +
 	"\x03Row\x12'\n" +
 	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x04R\x06number\x121\n" +
@@ -5510,7 +5597,12 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x12TYPE_CATEGORY_UUID\x10\b\x12\x16\n" +
 	"\x12TYPE_CATEGORY_ENUM\x10\t\x12\x17\n" +
 	"\x13TYPE_CATEGORY_OTHER\x10\n" +
-	"*\x8c\x01\n" +
+	"*k\n" +
+	"\tCellClass\x12\x1a\n" +
+	"\x16CELL_CLASS_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fCELL_CLASS_TEXT\x10\x01\x12\x15\n" +
+	"\x11CELL_CLASS_NUMBER\x10\x02\x12\x16\n" +
+	"\x12CELL_CLASS_ENCODED\x10\x03*\x8c\x01\n" +
 	"\n" +
 	"RowProblem\x12\x1b\n" +
 	"\x17ROW_PROBLEM_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -5543,79 +5635,81 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x18TRANSACTION_STATE_FAILED\x10\x03B\xa4\x01\n" +
 	"\x0fcom.dbselect.v1B\vResultProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_result_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_dbselect_v1_result_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_dbselect_v1_result_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_dbselect_v1_result_proto_goTypes = []any{
 	(TypeCategory)(0),        // 0: dbselect.v1.TypeCategory
-	(RowProblem)(0),          // 1: dbselect.v1.RowProblem
-	(ParameterType)(0),       // 2: dbselect.v1.ParameterType
-	(PlanUnit)(0),            // 3: dbselect.v1.PlanUnit
-	(PlanWarning)(0),         // 4: dbselect.v1.PlanWarning
-	(TransactionState)(0),    // 5: dbselect.v1.TransactionState
-	(*ResultColumn)(nil),     // 6: dbselect.v1.ResultColumn
-	(*Cell)(nil),             // 7: dbselect.v1.Cell
-	(*Row)(nil),              // 8: dbselect.v1.Row
-	(*QueryParameter)(nil),   // 9: dbselect.v1.QueryParameter
-	(*ResultSet)(nil),        // 10: dbselect.v1.ResultSet
-	(*QueryError)(nil),       // 11: dbselect.v1.QueryError
-	(*SentParameter)(nil),    // 12: dbselect.v1.SentParameter
-	(*StatementStarted)(nil), // 13: dbselect.v1.StatementStarted
-	(*ResultColumns)(nil),    // 14: dbselect.v1.ResultColumns
-	(*RowBatch)(nil),         // 15: dbselect.v1.RowBatch
-	(*ResultDone)(nil),       // 16: dbselect.v1.ResultDone
-	(*StatementDone)(nil),    // 17: dbselect.v1.StatementDone
-	(*Plan)(nil),             // 18: dbselect.v1.Plan
-	(*PlanNode)(nil),         // 19: dbselect.v1.PlanNode
-	(*PlanProperty)(nil),     // 20: dbselect.v1.PlanProperty
-	(*PlanMeasure)(nil),      // 21: dbselect.v1.PlanMeasure
-	(*StatementFailed)(nil),  // 22: dbselect.v1.StatementFailed
-	(*QueryDone)(nil),        // 23: dbselect.v1.QueryDone
-	(*SortKey)(nil),          // 24: dbselect.v1.SortKey
-	(*ColumnFilter)(nil),     // 25: dbselect.v1.ColumnFilter
-	(*NumberRange)(nil),      // 26: dbselect.v1.NumberRange
-	(*DateRange)(nil),        // 27: dbselect.v1.DateRange
-	(*ValueSet)(nil),         // 28: dbselect.v1.ValueSet
-	(*RowCount)(nil),         // 29: dbselect.v1.RowCount
-	(*DistinctValue)(nil),    // 30: dbselect.v1.DistinctValue
-	(*RowKey)(nil),           // 31: dbselect.v1.RowKey
-	(*CellChange)(nil),       // 32: dbselect.v1.CellChange
-	(*RowUpdate)(nil),        // 33: dbselect.v1.RowUpdate
-	(*DependentRows)(nil),    // 34: dbselect.v1.DependentRows
-	(*NewRow)(nil),           // 35: dbselect.v1.NewRow
+	(CellClass)(0),           // 1: dbselect.v1.CellClass
+	(RowProblem)(0),          // 2: dbselect.v1.RowProblem
+	(ParameterType)(0),       // 3: dbselect.v1.ParameterType
+	(PlanUnit)(0),            // 4: dbselect.v1.PlanUnit
+	(PlanWarning)(0),         // 5: dbselect.v1.PlanWarning
+	(TransactionState)(0),    // 6: dbselect.v1.TransactionState
+	(*ResultColumn)(nil),     // 7: dbselect.v1.ResultColumn
+	(*Cell)(nil),             // 8: dbselect.v1.Cell
+	(*Row)(nil),              // 9: dbselect.v1.Row
+	(*QueryParameter)(nil),   // 10: dbselect.v1.QueryParameter
+	(*ResultSet)(nil),        // 11: dbselect.v1.ResultSet
+	(*QueryError)(nil),       // 12: dbselect.v1.QueryError
+	(*SentParameter)(nil),    // 13: dbselect.v1.SentParameter
+	(*StatementStarted)(nil), // 14: dbselect.v1.StatementStarted
+	(*ResultColumns)(nil),    // 15: dbselect.v1.ResultColumns
+	(*RowBatch)(nil),         // 16: dbselect.v1.RowBatch
+	(*ResultDone)(nil),       // 17: dbselect.v1.ResultDone
+	(*StatementDone)(nil),    // 18: dbselect.v1.StatementDone
+	(*Plan)(nil),             // 19: dbselect.v1.Plan
+	(*PlanNode)(nil),         // 20: dbselect.v1.PlanNode
+	(*PlanProperty)(nil),     // 21: dbselect.v1.PlanProperty
+	(*PlanMeasure)(nil),      // 22: dbselect.v1.PlanMeasure
+	(*StatementFailed)(nil),  // 23: dbselect.v1.StatementFailed
+	(*QueryDone)(nil),        // 24: dbselect.v1.QueryDone
+	(*SortKey)(nil),          // 25: dbselect.v1.SortKey
+	(*ColumnFilter)(nil),     // 26: dbselect.v1.ColumnFilter
+	(*NumberRange)(nil),      // 27: dbselect.v1.NumberRange
+	(*DateRange)(nil),        // 28: dbselect.v1.DateRange
+	(*ValueSet)(nil),         // 29: dbselect.v1.ValueSet
+	(*RowCount)(nil),         // 30: dbselect.v1.RowCount
+	(*DistinctValue)(nil),    // 31: dbselect.v1.DistinctValue
+	(*RowKey)(nil),           // 32: dbselect.v1.RowKey
+	(*CellChange)(nil),       // 33: dbselect.v1.CellChange
+	(*RowUpdate)(nil),        // 34: dbselect.v1.RowUpdate
+	(*DependentRows)(nil),    // 35: dbselect.v1.DependentRows
+	(*NewRow)(nil),           // 36: dbselect.v1.NewRow
 }
 var file_dbselect_v1_result_proto_depIdxs = []int32{
 	0,  // 0: dbselect.v1.ResultColumn.category:type_name -> dbselect.v1.TypeCategory
-	7,  // 1: dbselect.v1.Row.cells:type_name -> dbselect.v1.Cell
-	1,  // 2: dbselect.v1.Row.problem:type_name -> dbselect.v1.RowProblem
-	2,  // 3: dbselect.v1.QueryParameter.type:type_name -> dbselect.v1.ParameterType
-	6,  // 4: dbselect.v1.ResultSet.columns:type_name -> dbselect.v1.ResultColumn
-	8,  // 5: dbselect.v1.ResultSet.rows:type_name -> dbselect.v1.Row
-	12, // 6: dbselect.v1.QueryError.parameters:type_name -> dbselect.v1.SentParameter
-	6,  // 7: dbselect.v1.ResultColumns.columns:type_name -> dbselect.v1.ResultColumn
-	8,  // 8: dbselect.v1.RowBatch.rows:type_name -> dbselect.v1.Row
-	18, // 9: dbselect.v1.StatementDone.plan:type_name -> dbselect.v1.Plan
-	19, // 10: dbselect.v1.Plan.root:type_name -> dbselect.v1.PlanNode
-	20, // 11: dbselect.v1.PlanNode.properties:type_name -> dbselect.v1.PlanProperty
-	19, // 12: dbselect.v1.PlanNode.children:type_name -> dbselect.v1.PlanNode
-	21, // 13: dbselect.v1.PlanNode.measures:type_name -> dbselect.v1.PlanMeasure
-	4,  // 14: dbselect.v1.PlanNode.warnings:type_name -> dbselect.v1.PlanWarning
-	3,  // 15: dbselect.v1.PlanMeasure.unit:type_name -> dbselect.v1.PlanUnit
-	11, // 16: dbselect.v1.StatementFailed.error:type_name -> dbselect.v1.QueryError
-	5,  // 17: dbselect.v1.QueryDone.transaction:type_name -> dbselect.v1.TransactionState
-	26, // 18: dbselect.v1.ColumnFilter.number_range:type_name -> dbselect.v1.NumberRange
-	27, // 19: dbselect.v1.ColumnFilter.date_range:type_name -> dbselect.v1.DateRange
-	28, // 20: dbselect.v1.ColumnFilter.in:type_name -> dbselect.v1.ValueSet
-	7,  // 21: dbselect.v1.DistinctValue.value:type_name -> dbselect.v1.Cell
-	7,  // 22: dbselect.v1.RowKey.cells:type_name -> dbselect.v1.Cell
-	7,  // 23: dbselect.v1.CellChange.value:type_name -> dbselect.v1.Cell
-	31, // 24: dbselect.v1.RowUpdate.key:type_name -> dbselect.v1.RowKey
-	32, // 25: dbselect.v1.RowUpdate.changes:type_name -> dbselect.v1.CellChange
-	32, // 26: dbselect.v1.NewRow.values:type_name -> dbselect.v1.CellChange
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	1,  // 1: dbselect.v1.Cell.class:type_name -> dbselect.v1.CellClass
+	8,  // 2: dbselect.v1.Row.cells:type_name -> dbselect.v1.Cell
+	2,  // 3: dbselect.v1.Row.problem:type_name -> dbselect.v1.RowProblem
+	3,  // 4: dbselect.v1.QueryParameter.type:type_name -> dbselect.v1.ParameterType
+	7,  // 5: dbselect.v1.ResultSet.columns:type_name -> dbselect.v1.ResultColumn
+	9,  // 6: dbselect.v1.ResultSet.rows:type_name -> dbselect.v1.Row
+	13, // 7: dbselect.v1.QueryError.parameters:type_name -> dbselect.v1.SentParameter
+	7,  // 8: dbselect.v1.ResultColumns.columns:type_name -> dbselect.v1.ResultColumn
+	9,  // 9: dbselect.v1.RowBatch.rows:type_name -> dbselect.v1.Row
+	19, // 10: dbselect.v1.StatementDone.plan:type_name -> dbselect.v1.Plan
+	20, // 11: dbselect.v1.Plan.root:type_name -> dbselect.v1.PlanNode
+	21, // 12: dbselect.v1.PlanNode.properties:type_name -> dbselect.v1.PlanProperty
+	20, // 13: dbselect.v1.PlanNode.children:type_name -> dbselect.v1.PlanNode
+	22, // 14: dbselect.v1.PlanNode.measures:type_name -> dbselect.v1.PlanMeasure
+	5,  // 15: dbselect.v1.PlanNode.warnings:type_name -> dbselect.v1.PlanWarning
+	4,  // 16: dbselect.v1.PlanMeasure.unit:type_name -> dbselect.v1.PlanUnit
+	12, // 17: dbselect.v1.StatementFailed.error:type_name -> dbselect.v1.QueryError
+	6,  // 18: dbselect.v1.QueryDone.transaction:type_name -> dbselect.v1.TransactionState
+	27, // 19: dbselect.v1.ColumnFilter.number_range:type_name -> dbselect.v1.NumberRange
+	28, // 20: dbselect.v1.ColumnFilter.date_range:type_name -> dbselect.v1.DateRange
+	29, // 21: dbselect.v1.ColumnFilter.in:type_name -> dbselect.v1.ValueSet
+	8,  // 22: dbselect.v1.DistinctValue.value:type_name -> dbselect.v1.Cell
+	8,  // 23: dbselect.v1.RowKey.cells:type_name -> dbselect.v1.Cell
+	8,  // 24: dbselect.v1.CellChange.value:type_name -> dbselect.v1.Cell
+	32, // 25: dbselect.v1.RowUpdate.key:type_name -> dbselect.v1.RowKey
+	33, // 26: dbselect.v1.RowUpdate.changes:type_name -> dbselect.v1.CellChange
+	33, // 27: dbselect.v1.NewRow.values:type_name -> dbselect.v1.CellChange
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_result_proto_init() }
@@ -5635,7 +5729,7 @@ func file_dbselect_v1_result_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_result_proto_rawDesc), len(file_dbselect_v1_result_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,

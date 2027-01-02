@@ -1,6 +1,7 @@
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
-import { bytesOf, pieces, type TypedColumn } from "~/lib/sql-bytes";
+import { partiql, partiqlText } from "~/lib/dynamo-literal";
+import { bytesOf, pieces, textPieces, utf8Length, type TypedColumn } from "~/lib/sql-bytes";
 import { bareIdent, quoteIdent, sqlLiteral } from "~/lib/syntax";
 
 /**
@@ -116,7 +117,6 @@ function sqliteEqual(name: string, type: string, value: string, plain: string): 
  * kind. Its bytes have no literal.
  */
 function dynamoEqual(name: string, kinds: string, value: string): string | undefined {
-  const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
   const literals = kinds.split(" | ").flatMap((kind) => {
     switch (kind) {
       case "N":
@@ -130,13 +130,12 @@ function dynamoEqual(name: string, kinds: string, value: string): string | undef
         if (!/^[[{]/.test(value)) {
           return [];
         }
-        // JSON is PartiQL but for its strings' quotes, and a set's brackets.
-        const text = value.replace(/"(?:[^"\\]|\\.)*"/g, (s) => quoted(JSON.parse(s) as string));
+        const text = partiql(value);
         return [kind.endsWith("S") ? `<<${text.slice(1, -1)}>>` : text];
       }
       case "S":
       case "":
-        return [quoted(value)];
+        return [partiqlText(value)];
     }
     return [];
   });
@@ -428,34 +427,11 @@ function oracleEqual(
 
 /** oracleText is a text as one literal, or as those that hold it in turn, the first made a type that holds more by to. */
 function oracleText(value: string, to: string): string {
-  const encoder = new TextEncoder();
-  return joined(
-    textPieces(value, ORACLE_LITERAL, (char) => encoder.encode(char).length),
-    (first) => `${to}(${first})`,
-  );
+  return joined(textPieces(value, ORACLE_LITERAL, utf8Length), (first) => `${to}(${first})`);
 }
 
 /** joined is a text's pieces as literals, the first of several made a type that holds them all by grown. */
 function joined(pieces: string[], grown: (first: string) => string): string {
   const [first = "", ...rest] = pieces.map((piece) => `'${piece.replaceAll("'", "''")}'`);
   return rest.length === 0 ? first : [grown(first), ...rest].join(" || ");
-}
-
-/** textPieces cuts a text into those of at most n each, as size counts a character. */
-function textPieces(value: string, n: number, size: (char: string) => number): string[] {
-  const out: string[] = [];
-  let from = 0;
-  let at = 0;
-  let held = 0;
-  for (const char of value) {
-    const more = size(char);
-    if (held + more > n) {
-      out.push(value.slice(from, at));
-      from = at;
-      held = 0;
-    }
-    at += char.length;
-    held += more;
-  }
-  return [...out, value.slice(from)];
 }

@@ -1,6 +1,7 @@
 package oracle
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -25,8 +26,11 @@ func testJobs(t *testing.T, s server) {
 	t.Cleanup(func() { enginetest.Try(t, admin, drop...) })
 	enginetest.Exec(t, admin, "CREATE USER dbselect_jobs IDENTIFIED BY dbselect", "GRANT CREATE SESSION, CREATE JOB TO dbselect_jobs")
 	owner := enginetest.OpenURL(t, Driver{}, enginetest.As(t, s.url(), "dbselect_jobs", "dbselect")).(*DB)
+	// A schedule without a minute runs at once where its hour is now.
+	hour := time.Now().UTC().Add(12 * time.Hour).Hour()
+	nightly := fmt.Sprintf("FREQ=DAILY;BYHOUR=%d", hour)
 	made := `BEGIN
-  DBMS_SCHEDULER.CREATE_SCHEDULE('NIGHTLY', repeat_interval => 'FREQ=DAILY;BYHOUR=3');
+  DBMS_SCHEDULER.CREATE_SCHEDULE('NIGHTLY', repeat_interval => '` + nightly + `');
   DBMS_SCHEDULER.CREATE_PROGRAM('SWEEP', 'PLSQL_BLOCK', 'BEGIN NULL; END;', enabled => TRUE);
   DBMS_SCHEDULER.CREATE_JOB('FAILING', 'PLSQL_BLOCK', 'BEGIN RAISE_APPLICATION_ERROR(-20001, ''boom''); END;',
     start_date => TO_TIMESTAMP_TZ('2026-01-01 02:00:00 America/New_York', 'YYYY-MM-DD HH24:MI:SS TZR'), repeat_interval => 'FREQ=DAILY;BYHOUR=2;BYMINUTE=0;BYSECOND=0', enabled => TRUE, comments => 'fails');
@@ -61,7 +65,7 @@ END;`
 		"slow one": {text: "SYSTIMESTAMP + INTERVAL '1' DAY", next: "2099-01-01T00:00:00", zone: "UTC"},
 		"OFF":      {text: "FREQ=HOURLY"},
 		"ONCE":     {text: "Once, at 2099-05-06 07:08:09 +05:30", next: "2099-05-06T07:08:09", zone: "+05:30"},
-		"NAMED":    {text: "FREQ=DAILY;BYHOUR=3", next: "T03:"},
+		"NAMED":    {text: nightly, next: fmt.Sprintf("T%02d:", hour)},
 		"AT_ONCE":  {text: "Once, as soon as it is enabled"},
 	}
 	for name, want := range schedules {

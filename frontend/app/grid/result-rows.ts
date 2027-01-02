@@ -1,5 +1,5 @@
-import type { Row } from "~/gen/dbselect/v1/result_pb";
-import { field, type GridRow, type Rows } from "./cells";
+import { CellClass, type Row } from "~/gen/dbselect/v1/result_pb";
+import { field, setCell, type GridRow, type Rows } from "./cells";
 
 /** A cell is its text, null for NULL, and undefined for a field its document lacks. */
 export type Value = string | null | undefined;
@@ -32,6 +32,8 @@ export abstract class StoredRows implements Rows {
   }
 
   abstract value(row: number, col: number): Value;
+  /** classOf is what a value is, where neither its text nor its column tells. */
+  abstract classOf(row: number, col: number): CellClass | undefined;
 
   /** at is the row at an index of the result, as a grid draws it. */
   at(index: number): GridRow | undefined {
@@ -46,6 +48,10 @@ export abstract class StoredRows implements Rows {
       const value = this.value(index, col);
       if (value !== undefined) {
         out[this.fields[col]!] = value;
+      }
+      const is = this.classOf(index, col);
+      if (is !== undefined) {
+        setCell(out, col, value, is);
       }
     }
     return out;
@@ -146,6 +152,8 @@ export abstract class StoredRows implements Rows {
 export class ResultRows extends StoredRows {
   length = 0;
   private readonly chunks: Value[][] = [];
+  /** classes are the few cells' whose text does not tell what they are, by their place in the result. */
+  private readonly classes = new Map<number, CellClass>();
 
   append(rows: Row[]): void {
     for (const row of rows) {
@@ -157,6 +165,9 @@ export class ResultRows extends StoredRows {
       for (let col = 0; col < this.width; col++) {
         const cell = row.cells[col];
         chunk.push(!cell || cell.absent ? undefined : cell.isNull ? null : cell.text);
+        if (cell && cell.class !== CellClass.UNSPECIFIED) {
+          this.classes.set(this.length * this.width + col, cell.class);
+        }
       }
       this.length++;
     }
@@ -164,5 +175,9 @@ export class ResultRows extends StoredRows {
 
   value(row: number, col: number): Value {
     return this.chunks[row >> CHUNK_BITS]?.[(row & CHUNK_MASK) * this.width + col];
+  }
+
+  classOf(row: number, col: number): CellClass | undefined {
+    return this.classes.size === 0 ? undefined : this.classes.get(row * this.width + col);
   }
 }

@@ -1,0 +1,3875 @@
+[
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(array(bigint))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[[1],[],null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[ARRAY[BIGINT '1'], ARRAY[], NULL] AS array(array(bigint))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(boolean)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[true,null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[BOOLEAN 'true', NULL] AS array(boolean)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(char(3))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"a  \"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[CHAR 'a  '] AS array(char(3))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(decimal(38, 2))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[123456789012345678901234567890123456.78]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DECIMAL '123456789012345678901234567890123456.78'] AS array(decimal(38, 2))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(decimal(5, 3))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[12.340]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DECIMAL '12.340'] AS array(decimal(5, 3))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(double)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.5,1.0E10]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DOUBLE '1.5', DOUBLE '1.0E10'] AS array(double)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(double)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"NaN\",\"-Infinity\",0.1]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DOUBLE 'NaN', DOUBLE '-Infinity', DOUBLE '0.1'] AS array(double)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(integer)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,null,3]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[1, NULL, 3] AS array(integer)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(interval day(2) to second(6))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2 00:00:00.000000\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[INTERVAL '2 00:00:00.000000' DAY TO SECOND] AS array(interval day(2) to second(6))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(ipaddress)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"10.0.0.1\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[IPADDRESS '10.0.0.1'] AS array(ipaddress)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(json)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[{\"a\":[1,\"x\"]},null,\"s\",null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[JSON '{\"a\":[1,\"x\"]}', NULL, JSON '\"s\"', NULL] AS array(json)) /* Not exact: NULL and JSON's null are shown alike */);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(real)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[0.1]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[REAL '0.1'] AS array(real)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(row(x integer))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[{\"x\":1},null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[ROW(1), NULL] AS array(row(x integer))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(time(1))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"01:02:03.4\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[TIME '01:02:03.4'] AS array(time(1))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(timestamp(3) with time zone)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00.123 +05:30\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[TIMESTAMP '2024-01-15 10:30:00.123 +05:30'] AS array(timestamp(3) with time zone)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(timestamp(6))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00.123456\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[TIMESTAMP '2024-01-15 10:30:00.123456'] AS array(timestamp(6))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(uuid)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"12151fd2-7586-11e9-8f9e-2a86e4085a59\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[UUID '12151fd2-7586-11e9-8f9e-2a86e4085a59'] AS array(uuid)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(varbinary)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"\\\\x0a\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[X'0a'] AS array(varbinary)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"it's\",null,\"\\\"\\\\\",\"\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY['it''s', NULL, '\"\\', ''] AS array(varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, BIGINT '-9223372036854775808');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean",
+        "category": "BOOL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "true"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, BOOLEAN 'true');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(3)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CHAR '   ');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(4)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab  "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CHAR 'ab  ');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-0044-03-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DATE '-0044-03-15');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0099-01-02"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DATE '0099-01-02');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(20,0)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DECIMAL '5');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(38,0)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123456789012345678"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DECIMAL '12345678901234567890123456789012345678');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(5,3)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-12.340"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DECIMAL '-12.340');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '-Infinity');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '0.1');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0E10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '1.0E10');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5.0E-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '5.0E-324');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '862310.8497603019');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE 'NaN');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "hyperloglog",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x020c03008003440000583d5b802008de"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(X'020c03008003440000583d5b802008de' AS hyperloglog));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval day(2) to second(6)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-0 00:00:00.001000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '-0 00:00:00.001000' DAY TO SECOND);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval day(2) to second(6)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2 03:04:05.678000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '2 03:04:05.678000' DAY TO SECOND);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval year(2) to month",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-0-3"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '-0-3' YEAR TO MONTH);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval year(2) to month",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2-3"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '2-3' YEAR TO MONTH);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ipaddress",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, IPADDRESS '10.0.0.1');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, JSON '\"a\"');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"b\":1,\"a\":[true,null,\"it's \\\" \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, JSON '{\"b\":1,\"a\":[true,null,\"it''s \\\" \"]}');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"n\":12345678901234567890.123456789}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, JSON '{\"n\":12345678901234567890.123456789}');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(date, array(integer))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"2024-01-15\":[1,2]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY[DATE '2024-01-15'], ARRAY[ARRAY[1, 2]]) AS map(date, array(integer))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(double, varbinary)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"1.5\":\"\\\\x00ff\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY[DOUBLE '1.5'], ARRAY[X'00ff']) AS map(double, varbinary)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(integer, varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"1\":null,\"2\":\"b\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY[1, 2], ARRAY[NULL, 'b']) AS map(integer, varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(row(integer, varchar), integer)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"[1, a]\":2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, NULL /* Not exact: no literal is made of the value shown */);\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(varchar(1), double)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":2.0,\"z\":1.5}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY['a', 'z'], ARRAY[DOUBLE '2.0', DOUBLE '1.5']) AS map(varchar(1), double)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(varchar, row(a integer, b varchar))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"it's\":{\"a\":1,\"b\":\"x\"}}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY['it''s'], ARRAY[ROW(1, 'x')]) AS map(varchar, row(a integer, b varchar))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL '-Infinity');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL '0.1');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1234567.9"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL '1234567.9');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL 'NaN');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(a integer, a integer)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":1,\"a\":2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, 2) AS row(a integer, a integer)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(a integer, varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,\"b\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, 'b') AS row(a integer, varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(a row(integer, varchar), \"b \"\"c\"\"\" array(date), c timestamp(3))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":[1,null],\"b \\\"c\\\"\":[\"2024-01-15\"],\"c\":\"2024-01-15 10:30:00.123\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(ROW(1, NULL), ARRAY[DATE '2024-01-15'], TIMESTAMP '2024-01-15 10:30:00.123') AS row(a row(integer, varchar), \"b \"\"c\"\"\" array(date), c timestamp(3))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(id integer, \"The Name\" varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"id\":1,\"The Name\":\"x\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, 'x') AS row(id integer, \"The Name\" varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(integer, date)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,\"2024-01-01\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, DATE '2024-01-01') AS row(integer, date)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "smallint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-32768"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, SMALLINT '-32768');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tdigest",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00000000000000f03f00000000000008400000000000005940000000000000084003000000000000000000f03f00000000000000400000000000000840000000000000f03f000000000000f03f000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(X'00000000000000f03f00000000000008400000000000005940000000000000084003000000000000000000f03f00000000000000400000000000000840000000000000f03f000000000000f03f000000000000f03f' AS tdigest));\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(1)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "01:02:03.4"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIME '01:02:03.4');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(2) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.12+05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIME '10:30:00.12+05:30');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(0) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00 +05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00 +05:30');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(0)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-03-10 02:30:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-03-10 02:30:00');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(3) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123 America/New_York"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00.123 America/New_York');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(6) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-11-03 01:30:00.123456 America/New_York"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-11-03 01:30:00.123456 America/New_York');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(9)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456789"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00.123456789');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TINYINT '-7');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12151fd2-7586-11e9-8f9e-2a86e4085a59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, UUID '12151fd2-7586-11e9-8f9e-2a86e4085a59');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, X'');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, X'00ff');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'C:\\temp\\it''s');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\nb\u0000c😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a\nb\u0000c😀');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a;--"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a;--');\n"
+  },
+  {
+    "engine": "TRINO",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(9)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'x');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "HyperLogLog",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x020c03008003440000583d5b802008de"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(X'020c03008003440000583d5b802008de' AS hyperloglog));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(array(bigint))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[[1],[],null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[ARRAY[BIGINT '1'], ARRAY[], NULL] AS array(array(bigint))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(boolean)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[true,null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[BOOLEAN 'true', NULL] AS array(boolean)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(char(3))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"a  \"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[CHAR 'a  '] AS array(char(3))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(decimal(38,2))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[123456789012345678901234567890123456.78]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DECIMAL '123456789012345678901234567890123456.78'] AS array(decimal(38,2))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(decimal(5,3))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[12.340]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DECIMAL '12.340'] AS array(decimal(5,3))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(double)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.5,1.0E10]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DOUBLE '1.5', DOUBLE '1.0E10'] AS array(double)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(double)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"NaN\",\"-Infinity\",0.1]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[DOUBLE 'NaN', DOUBLE '-Infinity', DOUBLE '0.1'] AS array(double)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(integer)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,null,3]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[1, NULL, 3] AS array(integer)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(interval day(2) to second(6))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2 00:00:00.000000\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[INTERVAL '2 00:00:00.000000' DAY TO SECOND] AS array(interval day(2) to second(6))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(ipaddress)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"10.0.0.1\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[IPADDRESS '10.0.0.1'] AS array(ipaddress)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(json)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[{\"a\":[1,\"x\"]},null,\"s\",null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[JSON '{\"a\":[1,\"x\"]}', NULL, JSON '\"s\"', NULL] AS array(json)) /* Not exact: NULL and JSON's null are shown alike */);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(real)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[0.1]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[REAL '0.1'] AS array(real)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(row(\"x\" integer))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[{\"x\":1},null]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[ROW(1), NULL] AS array(row(\"x\" integer))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(time(1))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"01:02:03.4\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[TIME '01:02:03.4'] AS array(time(1))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(timestamp(3) with time zone)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00.123 +05:30\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[TIMESTAMP '2024-01-15 10:30:00.123 +05:30'] AS array(timestamp(3) with time zone)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(timestamp(6))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"2024-01-15 10:30:00.123456\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[TIMESTAMP '2024-01-15 10:30:00.123456'] AS array(timestamp(6))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(uuid)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"12151fd2-7586-11e9-8f9e-2a86e4085a59\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[UUID '12151fd2-7586-11e9-8f9e-2a86e4085a59'] AS array(uuid)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(varbinary)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"\\\\x0a\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY[X'0a'] AS array(varbinary)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "array(varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[\"it's\",null,\"\\\"\\\\\",\"\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ARRAY['it''s', NULL, '\"\\', ''] AS array(varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, BIGINT '-9223372036854775808');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "boolean",
+        "category": "BOOL"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "true"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, BOOLEAN 'true');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(3)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CHAR '   ');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(4)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab  "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CHAR 'ab  ');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-0044-03-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DATE '-0044-03-15');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0099-01-02"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DATE '0099-01-02');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(20,0)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DECIMAL '5');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(38,0)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123456789012345678"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DECIMAL '12345678901234567890123456789012345678');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(5,3)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-12.340"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DECIMAL '-12.340');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '-Infinity');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '0.1');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0E10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '1.0E10');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5.0E-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '5.0E-324');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE '862310.8497603019');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, DOUBLE 'NaN');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "integer",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 5);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval day(2) to second(6)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-0 00:00:00.001000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '-0 00:00:00.001000' DAY TO SECOND);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval day(2) to second(6)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2 03:04:05.678000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '2 03:04:05.678000' DAY TO SECOND);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval year(2) to month",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-0-3"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '-0-3' YEAR TO MONTH);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "interval year(2) to month",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2-3"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, INTERVAL '2-3' YEAR TO MONTH);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ipaddress",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10.0.0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, IPADDRESS '10.0.0.1');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, JSON '\"a\"');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"b\":1,\"a\":[true,null,\"it's \\\" \"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, JSON '{\"b\":1,\"a\":[true,null,\"it''s \\\" \"]}');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"n\":12345678901234567890.123456789}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, JSON '{\"n\":12345678901234567890.123456789}');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(date, array(integer))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"2024-01-15\":[1,2]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY[DATE '2024-01-15'], ARRAY[ARRAY[1, 2]]) AS map(date, array(integer))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(double, varbinary)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"1.5\":\"\\\\x00ff\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY[DOUBLE '1.5'], ARRAY[X'00ff']) AS map(double, varbinary)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(integer, varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"1\":null,\"2\":\"b\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY[1, 2], ARRAY[NULL, 'b']) AS map(integer, varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(row(integer, varchar), integer)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"[1, a]\":2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, NULL /* Not exact: no literal is made of the value shown */);\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(varchar(1), double)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":2.0,\"z\":1.5}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY['a', 'z'], ARRAY[DOUBLE '2.0', DOUBLE '1.5']) AS map(varchar(1), double)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "map(varchar, row(\"a\" integer, \"b\" varchar))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"it's\":{\"a\":1,\"b\":\"x\"}}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(MAP(ARRAY['it''s'], ARRAY[ROW(1, 'x')]) AS map(varchar, row(\"a\" integer, \"b\" varchar))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "qdigest(bigint)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x007b14ae47e17a843f00000000000000000000000000000000010000000000000003000000000000000500000000000000000000f03f010000000000008000000000000000f03f020000000000008000000000000000f03f030000000000008003000000000000000002000000000000800700000000000000000100000000000080"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(X'007b14ae47e17a843f00000000000000000000000000000000010000000000000003000000000000000500000000000000000000f03f010000000000008000000000000000f03f020000000000008000000000000000f03f030000000000008003000000000000000002000000000000800700000000000000000100000000000080' AS qdigest(bigint)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-Infinity"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL '-Infinity');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL '0.1');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1234567.9"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL '1234567.9');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "NaN"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, REAL 'NaN');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(\"a\" integer, \"a\" integer)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":1,\"a\":2}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, 2) AS row(\"a\" integer, \"a\" integer)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(\"a\" integer, varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,\"b\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, 'b') AS row(\"a\" integer, varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(\"a\" row(integer, varchar), \"b \"\"c\"\"\" array(date), \"c\" timestamp(3))",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":[1,null],\"b \\\"c\\\"\":[\"2024-01-15\"],\"c\":\"2024-01-15 10:30:00.123\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(ROW(1, NULL), ARRAY[DATE '2024-01-15'], TIMESTAMP '2024-01-15 10:30:00.123') AS row(\"a\" row(integer, varchar), \"b \"\"c\"\"\" array(date), \"c\" timestamp(3))));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(\"id\" integer, \"The Name\" varchar)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"id\":1,\"The Name\":\"x\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, 'x') AS row(\"id\" integer, \"The Name\" varchar)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "row(integer, date)",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1,\"2024-01-01\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(ROW(1, DATE '2024-01-01') AS row(integer, date)));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "smallint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-32768"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, SMALLINT '-32768');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tdigest",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00000000000000f03f00000000000008400000000000005940000000000000084003000000000000000000f03f00000000000000400000000000000840000000000000f03f000000000000f03f000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, CAST(X'00000000000000f03f00000000000008400000000000005940000000000000084003000000000000000000f03f00000000000000400000000000000840000000000000f03f000000000000f03f000000000000f03f' AS tdigest));\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(1)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "01:02:03.4"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIME '01:02:03.4');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(12)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "23:59:59.999999999999"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIME '23:59:59.999999999999');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(2) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.12+05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIME '10:30:00.12+05:30');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(0) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00 +05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00 +05:30');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(0)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-03-10 02:30:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-03-10 02:30:00');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(12) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456789012 UTC"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00.123456789012 UTC');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(12)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456789012"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00.123456789012');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(3) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123 America/New_York"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00.123 America/New_York');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(6) with time zone",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-11-03 01:30:00.123456 America/New_York"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-11-03 01:30:00.123456 America/New_York');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(9)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456789"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TIMESTAMP '2024-01-15 10:30:00.123456789');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, TINYINT '-7');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12151fd2-7586-11e9-8f9e-2a86e4085a59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, UUID '12151fd2-7586-11e9-8f9e-2a86e4085a59');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, X'');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, X'00ff');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, '');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'C:\\temp\\it''s');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\nb\u0000c😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a\nb\u0000c😀');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a;--"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'a;--');\n"
+  },
+  {
+    "engine": "TRINO",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "integer",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(9)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"id\", \"c\") VALUES (1, 'x');\n"
+  }
+]

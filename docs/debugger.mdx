@@ -15,7 +15,7 @@ You debug a routine from its own tab, with the values you would [run it](/docs/s
 
 <Shot
   name="debugger-before"
-  alt="The Debugger tab before a run: when to stop, how long it may stand paused, the three tables its source writes to or locks, and the breakpoint that's set."
+  alt="The Debugger tab before a run: when to stop, how long it may stay paused, the three tables its source writes to or locks, and the breakpoint set."
 />
 
 If your login lacks a right, the tab lists it under **Before it starts**, with the statement that grants it. The tables the routine writes to stand under **While it is paused**.
@@ -57,7 +57,7 @@ While it is paused, **Variables** shows the arguments and the local variables, a
 
 <Shot
   name="debugger"
-  alt="A package's function paused at a breakpoint, its next line marked. Below are its arguments, local variables, and package variables, what the changed ones were at the last stop, the call stack, and the locks the run holds."
+  alt="A package's function paused at a breakpoint. Below are its variables, a field that reads one by its path, the call stack, and the locks the run holds."
 />
 
 To change a variable, type one value. An expression isn't a value: `price * 2` is refused.
@@ -71,7 +71,7 @@ The run has its own connection and transaction. When the routine returns, nothin
 
 <Shot
   name="debugger-returned"
-  alt="A function that has returned, with the question Keep what it wrote, or roll it back? and the time left before it's rolled back. The value it returned is below."
+  alt="A function that has returned, with the question Keep what it wrote, or roll it back? and the time left. The value it returned is below."
 />
 
 A rollback leaves these, and dbSelect names the ones it finds before the run starts:
@@ -126,7 +126,7 @@ Oracle stops only in code compiled with `PLSQL_OPTIMIZE_LEVEL = 1`, and its defa
 
 <Shot
   name="debugger-oracle-compile"
-  alt="The Compile for debugging dialog: the ALTER PACKAGE statement that will run, and what it does to the package, to sessions running it, and to sessions that have used it."
+  alt="The Compile for debugging dialog: the ALTER PACKAGE statement that will run, and what it does to the package and to the sessions that use it."
 />
 
 <Note>

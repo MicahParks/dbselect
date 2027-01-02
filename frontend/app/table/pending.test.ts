@@ -2,7 +2,17 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
 import { StagedKind, StagedRowSchema } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { cellAbsent, cellEdited, cellUnset, cellValue, rowState, type GridRow } from "~/grid/cells";
+import { CellClass } from "~/gen/dbselect/v1/result_pb";
+import {
+  cellAbsent,
+  cellClass,
+  cellEdited,
+  cellUnset,
+  cellValue,
+  rowState,
+  setCell,
+  type GridRow,
+} from "~/grid/cells";
 import {
   commitRequest,
   insertId,
@@ -64,6 +74,15 @@ describe("PendingStore", () => {
     expect(rows[0]).not.toHaveProperty("c1");
     expect(cellAbsent(rows[0]!, 1)).toBe(true);
     expect(cellValue(rows[0]!, 1)).toBeUndefined();
+  });
+
+  it("draws an edited value as one whose text says all of it", () => {
+    const store = new PendingStore();
+    store.setCell(table, key("7"), "note", "43", "42");
+    const row: GridRow = { __i: 0, __key: keyId(key("7")), c0: "7" };
+    setCell(row, 1, "42", CellClass.TEXT);
+    const [edited] = overlay([row], ["id", "note"], store.changes(table));
+    expect([cellClass(row, 1), cellClass(edited!, 1)]).toEqual([CellClass.TEXT, undefined]);
   });
 
   it("drops a row's edits when it is deleted, and reverts a row or one cell", () => {

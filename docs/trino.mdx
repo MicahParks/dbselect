@@ -138,7 +138,9 @@ Values are shown as Trino writes them as text:
 | `array`, `map`, `row`                                      | JSON: a map's keys in order, and a row as an object of its fields' names, or a list if its fields have none |
 | `varbinary`, and a type with no text such as `HyperLogLog` | `\x` and its bytes in hex                                                                                   |
 
-A query's result keeps nine fraction digits of a time or a timestamp, where Trino keeps up to twelve. Browsing a table shows them all.
+A query's result keeps nine fraction digits of a time or a timestamp, where Trino keeps up to twelve. Browsing a table shows them all. So [a row copied as an `INSERT`](/docs/tables#rows-as-sql) from a query's result says in a comment that such a time may not be exact, and one from the table's page is.
+
+A copied row writes each value in its column's own type, such as `DATE '2026-07-04'`, because Trino takes no text in its place. A `map` whose keys are arrays or rows has no such form from what's shown. The row gets `NULL` there, and a comment marks it as not exact.
 
 ## Server
 

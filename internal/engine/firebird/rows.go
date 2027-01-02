@@ -55,7 +55,8 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	page := dialect.Page(p, key, count)
 	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + where + page.OrderBy +
 		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
-	result, err := d.runner.ReadAll(ctx, d.db, query, args...)
+	found := &encoded{}
+	result, err := d.runner.ReadAll(context.WithValue(ctx, encodedKey{}, found), d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -68,6 +69,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		}.Build()
 	}
 	result.SetColumns(typed)
+	found.set(result.GetRows())
 	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, rel, where, args) })
 	if err != nil {
 		return nil, nil, err

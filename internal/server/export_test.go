@@ -89,9 +89,11 @@ func TestExportQuery(t *testing.T) {
 		open func(t *testing.T) (*browser, string)
 		// noResult is a statement that returns no result set.
 		noResult string
+		// one is the number 1 as the engine's INSERT has it.
+		one string
 	}{
-		"SQLite":     {open: sqliteBrowser, noResult: "CREATE TABLE made (v TEXT)"},
-		"PostgreSQL": {open: postgresBrowser, noResult: "SET application_name = 'export'"},
+		"SQLite":     {open: sqliteBrowser, noResult: "CREATE TABLE made (v TEXT)", one: "1"},
+		"PostgreSQL": {open: postgresBrowser, noResult: "SET application_name = 'export'", one: "'1'"},
 	}
 	for name, e := range engines {
 		t.Run(name, func(t *testing.T) {
@@ -143,7 +145,7 @@ func TestExportQuery(t *testing.T) {
 					}},
 					"SQL": {format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, check: func(t *testing.T, file string) {
 						lines := strings.Split(file, "\n")
-						if len(lines) != exportRows+1 || lines[0] != `INSERT INTO "shop"."copies" ("id", "name", "note") VALUES ('1', 'row 1', NULL);` || lines[exportRows] != "" {
+						if len(lines) != exportRows+1 || lines[0] != `INSERT INTO "shop"."copies" ("id", "name", "note") VALUES (`+e.one+`, 'row 1', NULL);` || lines[exportRows] != "" {
 							t.Errorf("%d lines, the first %q", len(lines), lines[0])
 						}
 					}},

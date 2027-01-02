@@ -114,6 +114,14 @@ func (t *table) kindsOf(name string) []string {
 	})
 }
 
+func (t *table) kindsIn(columns []string) [][]string {
+	out := make([][]string, len(columns))
+	for i, name := range columns {
+		out[i] = t.kindsOf(name)
+	}
+	return out
+}
+
 // resultColumns are columns' headers, each typed by its kinds.
 func (t *table) resultColumns(columns []string) []*dbselectv1.ResultColumn {
 	out := make([]*dbselectv1.ResultColumn, len(columns))

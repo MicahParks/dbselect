@@ -6,6 +6,8 @@ package resultfile
 import (
 	"bufio"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -20,6 +22,8 @@ type Options struct {
 	Table string
 	// QuoteEmpty writes empty text as "" in a CSV file, so it is told from NULL, which is nothing.
 	QuoteEmpty bool
+	// Page says that the rows are a table's page's, which reads the whole of a value that a query's result rounds.
+	Page bool
 }
 
 // Documents reports an engine whose rows are documents, which JSON writes as relaxed Extended JSON.
@@ -57,7 +61,7 @@ func New(w *bufio.Writer, o Options) (*Writer, error) {
 		if table == "" {
 			table = "table"
 		}
-		f = &inserts{engine: o.Engine, table: table}
+		f = &inserts{engine: o.Engine, table: table, page: o.Page}
 	default:
 		return nil, fmt.Errorf("%v is not a format a result is written in", o.Format)
 	}
@@ -261,44 +265,94 @@ func (*documents) foot(o *out) {
 	o.str("\n]\n")
 }
 
-// inserts is an INSERT statement a row, every name quoted and every value a literal of the engine's SQL: a string, or
-// bytes.
+// inserts is an INSERT statement a row, every name quoted and every value a literal that its column stores as the value.
 type inserts struct {
-	engine  dbselectv1.Engine
-	table   string
-	lead    string
-	columns []*dbselectv1.ResultColumn
+	engine dbselectv1.Engine
+	table  string
+	page   bool
+
+	// kept are the columns' places in a row, without those the server fills itself.
+	kept     []int
+	columns  []*dbselectv1.ResultColumn
+	literals []literal
+	// into is a statement up to its values, and note the line above the first.
+	into, note string
 }
 
 func (s *inserts) head(_ *out, columns []*dbselectv1.ResultColumn) {
-	names := make([]string, len(columns))
-	for i, column := range columns {
-		names[i] = quoteIdent(s.engine, column.GetName())
-	}
 	s.columns = columns
-	s.lead = "INSERT INTO " + s.table + " (" + strings.Join(names, ", ") + ") VALUES ("
+	var names, left []string
+	filled := func(column *dbselectv1.ResultColumn) bool {
+		return s.engine == dbselectv1.Engine_ENGINE_SQLSERVER && strings.EqualFold(column.GetDataType(), "timestamp")
+	}
+	// A result of nothing else is of values to put elsewhere.
+	given := slices.ContainsFunc(columns, func(column *dbselectv1.ResultColumn) bool { return !filled(column) })
+	for i, column := range columns {
+		name := quoteIdent(s.engine, column.GetName())
+		if given && filled(column) {
+			left = append(left, name)
+			continue
+		}
+		names, s.kept = append(names, name), append(s.kept, i)
+	}
+	s.literals = make([]literal, len(columns))
+	for _, i := range s.kept {
+		s.literals[i] = literalOf(s.engine, columns[i], s.page)
+	}
+	s.into = "INTO " + s.table + " (" + strings.Join(names, ", ") + ") VALUES ("
+	s.note = leftOut(left)
 }
 
-func (s *inserts) row(o *out, cells []*dbselectv1.Cell) {
-	long := oracleLong(s.engine, s.columns, cells)
-	if long != nil {
-		oracleBlock(o, long, cells)
+// leftOut is the line that names the columns an INSERT is without.
+func leftOut(names []string) string {
+	if len(names) == 0 {
+		return ""
 	}
-	o.str(s.lead)
-	for i := range s.columns {
-		if i > 0 {
+	return "-- Left out, since the server fills it: " + lineBreaks.ReplaceAllString(strings.Join(names, ", "), " ") + "\n"
+}
+
+// lineBreaks are what may end a comment's line.
+var lineBreaks = regexp.MustCompile("[\\x00-\\x1f\\x7f\u0085\u2028\u2029]+")
+
+func (s *inserts) row(o *out, cells []*dbselectv1.Cell) {
+	if s.engine == dbselectv1.Engine_ENGINE_DYNAMODB {
+		s.item(o, cells)
+		return
+	}
+	o.str(s.note)
+	s.note = ""
+	var held map[int]oracleHeld
+	block := false
+	insert, modes := "INSERT ", ""
+	switch s.engine {
+	case dbselectv1.Engine_ENGINE_ORACLE:
+		held = oracleHolds(s.columns, cells)
+		block = oracleBlock(o, held)
+	case dbselectv1.Engine_ENGINE_MYSQL:
+		if modes = mysqlModes(s.columns, cells); modes != "" {
+			insert = "INSERT /*+ SET_VAR(sql_mode = '" + modes + "') */ "
+		}
+	case dbselectv1.Engine_ENGINE_MARIADB:
+		if modes = mysqlModes(s.columns, cells); modes != "" {
+			insert = "SET STATEMENT sql_mode = '" + modes + "' FOR INSERT "
+		}
+	}
+	o.str(insert)
+	o.str(s.into)
+	for n, i := range s.kept {
+		if n > 0 {
 			o.str(", ")
 		}
-		if text, null, _ := value(cells, i); null {
+		if _, null, _ := value(cells, i); null {
 			o.str("NULL")
-		} else if name := long[i]; name != "" {
-			o.str(name)
+		} else if h, ok := held[i]; ok {
+			o.str(h.value)
 		} else {
-			sqlLiteral(o, s.engine, s.columns[i], text)
+			s.literals[i](o, cells[i])
 		}
 	}
 	o.str(");\n")
-	if long != nil {
+	if block {
 		o.str("END;\n/\n")
 	}
 }

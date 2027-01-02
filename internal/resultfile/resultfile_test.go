@@ -143,7 +143,11 @@ func TestParity(t *testing.T) {
 			for name, file := range files {
 				for _, batch := range []int{1, 2, 256} {
 					if got := write(t, file.options, columns, rows, batch); got != file.want {
-						t.Errorf("%s, %d rows a batch:\n got %q\nwant %q", name, batch, got, file.want)
+						at := 0
+						for at < min(len(got), len(file.want)) && got[at] == file.want[at] {
+							at++
+						}
+						t.Errorf("%s, %d rows a batch, from byte %d:\n got %.300q\nwant %.300q", name, batch, at, got[max(at-40, 0):], file.want[max(at-40, 0):])
 					}
 				}
 			}
@@ -173,7 +177,7 @@ func TestNew(t *testing.T) {
 	}{
 		"no format is refused":           {refused: true},
 		"an unknown format is refused":   {options: Options{Format: 99}, refused: true},
-		"INSERTs name table by default":  {options: Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: dbselectv1.Engine_ENGINE_SQLITE}, want: "INSERT INTO table (\"a\") VALUES ('1');\n"},
+		"INSERTs name table by default":  {options: Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: dbselectv1.Engine_ENGINE_SQLITE}, want: "INSERT INTO table (\"a\") VALUES (1);\n"},
 		"INSERTs take the name as typed": {options: Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: dbselectv1.Engine_ENGINE_MYSQL, Table: "shop.`order`"}, want: "INSERT INTO shop.`order` (`a`) VALUES ('1');\n"},
 	}
 	columns := []*dbselectv1.ResultColumn{dbselectv1.ResultColumn_builder{Name: proto.String("a")}.Build()}

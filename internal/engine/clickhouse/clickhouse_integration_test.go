@@ -1053,13 +1053,13 @@ func server(t *testing.T, protocol string) {
 			t.Fatal(err)
 		}
 		dropsIt := dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: proto.String("kept"), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum()}.Build()}.Build()
-		for check, want := range map[string]string{"gone > 2": "id > 1", "id > 2": "id > 2"} {
-			_, err := alter(ctx, db, "renamed", dropsIt, addsCheck("kept", check))
-			if (err == nil) != (check == want) {
-				t.Errorf("%s: %v", check, err)
+		for _, tt := range []struct{ check, left string }{{check: "gone > 2", left: "id > 1"}, {check: "id > 2", left: "id > 2"}} {
+			_, err := alter(ctx, db, "renamed", dropsIt, addsCheck("kept", tt.check))
+			if (err == nil) != (tt.check == tt.left) {
+				t.Errorf("%s: %v", tt.check, err)
 			}
-			if r, err := db.Relation(ctx, "dbselect", "renamed"); err != nil || len(r.GetConstraints()) != 1 || r.GetConstraints()[0].GetDefinition() != "("+want+")" {
-				t.Errorf("after %s the checks are %v: %v", check, r.GetConstraints(), err)
+			if r, err := db.Relation(ctx, "dbselect", "renamed"); err != nil || len(r.GetConstraints()) != 1 || r.GetConstraints()[0].GetDefinition() != "("+tt.left+")" {
+				t.Errorf("after %s the checks are %v: %v", tt.check, r.GetConstraints(), err)
 			}
 		}
 

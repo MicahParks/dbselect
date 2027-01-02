@@ -18,9 +18,9 @@ import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { engineText, speaksSql } from "~/lib/engine";
 import { own, selectedValue } from "~/lib/events";
-import { sqlLiteral } from "~/lib/syntax";
+import { filledColumns, noted, storedLiteral, type StoredColumn } from "~/lib/sql-literal";
 import { useWorkspace } from "~/workspace/context";
-import { cellAbsent, cellText, type GridRow } from "./cells";
+import { cellClass, cellAbsent, cellText, type GridRow } from "./cells";
 import { rowCSV, rowDocument, rowInsert, rowJSON } from "./export";
 import type { CellRef } from "./result-grid";
 
@@ -41,7 +41,7 @@ export interface MenuAction {
 
 /** CellActions is what a cell's menu offers, wherever the menu is drawn: at the pointer, or in the cell viewer. */
 export interface CellActions {
-  columns: Pick<ResultColumn, "name" | "category" | "dataType">[];
+  columns: (Pick<ResultColumn, "name" | "category" | "dataType"> & StoredColumn)[];
   /** table qualifies INSERT statements; without it the placeholder "table" is used. */
   table?: string;
   onView?: (cell: CellRef) => void;
@@ -90,9 +90,13 @@ export function useCellSelect(
       case "copy":
         await copy(value ?? "", "the value");
         break;
-      case "copy-literal":
-        await copy(sqlLiteral(engine, value, column), "the value as a SQL literal");
+      case "copy-literal": {
+        const is = cellClass(row, cell.col);
+        const literal = storedLiteral(engine, column, { text: value, class: is });
+        const why = literal.inexact ? `, not exact: ${literal.inexact}` : "";
+        await copy(noted(literal), "the value as a SQL literal" + why);
         break;
+      }
       case "copy-json":
         await copy(
           engineText(engine).extendedJSON ? rowDocument(columns, row) : rowJSON(columns, row),
@@ -102,9 +106,17 @@ export function useCellSelect(
       case "copy-csv":
         await copy(rowCSV(columns, row), "the row as CSV");
         break;
-      case "copy-insert":
-        await copy(rowInsert(engine, table ?? "table", columns, row), "the row as an INSERT");
+      case "copy-insert": {
+        const { sql, inexact } = rowInsert(engine, table ?? "table", columns, row);
+        const filled = filledColumns(engine, columns).join(", ");
+        await copy(
+          sql,
+          "the row as an INSERT" +
+            (filled ? ` without ${filled}, which the server fills` : "") +
+            (inexact ? ". A comment in it marks a value that is not exact" : ""),
+        );
         break;
+      }
       case "copy-column":
         await copy(column.name, "the column name");
         break;

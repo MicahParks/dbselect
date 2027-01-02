@@ -1,0 +1,658 @@
+[
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      },
+      {
+        "name": "m",
+        "dataType": "M",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "map"
+      },
+      {
+        "text": "true"
+      },
+      {
+        "text": "{\"\\\"k\\\"\":2,\"in\":{\"é\":[1]},\"it's\":\"2\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'map', 'any': true, 'm': {'\"k\"':2,'in':{'é':[1]},'it''s':'2'}};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      },
+      {
+        "name": "n",
+        "dataType": "N",
+        "category": "NUMBER"
+      },
+      {
+        "name": "ns",
+        "dataType": "NS",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "numbers"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "0.00000000000000000000000000000000000001"
+      },
+      {
+        "text": "[-1.5,2]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'numbers', 'any': 42, 'n': 0.00000000000000000000000000000000000001, 'ns': <<-1.5,2>>};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      },
+      {
+        "name": "s",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "ss",
+        "dataType": "SS",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "texts"
+      },
+      {
+        "text": "42",
+        "class": "TEXT"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "[\"[\",\"it's\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'texts', 'any': '42', 's': '42', 'ss': <<'[','it''s'>>};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "list"
+      },
+      {
+        "text": "[\"it's \\\"a\\\" \\\\ b\",1.5,true,null,[],{}]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'list', 'any': ['it''s \"a\" \\ b',1.5,true,null,[],{}]};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "listed"
+      },
+      {
+        "text": "[1]",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'listed', 'any': '[1]'};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "sets"
+      },
+      {
+        "text": "[-1.5,2]",
+        "class": "ENCODED"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'sets', 'any': [-1.5,2] /* Not exact: a set or bytes in a document are shown as a list or text */};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "true"
+      },
+      {
+        "text": "true",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'true', 'any': 'true'};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "b",
+        "dataType": "B",
+        "category": "BINARY"
+      },
+      {
+        "name": "bs",
+        "dataType": "BS",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "bytes"
+      },
+      {
+        "text": "3q0="
+      },
+      {
+        "text": "[\"AQ==\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'bytes', 'b': NULL /* Not exact: PartiQL has no literal of bytes */, 'bs': NULL /* Not exact: PartiQL has no literal of bytes */};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "it's \"odd\"",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "n",
+        "dataType": "N",
+        "category": "NUMBER"
+      },
+      {
+        "name": "none",
+        "dataType": "NULL",
+        "category": "TEXT"
+      },
+      {
+        "name": "ok",
+        "dataType": "BOOL",
+        "category": "BOOL"
+      },
+      {
+        "name": "s",
+        "dataType": "S",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "all"
+      },
+      {
+        "text": ""
+      },
+      {
+        "text": "-12345678901234567890123456789012345678"
+      },
+      null,
+      {
+        "text": "true"
+      },
+      {
+        "text": "it's \"a\" \\ b\n;--é😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'all', 'it''s \"odd\"': '', 'n': -12345678901234567890123456789012345678, 'none': NULL, 'ok': true, 's': 'it''s \"a\" \\ b\n;--é😀'};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "m",
+        "dataType": "M",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "hidden"
+      },
+      {
+        "text": "{\"b\":\"3q0=\",\"s\":[[\"[\",\"it's\"]]}",
+        "class": "ENCODED"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'hidden', 'm': {'b':'3q0=','s':[['[','it''s']]} /* Not exact: a set or bytes in a document are shown as a list or text */};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      },
+      {
+        "name": "m",
+        "dataType": "M",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "map"
+      },
+      {
+        "text": "true"
+      },
+      {
+        "text": "{\"\\\"k\\\"\":2,\"in\":{\"é\":[1]},\"it's\":\"2\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'map', 'any': true, 'm': {'\"k\"':2,'in':{'é':[1]},'it''s':'2'}};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      },
+      {
+        "name": "n",
+        "dataType": "N",
+        "category": "NUMBER"
+      },
+      {
+        "name": "ns",
+        "dataType": "NS",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "numbers"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "0.00000000000000000000000000000000000001"
+      },
+      {
+        "text": "[-1.5,2]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'numbers', 'any': 42, 'n': 0.00000000000000000000000000000000000001, 'ns': <<-1.5,2>>};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      },
+      {
+        "name": "s",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "ss",
+        "dataType": "SS",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "texts"
+      },
+      {
+        "text": "42",
+        "class": "TEXT"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "[\"[\",\"it's\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'texts', 'any': '42', 's': '42', 'ss': <<'[','it''s'>>};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "list"
+      },
+      {
+        "text": "[\"it's \\\"a\\\" \\\\ b\",1.5,true,null,[],{}]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'list', 'any': ['it''s \"a\" \\ b',1.5,true,null,[],{}]};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "listed"
+      },
+      {
+        "text": "[1]",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'listed', 'any': '[1]'};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "sets"
+      },
+      {
+        "text": "[-1.5,2]",
+        "class": "ENCODED"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'sets', 'any': [-1.5,2] /* Not exact: a set or bytes in a document are shown as a list or text */};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "any",
+        "dataType": "S | BOOL | L | N | NS",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "true"
+      },
+      {
+        "text": "true",
+        "class": "TEXT"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'true', 'any': 'true'};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "b",
+        "dataType": "B",
+        "category": "BINARY"
+      },
+      {
+        "name": "bs",
+        "dataType": "BS",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "bytes"
+      },
+      {
+        "text": "3q0="
+      },
+      {
+        "text": "[\"AQ==\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'bytes', 'b': NULL /* Not exact: PartiQL has no literal of bytes */, 'bs': NULL /* Not exact: PartiQL has no literal of bytes */};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "it's \"odd\"",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "n",
+        "dataType": "N",
+        "category": "NUMBER"
+      },
+      {
+        "name": "none",
+        "dataType": "NULL",
+        "category": "TEXT"
+      },
+      {
+        "name": "ok",
+        "dataType": "BOOL",
+        "category": "BOOL"
+      },
+      {
+        "name": "s",
+        "dataType": "S",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "all"
+      },
+      {
+        "text": ""
+      },
+      {
+        "text": "-12345678901234567890123456789012345678"
+      },
+      null,
+      {
+        "text": "true"
+      },
+      {
+        "text": "it's \"a\" \\ b\n;--é😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'all', 'it''s \"odd\"': '', 'n': -12345678901234567890123456789012345678, 'none': NULL, 'ok': true, 's': 'it''s \"a\" \\ b\n;--é😀'};\n"
+  },
+  {
+    "engine": "DYNAMODB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "S",
+        "category": "TEXT"
+      },
+      {
+        "name": "m",
+        "dataType": "M",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "hidden"
+      },
+      {
+        "text": "{\"b\":\"3q0=\",\"s\":[[\"[\",\"it's\"]]}",
+        "class": "ENCODED"
+      }
+    ],
+    "insert": "INSERT INTO copied_to VALUE {'id': 'hidden', 'm': {'b':'3q0=','s':[['[','it''s']]} /* Not exact: a set or bytes in a document are shown as a list or text */};\n"
+  }
+]

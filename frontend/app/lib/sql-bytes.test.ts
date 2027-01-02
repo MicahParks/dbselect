@@ -92,9 +92,9 @@ describe("a literal of bytes", () => {
       { name: "photo", ...BYTES },
     ];
     const insert = (hex: string) =>
-      rowInsert(Engine.ORACLE, "t", columns, { __i: 0, c0: "1", c1: `\\x${hex}` });
+      rowInsert(Engine.ORACLE, "t", columns, { __i: 0, c0: "1", c1: `\\x${hex}` }).sql;
     expect(insert(line + line)).toBe(
-      `INSERT INTO t ("id", "photo") VALUES ('1', HEXTORAW('${line}' ||\n    '${line}'));`,
+      `INSERT INTO t ("id", "photo") VALUES (1, HEXTORAW('${line}' ||\n    '${line}'));`,
     );
     expect(insert(`${line}${line}cd`)).toBe(`DECLARE
   bytes1 BLOB;
@@ -103,7 +103,7 @@ BEGIN
   DBMS_LOB.WRITEAPPEND(bytes1, 1000, HEXTORAW('${line}'));
   DBMS_LOB.WRITEAPPEND(bytes1, 1000, HEXTORAW('${line}'));
   DBMS_LOB.WRITEAPPEND(bytes1, 1, HEXTORAW('cd'));
-  INSERT INTO t ("id", "photo") VALUES ('1', bytes1);
+  INSERT INTO t ("id", "photo") VALUES (1, bytes1);
 END;
 /`);
   });

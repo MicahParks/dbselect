@@ -300,11 +300,12 @@ func (d *DB) RowsPage(ctx context.Context, p engine.RowsParams) (*dbselectv1.Res
 // resultOf is items as rows of the table's columns, the attributes the sample and this page hold.
 func resultOf(t *table, items []map[string]types.AttributeValue) *dbselectv1.ResultSet {
 	columns := t.columns()
+	kinds := t.kindsIn(columns)
 	rows := make([]*dbselectv1.Row, len(items))
 	for i, item := range items {
 		cells := make([]*dbselectv1.Cell, len(columns))
 		for j, name := range columns {
-			cells[j] = cellOf(item[name])
+			cells[j] = cellIn(kinds[j], item[name])
 		}
 		rows[i] = dbselectv1.Row_builder{Cells: cells}.Build()
 	}

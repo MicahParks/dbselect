@@ -3,21 +3,14 @@ package resultfile
 import (
 	"encoding/hex"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
 
-const (
-	// oracleBytes is the most bytes a literal of Oracle's SQL holds, and oracleLine how many a line of a script does:
-	// SQL*Plus reads none of more than 2,499 characters.
-	oracleBytes = 2000
-	oracleLine  = 1000
-	// firebirdBytes is how many bytes a literal of Firebird's is given, which holds 65,535 characters.
-	firebirdBytes = 30000
-)
+// firebirdBytes is how many bytes a literal of Firebird's is given, which holds 65,535 characters.
+const firebirdBytes = 30000
 
 // clickHouseText are the types of ClickHouse's whose values are text or bytes.
 var clickHouseText = regexp.MustCompile(`^(lowcardinality\()?(nullable\()?(string|fixedstring\(\d+\))\)*$`)
@@ -49,12 +42,14 @@ func bytesOf(engine dbselectv1.Engine, column *dbselectv1.ResultColumn, text str
 	case dbselectv1.Engine_ENGINE_SQLSERVER:
 		return digits, dataType == "sql_variant" || dataType == "hierarchyid" || dataType == "geometry" || dataType == "geography"
 	case dbselectv1.Engine_ENGINE_CLICKHOUSE:
-		if clickHouseText.MatchString(dataType) {
-			value, err := hex.DecodeString(digits)
-			return digits, err == nil && !utf8.Valid(value)
-		}
+		return digits, clickHouseText.MatchString(dataType) && !isUTF8(digits)
 	}
 	return "", false
+}
+
+func isUTF8(digits string) bool {
+	value, err := hex.DecodeString(digits)
+	return err != nil || utf8.Valid(value)
 }
 
 // bytesLiteral writes bytes as the engine's own literal of them, and is false where it has none but the text that a result
@@ -130,51 +125,4 @@ func pieces(digits string, n int) []string {
 		out, digits = append(out, digits[:2*n]), digits[2*n:]
 	}
 	return append(out, digits)
-}
-
-// oracleLong are the cells of a row whose bytes no literal of Oracle's SQL holds, each by the variable of a block that the
-// row's INSERT takes it from.
-func oracleLong(engine dbselectv1.Engine, columns []*dbselectv1.ResultColumn, cells []*dbselectv1.Cell) map[int]string {
-	if engine != dbselectv1.Engine_ENGINE_ORACLE {
-		return nil
-	}
-	var out map[int]string
-	for i, column := range columns {
-		text, null, _ := value(cells, i)
-		if null || len(text) <= len(`\x`)+2*oracleBytes {
-			continue
-		}
-		if _, ok := bytesOf(engine, column, text); ok {
-			if out == nil {
-				out = map[int]string{}
-			}
-			out[i] = "bytes" + strconv.Itoa(len(out)+1)
-		}
-	}
-	return out
-}
-
-// oracleBlock writes the head of a PL/SQL block that holds such cells, which the row's INSERT and its END follow.
-func oracleBlock(o *out, long map[int]string, cells []*dbselectv1.Cell) {
-	o.str("DECLARE\n")
-	for i := range cells {
-		if name := long[i]; name != "" {
-			o.str("  " + name + " BLOB;\n")
-		}
-	}
-	o.str("BEGIN\n")
-	for i := range cells {
-		name := long[i]
-		if name == "" {
-			continue
-		}
-		o.str("  DBMS_LOB.CREATETEMPORARY(" + name + ", TRUE);\n")
-		text, _, _ := value(cells, i)
-		for _, piece := range pieces(text[len(`\x`):], oracleLine) {
-			o.str("  DBMS_LOB.WRITEAPPEND(" + name + ", " + strconv.Itoa(len(piece)/2) + ", HEXTORAW('")
-			o.str(piece)
-			o.str("'));\n")
-		}
-	}
-	o.str("  ")
 }

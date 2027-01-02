@@ -373,12 +373,23 @@ type farRows struct {
 	// failed is what refused the row after next.
 	failed error
 	done   bool
+	// classes is rows' own.
+	classes *classes
 }
 
 var _ driver.RowsColumnTypeDatabaseTypeName = (*farRows)(nil)
 
 // QueryContext runs any statement, and returns once its first row or its end is read, as conn's does.
 func (c *farConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	rows, err := c.rows(ctx, query, args)
+	if err != nil {
+		return nil, err
+	}
+	rows.classes = classesOf(ctx, rows)
+	return rows, nil
+}
+
+func (c *farConn) rows(ctx context.Context, query string, args []driver.NamedValue) (*farRows, error) {
 	st, err := c.prepared(query, args)
 	if err != nil {
 		return nil, err
@@ -584,6 +595,7 @@ func (r *farRows) Next(dest []driver.Value) error {
 	if len(r.next) != len(dest)*step {
 		return fmt.Errorf("%w: a row of %d values", errOutput, len(r.next))
 	}
+	r.classes.row()
 	for i := range dest {
 		v := r.next[i*step]
 		if r.paired && v.class == "REAL" {
@@ -604,8 +616,14 @@ func (r *farRows) Next(dest []driver.Value) error {
 			dest[i] = v.bytes
 		case "REAL":
 			dest[i] = own.text("SELECT ?", v.float)
+			r.classes.number(i)
+		case "INTEGER":
+			dest[i] = v.text
+			r.classes.number(i)
 		default:
-			dest[i] = floated(v.text)
+			text := floated(v.text)
+			dest[i] = text
+			r.classes.string(i, text)
 		}
 	}
 	if err := r.read(); err != nil {

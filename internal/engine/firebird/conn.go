@@ -202,7 +202,8 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 		}
 		return nil, c.kept(err)
 	}
-	return &rows{Rows: inner, conn: c, commit: own}, nil
+	found, _ := ctx.Value(encodedKey{}).(*encoded)
+	return &rows{Rows: inner, conn: c, commit: own, encoded: found}, nil
 }
 
 // kept is err without the driver's ErrBadConn while the wire is in step. The driver evicts a connection whose
@@ -242,12 +243,17 @@ type rows struct {
 	driver.Rows
 	conn   *conn
 	commit bool
+	// encoded is told of each value, where the caller asked.
+	encoded *encoded
 }
 
 func (r *rows) Next(dest []driver.Value) error {
 	err := r.Rows.Next(dest)
 	if errors.Is(err, io.EOF) {
 		return err
+	}
+	if err == nil {
+		r.encoded.row(dest)
 	}
 	return r.conn.kept(err)
 }

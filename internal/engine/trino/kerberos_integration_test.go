@@ -113,6 +113,14 @@ func TestKerberosCoordinator(t *testing.T) {
 		"kinit's ticket": {params: kerberos.Params{Realm: "DBSELECT.TEST", KDC: kdc, Credentials: kerberos.TicketCache}, cache: true},
 	}
 	servers := map[string]string{"directly": coordinator, "behind a load balancer that ends TLS": balanced}
+	// Its health says that it started. The first query it is ever asked loads its planner, for longer than a sign-in waits.
+	first := signIn(t, coordinator, named(credentials["a password"].params))
+	first.ConnectTimeout = time.Minute
+	warmed, err := Driver{}.Open(t.Context(), first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warmed.Close()
 	for where, server := range servers {
 		for name, tt := range credentials {
 			t.Run(where+", by "+name, func(t *testing.T) {

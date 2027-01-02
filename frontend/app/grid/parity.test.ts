@@ -42,6 +42,7 @@ const sqlEngines = [
   "FILES",
   "ACCESS",
   "ACROSS",
+  "DYNAMODB",
 ] as const;
 
 function written(c: Case): Pick<Case, "csv" | "json" | "documents" | "sql"> {

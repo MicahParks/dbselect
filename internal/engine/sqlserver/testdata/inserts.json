@@ -1,0 +1,3714 @@
+[
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'9223372036854775807');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "binary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff0000);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'ab   ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0001-01-01"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0001-01-01');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1753-01-01 23:59:59.997"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1753-01-01T23:59:59.997');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 00:00:00.000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15T00:00:00.000');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15T10:30:00.123');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime2",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0099-03-04 12:00:00.500"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0099-03-04 12:00:00.500');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime2",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.1234567"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.1234567');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime2",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9999-12-31 23:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'9999-12-31 23:59:59');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetimeoffset",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0099-03-04 12:00:00.1234567 -14:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0099-03-04 12:00:00.1234567 -14:00');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetimeoffset",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123 +05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.123 +05:30');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetimeoffset",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-03-04 12:00:00 +00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-03-04 12:00:00 +00:00');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'12345');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1234567890123456789012345678.0000000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1234567890123456789012345678.0000000001');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.7976931348623157e+308"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.7976931348623157e+308');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'862310.8497603019');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geography",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xad100000010c9a999999999901409a9999999999f13f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0xad100000010c9a999999999901409a9999999999f13f);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00000000020405000000000000000000000000000000000000000000000000001040000000000000000000000000000010400000000000001040000000000000000000000000000010400000000000000000000000000000000001000000020000000001000000ffffffff000000000a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00000000020405000000000000000000000000000000000000000000000000001040000000000000000000000000000010400000000000001040000000000000000000000000000010400000000000000000000000000000000001000000020000000001000000ffffffff000000000a);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xe6100000010f000000000000f03f000000000000004000000000000008400000000000001040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0xe6100000010f000000000000f03f000000000000004000000000000008400000000000001040);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "hierarchyid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "hierarchyid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x646d"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x646d);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "image",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'-5');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "money",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-922337203685477.5808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'-922337203685477.5808');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "日    "
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'日    ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ntext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "日本"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'日本');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'5');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.5000000e+000,-2.0000000e+000,1.0000000e-001]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'[1.5000000e+000,-2.0000000e+000,1.0000000e-001]');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\\r\nb\\\nc"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\\' + N'\r\nb\\' + N'\nc');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\n日"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\n日');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000\r\nGO\nb "
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\u0000\r\nGO\nb ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":\"it's\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'{\"a\":\"it''s\"}');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é日😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'é日😀');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'-1e-30');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.2345679e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.2345679e+06');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "smalldatetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15T10:30:00.000');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "smallmoney",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1000');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.10' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.10000000149011612"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.10000000149011612' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0001-01-01 10:30:00.0000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0001-01-01 10:30:00.0000000' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.0000000150474662e+30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.0000000150474662e+30' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.5000' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123456789012345678"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'12345678901234567890123456789012345678' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1e+300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1e+300' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 00:00:00.0000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 00:00:00.0000000' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.0000000 +05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.0000000 +05:30' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.1230000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.1230000' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.1234567"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.1234567' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'5' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x99bceea00b9cf84ebb6d6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x99bceea00b9cf84ebb6d6bb9bd380a11 /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'it''s' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'é' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a b"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a b');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.1234567"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'10:30:00.1234567');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "23:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'23:59:59');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uniqueidentifier",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'C:\\it''s');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Привет"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'Привет');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a> &#x20;<b>&#x20;</b>&#x0A;</a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'<a> &#x20;<b>&#x20;</b>&#x0A;</a>');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a> it's<b/></a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'<a> it''s<b/></a>');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "text &amp; <x/>日"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'text &amp; <x/>日');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER",
+        "identity": "identity",
+        "beyond": "(5, 1)"
+      },
+      {
+        "name": "n",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "int",
+        "category": "NUMBER",
+        "generated": "([n]*(2))"
+      },
+      {
+        "name": "version",
+        "dataType": "timestamp",
+        "category": "BINARY"
+      },
+      {
+        "name": "began",
+        "dataType": "datetime2(7)",
+        "category": "DATETIME",
+        "beyond": "GENERATED ALWAYS AS ROW START"
+      },
+      {
+        "name": "ended",
+        "dataType": "datetime2(7)",
+        "category": "DATETIME",
+        "beyond": "GENERATED ALWAYS AS ROW END"
+      }
+    ],
+    "cells": [
+      {
+        "text": "5"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "\\x00000000000007d1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.1234567"
+      },
+      {
+        "text": "9999-12-31 23:59:59.9999999"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: [id], [twice], [version], [began], [ended]\nINSERT INTO copied_to ([n]) VALUES (N'21');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9223372036854775807"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'9223372036854775807');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "binary(4)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff0000);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab   "
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'ab   ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0001-01-01"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0001-01-01');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1753-01-01 23:59:59.997"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1753-01-01T23:59:59.997');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 00:00:00.000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15T00:00:00.000');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15T10:30:00.123');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime2(0)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9999-12-31 23:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'9999-12-31 23:59:59');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime2(3)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0099-03-04 12:00:00.500"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0099-03-04 12:00:00.500');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime2(7)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.1234567"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.1234567');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetimeoffset(0)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-03-04 12:00:00 +00:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-03-04 12:00:00 +00:00');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetimeoffset(3)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123 +05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.123 +05:30');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetimeoffset(7)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0099-03-04 12:00:00.1234567 -14:00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0099-03-04 12:00:00.1234567 -14:00');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(38,10)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1234567890123456789012345678.0000000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1234567890123456789012345678.0000000001');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.7976931348623157e+308"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.7976931348623157e+308');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'862310.8497603019');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geography",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xad100000010c9a999999999901409a9999999999f13f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0xad100000010c9a999999999901409a9999999999f13f);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00000000020405000000000000000000000000000000000000000000000000001040000000000000000000000000000010400000000000001040000000000000000000000000000010400000000000000000000000000000000001000000020000000001000000ffffffff000000000a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00000000020405000000000000000000000000000000000000000000000000001040000000000000000000000000000010400000000000001040000000000000000000000000000010400000000000000000000000000000000001000000020000000001000000ffffffff000000000a);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xe6100000010f000000000000f03f000000000000004000000000000008400000000000001040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0xe6100000010f000000000000f03f000000000000004000000000000008400000000000001040);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "hierarchyid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "hierarchyid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x646d"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x646d);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "image",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'-5');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\":\"it's\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'{\"a\":\"it''s\"}');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "money",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-922337203685477.5808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'-922337203685477.5808');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nchar(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "日    "
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'日    ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "ntext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "日本"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'日本');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "numeric(5,0)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'12345');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'5');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000\r\nGO\nb "
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\u0000\r\nGO\nb ');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar(max)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\\r\nb\\\nc"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\\' + N'\r\nb\\' + N'\nc');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "nvarchar(max)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\n日"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\n日');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'-1e-30');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "real",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.2345679e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.2345679e+06');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "smalldatetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15T10:30:00.000');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "smallmoney",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1000');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.1' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'0.10' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.5000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1.5000' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.0000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'10:30:00.0000000' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123456789012345678"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'12345678901234567890123456789012345678' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1e+30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1e+30' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1e+300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'1e+300' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.0000000 +05:30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.0000000 +05:30' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.123' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.1234567"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15 10:30:00.1234567' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'2024-01-15' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'5' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'it''s' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sql_variant",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'é' /* Not exact: the value's own type is not known */);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "sysname",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a b"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a b');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(0)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "23:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'23:59:59');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(7)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "10:30:00.1234567"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'10:30:00.1234567');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uniqueidentifier",
+        "category": "UUID"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary(4)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x00ff);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary(max)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', 0x616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161);\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(10)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Привет"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'Привет');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é日😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'é日😀');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'C:\\it''s');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(max)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "vector(3)",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.5000000e+000,-2.0000000e+000,1.0000000e-001]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'[1.5000000e+000,-2.0000000e+000,1.0000000e-001]');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a> &#x20;<b>&#x20;</b>&#x0A;</a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'<a> &#x20;<b>&#x20;</b>&#x0A;</a>');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "<a> it's<b/></a>"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'<a> it''s<b/></a>');\n"
+  },
+  {
+    "engine": "SQLSERVER",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "xml",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "text &amp; <x/>日"
+      }
+    ],
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'text &amp; <x/>日');\n"
+  }
+]

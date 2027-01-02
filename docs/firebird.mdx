@@ -118,6 +118,8 @@ Values are shown as Firebird writes them:
 
 A key of bytes, such as the `CHAR(16) CHARACTER SET OCTETS` that `GEN_UUID()` fills, finds its row like any other key. Reading and matching the hex needs `HEX_DECODE` and `HEX_ENCODE`, from Firebird 4.
 
+Text in a column of `CHARACTER SET NONE` that isn't UTF-8 is shown as `\x` and its hex. A row [copied as an `INSERT`](/docs/tables#rows-as-sql) from the table's page stores the same bytes. From a query's result it stores the hex as text, and a comment marks it as not exact.
+
 Firebird keeps no count of a table's rows, so every count is exact. It reports no sizes either.
 
 ### The sidebar

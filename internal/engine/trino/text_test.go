@@ -41,11 +41,11 @@ func TestTypeOf(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got := typeOf(tt.name)
 			var args []string
-			for _, a := range got.args {
-				args = append(args, a.base)
+			for _, a := range got.Args {
+				args = append(args, a.Base)
 			}
-			if got.base != tt.base || !slices.Equal(got.params, tt.params) || !slices.Equal(args, tt.args) || !slices.Equal(got.names, tt.names) {
-				t.Errorf("typeOf(%q) = %s %v of %v named %v", tt.name, got.base, got.params, args, got.names)
+			if got.Base != tt.base || !slices.Equal(got.Params, tt.params) || !slices.Equal(args, tt.args) || !slices.Equal(got.Names, tt.names) {
+				t.Errorf("typeOf(%q) = %s %v of %v named %v", tt.name, got.Base, got.Params, args, got.Names)
 			}
 		})
 	}

@@ -1,7 +1,13 @@
 import type { DataGridColumn } from "@awesome.me/webawesome-pro/dist/components/data-grid/data-grid.js";
 import { html } from "lit";
 
-import { RowProblem, TypeCategory, type ResultColumn, type Row } from "~/gen/dbselect/v1/result_pb";
+import {
+  CellClass,
+  RowProblem,
+  TypeCategory,
+  type ResultColumn,
+  type Row,
+} from "~/gen/dbselect/v1/result_pb";
 
 /**
  * GridRow is a result row shaped for wa-data-grid: one field per column plus its index in the result. A stored
@@ -25,6 +31,34 @@ function noteField(col: number): string {
 
 function shownField(col: number): string {
   return `shown${col}`;
+}
+
+function classField(col: number): string {
+  return `class${col}`;
+}
+
+/** cellClass is what a cell is, where neither its text nor its column tells. */
+export function cellClass(row: GridRow, col: number): CellClass | undefined {
+  return row[classField(col)] as CellClass | undefined;
+}
+
+/** setCell gives a row's cell a value, undefined for none, and what the value is where its text does not tell. */
+export function setCell(
+  row: GridRow,
+  col: number,
+  value: string | null | undefined,
+  is: CellClass = CellClass.UNSPECIFIED,
+): void {
+  if (value === undefined) {
+    delete row[field(col)];
+  } else {
+    row[field(col)] = value;
+  }
+  if (is !== CellClass.UNSPECIFIED) {
+    row[classField(col)] = is;
+  } else if (classField(col) in row) {
+    delete row[classField(col)];
+  }
 }
 
 /** cellShown is a workbook's cell as Excel shows it, empty where that is as it is stored or is not known. */
@@ -62,7 +96,7 @@ export function toGridRows(
         return;
       }
       if (!cell.absent) {
-        out[field(j)] = cell.isNull ? null : cell.text;
+        setCell(out, j, cell.isNull ? null : cell.text, cell.class);
       }
       if (cell.note !== "") {
         out[noteField(j)] = cell.note;

@@ -5,10 +5,8 @@ import { type ResultColumn, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 export type TypedColumn = Partial<Pick<ResultColumn, "dataType" | "category">>;
 
 /**
- * ORACLE_BYTES is the most bytes a literal of Oracle's SQL holds, and ORACLE_LINE how many a line of a script does:
- * SQL*Plus reads none of more than 2,499 characters.
+ * ORACLE_LINE is how many bytes a line of a script for Oracle holds: SQL*Plus reads none of more than 2,499 characters.
  */
-const ORACLE_BYTES = 2000;
 const ORACLE_LINE = 1000;
 /** FIREBIRD_BYTES is how many bytes a literal of Firebird's is given, which holds 65,535 characters. */
 const FIREBIRD_BYTES = 30_000;
@@ -17,7 +15,11 @@ const FIREBIRD_BYTES = 30_000;
 const CLICKHOUSE_TEXT = /^(lowcardinality\()?(nullable\()?(string|fixedstring\(\d+\))\)*$/;
 const SQLSERVER_ANY = /^(sql_variant|hierarchyid|geometry|geography)$/;
 
-function isUTF8(digits: string): boolean {
+/** isUTF8 reports hex whose bytes are text, and what is no hex. */
+export function isUTF8(digits: string): boolean {
+  if (digits.length % 2 !== 0 || /[^\da-f]/i.test(digits)) {
+    return true;
+  }
   const bytes = Uint8Array.from({ length: digits.length / 2 }, (_, i) =>
     parseInt(digits.slice(2 * i, 2 * i + 2), 16),
   );
@@ -115,39 +117,28 @@ export function pieces(digits: string, n: number): string[] {
   return [...out, digits.slice(at)];
 }
 
-/**
- * oracleInsert is a row's INSERT, which literals holds the values of, in a PL/SQL block where values are bytes that no
- * literal of Oracle's SQL holds: each is a variable of the block's.
- */
-export function oracleInsert(
-  columns: TypedColumn[],
-  values: (string | null)[],
-  insert: (literals: (string | undefined)[]) => string,
-): string {
-  const long = values.map((value, i) => {
-    const digits = value === null ? undefined : bytesOf(Engine.ORACLE, columns[i] ?? {}, value);
-    return digits !== undefined && digits.length > 2 * ORACLE_BYTES ? digits : undefined;
-  });
-  let count = 0;
-  const names = long.map((digits) => (digits === undefined ? undefined : `bytes${++count}`));
-  if (count === 0) {
-    return insert([]);
+/** textPieces cuts a text into those of at most n each, as size counts a character. */
+export function textPieces(value: string, n: number, size: (char: string) => number): string[] {
+  const out: string[] = [];
+  let from = 0;
+  let at = 0;
+  let held = 0;
+  for (const char of value) {
+    const more = size(char);
+    if (held + more > n) {
+      out.push(value.slice(from, at));
+      from = at;
+      held = 0;
+    }
+    at += char.length;
+    held += more;
   }
-  const held = long.flatMap((digits, i) =>
-    digits === undefined ? [] : [{ digits, name: names[i] }],
-  );
-  return [
-    "DECLARE",
-    ...held.map(({ name }) => `  ${name} BLOB;`),
-    "BEGIN",
-    ...held.flatMap(({ digits, name }) => [
-      `  DBMS_LOB.CREATETEMPORARY(${name}, TRUE);`,
-      ...pieces(digits, ORACLE_LINE).map(
-        (piece) => `  DBMS_LOB.WRITEAPPEND(${name}, ${piece.length / 2}, HEXTORAW('${piece}'));`,
-      ),
-    ]),
-    `  ${insert(names)}`,
-    "END;",
-    "/",
-  ].join("\n");
+  return [...out, value.slice(from)];
+}
+
+const encoder = new TextEncoder();
+
+/** utf8Length is how many bytes a text is in UTF-8. */
+export function utf8Length(text: string): number {
+  return encoder.encode(text).length;
 }

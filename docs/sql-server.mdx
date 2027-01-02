@@ -161,7 +161,9 @@ Values are shown as SQL Server's own `CONVERT` writes them:
 | `vector` (SQL Server 2025)             | its elements, such as `[1.0000000e+000,2.5000000e+000]`                                                         |
 | `hierarchyid`, `geometry`, `geography` | `\x` and the hex of its bytes. You can type a path or well-known text instead, such as `/1/2/` or `POINT (1 2)` |
 
-SQL Server fills a `rowversion` column itself and refuses an `INSERT` that names it. Take the column out of a row you copied with **Copy row as INSERT** before you run it.
+SQL Server fills a `rowversion` column itself and refuses an `INSERT` that names it, so [a row copied as an `INSERT`](/docs/tables#rows-as-sql) leaves it out. From a table's page, the row leaves out an `IDENTITY` too, and the period columns of a temporal table.
+
+In a copied row, a `sql_variant` is written as text or bytes, and a comment says that its own type isn't known.
 
 A `datetimeoffset` you type needs its offset, such as `2026-07-04 12:00:00 -05:00`. An edit, an import, and a filter refuse text without one, which SQL Server would take as UTC.
 

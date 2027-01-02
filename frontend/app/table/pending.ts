@@ -1,5 +1,5 @@
 import { type StagedRow, StagedKind } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { field, markRow, rowState, type GridRow } from "~/grid/cells";
+import { field, markRow, rowState, setCell, type GridRow } from "~/grid/cells";
 import { TableStore, withEntry } from "./store";
 
 interface KeyCell {
@@ -400,11 +400,7 @@ export function overlay(rows: GridRow[], columns: string[], changes: PendingChan
     for (const [column, value] of update.cells) {
       const col = index.get(column);
       if (col !== undefined) {
-        if (value === undefined) {
-          delete out[field(col)];
-        } else {
-          out[field(col)] = value;
-        }
+        setCell(out, col, value);
         edited.push(col);
       }
     }

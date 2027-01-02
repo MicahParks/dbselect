@@ -17,6 +17,7 @@ import (
 	"github.com/trinodb/trino-go-client/trino"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/trinotype"
 )
 
 // unbounded is the length Trino gives a varchar declared without one.
@@ -28,17 +29,7 @@ const defaultPrecision = 3
 // nanoseconds is the most fraction digits the driver's time.Time holds: Trino's go to 12.
 const nanoseconds = 9
 
-// typ is a Trino type as its name spells it: timestamp(6) with time zone, array(row(x integer, y varchar)).
-type typ struct {
-	// base is the type without its parameters, in lower case: timestamp with time zone, decimal, array, row.
-	base string
-	// params are a scalar's parameters: a precision, a length, a decimal's precision and scale.
-	params []string
-	// args are an array's element, a map's key and value, and a row's fields; names, the fields' names, each
-	// empty for a field without one.
-	args  []*typ
-	names []string
-}
+type typ = trinotype.Type
 
 var parsed sync.Map
 
@@ -47,135 +38,15 @@ func typeOf(name string) *typ {
 	if t, ok := parsed.Load(name); ok {
 		return t.(*typ)
 	}
-	t := parse(name)
+	t := trinotype.Parse(name)
 	parsed.Store(name, t)
 	return t
 }
 
-func parse(name string) *typ {
-	name = strings.TrimSpace(name)
-	open := strings.IndexByte(name, '(')
-	if open < 0 {
-		return &typ{base: strings.ToLower(name)}
-	}
-	end := closing(name, open)
-	if end < 0 {
-		return &typ{base: strings.ToLower(name)}
-	}
-	head, inner, tail := strings.ToLower(strings.TrimSpace(name[:open])), name[open+1:end], strings.ToLower(name[end+1:])
-	switch head {
-	case "array":
-		return &typ{base: head, args: []*typ{parse(inner)}}
-	case "map":
-		t := &typ{base: head}
-		for _, part := range split(inner) {
-			t.args = append(t.args, parse(part))
-		}
-		return t
-	case "row":
-		t := &typ{base: head}
-		for _, part := range split(inner) {
-			fieldName, fieldType := field(part)
-			t.names = append(t.names, fieldName)
-			t.args = append(t.args, parse(fieldType))
-		}
-		return t
-	}
-	if strings.HasPrefix(head, "interval") {
-		return &typ{base: strings.ToLower(name)}
-	}
-	t := &typ{base: head + tail}
-	for _, part := range split(inner) {
-		t.params = append(t.params, strings.TrimSpace(part))
-	}
-	return t
-}
-
-// closing is the index of the parenthesis that closes the one at open, or -1.
-func closing(s string, open int) int {
-	depth, quoted := 0, false
-	for i := open; i < len(s); i++ {
-		switch {
-		case s[i] == '"':
-			quoted = !quoted
-		case quoted:
-		case s[i] == '(':
-			depth++
-		case s[i] == ')':
-			depth--
-			if depth == 0 {
-				return i
-			}
-		}
-	}
-	return -1
-}
-
-// split divides a type's parameters at the commas outside parentheses and quoted names.
-func split(s string) []string {
-	var parts []string
-	depth, quoted, start := 0, false, 0
-	for i := 0; i < len(s); i++ {
-		switch {
-		case s[i] == '"':
-			quoted = !quoted
-		case quoted:
-		case s[i] == '(':
-			depth++
-		case s[i] == ')':
-			depth--
-		case s[i] == ',' && depth == 0:
-			parts = append(parts, strings.TrimSpace(s[start:i]))
-			start = i + 1
-		}
-	}
-	if rest := strings.TrimSpace(s[start:]); rest != "" || len(parts) > 0 {
-		parts = append(parts, rest)
-	}
-	return parts
-}
-
-// continues are the words that follow a type's first and belong to it: timestamp with time zone, double precision.
-var continues = []string{"with", "without", "to", "precision"}
-
-// intervalFields are the words that follow interval in a type's name.
-var intervalFields = []string{"year", "month", "day", "hour", "minute", "second"}
-
-// field reads one of a row's fields: its name, quoted or bare, and its type; or its type alone.
-func field(s string) (string, string) {
-	s = strings.TrimSpace(s)
-	if strings.HasPrefix(s, `"`) {
-		var name strings.Builder
-		for i := 1; i < len(s); i++ {
-			if s[i] != '"' {
-				name.WriteByte(s[i])
-				continue
-			}
-			if i+1 < len(s) && s[i+1] == '"' {
-				name.WriteByte('"')
-				i++
-				continue
-			}
-			return name.String(), strings.TrimSpace(s[i+1:])
-		}
-		return "", s
-	}
-	first, rest, found := strings.Cut(s, " ")
-	if !found || strings.Contains(first, "(") {
-		return "", s
-	}
-	next, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(rest)), " ")
-	next, _, _ = strings.Cut(next, "(")
-	if slices.Contains(continues, next) || (strings.EqualFold(first, "interval") && slices.Contains(intervalFields, next)) {
-		return "", s
-	}
-	return first, strings.TrimSpace(rest)
-}
-
-// precision is a time's or a timestamp's fraction digits.
-func (t *typ) precision() int {
-	if len(t.params) > 0 {
-		if p, err := strconv.Atoi(t.params[0]); err == nil {
+// precisionOf is a time's or a timestamp's fraction digits.
+func precisionOf(t *typ) int {
+	if len(t.Params) > 0 {
+		if p, err := strconv.Atoi(t.Params[0]); err == nil {
 			return p
 		}
 	}
@@ -218,7 +89,7 @@ var categories = map[string]dbselectv1.TypeCategory{
 
 // categoryOf is a type's category. An array, a map, and a row are shown as JSON, so they are JSON's.
 func categoryOf(typeName string) dbselectv1.TypeCategory {
-	if c, ok := categories[typeOf(typeName).base]; ok {
+	if c, ok := categories[typeOf(typeName).Base]; ok {
 		return c
 	}
 	return dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER
@@ -304,7 +175,7 @@ func scalar(v any, t *typ) string {
 	case int64:
 		return strconv.FormatInt(v, 10)
 	case float64:
-		if t.base == "real" {
+		if t.Base == "real" {
 			return float(v, 32)
 		}
 		return float(v, 64)
@@ -361,7 +232,7 @@ func float(v float64, bits int) string {
 
 // moment writes a date, a time, or a timestamp as Trino does, with its type's fraction digits and its own zone.
 func moment(v time.Time, t *typ) string {
-	switch t.base {
+	switch t.Base {
 	case "date":
 		return v.Format("2006-01-02")
 	case "time":
@@ -375,7 +246,7 @@ func moment(v time.Time, t *typ) string {
 }
 
 func fraction(v time.Time, t *typ) string {
-	digits := min(t.precision(), nanoseconds)
+	digits := min(precisionOf(t), nanoseconds)
 	if digits <= 0 {
 		return ""
 	}
@@ -439,9 +310,9 @@ func writeJSON(b *strings.Builder, v any, t *typ) {
 		b.WriteString(scalar(v, t))
 	case string:
 		switch {
-		case t.base == "decimal" || t.base == "number":
+		case t.Base == "decimal" || t.Base == "number":
 			b.WriteString(v)
-		case t.base == "json" && json.Valid([]byte(v)):
+		case t.Base == "json" && json.Valid([]byte(v)):
 			b.WriteString(v)
 		default:
 			writeString(b, v)
@@ -455,7 +326,7 @@ func writeJSON(b *strings.Builder, v any, t *typ) {
 
 // writeRow writes a row as an object of its fields in order, or as an array where a field has no name.
 func writeRow(b *strings.Builder, row trino.Row, t *typ) {
-	named := len(t.names) == row.Len() && !slices.Contains(t.names, "")
+	named := len(t.Names) == row.Len() && !slices.Contains(t.Names, "")
 	if named {
 		b.WriteByte('{')
 	} else {
@@ -481,8 +352,8 @@ func writeRow(b *strings.Builder, row trino.Row, t *typ) {
 
 // arg is a container's nth type, a type of no name where its own was not read.
 func arg(t *typ, n int) *typ {
-	if n < len(t.args) {
-		return t.args[n]
+	if n < len(t.Args) {
+		return t.Args[n]
 	}
 	return &typ{}
 }

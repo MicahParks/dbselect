@@ -55,9 +55,16 @@ func (d *DB) page(ctx context.Context, p engine.RowsParams, rel string, columns 
 	}
 	page := dialect.Page(p, key, count)
 	query := "SELECT " + selected + " FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
-	result, err := d.ReadAll(sqldb.Exactly(ctx), d.db, query, args...)
+	found := &classes{declared: make([]string, len(columns)), kept: int(page.Limit)}
+	for i, c := range columns {
+		found.declared[i] = c.declared
+	}
+	result, err := d.ReadAll(withClasses(sqldb.Exactly(ctx), found), d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
+	}
+	if d.info.Engine == dbselectv1.Engine_ENGINE_SQLITE {
+		found.set(result.GetRows(), 0)
 	}
 	result.SetColumns(result.GetColumns()[:len(columns)])
 	// A result says what its first row holds. A relation's columns have declared types, which say more.

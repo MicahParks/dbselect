@@ -518,6 +518,9 @@ func writeJSON(b *strings.Builder, v any, typeName string) {
 		}
 		b.WriteByte('}')
 		return
+	case chcol.JSON:
+		b.WriteString(jsonText(&v))
+		return
 	case chcol.Variant:
 		if v.Nil() {
 			b.WriteString("null")

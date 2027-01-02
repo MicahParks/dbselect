@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/resultfile"
@@ -46,53 +48,14 @@ func InsertsBytes(t *testing.T, i Inserted) {
 	drop()
 	t.Cleanup(drop)
 	ExecCommitted(t, i.DB, append([]string{i.Create(from), i.Create(to)}, i.Fill...)...)
-	queried := func(t *testing.T, sql string) ([]*dbselectv1.ResultColumn, []*dbselectv1.Row) {
-		t.Helper()
-		console, err := i.DB.Console(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer console.Close()
-		var columns []*dbselectv1.ResultColumn
-		var rows []*dbselectv1.Row
-		err = console.Execute(t.Context(), engine.ExecParams{SQL: sql, MaxRows: 1000}, func(e *dbselectv1.ExecuteQueryResponse) error {
-			if e.HasFailed() {
-				t.Fatalf("%s: %v", sql, e.GetFailed().GetError())
-			}
-			if e.HasColumns() {
-				columns = e.GetColumns().GetColumns()
-			}
-			rows = append(rows, e.GetRows().GetRows()...)
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return columns, rows
-	}
 	stored := func(t *testing.T, name string) string {
 		t.Helper()
-		_, rows := queried(t, "SELECT "+i.Stored+" FROM "+name+" ORDER BY id")
+		_, rows := queried(t, i.DB, "SELECT "+i.Stored+" FROM "+name+" ORDER BY id")
 		var out []string
 		for _, row := range rows {
 			out = append(out, row.GetCells()[0].GetText())
 		}
 		return strings.Join(out, "\n")
-	}
-	written := func(t *testing.T, columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) string {
-		t.Helper()
-		var text strings.Builder
-		buf := bufio.NewWriter(&text)
-		w, err := resultfile.New(buf, resultfile.Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: i.DB.Info().Engine, Table: to})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, err := range []error{w.Columns(columns), w.Rows(rows), w.End(), buf.Flush()} {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		return text.String()
 	}
 	page := func(t *testing.T, name string) ([]*dbselectv1.ResultColumn, []*dbselectv1.Row) {
 		t.Helper()
@@ -124,7 +87,7 @@ func InsertsBytes(t *testing.T, i Inserted) {
 	}
 	if !i.PageOnly {
 		reads["a query's result"] = func(t *testing.T) ([]*dbselectv1.ResultColumn, []*dbselectv1.Row) {
-			return queried(t, "SELECT * FROM "+from)
+			return queried(t, i.DB, "SELECT * FROM "+from)
 		}
 	}
 	for name, read := range reads {
@@ -133,7 +96,7 @@ func InsertsBytes(t *testing.T, i Inserted) {
 			if len(rows) == 0 {
 				t.Fatal("no rows")
 			}
-			script := written(t, columns, rows)
+			script := insertsOf(t, i.DB, to, name == "a table's page", storable(i.DB, columns), rows)
 			ExecCommitted(t, i.DB, "DROP TABLE "+to, i.Create(to))
 			ExecCommitted(t, i.DB, append(slices.Clone(i.Session), script)...)
 			if got := stored(t, to); got != want {
@@ -151,9 +114,9 @@ func InsertsBytes(t *testing.T, i Inserted) {
 					if cell.GetIsNull() {
 						continue
 					}
-					one := written(t, []*dbselectv1.ResultColumn{column}, []*dbselectv1.Row{dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{cell}}.Build()})
+					one := insertsOf(t, i.DB, to, true, []*dbselectv1.ResultColumn{column}, []*dbselectv1.Row{dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{cell}}.Build()})
 					_, literal, _ := strings.Cut(strings.TrimSuffix(one, ");\n"), ") VALUES (")
-					if _, found := queried(t, "SELECT id FROM "+from+" WHERE "+column.GetName()+" = "+literal); !slices.ContainsFunc(found, func(other *dbselectv1.Row) bool {
+					if _, found := queried(t, i.DB, "SELECT id FROM "+from+" WHERE "+column.GetName()+" = "+literal); !slices.ContainsFunc(found, func(other *dbselectv1.Row) bool {
 						return other.GetCells()[0].GetText() == row.GetCells()[0].GetText()
 					}) {
 						t.Errorf("%s = %.200s does not find its row", column.GetName(), literal)
@@ -164,6 +127,19 @@ func InsertsBytes(t *testing.T, i Inserted) {
 	}
 }
 
+// storable has a rowversion of SQL Server's, which an INSERT is without, be the plain bytes that the table it goes to
+// declares for it.
+func storable(db engine.DB, columns []*dbselectv1.ResultColumn) []*dbselectv1.ResultColumn {
+	out := slices.Clone(columns)
+	for i, column := range columns {
+		if db.Info().Engine == dbselectv1.Engine_ENGINE_SQLSERVER && column.GetDataType() == "timestamp" {
+			out[i] = proto.CloneOf(column)
+			out[i].SetDataType("binary")
+		}
+	}
+	return out
+}
+
 func containsFold(names []string, name string) bool {
 	for _, n := range names {
 		if strings.EqualFold(n, name) {
@@ -171,4 +147,47 @@ func containsFold(names []string, name string) bool {
 		}
 	}
 	return false
+}
+
+// queried is the one result of sql, as a console returns it.
+func queried(t *testing.T, db engine.DB, sql string) ([]*dbselectv1.ResultColumn, []*dbselectv1.Row) {
+	t.Helper()
+	console, err := db.Console(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer console.Close()
+	var columns []*dbselectv1.ResultColumn
+	var rows []*dbselectv1.Row
+	err = console.Execute(t.Context(), engine.ExecParams{SQL: sql, MaxRows: 1000}, func(e *dbselectv1.ExecuteQueryResponse) error {
+		if e.HasFailed() {
+			t.Fatalf("%s: %v", sql, e.GetFailed().GetError())
+		}
+		if e.HasColumns() {
+			columns = e.GetColumns().GetColumns()
+		}
+		rows = append(rows, e.GetRows().GetRows()...)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return columns, rows
+}
+
+// insertsOf is rows, of a table's page or of a query's result, as INSERTs into a table.
+func insertsOf(t *testing.T, db engine.DB, table string, page bool, columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) string {
+	t.Helper()
+	var text strings.Builder
+	buf := bufio.NewWriter(&text)
+	w, err := resultfile.New(buf, resultfile.Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: db.Info().Engine, Table: table, Page: page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range []error{w.Columns(columns), w.Rows(rows), w.End(), buf.Flush()} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return text.String()
 }

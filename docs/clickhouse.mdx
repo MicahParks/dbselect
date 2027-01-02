@@ -162,6 +162,8 @@ Values are shown as ClickHouse's `toString` writes them:
 | `Map`                    | the same notation, its entries in the order written, and a key as often as the map holds it: `{'b':1,'a':2,'b':3}` |
 | `String` that isn't text | `\x` and its bytes in hex                                                                                          |
 
+A row [copied as an `INSERT`](/docs/tables#rows-as-sql) writes a `Variant` or a `Dynamic` as text. A comment says that the value's own type isn't known, since ClickHouse may store it as another.
+
 A `Dynamic` value past its column's `max_types`, or a `JSON` path past `max_dynamic_paths`, is shown like any other on ClickHouse 25.6 and later. On an earlier server, or for a user whose own `readonly` is 1, the query fails, and its error names the setting it needs.
 
 ### The catalog

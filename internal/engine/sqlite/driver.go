@@ -212,6 +212,7 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 		_ = r.Close()
 		return nil, err
 	}
+	r.classes = classesOf(ctx, r)
 	return r, nil
 }
 
@@ -275,6 +276,8 @@ type rows struct {
 	// waiting holds a row that was stepped to and not yet read.
 	waiting bool
 	done    bool
+	// classes is told of each value's class, where the caller asked.
+	classes *classes
 }
 
 var _ driver.RowsColumnTypeDatabaseTypeName = (*rows)(nil)
@@ -314,6 +317,7 @@ func (r *rows) Next(dest []driver.Value) error {
 		return io.EOF
 	}
 	r.waiting = false
+	r.classes.row()
 	for i := range dest {
 		switch r.stmt.ColumnType(i) {
 		case sqlite.TypeNull:
@@ -324,8 +328,14 @@ func (r *rows) Next(dest []driver.Value) error {
 			dest[i] = blob
 		case sqlite.TypeFloat:
 			dest[i] = r.conn.float(r.stmt, i)
-		default:
+			r.classes.number(i)
+		case sqlite.TypeInteger:
 			dest[i] = r.stmt.ColumnText(i)
+			r.classes.number(i)
+		default:
+			text := r.stmt.ColumnText(i)
+			dest[i] = text
+			r.classes.string(i, text)
 		}
 	}
 	return nil

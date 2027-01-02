@@ -14,7 +14,7 @@ import (
 // keeps is read as Trino's own text.
 func selected(c column) string {
 	name := quote(c.name)
-	if t := typeOf(c.dataType); categoryOf(c.dataType) == dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME && t.base != "date" && t.precision() > nanoseconds {
+	if t := typeOf(c.dataType); categoryOf(c.dataType) == dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME && t.Base != "date" && precisionOf(t) > nanoseconds {
 		return "CAST(" + name + " AS varchar) AS " + name
 	}
 	return name

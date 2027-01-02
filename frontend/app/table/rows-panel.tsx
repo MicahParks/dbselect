@@ -240,7 +240,15 @@ export function RowsPanel({
   );
   const viewerColumns = useMemo(
     () =>
-      relation.columns.map((c) => ({ name: c.name, dataType: c.dataType, category: c.category })),
+      relation.columns.map(({ name, dataType, category, identity, generated, beyond }) => ({
+        name,
+        dataType,
+        category,
+        identity,
+        generated,
+        beyond,
+        page: true,
+      })),
     [relation],
   );
   const enumLabels = useMemo(

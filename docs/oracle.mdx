@@ -208,7 +208,11 @@ An empty string is NULL, by Oracle's rule. A column of an object type, such as `
 
 A `RAW(16)` key filled by `SYS_GUID()` finds its row like any other key. A text filter on a `BLOB` matches the hex of its first 2,000 bytes. On a `CLOB`, it fails if a value is longer than 4,000 bytes.
 
-Oracle's SQL holds no literal of more than 2,000 bytes. So **Copy row as INSERT** and **Download SQL** write a row with a longer `BLOB` as a PL/SQL block, which builds the value and inserts the row.
+Oracle's SQL holds no literal of more than 2,000 bytes, or 4,000 bytes of text. So **Copy row as INSERT** and **Download SQL** write a row with a longer value as a PL/SQL block, which builds the value and inserts the row.
+
+- No statement holds a `LONG` or a `LONG RAW` of more than 32,767 bytes. The row gets `NULL` there, and a comment marks it as not exact.
+- A `VECTOR` is written in full if its column names a format, such as `VECTOR(3, FLOAT64)`. Otherwise, a comment says that the format isn't known.
+- A row copied from a table's page leaves out every identity, because Oracle refuses a value for one that is `GENERATED ALWAYS`.
 
 [**Filter where … = this**](/docs/tables#filter-with-a-where-clause) works on a `CLOB`, `BLOB`, `JSON`, `XMLTYPE`, or `VECTOR` cell too, and compares the whole value. A `LONG`, a `LONG RAW`, and a `BFILE` don't have it, since Oracle compares none of them. A `BFILE` is shown as the file it names, such as `bfilename('DOCS', 'a.pdf')`.
 

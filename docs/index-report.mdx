@@ -91,7 +91,7 @@ Each finding names the index, its table, and its columns. Beneath are the query 
 
 <Shot
   name="missing-index-finding"
-  alt="A missing index on two columns: its query, the rows the plan reads now, the estimated cost with and without the index, the statements that create it and take it back, and the reason for each column."
+  alt="A missing index on two columns: its query, what the plan reads now, the cost with and without it, both statements, and the reason for each column."
 />
 
 <Note>
@@ -119,7 +119,7 @@ Nothing is suggested for a query if its plan can't be read for certain, or if no
 
 <Shot
   name="missing-index-passed-over"
-  alt="Queries passed over, grouped by reason, such as too few rows or a condition no index serves. The last group shows the ANALYZE statement that would let its query be judged."
+  alt="Queries passed over, grouped by reason, such as too few rows. The last group shows the ANALYZE statement that would let its query be judged."
 />
 
 An index can be there that no query reads, since it's hidden or its build didn't finish. Its name is in the reason, with the statement that brings it back.

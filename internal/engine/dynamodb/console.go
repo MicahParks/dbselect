@@ -139,12 +139,13 @@ func (d *DB) sendRows(index uint32, statement string, items []map[string]types.A
 	if err != nil {
 		return err
 	}
+	kinds := t.kindsIn(columns)
 	for batch := range slices.Chunk(items, engine.RowBatchSize) {
 		rows := make([]*dbselectv1.Row, len(batch))
 		for i, item := range batch {
 			cells := make([]*dbselectv1.Cell, len(columns))
 			for j, name := range columns {
-				cells[j] = cellOf(item[name])
+				cells[j] = cellIn(kinds[j], item[name])
 			}
 			rows[i] = dbselectv1.Row_builder{Cells: cells}.Build()
 		}

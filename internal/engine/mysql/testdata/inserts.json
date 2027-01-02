@@ -1,0 +1,6947 @@
+[
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-9223372036854775808');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "binary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff0000');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0000000000000000);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x01"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x01);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0201"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0201);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "::ffff:10.0.0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '::ffff:10.0.0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '😀');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9999-12-31"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '9999-12-31');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-15 10:30:00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-15 10:30:00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123456');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31 10:30:00.500"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31 10:30:00.500');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123.00001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '12345678901234567890123.00001');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-300');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.7976931348623157e+308"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.7976931348623157e+308');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.333333"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.333333' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.23457e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.23457e+06' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.67772e+07"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.67772e+07' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "3.40282e+38"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '3.40282e+38' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862311"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862311' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000101000000000000000000f03f0000000000000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000101000000000000000000f03f0000000000000040');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xe61000000101000000000000000000f03f0000000000000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'e61000000101000000000000000000f03f0000000000000040');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a,c"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.0, 1e10, 18446744073709551615, null, \"é\\u0000\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '[1.0, 1e10, 18446744073709551615, null, \"é\\\\u0000\"]');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\nb"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\nb');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "null"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'null');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.0,  \"b\": [true, \"it's \\\" x\"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"a\": 1.0,  \"b\": [true, \"it''s \\\\\" x\"]}');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"at\": \"2024-01-15 10:30:00\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"at\": \"2024-01-15 10:30:00\"}');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-00:00:00.000001');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-838:59:58.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-838:59:58.50');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "838:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '838:59:59');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "unsigned bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "18446744073709551615"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '18446744073709551615');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "unsigned tinyint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '7');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0000803f00000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'0000803f00000040');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000b\r\nc\u001a\t%\\_"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab  "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab  ');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'é');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Привет"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'Привет');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER",
+        "identity": "auto_increment"
+      },
+      {
+        "name": "n",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "int(11)",
+        "category": "NUMBER",
+        "generated": "`n` * 2",
+        "beyond": "STORED"
+      },
+      {
+        "name": "thrice",
+        "dataType": "int(11)",
+        "category": "NUMBER",
+        "generated": "`n` * 3"
+      }
+    ],
+    "cells": [
+      {
+        "text": "0"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "63"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: `twice`, `thrice`\nSET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,NO_AUTO_VALUE_ON_ZERO' FOR INSERT INTO copied_to (`id`, `n`) VALUES ('0', '21');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER",
+        "identity": "auto_increment"
+      },
+      {
+        "name": "n",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "int(11)",
+        "category": "NUMBER",
+        "generated": "`n` * 2",
+        "beyond": "STORED"
+      },
+      {
+        "name": "thrice",
+        "dataType": "int(11)",
+        "category": "NUMBER",
+        "generated": "`n` * 3"
+      }
+    ],
+    "cells": [
+      {
+        "text": "7"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "63"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: `twice`, `thrice`\nINSERT INTO copied_to (`id`, `n`) VALUES ('7', '21');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint(20) unsigned",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "18446744073709551615"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '18446744073709551615');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint(20)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-9223372036854775808');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "binary(4)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff0000');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(1)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x01"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x01);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(10)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0201"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0201);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(64)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0000000000000000);\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '😀');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9999-12-31"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '9999-12-31');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-15 10:30:00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-15 10:30:00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime(3)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31 10:30:00.500"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31 10:30:00.500');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime(6)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123456');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(10,2)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(40,5)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123.00001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '12345678901234567890123.00001');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-300');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.7976931348623157e+308"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.7976931348623157e+308');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double(10,3)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('a')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('a','')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('a','1')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('so so','glad')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.33333334"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.33333334');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1234567.9"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1234567.9');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "16777216"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '16777216');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "3.4028235e38"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '3.4028234663852886e38');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.9"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862310.9');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float(10,2) unsigned",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.10');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xe61000000101000000000000000000f03f0000000000000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'e61000000101000000000000000000f03f0000000000000040');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometrycollection",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "inet6",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "::ffff:10.0.0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '::ffff:10.0.0.1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.0, 1e10, 18446744073709551615, null, \"é\\u0000\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '[1.0, 1e10, 18446744073709551615, null, \"é\\\\u0000\"]');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "null"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'null');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.0,  \"b\": [true, \"it's \\\" x\"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"a\": 1.0,  \"b\": [true, \"it''s \\\\\" x\"]}');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"at\": \"2024-01-15 10:30:00\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"at\": \"2024-01-15 10:30:00\"}');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "point",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000101000000000000000000f03f0000000000000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000101000000000000000000f03f0000000000000040');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "polygon",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set('a','b')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set('a','b','c')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a,c"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\nb"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\nb');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "838:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '838:59:59');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(2)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-838:59:58.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-838:59:58.50');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(6)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-00:00:00.000001');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "SET STATEMENT sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES' FOR INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(3)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint(1)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint(3) unsigned zerofill",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '7');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "uuid",
+        "category": "OTHER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary(4)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000b\r\nc\u001a\t%\\_"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab  "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab  ');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'é');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(9)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Привет"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'Привет');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "vector(2)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0000803f00000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'0000803f00000040');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year(4)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year(4)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-9223372036854775808');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "binary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff0000');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0000000000000000);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x01"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x01);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0201"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0201);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '😀');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9999-12-31"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '9999-12-31');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-15 10:30:00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-15 10:30:00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123456');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31 10:30:00.500"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31 10:30:00.500');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123.00001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '12345678901234567890123.00001');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-300');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.7976931348623157e+308"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.7976931348623157e+308');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.333333"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.333333' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.23457e+06"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.23457e+06' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.67772e+07"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.67772e+07' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "3.40282e+38"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '3.40282e+38' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862311"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862311' /* Not exact: a result shows six digits of a FLOAT */);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000101000000000000000000f03f0000000000000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000101000000000000000000f03f0000000000000040');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xe610000001010000000000000000000040000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'e610000001010000000000000000000040000000000000f03f');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.0, 10000000000.0, 18446744073709551615, null, \"é\\u0000\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '[1.0, 10000000000.0, 18446744073709551615, null, \"é\\\\u0000\"]');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "null"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'null');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.0, \"b\": [true, \"it's \\\" x\"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"a\": 1.0, \"b\": [true, \"it''s \\\\\" x\"]}');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"at\": \"2024-01-15 10:30:00.000000\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"at\": \"2024-01-15 10:30:00.000000\"}');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a,c"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\nb"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\nb');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-00:00:00.000001');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-838:59:58.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-838:59:58.50');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "838:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '838:59:59');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "unsigned bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "18446744073709551615"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '18446744073709551615');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "unsigned tinyint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '7');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000b\r\nc\u001a\t%\\_"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab  "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab  ');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'é');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Привет"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'Привет');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER",
+        "identity": "auto_increment"
+      },
+      {
+        "name": "n",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "int",
+        "category": "NUMBER",
+        "generated": "(`n` * 2)",
+        "beyond": "STORED"
+      },
+      {
+        "name": "thrice",
+        "dataType": "int",
+        "category": "NUMBER",
+        "generated": "(`n` * 3)"
+      }
+    ],
+    "cells": [
+      {
+        "text": "0"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "63"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: `twice`, `thrice`\nINSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,NO_AUTO_VALUE_ON_ZERO') */ INTO copied_to (`id`, `n`) VALUES ('0', '21');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER",
+        "identity": "auto_increment"
+      },
+      {
+        "name": "n",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "twice",
+        "dataType": "int",
+        "category": "NUMBER",
+        "generated": "(`n` * 2)",
+        "beyond": "STORED"
+      },
+      {
+        "name": "thrice",
+        "dataType": "int",
+        "category": "NUMBER",
+        "generated": "(`n` * 3)"
+      }
+    ],
+    "cells": [
+      {
+        "text": "7"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      },
+      {
+        "text": "63"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: `twice`, `thrice`\nINSERT INTO copied_to (`id`, `n`) VALUES ('7', '21');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint unsigned",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "18446744073709551615"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '18446744073709551615');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bigint",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-9223372036854775808"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-9223372036854775808');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "binary(4)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff0000');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(1)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x01"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x01);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(10)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0201"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0201);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "bit(64)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x0000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 0x0000000000000000);\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "char(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "😀"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '😀');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "date",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "9999-12-31"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '9999-12-31');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-00-15 10:30:00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-00-15 10:30:00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime(3)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-02-31 10:30:00.500"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '2024-02-31 10:30:00.500');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "datetime(6)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123456"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123456');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(10,2)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.50');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "decimal(40,5)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "12345678901234567890123.00001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '12345678901234567890123.00001');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-300"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-300');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1.7976931348623157e+308"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1.7976931348623157e+308');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "5e-324"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '5e-324');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.8497603019"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862310.8497603019');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "double(10,3)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('a')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('a','')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('a','1')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum('so so','glad')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "so so"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'so so');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-1e-30"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-1e-30');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.33333334"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.33333334');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1234567.9"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1234567.9');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "16777216"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '16777216');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2.5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2.5');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "3.4028235e38"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '3.4028234663852886e38');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "862310.9"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '862310.9');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "float(10,2) unsigned",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0.10"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0.10');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geomcollection",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000107000000020000000101000000000000000000f03f000000000000004001020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "geometry",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\xe610000001010000000000000000000040000000000000f03f"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'e610000001010000000000000000000040000000000000f03f');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "int",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-5"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-5');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "[1.0, 10000000000.0, 18446744073709551615, null, \"é\\u0000\"]"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '[1.0, 10000000000.0, 18446744073709551615, null, \"é\\\\u0000\"]');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\"a\""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '\"a\"');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "null"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'null');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": 1.0, \"b\": [true, \"it's \\\" x\"]}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"a\": 1.0, \"b\": [true, \"it''s \\\\\" x\"]}');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"at\": \"2024-01-15 10:30:00.000000\"}"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"at\": \"2024-01-15 10:30:00.000000\"}');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "point",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000101000000000000000000f03f0000000000000040"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000101000000000000000000f03f0000000000000040');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "polygon",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'000000000103000000010000000400000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set('a','b')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "set('a','b','c')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a,c"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\nb"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\nb');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "838:59:59"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '838:59:59');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(2)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-838:59:58.50"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-838:59:58.50');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "time(6)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "-00:00:00.000001"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '-00:00:00.000001');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000-00-00 00:00:00"
+      }
+    ],
+    "insert": "INSERT /*+ SET_VAR(sql_mode = 'STRICT_TRANS_TABLES,ALLOW_INVALID_DATES') */ INTO copied_to (`id`, `c`) VALUES ('1', '0000-00-00 00:00:00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "timestamp(3)",
+        "category": "DATETIME"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024-01-15 10:30:00.123"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024-01-15 10:30:00.123');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint(1)",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '1');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "tinyint(3) unsigned zerofill",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "7"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '7');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varbinary(4)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x00ff"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'00ff');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\u0000b\r\nc\u001a\t%\\_"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a\\0b\r\nc\u001a\t%\\\\_');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "ab  "
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'ab  ');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(5)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'é');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(9)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "Привет"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'Привет');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "0000"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '0000');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "year",
+        "category": "NUMBER"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "2024"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '2024');\n"
+  }
+]

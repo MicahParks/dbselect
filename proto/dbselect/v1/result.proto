@@ -36,6 +36,21 @@ message Cell {
   string note = 4;
   // shown is a workbook's cell as Excel shows it, where that is known and is not text.
   string shown = 5;
+  // class is said only where the value's text and its column's type tell another.
+  CellClass class = 6;
+}
+
+// CellClass is what a value is where neither its text nor its column's type tells. A column of SQLite's may hold 42 and
+// '42', and an attribute of DynamoDB's 42 in one item and '42' in another, which a result shows alike.
+enum CellClass {
+  CELL_CLASS_UNSPECIFIED = 0;
+  // TEXT is text that reads as a number, or as bytes are shown.
+  CELL_CLASS_TEXT = 1;
+  // NUMBER is a number in a result's column of text.
+  CELL_CLASS_NUMBER = 2;
+  // ENCODED is a value shown as another is: text that is not UTF-8, as its bytes, and a document of DynamoDB's with a set
+  // or bytes in it, as JSON.
+  CELL_CLASS_ENCODED = 3;
 }
 
 // RowProblem is how a data file's row is not as its others are: more fields than the header, fewer, or bytes that the

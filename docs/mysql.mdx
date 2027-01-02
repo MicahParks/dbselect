@@ -91,7 +91,9 @@ MySQL's `JSON` rounds a number of more digits than a `DOUBLE` holds, and keeps o
 
 An edit or a new row with such a value is refused. An import stores it, and the dialog then lists the columns, how many values each cut, and the first row. An edit doesn't say when a `FLOAT` or a `DOUBLE` rounds its digits.
 
-A table shows a `FLOAT` with all the digits that tell it from another, so a filter or an edit finds the row by what you see. A query tab shows the six digits the server sends.
+A table shows a `FLOAT` with all the digits that tell it from another, so a filter or an edit finds the row by what you see. A query tab shows the six digits the server sends, so [a row copied as an `INSERT`](/docs/tables#rows-as-sql) from there says in a comment that the number isn't exact.
+
+A copied row whose values your `sql_mode` may refuse, such as the date `0000-00-00`, sets the mode they need, only for that statement.
 
 A table's row count is exact while the optimizer expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the optimizer's estimate, and you can ask for the exact count.
 
