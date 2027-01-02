@@ -1,18 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
-import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import type { DataGridRequest } from "@awesome.me/webawesome-pro/dist/components/data-grid/data-grid.js";
-import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import { faArrowRotateLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowRotateLeft";
-import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faEraser } from "@fortawesome/sharp-solid-svg-icons/faEraser";
-import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
-import { faFilterCircleXmark } from "@fortawesome/sharp-solid-svg-icons/faFilterCircleXmark";
-import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
-import { faHashtag } from "@fortawesome/sharp-solid-svg-icons/faHashtag";
-import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
-import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
-import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { faTrashUndo } from "@fortawesome/sharp-solid-svg-icons/faTrashUndo";
 import { useMutation } from "@tanstack/react-query";
@@ -26,12 +15,10 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { wordOf } from "~/files/kinds";
 import { ErrorCallout } from "~/components/error-callout";
-import { EmptyState } from "~/components/feedback";
-import { type Command, useCommands } from "~/components/palette";
+import { useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
-import { Toolbar, type ToolbarItem } from "~/components/toolbar";
+import { Toolbar } from "~/components/toolbar";
 import {
   type ColumnDetails,
   type RelationDetails,
@@ -39,8 +26,8 @@ import {
   RowEdits,
 } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import { type Dump, type DumpTable, DumpTableState } from "~/gen/dbselect/v1/dump_pb";
-import { DbfDeleted, JsonRows, type OpenFile } from "~/gen/dbselect/v1/files_pb";
+import type { Dump, DumpTable } from "~/gen/dbselect/v1/dump_pb";
+import { DbfDeleted, type OpenFile } from "~/gen/dbselect/v1/files_pb";
 import { type RowCount, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import {
   cellAbsent,
@@ -83,7 +70,6 @@ import { useNarrow } from "~/lib/narrow";
 import { relationQuery } from "~/lib/session";
 import { pageSizes, useSettings } from "~/lib/settings";
 import { qualify } from "~/lib/syntax";
-import { formatCount } from "~/lib/text";
 import { testDataWhy, useOpenTestData } from "~/test-data/entry";
 import { openExport } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
@@ -92,16 +78,31 @@ import { columnFilters, sortKeys } from "./filters";
 import { fixedColumn } from "./fixed-column";
 import { type EditExport, EditExportDialog } from "./edit-export-dialog";
 import { ImportDialog } from "./import-dialog";
+import { isStoredTable } from "./kinds";
 import { insertId, isSent, keyOf, overlay, pendingCount, rowKeyId, type Value } from "./pending";
 import { CommittedBar, useUndoCommit } from "./committed-bar";
-import { choiceLabel, committedLabel, timeOf } from "./committed";
 import { PendingBar } from "./pending-bar";
 import { fieldsPast, sameNames, tableRows, withFields } from "./read-rows";
+import { RowsEmpty } from "./rows-empty";
 import { conditionBox, keyPattern, narrowed, RowsFilter } from "./rows-filter";
+import { fileTools, type RowsActions, rowsCommands, RowsTotal, tableTools } from "./rows-tools";
 import { tableId, useChanges } from "./store";
 
-/** LoadedPage is a page of the table as the database sent it, with the request that read it. */
+/** Asked is what a page of the rows was asked for with: the grid's request, and what the panel reads under besides. */
+interface Asked {
+  page: number;
+  sort: DataGridRequest["sort"];
+  filters: DataGridRequest["filters"];
+  where: string;
+  search: string;
+}
+
+/**
+ * LoadedPage is a page of the table as the database sent it, with what asked for it. request names all of that, the
+ * table's columns and key too, and is empty once the rows are to be read again.
+ */
 interface LoadedPage {
+  asked: Asked;
   request: string;
   rows: GridRow[];
   types?: Map<string, string>;
@@ -181,25 +182,6 @@ const GIVEN_UP_MS = 1000;
 
 /** The grid has drawn the page a row is on by then. */
 const SCROLL_MS = 60;
-
-/** noRows says what a file without a row holds. */
-function noRows(file: OpenFile): string {
-  const name = fileName(file.file?.path ?? "");
-  if (file.sheet) {
-    return file.sheet.headerRow === 0
-      ? `${file.sheet.name} of ${name} holds no cell.`
-      : `${file.sheet.name} of ${name} has a header row and nothing under it.`;
-  }
-  if (file.file?.json) {
-    return file.file.json.rows === JsonRows.ARRAY
-      ? `${name} is an empty array.`
-      : `${name} holds no element.`;
-  }
-  if (file.file?.dbf) {
-    return `${name} holds no record${file.dbfFacts?.deletedRows ? " that is not deleted" : ""}.`;
-  }
-  return `${name} ${file.file?.csv?.header ? "has a header row and nothing under it." : "holds nothing but empty lines."}`;
-}
 
 /** refreshFile asks what is known of a table's file now. */
 async function refreshFile(connectionId: string, table: string): Promise<OpenFile | undefined> {
@@ -407,10 +389,8 @@ export function RowsPanel({
   const words = engineText(connection.engine);
   const documents = words.documents;
   const box = conditionBox(connection.engine);
-  const isTable =
-    relation.kind === RelationKind.TABLE ||
-    relation.kind === RelationKind.PARTITIONED_TABLE ||
-    relation.kind === RelationKind.FOREIGN_TABLE;
+  const stored = isStoredTable(relation.kind);
+  const isTable = stored || relation.kind === RelationKind.FOREIGN_TABLE;
 
   // An import inserts and finds no row again, so it needs no row key.
   const writeReason = dumped
@@ -421,10 +401,7 @@ export function RowsPanel({
         ? "Only tables can be edited."
         : "";
   const importReason = writeReason || lacks(connection, Capability.IMPORT);
-  const fills =
-    can(connection, Capability.TEST_DATA) &&
-    (relation.kind === RelationKind.TABLE || relation.kind === RelationKind.PARTITIONED_TABLE);
-  const fillReason = testDataWhy(connection);
+  const fills = stored && can(connection, Capability.TEST_DATA);
   const openTestData = useOpenTestData(connection);
   // A new row needs no row key; a change or a deletion finds its row by one.
   const insertReason =
@@ -456,6 +433,13 @@ export function RowsPanel({
         setDrawn({ layout, rows: NOTHING, read: NOTHING });
         return { rows: [], total: 0 };
       }
+      const asked: Asked = {
+        page: req.page,
+        sort: req.sort,
+        filters: req.filters,
+        where: applied.current,
+        search: searched.current,
+      };
       const request = JSON.stringify([
         req.page,
         req.pageSize,
@@ -552,6 +536,7 @@ export function RowsPanel({
             rows.forEach((r) => (r.__deleted = r.c0 === "true" ? 1 : null));
           }
           page = {
+            asked,
             request,
             rows,
             types: documents ? new Map(sentColumns.map((c) => [c.name, c.dataType])) : undefined,
@@ -636,31 +621,21 @@ export function RowsPanel({
   /** giveUp stops a filter, a search, or a sort under way, and goes back to the rows shown before it. */
   const giveUp = () => {
     const g = grid.current?.grid();
-    const last =
-      loaded.current && loaded.current.request !== "" ? loaded.current.request : undefined;
+    const last = loaded.current?.request ? loaded.current.asked : undefined;
     looking.current?.abort();
-    if (!g || last === undefined) {
+    if (!g || !last) {
       clearFilters();
       return;
     }
-    const [page, , sort, columnFiltersThen, condition, text] = JSON.parse(last) as [
-      number,
-      number,
-      DataGridRequest["sort"],
-      DataGridRequest["filters"],
-      string,
-      string,
-      boolean,
-    ];
-    applied.current = condition;
-    searched.current = text;
-    setWhere(condition);
-    setCondition(condition);
-    setSearch(text);
+    applied.current = last.where;
+    searched.current = last.search;
+    setWhere(last.where);
+    setCondition(last.where);
+    setSearch(last.search);
     givenUp.current = true;
-    g.filters = columnFiltersThen;
-    g.sort = sort;
-    g.page = page;
+    g.filters = last.filters;
+    g.sort = last.sort;
+    g.page = last.page;
     g.reload();
     window.setTimeout(() => (givenUp.current = false), GIVEN_UP_MS);
   };
@@ -1031,7 +1006,9 @@ export function RowsPanel({
     selectedRows.length > 0 && selectedRows.every((r) => rowState(r) === "inserted")
       ? insertReason
       : editReason ||
-        (selectedRows.map((r) => reasonFor(r) || heldFor(r)).find((why) => why !== "") ?? "");
+        (selectedRows.length === 0
+          ? "Select rows to delete them"
+          : (selectedRows.map((r) => reasonFor(r) || heldFor(r)).find((why) => why !== "") ?? ""));
   const deleteSelected = () => {
     deleteRows(selectedRows);
     setSelected([]);
@@ -1150,9 +1127,7 @@ export function RowsPanel({
       : undefined,
     everyWhy: partial || unfinished(dumped?.dump),
     edit:
-      !isFile &&
-      can(connection, Capability.DATA_COMPARE) &&
-      (relation.kind === RelationKind.TABLE || relation.kind === RelationKind.PARTITIONED_TABLE)
+      !isFile && stored && can(connection, Capability.DATA_COMPARE)
         ? () =>
             setEditExport({
               open: true,
@@ -1168,7 +1143,30 @@ export function RowsPanel({
         : undefined,
     editWhy: relation.rowKey.some((key) => columnNames.includes(key)) ? "" : "the table has no key",
   };
-  const exporting = exportTool(connection.engine, exported, 4);
+
+  const actions: RowsActions = {
+    insert: { why: insertReason, run: () => setInserting(true) },
+    remove: { why: deleteReason, run: deleteSelected, rows: selectedRows.length },
+    refresh: { why: stale ? STALE : "", run: read },
+    import: { why: importReason, run: () => setImporting(true) },
+    fill: fills
+      ? { why: testDataWhy(connection), run: () => openTestData(schema, name) }
+      : undefined,
+    merge: relation.mergesRows ? { on: final, set: merge } : undefined,
+    undo,
+    count: total && !total.exact ? { busy: exact.isPending, run: () => exact.mutate() } : undefined,
+    clear: filters > 0 ? clearFilters : undefined,
+    export: exportTool(connection.engine, exported, 4),
+  };
+  useCommands(() =>
+    active
+      ? rowsCommands(
+          actions,
+          `${schema}.${name}`,
+          isFile && !stale ? () => goToField.current?.focus() : undefined,
+        )
+      : [],
+  );
 
   const filter = (
     <RowsFilter
@@ -1182,364 +1180,25 @@ export function RowsPanel({
       onClear={clearFilters}
     />
   );
-
-  const refresh: ToolbarItem = {
-    id: "refresh",
-    label: "Refresh rows",
-    icon: faArrowsRotate,
-    iconOnly: true,
-    keep: 6,
-    disabled: stale,
-    why: stale ? STALE : undefined,
-    onSelect: read,
-  };
-  const fileTools: ToolbarItem[] = [
-    ...(wide ? [{ id: "filter", slot: filter, grow: true, basis: 16 }] : []),
-    {
-      id: "search",
-      slot: (
-        <SearchField
-          value={search}
-          disabled={fixed}
-          why={partial}
-          onType={setSearch}
-          onSearch={() => searchFor(search)}
-        />
-      ),
-      grow: true,
-      basis: 12,
-    },
-    // A dump's rows are looked for where a table's are changed, and each says why they are not.
-    ...(dumped
-      ? [
-          {
-            id: "insert",
-            label: "Insert",
-            icon: faPlus,
-            keep: 1,
-            disabled: true,
-            why: writeReason,
-          },
-          {
-            id: "delete",
-            label: "Delete",
-            icon: faTrash,
-            keep: 0,
-            disabled: true,
-            why: writeReason,
-          },
-        ]
-      : []),
-    refresh,
-    exporting,
-  ];
-  const tableTools = (): ToolbarItem[] => [
-    ...(wide ? [{ id: "filter", slot: filter, grow: true, basis: 20 }] : []),
-    {
-      id: "insert",
-      label: "Insert",
-      icon: faPlus,
-      appearance: "outlined",
-      keep: 9,
-      disabled: insertReason !== "",
-      why: insertReason,
-      onSelect: () => setInserting(true),
-    },
-    {
-      id: "delete",
-      label: "Delete",
-      suffix: selectedRows.length > 0 ? ` ${selectedRows.length}` : "",
-      icon: faTrash,
-      variant: selectedRows.length > 0 ? "danger" : "neutral",
-      appearance: selectedRows.length > 0 ? "outlined" : "plain",
-      keep: 8,
-      disabled: deleteReason !== "" || selectedRows.length === 0,
-      why: deleteReason || (selectedRows.length === 0 ? "Select rows to delete them" : ""),
-      onSelect: deleteSelected,
-    },
-    refresh,
-    ...(relation.mergesRows
-      ? [
-          {
-            id: "final",
-            slot: (
-              <>
-                <wa-switch
-                  id="merged-rows"
-                  size="s"
-                  checked={final}
-                  onInput={(e) => merge((e.target as WaSwitch).checked)}
-                >
-                  FINAL
-                </wa-switch>
-                <wa-tooltip for="merged-rows">
-                  Show the rows merged, as SELECT … FINAL reads them: slower on a large table.
-                </wa-tooltip>
-              </>
-            ),
-          },
-        ]
-      : []),
-    exporting,
-    {
-      id: "import",
-      label: "Import",
-      icon: faFileImport,
-      keep: 2,
-      disabled: importReason !== "",
-      why: importReason || "a CSV or JSON file",
-      onSelect: () => setImporting(true),
-    },
-    ...(fills
-      ? [
-          {
-            id: "test-data",
-            label: "Generate test data…",
-            icon: faFlaskVial,
-            place: "more" as const,
-            disabled: fillReason !== "",
-            why: fillReason || "made-up rows, added to this table",
-            onSelect: () => openTestData(schema, name),
-          },
-        ]
-      : []),
-    ...(can(connection, Capability.DATA_COMPARE)
-      ? [
-          {
-            id: "undo-commit",
-            label: "Undo commit",
-            icon: faArrowRotateLeft,
-            place: "more" as const,
-            disabled: undo.undoable.length === 0 || undo.stage.isPending,
-            why:
-              undo.undoable.length === 0
-                ? "Nothing committed here since you connected"
-                : "stage the opposite changes for review",
-            ...(undo.undoable.length > 1
-              ? {
-                  choices: undo.undoable.map((c) => ({
-                    id: c.undoId,
-                    label: choiceLabel(c),
-                    onSelect: () => undo.stage.mutate(c),
-                  })),
-                }
-              : { onSelect: () => undo.undoable[0] && undo.stage.mutate(undo.undoable[0]) }),
-          },
-        ]
-      : []),
-    ...(!wide && total && !total.exact
-      ? [
-          {
-            id: "count",
-            label: "Count exactly",
-            icon: faHashtag,
-            place: "more" as const,
-            disabled: exact.isPending,
-            why: "the count is an estimate",
-            onSelect: () => exact.mutate(),
-          },
-        ]
-      : []),
-  ];
-
-  const tools = isFile ? fileTools : tableTools();
-
-  useCommands((): Command[] => {
-    if (!active) {
-      return [];
-    }
-    const group = "This table's rows";
-    const detail = `${schema}.${name}`;
-    return [
-      ...(isFile && !stale
-        ? [
-            {
-              id: "rows:go-to",
-              group,
-              label: "Go to row…",
-              detail: "Ctrl+G",
-              icon: faHashtag,
-              keywords: "line number jump",
-              run: () => goToField.current?.focus(),
-            },
-          ]
-        : []),
-      ...(insertReason === ""
-        ? [
-            {
-              id: "rows:insert",
-              group,
-              label: "Insert a row",
-              detail,
-              icon: faPlus,
-              keywords: "add new",
-              run: () => setInserting(true),
-            },
-          ]
-        : []),
-      {
-        id: "rows:refresh",
-        group,
-        label: "Refresh rows",
-        detail,
-        icon: faArrowsRotate,
-        keywords: "reload read again",
-        run: read,
-      },
-      ...(undo.undoable[0]
-        ? [
-            {
-              id: "rows:undo-commit",
-              group,
-              label: `Undo commit of ${detail}`,
-              detail: `${committedLabel(undo.undoable[0].count)} at ${timeOf(undo.undoable[0].at)}`,
-              icon: faArrowRotateLeft,
-              keywords: "revert put back old values",
-              run: () => undo.undoable[0] && undo.stage.mutate(undo.undoable[0]),
-            },
-          ]
-        : []),
-      ...(importReason === ""
-        ? [
-            {
-              id: "rows:import",
-              group,
-              label: "Import a file…",
-              detail,
-              icon: faFileImport,
-              keywords: "csv json load",
-              run: () => setImporting(true),
-            },
-          ]
-        : []),
-      ...(fills && fillReason === ""
-        ? [
-            {
-              id: "rows:test-data",
-              group,
-              label: "Generate test data…",
-              detail,
-              icon: faFlaskVial,
-              keywords: "mock fake seed dummy sample fill rows",
-              run: () => openTestData(schema, name),
-            },
-          ]
-        : []),
-      ...(filters > 0
-        ? [
-            {
-              id: "rows:clear",
-              group,
-              label: "Clear filters",
-              detail,
-              icon: faFilterCircleXmark,
-              keywords: "where condition show every row",
-              run: clearFilters,
-            },
-          ]
-        : []),
-      ...(total && !total.exact
-        ? [
-            {
-              id: "rows:count",
-              group,
-              label: "Count exactly",
-              detail,
-              icon: faHashtag,
-              run: () => exact.mutate(),
-            },
-          ]
-        : []),
-      ...(exporting.choices ?? []).map((choice) => ({
-        id: `rows:export:${choice.id}`,
-        group,
-        label: `Export: ${choice.label}`,
-        detail,
-        icon: choice.icon,
-        keywords: "save copy rows",
-        run: choice.onSelect,
-      })),
-    ];
-  });
-
-  const empty =
-    filters > 0 && none === "" ? (
-      <EmptyState
-        icon={faFilterSlash}
-        title="No rows match"
-        actions={
-          <wa-button size="s" appearance="outlined" onClick={clearFilters}>
-            Clear filters
-          </wa-button>
-        }
-      >
-        {condition !== "" && (
-          <>
-            Nothing meets{" "}
-            <span className="mono rows-condition">
-              {box.prefix} {condition}
-            </span>
-            {columnsFiltered > 0 ? " under the columns' filters." : "."}
-          </>
-        )}
-        {condition === "" &&
-          (searched.current === ""
-            ? "Nothing meets the columns' filters."
-            : `No column holds “${searched.current}”${columnsFiltered > 0 ? " under the columns' filters." : "."}`)}
-      </EmptyState>
-    ) : dumped ? (
-      <EmptyState
-        icon={faTable}
-        title={
-          none === ""
-            ? "No rows"
-            : dumped.table.state === DumpTableState.REFUSED
-              ? "This table is not read"
-              : "No rows in the file"
-        }
-      >
-        {none || `The ${wordOf(connection)} holds ${name} with nothing in it.`}
-      </EmptyState>
-    ) : file ? (
-      <EmptyState
-        icon={faTable}
-        title={file.sheet?.headerRow === 0 ? "This sheet is empty" : "No rows"}
-      >
-        {noRows(file)}
-      </EmptyState>
-    ) : (
-      <EmptyState
-        icon={faTable}
-        title={isTable ? "This table is empty" : "No rows here"}
-        actions={
-          insertReason === "" || importReason === "" ? (
-            <>
-              {insertReason === "" && (
-                <wa-button size="s" appearance="outlined" onClick={() => setInserting(true)}>
-                  Insert a row
-                </wa-button>
-              )}
-              {importReason === "" && (
-                <wa-button size="s" appearance="plain" onClick={() => setImporting(true)}>
-                  Import a file…
-                </wa-button>
-              )}
-              {fills && fillReason === "" && (
-                <wa-button size="s" appearance="plain" onClick={() => openTestData(schema, name)}>
-                  Generate test data…
-                </wa-button>
-              )}
-            </>
-          ) : undefined
-        }
-      >
-        {insertReason === ""
-          ? "A row you insert is staged here until you commit it."
-          : isTable
-            ? insertReason
-            : "Its query returns nothing now."}
-      </EmptyState>
-    );
+  const inBar = wide ? filter : undefined;
+  const tools = isFile
+    ? fileTools(actions, {
+        filter: inBar,
+        search: (
+          <SearchField
+            value={search}
+            disabled={fixed}
+            why={partial}
+            onType={setSearch}
+            onSearch={() => searchFor(search)}
+          />
+        ),
+        dumped: isDumped,
+      })
+    : tableTools(actions, {
+        filter: inBar,
+        undoes: can(connection, Capability.DATA_COMPARE),
+      });
 
   const waits = dumped !== undefined && asking && !ordered && isAwaited(dumped.dump, dumped.table);
   return (
@@ -1574,30 +1233,7 @@ export function RowsPanel({
         label="Rows"
         className="rows-bar"
         items={tools}
-        end={
-          total && (
-            <>
-              <span className="rows-total">
-                <strong>
-                  {total.exact || total.counting ? "" : "~"}
-                  {formatCount(total.value)}
-                  {total.counting && "+"}
-                </strong>{" "}
-                {total.value === 1n ? "row" : "rows"}
-              </span>
-              {!total.exact && !total.counting && wide && (
-                <wa-button
-                  size="s"
-                  appearance="plain"
-                  loading={exact.isPending}
-                  onClick={() => exact.mutate()}
-                >
-                  count exactly
-                </wa-button>
-              )}
-            </>
-          )
-        }
+        end={total && <RowsTotal total={total} count={wide ? actions.count : undefined} />}
       />
       <ResultGrid
         key={layout}
@@ -1627,7 +1263,25 @@ export function RowsPanel({
             />
           )
         }
-        empty={empty}
+        empty={
+          <RowsEmpty
+            name={name}
+            isTable={isTable}
+            narrowed={
+              filters > 0 && none === ""
+                ? {
+                    prefix: box.prefix,
+                    condition,
+                    search: searched.current,
+                    columns: columnsFiltered > 0,
+                  }
+                : undefined
+            }
+            file={file}
+            dumped={dumped && { state: dumped.table.state, none }}
+            actions={actions}
+          />
+        }
         failure={
           error !== null && (
             <ErrorCallout title="Rows could not be loaded" error={error} onRetry={read}>

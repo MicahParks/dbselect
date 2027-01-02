@@ -23,7 +23,8 @@ interface Field {
   value: string;
 }
 
-const blank: Field = { mode: "value", value: "" };
+/** Fields are those touched, by column. */
+type Fields = ReadonlyMap<string, Field>;
 
 /** locked is a column the database fills itself, which takes no value. */
 function locked(c: ColumnDetails): boolean {
@@ -35,6 +36,11 @@ function initialMode(c: ColumnDetails): Mode {
     return "default";
   }
   return c.nullable ? "null" : "value";
+}
+
+/** fieldOf is a column's field as it was filled, or as it starts. */
+function fieldOf(fields: Fields, c: ColumnDetails): Field {
+  return fields.get(c.name) ?? { mode: initialMode(c), value: "" };
 }
 
 /** filled says what a column holds when the row sets no value for it. */
@@ -68,28 +74,23 @@ export function InsertDrawer({
   onInsert: (values: Map<string, string | null>) => void;
 }) {
   const form = useId();
-  const [fields, setFields] = useState<Record<string, Field>>({});
-
+  // What is filled stays as the table is read again under the drawer.
+  const [fields, setFields] = useState<Fields>(new Map());
   useEffect(() => {
     if (open) {
-      setFields(
-        Object.fromEntries(
-          relation.columns.map((c) => [c.name, { mode: initialMode(c), value: "" }]),
-        ),
-      );
+      setFields(new Map());
     }
-  }, [open, relation]);
-
-  const update = (name: string, patch: Partial<Field>) =>
-    setFields((f) => ({ ...f, [name]: { ...(f[name] ?? blank), ...patch } }));
+  }, [open]);
+  const update = (c: ColumnDetails, patch: Partial<Field>) =>
+    setFields((f) => new Map(f).set(c.name, { ...fieldOf(f, c), ...patch }));
 
   /** errors is why each JSON column's value is not JSON yet, by the column's name. */
   const errors = useMemo(() => {
     const out = new Map<string, JsonError>();
     for (const c of relation.columns) {
-      const f = fields[c.name];
+      const f = fieldOf(fields, c);
       const error =
-        c.category === TypeCategory.JSON && f?.mode === "value" ? checkJson(f.value) : null;
+        c.category === TypeCategory.JSON && f.mode === "value" ? checkJson(f.value) : null;
       if (error) {
         out.set(c.name, error);
       }
@@ -97,7 +98,7 @@ export function InsertDrawer({
     return out;
   }, [relation, fields]);
 
-  const set = relation.columns.filter((c) => fields[c.name]?.mode === "value").length;
+  const set = relation.columns.filter((c) => fieldOf(fields, c).mode === "value").length;
   const first = relation.columns.find((c) => initialMode(c) === "value")?.name;
 
   const submit = (event: FormEvent) => {
@@ -107,8 +108,8 @@ export function InsertDrawer({
     }
     const values = new Map<string, string | null>();
     for (const c of relation.columns) {
-      const f = fields[c.name];
-      if (f && f.mode !== "default") {
+      const f = fieldOf(fields, c);
+      if (f.mode !== "default") {
         values.set(c.name, f.mode === "null" ? null : f.value);
       }
     }
@@ -131,11 +132,11 @@ export function InsertDrawer({
         </p>
         {open &&
           relation.columns.map((c) => {
-            const f = fields[c.name] ?? blank;
+            const f = fieldOf(fields, c);
             const fixed = locked(c);
             const error = errors.get(c.name);
             const note = f.mode === "value" ? "" : filled(c, f.mode);
-            const type = (value: string) => update(c.name, { mode: "value", value });
+            const type = (value: string) => update(c, { mode: "value", value });
             return (
               <div key={c.name} className="insert-field" data-mode={f.mode}>
                 <wa-select
@@ -143,9 +144,7 @@ export function InsertDrawer({
                   size="s"
                   value={f.mode}
                   disabled={fixed}
-                  onInput={(e) =>
-                    update(c.name, { mode: String((e.target as WaSelect).value) as Mode })
-                  }
+                  onInput={(e) => update(c, { mode: String((e.target as WaSelect).value) as Mode })}
                 >
                   <span slot="label" className="insert-field-head">
                     <span className="wa-visually-hidden">How </span>
@@ -175,8 +174,8 @@ export function InsertDrawer({
                       <div className="insert-field-json">
                         <JsonEditor
                           value={f.value}
-                          onChange={(value) => update(c.name, { value })}
-                          onFormat={() => update(c.name, { value: formatJson(f.value, "format") })}
+                          onChange={(value) => update(c, { value })}
+                          onFormat={() => update(c, { value: formatJson(f.value, "format") })}
                           wrap
                           label={`${c.name} value`}
                           error={error}

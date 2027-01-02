@@ -51,7 +51,6 @@ import {
 } from "~/diagram/layout";
 import { placeOver } from "~/diagram/place";
 import { designReason, useDesigner } from "~/diagram/use-designer";
-import { RelationKind } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { type ChangedTable, ChangedTableReason } from "~/gen/dbselect/v1/schema_compare_pb";
 import { client } from "~/lib/api";
@@ -61,6 +60,7 @@ import { useNarrow } from "~/lib/narrow";
 import { useScheme } from "~/lib/scheme";
 import { catalogQuery } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
+import { isStoredTable } from "~/table/kinds";
 import { changesLabel } from "~/table/store";
 import { openDbml, openDocument } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
@@ -413,7 +413,7 @@ export default function DiagramTab() {
     () =>
       (catalog.data?.schemas ?? []).flatMap((s) =>
         s.relations
-          .filter((r) => r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE)
+          .filter((r) => isStoredTable(r.kind))
           .map((r) => ({ schema: s.name, name: r.name })),
       ),
     [catalog.data],

@@ -21,6 +21,14 @@ import {
 const refresh = (page: Page) => page.getByRole("button", { name: "Refresh rows" }).click();
 const rowOf = (page: Page, text: string) => page.getByRole("row").filter({ hasText: text });
 
+/** reload reads the rows again under a drawer, which covers the toolbar: Refresh is in the palette too. */
+const reload = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("wa-data-grid")]
+      .filter((grid) => grid.offsetParent)
+      .forEach((grid) => (grid as HTMLElement & { reload: () => void }).reload()),
+  );
+
 /** statements are what a commit of the pending changes runs. */
 async function statements(page: Page) {
   await pendingBar(page).getByRole("button", { name: "SQL", exact: true }).click();
@@ -88,12 +96,7 @@ test("a tick and an open value stay with their row when the rows move", async ({
   await drawer.getByRole("textbox").fill("RENAMED FIVE");
 
   await postgres(`DELETE FROM ${schema}.staff WHERE id = 1`);
-  // The drawer covers the toolbar, and Refresh is in the palette too.
-  await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("wa-data-grid")]
-      .filter((grid) => grid.offsetParent)
-      .forEach((grid) => (grid as HTMLElement & { reload: () => void }).reload()),
-  );
+  await reload(page);
   await expect(page.getByText("name1", { exact: true })).toHaveCount(0);
   await drawer.getByRole("button", { name: "Save" }).click();
   await expect(rowOf(page, "name3")).toHaveAttribute("aria-selected", "true");
@@ -101,6 +104,34 @@ test("a tick and an open value stay with their row when the rows move", async ({
   const sql = await statements(page);
   await expect(sql).toContainText(`DELETE FROM "${schema}"."staff" WHERE "id" = 3;`);
   await expect(sql).toContainText(`SET "name" = 'RENAMED FIVE' WHERE "id" = 5;`);
+  await postgres(`DROP SCHEMA ${schema} CASCADE`);
+});
+
+test("what is typed for a new row stays as the table's columns are read again", async ({
+  page,
+}) => {
+  const schema = "e2e_typed";
+  await postgres(
+    `DROP SCHEMA IF EXISTS ${schema} CASCADE; CREATE SCHEMA ${schema}`,
+    `CREATE TABLE ${schema}.staff (id int PRIMARY KEY, name text, team text DEFAULT 'none')`,
+    `INSERT INTO ${schema}.staff VALUES (1, 'Ann')`,
+  );
+  await connect(page);
+  await openTable(page, schema, "staff");
+  await expect(page.getByText("Ann", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  const insert = page.locator("wa-drawer").filter({ hasText: `Insert into ${schema}.staff` });
+  await insert.getByRole("textbox", { name: "id value" }).fill("2");
+  await insert.getByRole("textbox", { name: "name value" }).fill("Typed");
+
+  await postgres(`ALTER TABLE ${schema}.staff ADD COLUMN note text DEFAULT 'noted'`);
+  await reload(page);
+  await expect(insert.getByRole("textbox", { name: "note value" })).toBeVisible();
+  await expect(insert.getByRole("textbox", { name: "name value" })).toHaveValue("Typed");
+  await insert.getByRole("button", { name: "Insert row" }).click();
+  await expect(await statements(page)).toContainText(
+    `INSERT INTO "${schema}"."staff" ("id", "name") VALUES (2, 'Typed');`,
+  );
   await postgres(`DROP SCHEMA ${schema} CASCADE`);
 });
 

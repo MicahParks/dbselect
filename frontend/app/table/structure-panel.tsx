@@ -41,6 +41,7 @@ import { useWorkspace } from "~/workspace/context";
 import { hrefAfter, tabHref } from "~/workspace/store";
 import { ColumnDrawer, type ColumnTarget } from "./column-drawer";
 import { IndexDialog, KeyDialog, onlyChecks } from "./key-dialog";
+import { isStoredTable } from "./kinds";
 import { tableId, useChanges } from "./store";
 import { SqlDrawer, type SqlTarget } from "./sql-drawer";
 import { SqlText } from "./sql-text";
@@ -121,8 +122,7 @@ export function StructurePanel({
   const medium = useNarrow(root, 58);
   const tight = useNarrow(root, 30);
 
-  const isTable =
-    relation.kind === RelationKind.TABLE || relation.kind === RelationKind.PARTITIONED_TABLE;
+  const isTable = isStoredTable(relation.kind);
   const isView =
     relation.kind === RelationKind.VIEW || relation.kind === RelationKind.MATERIALIZED_VIEW;
   const writeReason = inDump
@@ -164,9 +164,7 @@ export function StructurePanel({
     changes,
   );
   const tables = (catalog.data?.schemas ?? []).flatMap((s) =>
-    s.relations
-      .filter((r) => r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE)
-      .map((r) => ({ schema: s.name, name: r.name })),
+    s.relations.filter((r) => isStoredTable(r.kind)).map((r) => ({ schema: s.name, name: r.name })),
   );
 
   const saveColumn = ({ comment, ...spec }: StoredColumn) => {
