@@ -23,6 +23,7 @@ import {
   fresh,
   lineOf,
   outcomeOf,
+  passesOf,
   requested,
   type Session,
   stopSays,
@@ -718,6 +719,10 @@ class DebugStore {
       });
       if (this.going(place)?.debugId === debugId) {
         breakpoints.answered(identity, answer.breakpoints);
+        // A running run tells its passes itself, and may have told newer ones than this answer's.
+        if (this.going(place)?.phase === "paused") {
+          this.patch(place, { passes: passesOf(answer.passes) });
+        }
       }
     } catch (error) {
       if (this.going(place)?.debugId === debugId) {

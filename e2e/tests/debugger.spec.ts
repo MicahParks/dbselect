@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { connect, connectionMenu, expectAccessible, postgres } from "./helpers";
 
@@ -363,22 +363,37 @@ test("marks no line in a routine that was replaced under the run", async ({ page
   await orderIs("150", "open");
 });
 
-test("stops at a breakpoint only when its condition holds, and says when one cannot be judged", async ({
-  page,
-}) => {
+/**
+ * counting opens the function that counts to 8 with a breakpoint in its loop, and returns the list of breakpoints and
+ * the form in which one is told what to wait for.
+ */
+async function counting(page: Page) {
   await opened(page, undefined, "count_to(integer)");
   await page.getByRole("textbox", { name: "n value" }).fill("8");
   await beside(page, COUNTS);
   await page.getByRole("tab", { name: "Debugger" }).click();
   const points = page.getByRole("region", { name: "Breakpoints" });
-  await points.getByRole("button", { name: /^Stop only when/ }).click();
-  const when = points.getByRole("form", { name: /^When line 9 of / });
-  await when.getByRole("button", { name: "Set the condition" }).click();
-  await expect(when.getByRole("alert")).toHaveText("Name the variable to compare.");
+  return { points, when: points.getByRole("form", { name: /^When line 9 of / }) };
+}
+
+/** atLeast writes the condition that i is a number or more. */
+async function atLeast(when: Locator, value: string) {
   await when.getByRole("textbox", { name: "Variable" }).fill("i");
   await when.getByRole("combobox", { name: "Comparison" }).click();
   await when.getByRole("option", { name: ">=" }).click();
-  await when.getByRole("textbox", { name: "Value" }).fill("3");
+  await when.getByRole("textbox", { name: "Value" }).fill(value);
+}
+
+test("stops at a breakpoint only when its condition holds, and says when one cannot be judged", async ({
+  page,
+}) => {
+  const { points, when } = await counting(page);
+  await points.getByRole("button", { name: /^Stop only when/ }).click();
+  await when.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(when.getByRole("alert")).toHaveText(
+    "Name the variable to compare, or give the pass to stop at.",
+  );
+  await atLeast(when, "3");
   await inBothSchemes(page, "a breakpoint's condition", ".debug-when");
   await page.keyboard.press("Enter");
   await expect(points.getByRole("button", { name: /^only when/ })).toContainText(
@@ -409,6 +424,65 @@ test("stops at a breakpoint only when its condition holds, and says when one can
   await page.keyboard.press("F5");
   await pausedAt(page, COUNTS, "at a breakpoint");
   await expect(variables.getByRole("row", { name: /^i\b/ })).toContainText("5");
+  await page.keyboard.press("Shift+F5");
+  await expect(ended(page)).toContainText("You stopped it before its end.");
+});
+
+test("goes by a breakpoint until its pass has come, counting beside it, and stops each time from then on", async ({
+  page,
+}) => {
+  // A phone's width, and no pointer: the button, the field, and Enter.
+  await page.setViewportSize({ width: 390, height: 780 });
+  const { points, when } = await counting(page);
+  await points.getByRole("button", { name: /^Stop only when/ }).focus();
+  await page.keyboard.press("Enter");
+  const pass = when.getByRole("spinbutton", { name: "Stop at pass" });
+  await pass.focus();
+  await page.keyboard.insertText("0");
+  await page.keyboard.press("Enter");
+  await expect(when.getByRole("alert")).toHaveText("A pass is a whole number, from 1 on.");
+  await pass.fill("4");
+  // axe takes a select that the pane has scrolled out of sight for one without a label.
+  await when.getByRole("combobox", { name: "Comparison" }).scrollIntoViewIfNeeded();
+  await inBothSchemes(page, "a breakpoint's pass", ".debug-when");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    "the form fits the window's width",
+  ).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(points.getByRole("button", { name: /^from pass 4/ })).toBeVisible();
+  await expect(page.locator(`${pane} .cm-debug-point-when`)).toHaveCount(1);
+
+  // It goes by while i is 0, 1, and 2, and stops at the fourth pass with 3.
+  const count = points.locator(".debug-point-pass");
+  await page.keyboard.press("F5");
+  await pausedAt(page, COUNTS, "at a breakpoint");
+  await page.getByRole("tab", { name: "Debugger" }).click();
+  const variables = page.getByRole("treegrid", { name: /^Variables of / });
+  await expect(variables.getByRole("row", { name: /^i\b/ })).toContainText("3");
+  await expect(count).toHaveText("pass 4");
+  await expect(count).toBeInViewport();
+  await inBothSchemes(page, "a breakpoint that stopped at its pass");
+
+  // From then on it stops each time.
+  await page.keyboard.press("F5");
+  await expect(variables.getByRole("row", { name: /^i\b/ })).toContainText("4");
+  await expect(count).toHaveText("pass 5");
+
+  // With a condition only the passes on which it holds count, anew: i is 6, then 7.
+  await points.getByRole("button", { name: /^from pass 4/ }).focus();
+  await page.keyboard.press("Enter");
+  await atLeast(when, "6");
+  await pass.fill("2");
+  await page.keyboard.press("Enter");
+  await expect(points.getByRole("button", { name: /^only when/ })).toContainText(
+    "only when i >= 6, from pass 2",
+  );
+  await expect(count).toHaveText("pass 0 of 2");
+  await page.keyboard.press("F5");
+  await expect(variables.getByRole("row", { name: /^i\b/ })).toContainText("7");
+  await expect(count).toHaveText("pass 2");
+
   await page.keyboard.press("Shift+F5");
   await expect(ended(page)).toContainText("You stopped it before its end.");
 });

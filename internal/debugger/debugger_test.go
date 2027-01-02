@@ -186,6 +186,7 @@ type started struct {
 	last   *dbselectv1.DebugEnded
 	paused *dbselectv1.DebugPaused
 	passed uint32
+	passes []*dbselectv1.DebugPasses
 }
 
 func (s *started) sent() string {
@@ -241,6 +242,7 @@ func start(t *testing.T, f *fake, opts Options) *started {
 		}
 		if event.HasRunning() {
 			s.passed = event.GetRunning().GetPassed()
+			s.passes = event.GetRunning().GetPasses()
 		}
 		return nil
 	}

@@ -38,6 +38,9 @@ import {
   limitChoices,
   lineOf,
   minutesText,
+  PASS_MAX,
+  passOf,
+  passSays,
   type Point,
   pointSays,
   sentence,
@@ -45,6 +48,7 @@ import {
   takesNoValue,
   unitKey,
   waitersSay,
+  whenSays,
 } from "./model";
 import { setDebugOptions, useDebugOptions } from "./options";
 import { debugs, holdersWaiting, type Live } from "./store";
@@ -103,6 +107,7 @@ export function DebugRun({ live, onOpenUnit }: { live: Live; onOpenUnit?: (p: Po
             identity={live.identity}
             hit={live.phase === "paused" ? live.hit : []}
             unjudged={live.phase === "paused" ? live.unjudged : []}
+            passes={live.passes}
             onOpen={onOpenUnit}
           />
           <StopOnExceptions
@@ -235,8 +240,8 @@ function optionOf(event: Event): string {
 }
 
 /**
- * When is the field a breakpoint's condition is written in: one variable, a comparison, and one value. The run then
- * stops on the line only when it holds.
+ * When is where a breakpoint is told what to wait for before it stops the run: a condition of one variable, a
+ * comparison, and one value, the first pass to stop at, or both.
  */
 function When({ identity, point, onDone }: { identity: string; point: Point; onDone: () => void }) {
   const [path, setPath] = useState(point.condition?.path ?? "");
@@ -244,19 +249,33 @@ function When({ identity, point, onDone }: { identity: string; point: Point; onD
     point.condition?.comparison ?? DebugComparison.EQUAL,
   );
   const [value, setValue] = useState(point.condition?.value ?? "");
-  const [missing, setMissing] = useState(false);
+  const [pass, setPass] = useState(point.pass === undefined ? "" : String(point.pass));
+  // What is wrong is said under the field it is about: a narrow pane shows only a part of the form.
+  const [wrong, setWrong] = useState<{ of: "condition" | "pass"; says: string }>();
   const bare = takesNoValue(comparison);
   const set = () => {
     const named = path.trim();
-    if (named === "") {
-      setMissing(true);
+    const from = passOf(pass);
+    if (Number.isNaN(from)) {
+      setWrong({ of: "pass", says: "A pass is a whole number, from 1 on." });
       return;
     }
-    breakpoints.setCondition(identity, point.id, {
-      path: named,
-      comparison,
-      value: bare ? "" : value,
-    });
+    if (named === "" && (from === undefined || value !== "")) {
+      setWrong({
+        of: "condition",
+        says:
+          from === undefined
+            ? "Name the variable to compare, or give the pass to stop at."
+            : "Name the variable to compare.",
+      });
+      return;
+    }
+    breakpoints.setWhen(
+      identity,
+      point.id,
+      named === "" ? undefined : { path: named, comparison, value: bare ? "" : value },
+      from,
+    );
     onDone();
   };
   const focus = (input: WaInput | null) => {
@@ -296,7 +315,7 @@ function When({ identity, point, onDone }: { identity: string; point: Point; onD
           value={path}
           onInput={(e) => {
             setPath(typed(e));
-            setMissing(false);
+            setWrong(undefined);
           }}
         ></wa-input>
         <wa-select
@@ -321,29 +340,57 @@ function When({ identity, point, onDone }: { identity: string; point: Point; onD
             autocapitalize="off"
             spellcheck={false}
             value={value}
-            onInput={(e) => setValue(typed(e))}
+            onInput={(e) => {
+              setValue(typed(e));
+              setWrong(undefined);
+            }}
           ></wa-input>
         )}
       </div>
-      {missing && (
+      {wrong?.of === "condition" && (
         <p className="field-error" role="alert">
-          Name the variable to compare.
+          {wrong.says}
         </p>
       )}
       <p className="field-hint">
         The run stops on line {point.line} only when this holds. A comparison with NULL never holds:
         test for it with is null.
       </p>
+      <wa-input
+        size="s"
+        type="number"
+        inputmode="numeric"
+        min={1}
+        max={PASS_MAX}
+        className="mono-value debug-when-pass"
+        label="Stop at pass"
+        placeholder="1"
+        autocomplete="off"
+        value={pass}
+        onInput={(e) => {
+          setPass(typed(e));
+          setWrong(undefined);
+        }}
+      ></wa-input>
+      {wrong?.of === "pass" && (
+        <p className="field-error" role="alert">
+          {wrong.says}
+        </p>
+      )}
+      <p className="field-hint">
+        The run goes by line {point.line} until it has come to it this many times, and stops there
+        from then on. With a condition, only the times it holds count.
+      </p>
       <div className="form-actions">
         <wa-button size="s" type="submit" appearance="outlined">
-          Set the condition
+          Set
         </wa-button>
-        {point.condition && (
+        {whenSays(point) !== "" && (
           <wa-button
             size="s"
             appearance="plain"
             onClick={() => {
-              breakpoints.setCondition(identity, point.id, undefined);
+              breakpoints.setWhen(identity, point.id, undefined);
               onDone();
             }}
           >
@@ -359,13 +406,14 @@ function When({ identity, point, onDone }: { identity: string; point: Point; onD
 }
 
 /**
- * Points are the breakpoints kept for the database, every routine's: each turned off and on, given a condition, or
- * removed.
+ * Points are the breakpoints kept for the database, every routine's: each turned off and on, told what to wait for,
+ * or removed.
  */
 function Points({
   identity,
   hit = [],
   unjudged = [],
+  passes,
   onOpen,
 }: {
   identity: string;
@@ -373,6 +421,8 @@ function Points({
   hit?: string[];
   /** unjudged are the ones it stands at because their condition could not be judged. */
   unjudged?: Session["unjudged"];
+  /** passes are each one's while a run is on, which are shown beside it. */
+  passes?: Session["passes"];
   /** onOpen shows a breakpoint's line in its source. */
   onOpen?: (p: Point) => void;
 }) {
@@ -391,6 +441,8 @@ function Points({
         const says = pointSays(p);
         const why = unjudged.find((u) => u.id === p.id)?.why;
         const here = hit.includes(p.id) || why !== undefined;
+        const waits = whenSays(p);
+        const counted = passes && !p.disabled ? passSays(passes[p.id] ?? 0, p.pass) : "";
         return (
           <li
             key={p.id}
@@ -422,6 +474,9 @@ function Points({
                 </>
               )}
               {here && <span className="chip chip-highlight">here</span>}
+              {counted !== "" && (
+                <span className="chip chip-quiet debug-point-pass">{counted}</span>
+              )}
               {says !== "" && <span className="debug-point-says">{says}</span>}
               {why !== undefined && (
                 <span className="debug-point-says">
@@ -430,12 +485,15 @@ function Points({
               )}
               {writing !== p.id && (
                 <button type="button" className="debug-point-when" onClick={() => setWriting(p.id)}>
-                  {p.condition ? (
+                  {waits === "" ? (
+                    "Stop only when…"
+                  ) : p.condition ? (
                     <>
                       only when <span className="mono">{conditionSays(p.condition)}</span>
+                      {waits.slice(whenSays({ condition: p.condition }).length)}
                     </>
                   ) : (
-                    "Stop only when…"
+                    waits
                   )}
                   <span className="wa-visually-hidden">
                     {" "}

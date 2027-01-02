@@ -7,6 +7,7 @@ import {
   DebugEndReason,
   type DebugEnded,
   type DebugFrame,
+  type DebugPasses,
   DebugPauseReason,
   type DebugUnit,
   DebugUnitKind,
@@ -15,7 +16,7 @@ import {
 } from "~/gen/dbselect/v1/debug_pb";
 import type { QueryError } from "~/gen/dbselect/v1/result_pb";
 import { RoutinePart } from "~/gen/dbselect/v1/routine_pb";
-import { countOf, listOf } from "~/lib/text";
+import { countOf, formatCount, listOf } from "~/lib/text";
 
 /** UnitRef is code of the database's that a breakpoint stands in, as the app keeps it. */
 export interface UnitRef {
@@ -100,7 +101,46 @@ export interface Point {
   disabled: boolean;
   /** condition is what must hold for it to stop the run. Without one it stops each time. */
   condition?: Condition;
+  /** pass is the first pass it stops at, from 2 on. Without one it stops at the first. */
+  pass?: number;
   said?: Said;
+}
+
+/** PASS_MAX is the greatest pass a breakpoint takes, which is what a request carries. */
+export const PASS_MAX = 4_294_967_295;
+
+/** passOf reads a pass as it is typed: undefined for none and for the first, NaN for what is no pass. */
+export function passOf(text: string): number | undefined {
+  const typed = text.trim();
+  if (typed === "") {
+    return undefined;
+  }
+  const pass = /^\d+$/.test(typed) ? Number(typed) : Number.NaN;
+  if (Number.isNaN(pass) || pass < 1 || pass > PASS_MAX) {
+    return Number.NaN;
+  }
+  return pass === 1 ? undefined : pass;
+}
+
+/** whenSays is what a breakpoint waits for before it stops the run, or empty for one that stops each time. */
+export function whenSays(p: Pick<Point, "condition" | "pass">): string {
+  return [
+    p.condition ? `only when ${conditionSays(p.condition)}` : "",
+    p.pass === undefined ? "" : `from pass ${formatCount(p.pass)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * passSays is a breakpoint's count while a run is on: the passes it has had, and of how many before it stops. It is
+ * empty for one the run has not come to and that waits for no pass.
+ */
+export function passSays(passes: number, pass: number | undefined): string {
+  if (pass !== undefined && passes < pass) {
+    return `pass ${formatCount(passes)} of ${formatCount(pass)}`;
+  }
+  return passes === 0 ? "" : `pass ${formatCount(passes)}`;
 }
 
 /** landing is the line a breakpoint asked for on line stands on: the next that takes one, or none. */
@@ -220,6 +260,7 @@ export function requested(points: Point[]) {
       comparison: p.condition.comparison,
       value: takesNoValue(p.condition.comparison) ? "" : p.condition.value,
     },
+    pass: p.pass ?? 0,
   }));
 }
 
@@ -259,8 +300,10 @@ export interface Session {
   hit: string[];
   /** unjudged are the breakpoints it stopped at because their condition could not be judged, each with why. */
   unjudged: { id: string; why: string }[];
-  /** passed is how often it came by a breakpoint whose condition did not hold, since it was last resumed. */
+  /** passed is how often it came by a breakpoint that did not stop it, since it was last resumed. */
   passed: number;
+  /** passes are each breakpoint's since the run began, by its id: those the run has not come to have none. */
+  passes: Readonly<Record<string, number>>;
   exception?: QueryError;
   /** refused says why the step last asked for was not taken. */
   refused: string;
@@ -282,6 +325,7 @@ export const fresh: Session = {
   hit: [],
   unjudged: [],
   passed: 0,
+  passes: {},
   refused: "",
   stops: 0,
   wrote: false,
@@ -299,6 +343,7 @@ export function told(session: Session, event: StartDebugResponse["event"]): Sess
         phase: "running",
         waiting: event.value.waiting,
         passed: event.value.passed,
+        passes: passesOf(event.value.passes),
         unjudged: [],
         refused: "",
         endTime: undefined,
@@ -342,6 +387,11 @@ export function told(session: Session, event: StartDebugResponse["event"]): Sess
       };
   }
   return session;
+}
+
+/** passesOf are the passes a run tells, by breakpoint. */
+export function passesOf(passes: readonly DebugPasses[]): Record<string, number> {
+  return Object.fromEntries(passes.map((p) => [p.breakpointId, p.passes]));
 }
 
 /** frameKey names a frame from one stop to the next: how deep it is from the outermost, and the code it is in. */
@@ -466,12 +516,12 @@ export function unjudgedSays(unjudged: Session["unjudged"]): string {
     : "";
 }
 
-/** passedSays counts the times a running routine came by a breakpoint whose condition did not hold. */
+/** passedSays counts the times a running routine came by a breakpoint that did not stop it. */
 export function passedSays(passed: number): string {
   if (passed === 0) {
     return "";
   }
-  return `Came by a breakpoint ${passed === 1 ? "once" : `${passed} times`}. Its condition did not hold.`;
+  return `Came by a breakpoint ${passed === 1 ? "once" : `${formatCount(passed)} times`}, which did not stop it.`;
 }
 
 /** reasonSays is why a run stopped where it did, in a few words. */

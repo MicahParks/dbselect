@@ -26,11 +26,11 @@ If a breakpoint's line holds no code, the breakpoint moves to the next line that
 
 ### Stop only when it matters
 
-A breakpoint in a loop stops each time around. Give it a condition, and it stops only when a variable holds what you look for, such as `total > 100`.
+A breakpoint in a loop stops each time around. Give it a condition, and it stops only when a variable holds what you look for, such as `total > 100`. Give it a pass, and it waits for that time around.
 
 1. In the **Breakpoints** list, choose **Stop only when…** on the breakpoint.
-2. Fill in a variable, a comparison, and a value.
-3. Choose **Set the condition**. **Stop every time** removes it again.
+2. Fill in a variable, a comparison, and a value. Or type a number under **Stop at pass**. You can do both.
+3. Choose **Set**. **Stop every time** removes them again.
 
 <Shot
   name="debugger-condition"
@@ -41,7 +41,13 @@ A breakpoint in a loop stops each time around. Give it a condition, and it stops
 - As in SQL, a comparison with `NULL` never holds. Use **is null** instead. In Oracle, empty text is `NULL`.
 - If dbSelect can't judge a condition, such as when the variable doesn't exist on that line, it stops there and tells you why.
 
-Each pass asks the server for the variable, so the loop runs far slower. While the routine runs, dbSelect says how often it came by, and **Stop** still works. A breakpoint that's turned off costs nothing.
+**Stop at pass** is the first time around that the breakpoint stops the run. With 50, the run goes by the line 49 times, then stops there the 50th time and each time after it. To stop only once, turn the breakpoint off when it has stopped.
+
+- With a condition, only the times it holds count. With `total > 100` and a pass of 3, the run stops the third time the total is over 100.
+- A step that comes to the line counts as a pass, and a step always stops.
+- While a run is going, the list counts beside each breakpoint, such as "pass 12 of 50". The count starts again with each run, and when you change the breakpoint's condition.
+
+The server stops at every pass, and a condition reads its variable too, so the loop runs far slower. While the routine runs, dbSelect says how often it came by, and **Stop** still works. A breakpoint that's turned off costs nothing.
 
 ### Step through it
 
@@ -169,7 +175,7 @@ On PostgreSQL, dbSelect uses `pldbgapi`, the extension of the pldebugger project
 
 A function in SQL or another language has no steps, so a step goes over it. CockroachDB has no debugger.
 
-The extension answers slowly, even on a fast network. A step takes about 0.2 seconds, and passing a breakpoint whose condition doesn't hold takes about 0.3. A loop that passes one 1,000 times takes more than four minutes, and the run holds its locks all that time.
+The extension answers slowly, even on a fast network. A step takes about 0.2 seconds, and passing a breakpoint that doesn't stop the run takes about 0.3. A loop that passes one 1,000 times takes more than four minutes, and the run holds its locks all that time.
 
 ### What the server needs
 

@@ -273,7 +273,7 @@ async function condition(stage: Stage) {
 async function short(stage: Stage) {
   const { page } = stage;
   const when = await condition(stage);
-  await when.getByRole("button", { name: "Set the condition" }).click();
+  await when.getByRole("button", { name: "Set", exact: true }).click();
   await page.keyboard.press("F5");
   await pausedAt(page, TAKES);
 }

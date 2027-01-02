@@ -270,7 +270,7 @@ func (s *DebugService) SetDebugBreakpoints(ctx context.Context, req *dbselectv1.
 	if err != nil {
 		return nil, debugError(conn.DB, err)
 	}
-	return dbselectv1.SetDebugBreakpointsResponse_builder{Breakpoints: breakpoints}.Build(), nil
+	return dbselectv1.SetDebugBreakpointsResponse_builder{Breakpoints: breakpoints, Passes: run.Passes()}.Build(), nil
 }
 
 // use runs use on a paused run.

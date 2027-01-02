@@ -10,6 +10,7 @@ import {
   DebugEndReason,
   DebugFrameSchema,
   DebugPauseReason,
+  DebugRunningSchema,
   DebugVariableSchema,
 } from "~/gen/dbselect/v1/debug_pb";
 import {
@@ -23,6 +24,8 @@ import {
   minutesText,
   outcomeOf,
   passedSays,
+  passOf,
+  passSays,
   type Point,
   pointSays,
   relined,
@@ -34,6 +37,7 @@ import {
   toggled,
   told,
   Values,
+  whenSays,
 } from "./model";
 
 const unit = routineUnit("app", "pay(integer)", false, "app.pay(integer)");
@@ -172,8 +176,65 @@ describe("answered", () => {
         unit: { kind: 1, schema: "app", id: "pay(integer)", part: 1 },
         line: 3,
         disabled: false,
+        condition: undefined,
+        pass: 0,
       },
     ]);
+  });
+});
+
+describe("a pass", () => {
+  const total: Condition = { path: "total", comparison: DebugComparison.GREATER, value: "100" };
+
+  it("is read as it is typed: none and the first stop each time, and what is no pass is refused", () => {
+    expect([passOf(""), passOf(" 1 "), passOf("2"), passOf("4294967295")]).toEqual([
+      undefined,
+      undefined,
+      2,
+      4294967295,
+    ]);
+    for (const wrong of ["0", "-3", "2.5", "1e3", "third", "4294967296"]) {
+      expect(passOf(wrong)).toBeNaN();
+    }
+  });
+
+  it("is said with the condition it counts", () => {
+    expect(whenSays({})).toBe("");
+    expect(whenSays({ pass: 1500 })).toBe("from pass 1,500");
+    expect(whenSays({ condition: total })).toBe("only when total > 100");
+    expect(whenSays({ condition: total, pass: 3 })).toBe("only when total > 100, from pass 3");
+  });
+
+  it("goes with its breakpoint, as zero where it stops at the first", () => {
+    const sent = requested([
+      { id: "a", unit, line: 4, disabled: false, pass: 5 },
+      { id: "b", unit, line: 6, disabled: false },
+    ]);
+    expect(sent.map((p) => p.pass)).toEqual([5, 0]);
+  });
+
+  it("is counted beside its breakpoint while a run is on", () => {
+    expect(passSays(0, undefined)).toBe("");
+    expect(passSays(3, undefined)).toBe("pass 3");
+    expect(passSays(0, 5)).toBe("pass 0 of 5");
+    expect(passSays(4, 5)).toBe("pass 4 of 5");
+    expect(passSays(5, 5)).toBe("pass 5");
+    expect(passSays(1200, 5)).toBe("pass 1,200");
+  });
+
+  it("is told by a running run, and stays as told while it stands", () => {
+    let session = told(fresh, {
+      case: "running",
+      value: create(DebugRunningSchema, { passes: [{ breakpointId: "a", passes: 2 }] }),
+    });
+    expect(session.passes).toEqual({ a: 2 });
+    session = told(session, {
+      case: "paused",
+      value: { frames: [], breakpointIds: ["a"], unjudged: [], refused: "" } as never,
+    });
+    expect(session.passes).toEqual({ a: 2 });
+    session = told(session, { case: "running", value: create(DebugRunningSchema, {}) });
+    expect(session.passes).toEqual({});
   });
 });
 
@@ -236,7 +297,10 @@ describe("told", () => {
     });
     expect(session).toMatchObject({ phase: "paused", stops: 1, hit: ["a"], endTime: 90_000 });
     expect(stopSays(session)).toBe("Paused on line 2 of tax(numeric) at a breakpoint");
-    session = told(session, { case: "running", value: { waiting: "session 41" } as never });
+    session = told(session, {
+      case: "running",
+      value: create(DebugRunningSchema, { waiting: "session 41" }),
+    });
     expect(session).toMatchObject({ phase: "running", waiting: "session 41", endTime: undefined });
     session = told(session, {
       case: "returned",
@@ -253,12 +317,15 @@ describe("told", () => {
   });
 
   it("counts the breakpoints gone by, and says of a stop that no condition asked for it", () => {
-    let session = told(fresh, { case: "running", value: { waiting: "", passed: 12 } as never });
-    expect(session.passed).toBe(12);
+    let session = told(fresh, {
+      case: "running",
+      value: create(DebugRunningSchema, { passed: 1200 }),
+    });
+    expect(session.passed).toBe(1200);
     expect(passedSays(session.passed)).toBe(
-      "Came by a breakpoint 12 times. Its condition did not hold.",
+      "Came by a breakpoint 1,200 times, which did not stop it.",
     );
-    expect(passedSays(1)).toBe("Came by a breakpoint once. Its condition did not hold.");
+    expect(passedSays(1)).toBe("Came by a breakpoint once, which did not stop it.");
     expect(passedSays(0)).toBe("");
     session = told(session, {
       case: "paused",
@@ -274,7 +341,9 @@ describe("told", () => {
     expect(stopSays(session)).toBe(
       "Paused on line 2 of tax(numeric) at a breakpoint. It stopped because the breakpoint's condition could not be judged. There is no variable total here.",
     );
-    expect(told(session, { case: "running", value: { passed: 0 } as never }).unjudged).toEqual([]);
+    expect(
+      told(session, { case: "running", value: create(DebugRunningSchema, {}) }).unjudged,
+    ).toEqual([]);
   });
 
   it("counts a step that was refused as one more stop, and says why", () => {

@@ -2619,6 +2619,7 @@ type DebugBreakpoint struct {
 	xxx_hidden_State       DebugBreakpointState   `protobuf:"varint,5,opt,name=state,enum=dbselect.v1.DebugBreakpointState"`
 	xxx_hidden_Why         *string                `protobuf:"bytes,6,opt,name=why"`
 	xxx_hidden_Condition   *DebugCondition        `protobuf:"bytes,7,opt,name=condition"`
+	xxx_hidden_Pass        uint32                 `protobuf:"varint,8,opt,name=pass"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -2707,9 +2708,16 @@ func (x *DebugBreakpoint) GetCondition() *DebugCondition {
 	return nil
 }
 
+func (x *DebugBreakpoint) GetPass() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Pass
+	}
+	return 0
+}
+
 func (x *DebugBreakpoint) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *DebugBreakpoint) SetUnit(v *DebugUnit) {
@@ -2718,26 +2726,31 @@ func (x *DebugBreakpoint) SetUnit(v *DebugUnit) {
 
 func (x *DebugBreakpoint) SetLine(v uint32) {
 	x.xxx_hidden_Line = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
 func (x *DebugBreakpoint) SetDisabled(v bool) {
 	x.xxx_hidden_Disabled = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *DebugBreakpoint) SetState(v DebugBreakpointState) {
 	x.xxx_hidden_State = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *DebugBreakpoint) SetWhy(v string) {
 	x.xxx_hidden_Why = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *DebugBreakpoint) SetCondition(v *DebugCondition) {
 	x.xxx_hidden_Condition = v
+}
+
+func (x *DebugBreakpoint) SetPass(v uint32) {
+	x.xxx_hidden_Pass = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *DebugBreakpoint) HasId() bool {
@@ -2789,6 +2802,13 @@ func (x *DebugBreakpoint) HasCondition() bool {
 	return x.xxx_hidden_Condition != nil
 }
 
+func (x *DebugBreakpoint) HasPass() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *DebugBreakpoint) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -2822,6 +2842,11 @@ func (x *DebugBreakpoint) ClearCondition() {
 	x.xxx_hidden_Condition = nil
 }
 
+func (x *DebugBreakpoint) ClearPass() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Pass = 0
+}
+
 type DebugBreakpoint_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2837,6 +2862,10 @@ type DebugBreakpoint_builder struct {
 	Why *string
 	// condition is what must hold for the run to stop there. Unset, it stops each time.
 	Condition *DebugCondition
+	// pass is the first pass the run stops at: it goes by the passes before it, and stops at that one and at each after
+	// it. A pass is one time the run comes to the line, and with a condition one time it comes there and the condition
+	// holds. Zero and one stop at the first.
+	Pass *uint32
 }
 
 func (b0 DebugBreakpoint_builder) Build() *DebugBreakpoint {
@@ -2844,27 +2873,140 @@ func (b0 DebugBreakpoint_builder) Build() *DebugBreakpoint {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Unit = b.Unit
 	if b.Line != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_Line = *b.Line
 	}
 	if b.Disabled != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Disabled = *b.Disabled
 	}
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_State = *b.State
 	}
 	if b.Why != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_Why = b.Why
 	}
 	x.xxx_hidden_Condition = b.Condition
+	if b.Pass != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		x.xxx_hidden_Pass = *b.Pass
+	}
+	return m0
+}
+
+// DebugPasses is how many passes a breakpoint has had since the run began, as DebugBreakpoint.pass counts them.
+type DebugPasses struct {
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_BreakpointId *string                `protobuf:"bytes,1,opt,name=breakpoint_id,json=breakpointId"`
+	xxx_hidden_Passes       uint32                 `protobuf:"varint,2,opt,name=passes"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *DebugPasses) Reset() {
+	*x = DebugPasses{}
+	mi := &file_dbselect_v1_debug_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DebugPasses) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DebugPasses) ProtoMessage() {}
+
+func (x *DebugPasses) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_debug_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DebugPasses) GetBreakpointId() string {
+	if x != nil {
+		if x.xxx_hidden_BreakpointId != nil {
+			return *x.xxx_hidden_BreakpointId
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DebugPasses) GetPasses() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Passes
+	}
+	return 0
+}
+
+func (x *DebugPasses) SetBreakpointId(v string) {
+	x.xxx_hidden_BreakpointId = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DebugPasses) SetPasses(v uint32) {
+	x.xxx_hidden_Passes = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *DebugPasses) HasBreakpointId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DebugPasses) HasPasses() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DebugPasses) ClearBreakpointId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_BreakpointId = nil
+}
+
+func (x *DebugPasses) ClearPasses() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Passes = 0
+}
+
+type DebugPasses_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	BreakpointId *string
+	Passes       *uint32
+}
+
+func (b0 DebugPasses_builder) Build() *DebugPasses {
+	m0 := &DebugPasses{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.BreakpointId != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_BreakpointId = b.BreakpointId
+	}
+	if b.Passes != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Passes = *b.Passes
+	}
 	return m0
 }
 
@@ -2884,7 +3026,7 @@ type DebugCondition struct {
 
 func (x *DebugCondition) Reset() {
 	*x = DebugCondition{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[14]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2896,7 +3038,7 @@ func (x *DebugCondition) String() string {
 func (*DebugCondition) ProtoMessage() {}
 
 func (x *DebugCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[14]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3037,7 +3179,7 @@ type StartDebugRequest struct {
 
 func (x *StartDebugRequest) Reset() {
 	*x = StartDebugRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[15]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3049,7 +3191,7 @@ func (x *StartDebugRequest) String() string {
 func (*StartDebugRequest) ProtoMessage() {}
 
 func (x *StartDebugRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[15]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3360,7 +3502,7 @@ type StartDebugResponse struct {
 
 func (x *StartDebugResponse) Reset() {
 	*x = StartDebugResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[16]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3372,7 +3514,7 @@ func (x *StartDebugResponse) String() string {
 func (*StartDebugResponse) ProtoMessage() {}
 
 func (x *StartDebugResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[16]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3764,7 +3906,7 @@ func (b0 StartDebugResponse_builder) Build() *StartDebugResponse {
 type case_StartDebugResponse_Event protoreflect.FieldNumber
 
 func (x case_StartDebugResponse_Event) String() string {
-	md := file_dbselect_v1_debug_proto_msgTypes[16].Descriptor()
+	md := file_dbselect_v1_debug_proto_msgTypes[17].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3842,7 +3984,7 @@ type DebugStarted struct {
 
 func (x *DebugStarted) Reset() {
 	*x = DebugStarted{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[17]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3854,7 +3996,7 @@ func (x *DebugStarted) String() string {
 func (*DebugStarted) ProtoMessage() {}
 
 func (x *DebugStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[17]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3901,7 +4043,7 @@ type DebugBreakpoints struct {
 
 func (x *DebugBreakpoints) Reset() {
 	*x = DebugBreakpoints{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[18]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3913,7 +4055,7 @@ func (x *DebugBreakpoints) String() string {
 func (*DebugBreakpoints) ProtoMessage() {}
 
 func (x *DebugBreakpoints) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[18]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3968,7 +4110,7 @@ type DebugPaused struct {
 
 func (x *DebugPaused) Reset() {
 	*x = DebugPaused{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[19]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3980,7 +4122,7 @@ func (x *DebugPaused) String() string {
 func (*DebugPaused) ProtoMessage() {}
 
 func (x *DebugPaused) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[19]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4131,7 +4273,8 @@ type DebugPaused_builder struct {
 	Reason *DebugPauseReason
 	// frames are the call stack, the innermost first. The app's own call of the routine is left out.
 	Frames []*DebugFrame
-	// breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold.
+	// breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold or whose pass has
+	// not come.
 	BreakpointIds []string
 	// exception is EXCEPTION's.
 	Exception *QueryError
@@ -4175,7 +4318,7 @@ type DebugUnjudged struct {
 
 func (x *DebugUnjudged) Reset() {
 	*x = DebugUnjudged{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[20]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4187,7 +4330,7 @@ func (x *DebugUnjudged) String() string {
 func (*DebugUnjudged) ProtoMessage() {}
 
 func (x *DebugUnjudged) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[20]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4291,7 +4434,7 @@ type DebugFrame struct {
 
 func (x *DebugFrame) Reset() {
 	*x = DebugFrame{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[21]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4303,7 +4446,7 @@ func (x *DebugFrame) String() string {
 func (*DebugFrame) ProtoMessage() {}
 
 func (x *DebugFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[21]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4550,6 +4693,7 @@ type DebugRunning struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Waiting     *string                `protobuf:"bytes,1,opt,name=waiting"`
 	xxx_hidden_Passed      uint32                 `protobuf:"varint,2,opt,name=passed"`
+	xxx_hidden_Passes      *[]*DebugPasses        `protobuf:"bytes,3,rep,name=passes"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -4558,7 +4702,7 @@ type DebugRunning struct {
 
 func (x *DebugRunning) Reset() {
 	*x = DebugRunning{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[22]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4570,7 +4714,7 @@ func (x *DebugRunning) String() string {
 func (*DebugRunning) ProtoMessage() {}
 
 func (x *DebugRunning) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[22]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4598,14 +4742,27 @@ func (x *DebugRunning) GetPassed() uint32 {
 	return 0
 }
 
+func (x *DebugRunning) GetPasses() []*DebugPasses {
+	if x != nil {
+		if x.xxx_hidden_Passes != nil {
+			return *x.xxx_hidden_Passes
+		}
+	}
+	return nil
+}
+
 func (x *DebugRunning) SetWaiting(v string) {
 	x.xxx_hidden_Waiting = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
 }
 
 func (x *DebugRunning) SetPassed(v uint32) {
 	x.xxx_hidden_Passed = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *DebugRunning) SetPasses(v []*DebugPasses) {
+	x.xxx_hidden_Passes = &v
 }
 
 func (x *DebugRunning) HasWaiting() bool {
@@ -4637,8 +4794,10 @@ type DebugRunning_builder struct {
 
 	// waiting says which session holds the lock the routine waits for, and is empty while it waits for none.
 	Waiting *string
-	// passed is how often the routine came by a breakpoint whose condition did not hold, since it was last resumed.
+	// passed is how often the routine came by a breakpoint that did not stop it, since it was last resumed.
 	Passed *uint32
+	// passes are those of each breakpoint the run has come to, the others left out.
+	Passes []*DebugPasses
 }
 
 func (b0 DebugRunning_builder) Build() *DebugRunning {
@@ -4646,13 +4805,14 @@ func (b0 DebugRunning_builder) Build() *DebugRunning {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Waiting != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
 		x.xxx_hidden_Waiting = b.Waiting
 	}
 	if b.Passed != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
 		x.xxx_hidden_Passed = *b.Passed
 	}
+	x.xxx_hidden_Passes = &b.Passes
 	return m0
 }
 
@@ -4671,7 +4831,7 @@ type DebugReturned struct {
 
 func (x *DebugReturned) Reset() {
 	*x = DebugReturned{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[23]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4683,7 +4843,7 @@ func (x *DebugReturned) String() string {
 func (*DebugReturned) ProtoMessage() {}
 
 func (x *DebugReturned) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[23]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4792,7 +4952,7 @@ type DebugEnded struct {
 
 func (x *DebugEnded) Reset() {
 	*x = DebugEnded{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[24]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4804,7 +4964,7 @@ func (x *DebugEnded) String() string {
 func (*DebugEnded) ProtoMessage() {}
 
 func (x *DebugEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[24]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5017,7 +5177,7 @@ type ResumeDebugRequest struct {
 
 func (x *ResumeDebugRequest) Reset() {
 	*x = ResumeDebugRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[25]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5029,7 +5189,7 @@ func (x *ResumeDebugRequest) String() string {
 func (*ResumeDebugRequest) ProtoMessage() {}
 
 func (x *ResumeDebugRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[25]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5155,7 +5315,7 @@ type ResumeDebugResponse struct {
 
 func (x *ResumeDebugResponse) Reset() {
 	*x = ResumeDebugResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[26]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +5327,7 @@ func (x *ResumeDebugResponse) String() string {
 func (*ResumeDebugResponse) ProtoMessage() {}
 
 func (x *ResumeDebugResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[26]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5204,7 +5364,7 @@ type SetDebugBreakpointsRequest struct {
 
 func (x *SetDebugBreakpointsRequest) Reset() {
 	*x = SetDebugBreakpointsRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[27]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5216,7 +5376,7 @@ func (x *SetDebugBreakpointsRequest) String() string {
 func (*SetDebugBreakpointsRequest) ProtoMessage() {}
 
 func (x *SetDebugBreakpointsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[27]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5351,13 +5511,14 @@ func (b0 SetDebugBreakpointsRequest_builder) Build() *SetDebugBreakpointsRequest
 type SetDebugBreakpointsResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Breakpoints *[]*DebugBreakpoint    `protobuf:"bytes,1,rep,name=breakpoints"`
+	xxx_hidden_Passes      *[]*DebugPasses        `protobuf:"bytes,2,rep,name=passes"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *SetDebugBreakpointsResponse) Reset() {
 	*x = SetDebugBreakpointsResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[28]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5369,7 +5530,7 @@ func (x *SetDebugBreakpointsResponse) String() string {
 func (*SetDebugBreakpointsResponse) ProtoMessage() {}
 
 func (x *SetDebugBreakpointsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[28]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5389,14 +5550,29 @@ func (x *SetDebugBreakpointsResponse) GetBreakpoints() []*DebugBreakpoint {
 	return nil
 }
 
+func (x *SetDebugBreakpointsResponse) GetPasses() []*DebugPasses {
+	if x != nil {
+		if x.xxx_hidden_Passes != nil {
+			return *x.xxx_hidden_Passes
+		}
+	}
+	return nil
+}
+
 func (x *SetDebugBreakpointsResponse) SetBreakpoints(v []*DebugBreakpoint) {
 	x.xxx_hidden_Breakpoints = &v
+}
+
+func (x *SetDebugBreakpointsResponse) SetPasses(v []*DebugPasses) {
+	x.xxx_hidden_Passes = &v
 }
 
 type SetDebugBreakpointsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Breakpoints []*DebugBreakpoint
+	// passes are DebugRunning's, as the change left them: a breakpoint given another condition counts anew.
+	Passes []*DebugPasses
 }
 
 func (b0 SetDebugBreakpointsResponse_builder) Build() *SetDebugBreakpointsResponse {
@@ -5404,6 +5580,7 @@ func (b0 SetDebugBreakpointsResponse_builder) Build() *SetDebugBreakpointsRespon
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Breakpoints = &b.Breakpoints
+	x.xxx_hidden_Passes = &b.Passes
 	return m0
 }
 
@@ -5429,7 +5606,7 @@ type DebugVariable struct {
 
 func (x *DebugVariable) Reset() {
 	*x = DebugVariable{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[29]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5441,7 +5618,7 @@ func (x *DebugVariable) String() string {
 func (*DebugVariable) ProtoMessage() {}
 
 func (x *DebugVariable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[29]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5849,7 +6026,7 @@ type ListDebugVariablesRequest struct {
 
 func (x *ListDebugVariablesRequest) Reset() {
 	*x = ListDebugVariablesRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[30]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5861,7 +6038,7 @@ func (x *ListDebugVariablesRequest) String() string {
 func (*ListDebugVariablesRequest) ProtoMessage() {}
 
 func (x *ListDebugVariablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[30]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6085,7 +6262,7 @@ type ListDebugVariablesResponse struct {
 
 func (x *ListDebugVariablesResponse) Reset() {
 	*x = ListDebugVariablesResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[31]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6097,7 +6274,7 @@ func (x *ListDebugVariablesResponse) String() string {
 func (*ListDebugVariablesResponse) ProtoMessage() {}
 
 func (x *ListDebugVariablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[31]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6214,7 +6391,7 @@ type GetDebugVariableRequest struct {
 
 func (x *GetDebugVariableRequest) Reset() {
 	*x = GetDebugVariableRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[32]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6226,7 +6403,7 @@ func (x *GetDebugVariableRequest) String() string {
 func (*GetDebugVariableRequest) ProtoMessage() {}
 
 func (x *GetDebugVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[32]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6383,7 +6560,7 @@ type GetDebugVariableResponse struct {
 
 func (x *GetDebugVariableResponse) Reset() {
 	*x = GetDebugVariableResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[33]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6395,7 +6572,7 @@ func (x *GetDebugVariableResponse) String() string {
 func (*GetDebugVariableResponse) ProtoMessage() {}
 
 func (x *GetDebugVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[33]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6457,7 +6634,7 @@ type SetDebugVariableRequest struct {
 
 func (x *SetDebugVariableRequest) Reset() {
 	*x = SetDebugVariableRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[34]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6469,7 +6646,7 @@ func (x *SetDebugVariableRequest) String() string {
 func (*SetDebugVariableRequest) ProtoMessage() {}
 
 func (x *SetDebugVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[34]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6651,7 +6828,7 @@ type SetDebugVariableResponse struct {
 
 func (x *SetDebugVariableResponse) Reset() {
 	*x = SetDebugVariableResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[35]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6663,7 +6840,7 @@ func (x *SetDebugVariableResponse) String() string {
 func (*SetDebugVariableResponse) ProtoMessage() {}
 
 func (x *SetDebugVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[35]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6723,7 +6900,7 @@ type GetDebugHoldsRequest struct {
 
 func (x *GetDebugHoldsRequest) Reset() {
 	*x = GetDebugHoldsRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[36]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6735,7 +6912,7 @@ func (x *GetDebugHoldsRequest) String() string {
 func (*GetDebugHoldsRequest) ProtoMessage() {}
 
 func (x *GetDebugHoldsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[36]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6836,7 +7013,7 @@ type GetDebugHoldsResponse struct {
 
 func (x *GetDebugHoldsResponse) Reset() {
 	*x = GetDebugHoldsResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[37]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6848,7 +7025,7 @@ func (x *GetDebugHoldsResponse) String() string {
 func (*GetDebugHoldsResponse) ProtoMessage() {}
 
 func (x *GetDebugHoldsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[37]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6997,7 +7174,7 @@ type DebugLock struct {
 
 func (x *DebugLock) Reset() {
 	*x = DebugLock{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[38]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7009,7 +7186,7 @@ func (x *DebugLock) String() string {
 func (*DebugLock) ProtoMessage() {}
 
 func (x *DebugLock) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[38]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7205,7 +7382,7 @@ type ExtendDebugRequest struct {
 
 func (x *ExtendDebugRequest) Reset() {
 	*x = ExtendDebugRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[39]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7217,7 +7394,7 @@ func (x *ExtendDebugRequest) String() string {
 func (*ExtendDebugRequest) ProtoMessage() {}
 
 func (x *ExtendDebugRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[39]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7313,7 +7490,7 @@ type ExtendDebugResponse struct {
 
 func (x *ExtendDebugResponse) Reset() {
 	*x = ExtendDebugResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[40]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7325,7 +7502,7 @@ func (x *ExtendDebugResponse) String() string {
 func (*ExtendDebugResponse) ProtoMessage() {}
 
 func (x *ExtendDebugResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[40]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7385,7 +7562,7 @@ type EndDebugRequest struct {
 
 func (x *EndDebugRequest) Reset() {
 	*x = EndDebugRequest{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[41]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7397,7 +7574,7 @@ func (x *EndDebugRequest) String() string {
 func (*EndDebugRequest) ProtoMessage() {}
 
 func (x *EndDebugRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[41]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7523,7 +7700,7 @@ type EndDebugResponse struct {
 
 func (x *EndDebugResponse) Reset() {
 	*x = EndDebugResponse{}
-	mi := &file_dbselect_v1_debug_proto_msgTypes[42]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7535,7 +7712,7 @@ func (x *EndDebugResponse) String() string {
 func (*EndDebugResponse) ProtoMessage() {}
 
 func (x *EndDebugResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_debug_proto_msgTypes[42]
+	mi := &file_dbselect_v1_debug_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7666,7 +7843,7 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\n" +
 	"statements\x18\x01 \x03(\tR\n" +
 	"statements\x12\x18\n" +
-	"\aeffects\x18\x02 \x03(\tR\aeffects\"\x83\x02\n" +
+	"\aeffects\x18\x02 \x03(\tR\aeffects\"\x97\x02\n" +
 	"\x0fDebugBreakpoint\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12*\n" +
 	"\x04unit\x18\x02 \x01(\v2\x16.dbselect.v1.DebugUnitR\x04unit\x12\x12\n" +
@@ -7674,7 +7851,11 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\bdisabled\x18\x04 \x01(\bR\bdisabled\x127\n" +
 	"\x05state\x18\x05 \x01(\x0e2!.dbselect.v1.DebugBreakpointStateR\x05state\x12\x10\n" +
 	"\x03why\x18\x06 \x01(\tR\x03why\x129\n" +
-	"\tcondition\x18\a \x01(\v2\x1b.dbselect.v1.DebugConditionR\tcondition\"x\n" +
+	"\tcondition\x18\a \x01(\v2\x1b.dbselect.v1.DebugConditionR\tcondition\x12\x12\n" +
+	"\x04pass\x18\b \x01(\rR\x04pass\"J\n" +
+	"\vDebugPasses\x12#\n" +
+	"\rbreakpoint_id\x18\x01 \x01(\tR\fbreakpointId\x12\x16\n" +
+	"\x06passes\x18\x02 \x01(\rR\x06passes\"x\n" +
 	"\x0eDebugCondition\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12<\n" +
 	"\n" +
@@ -7728,10 +7909,11 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x12\n" +
 	"\x04line\x18\x05 \x01(\rR\x04line\x121\n" +
 	"\x14variables_unreadable\x18\x06 \x01(\tR\x13variablesUnreadable\x12\x18\n" +
-	"\aversion\x18\a \x01(\tR\aversion\"@\n" +
+	"\aversion\x18\a \x01(\tR\aversion\"r\n" +
 	"\fDebugRunning\x12\x18\n" +
 	"\awaiting\x18\x01 \x01(\tR\awaiting\x12\x16\n" +
-	"\x06passed\x18\x02 \x01(\rR\x06passed\"{\n" +
+	"\x06passed\x18\x02 \x01(\rR\x06passed\x120\n" +
+	"\x06passes\x18\x03 \x03(\v2\x18.dbselect.v1.DebugPassesR\x06passes\"{\n" +
 	"\rDebugReturned\x12\x14\n" +
 	"\x05wrote\x18\x01 \x01(\bR\x05wrote\x12\x1d\n" +
 	"\n" +
@@ -7756,9 +7938,10 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x19\n" +
 	"\bdebug_id\x18\x02 \x01(\tR\adebugId\x12>\n" +
 	"\vbreakpoints\x18\x03 \x03(\v2\x1c.dbselect.v1.DebugBreakpointR\vbreakpoints\x12,\n" +
-	"\x12stop_on_exceptions\x18\x04 \x01(\bR\x10stopOnExceptions\"]\n" +
+	"\x12stop_on_exceptions\x18\x04 \x01(\bR\x10stopOnExceptions\"\x8f\x01\n" +
 	"\x1bSetDebugBreakpointsResponse\x12>\n" +
-	"\vbreakpoints\x18\x01 \x03(\v2\x1c.dbselect.v1.DebugBreakpointR\vbreakpoints\"\x92\x03\n" +
+	"\vbreakpoints\x18\x01 \x03(\v2\x1c.dbselect.v1.DebugBreakpointR\vbreakpoints\x120\n" +
+	"\x06passes\x18\x02 \x03(\v2\x18.dbselect.v1.DebugPassesR\x06passes\"\x92\x03\n" +
 	"\rDebugVariable\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x125\n" +
@@ -7898,7 +8081,7 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"DebugProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_debug_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_dbselect_v1_debug_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_dbselect_v1_debug_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_dbselect_v1_debug_proto_goTypes = []any{
 	(DebugUnitKind)(0),                  // 0: dbselect.v1.DebugUnitKind
 	(DebugComparison)(0),                // 1: dbselect.v1.DebugComparison
@@ -7921,133 +8104,136 @@ var file_dbselect_v1_debug_proto_goTypes = []any{
 	(*PrepareDebugRequest)(nil),         // 18: dbselect.v1.PrepareDebugRequest
 	(*PrepareDebugResponse)(nil),        // 19: dbselect.v1.PrepareDebugResponse
 	(*DebugBreakpoint)(nil),             // 20: dbselect.v1.DebugBreakpoint
-	(*DebugCondition)(nil),              // 21: dbselect.v1.DebugCondition
-	(*StartDebugRequest)(nil),           // 22: dbselect.v1.StartDebugRequest
-	(*StartDebugResponse)(nil),          // 23: dbselect.v1.StartDebugResponse
-	(*DebugStarted)(nil),                // 24: dbselect.v1.DebugStarted
-	(*DebugBreakpoints)(nil),            // 25: dbselect.v1.DebugBreakpoints
-	(*DebugPaused)(nil),                 // 26: dbselect.v1.DebugPaused
-	(*DebugUnjudged)(nil),               // 27: dbselect.v1.DebugUnjudged
-	(*DebugFrame)(nil),                  // 28: dbselect.v1.DebugFrame
-	(*DebugRunning)(nil),                // 29: dbselect.v1.DebugRunning
-	(*DebugReturned)(nil),               // 30: dbselect.v1.DebugReturned
-	(*DebugEnded)(nil),                  // 31: dbselect.v1.DebugEnded
-	(*ResumeDebugRequest)(nil),          // 32: dbselect.v1.ResumeDebugRequest
-	(*ResumeDebugResponse)(nil),         // 33: dbselect.v1.ResumeDebugResponse
-	(*SetDebugBreakpointsRequest)(nil),  // 34: dbselect.v1.SetDebugBreakpointsRequest
-	(*SetDebugBreakpointsResponse)(nil), // 35: dbselect.v1.SetDebugBreakpointsResponse
-	(*DebugVariable)(nil),               // 36: dbselect.v1.DebugVariable
-	(*ListDebugVariablesRequest)(nil),   // 37: dbselect.v1.ListDebugVariablesRequest
-	(*ListDebugVariablesResponse)(nil),  // 38: dbselect.v1.ListDebugVariablesResponse
-	(*GetDebugVariableRequest)(nil),     // 39: dbselect.v1.GetDebugVariableRequest
-	(*GetDebugVariableResponse)(nil),    // 40: dbselect.v1.GetDebugVariableResponse
-	(*SetDebugVariableRequest)(nil),     // 41: dbselect.v1.SetDebugVariableRequest
-	(*SetDebugVariableResponse)(nil),    // 42: dbselect.v1.SetDebugVariableResponse
-	(*GetDebugHoldsRequest)(nil),        // 43: dbselect.v1.GetDebugHoldsRequest
-	(*GetDebugHoldsResponse)(nil),       // 44: dbselect.v1.GetDebugHoldsResponse
-	(*DebugLock)(nil),                   // 45: dbselect.v1.DebugLock
-	(*ExtendDebugRequest)(nil),          // 46: dbselect.v1.ExtendDebugRequest
-	(*ExtendDebugResponse)(nil),         // 47: dbselect.v1.ExtendDebugResponse
-	(*EndDebugRequest)(nil),             // 48: dbselect.v1.EndDebugRequest
-	(*EndDebugResponse)(nil),            // 49: dbselect.v1.EndDebugResponse
-	(RoutinePart)(0),                    // 50: dbselect.v1.RoutinePart
-	(*ArgumentValue)(nil),               // 51: dbselect.v1.ArgumentValue
-	(*durationpb.Duration)(nil),         // 52: google.protobuf.Duration
-	(*ExecuteQueryResponse)(nil),        // 53: dbselect.v1.ExecuteQueryResponse
-	(*RoutineOutputs)(nil),              // 54: dbselect.v1.RoutineOutputs
-	(*QueryError)(nil),                  // 55: dbselect.v1.QueryError
-	(*timestamppb.Timestamp)(nil),       // 56: google.protobuf.Timestamp
-	(TypeCategory)(0),                   // 57: dbselect.v1.TypeCategory
-	(*Cell)(nil),                        // 58: dbselect.v1.Cell
+	(*DebugPasses)(nil),                 // 21: dbselect.v1.DebugPasses
+	(*DebugCondition)(nil),              // 22: dbselect.v1.DebugCondition
+	(*StartDebugRequest)(nil),           // 23: dbselect.v1.StartDebugRequest
+	(*StartDebugResponse)(nil),          // 24: dbselect.v1.StartDebugResponse
+	(*DebugStarted)(nil),                // 25: dbselect.v1.DebugStarted
+	(*DebugBreakpoints)(nil),            // 26: dbselect.v1.DebugBreakpoints
+	(*DebugPaused)(nil),                 // 27: dbselect.v1.DebugPaused
+	(*DebugUnjudged)(nil),               // 28: dbselect.v1.DebugUnjudged
+	(*DebugFrame)(nil),                  // 29: dbselect.v1.DebugFrame
+	(*DebugRunning)(nil),                // 30: dbselect.v1.DebugRunning
+	(*DebugReturned)(nil),               // 31: dbselect.v1.DebugReturned
+	(*DebugEnded)(nil),                  // 32: dbselect.v1.DebugEnded
+	(*ResumeDebugRequest)(nil),          // 33: dbselect.v1.ResumeDebugRequest
+	(*ResumeDebugResponse)(nil),         // 34: dbselect.v1.ResumeDebugResponse
+	(*SetDebugBreakpointsRequest)(nil),  // 35: dbselect.v1.SetDebugBreakpointsRequest
+	(*SetDebugBreakpointsResponse)(nil), // 36: dbselect.v1.SetDebugBreakpointsResponse
+	(*DebugVariable)(nil),               // 37: dbselect.v1.DebugVariable
+	(*ListDebugVariablesRequest)(nil),   // 38: dbselect.v1.ListDebugVariablesRequest
+	(*ListDebugVariablesResponse)(nil),  // 39: dbselect.v1.ListDebugVariablesResponse
+	(*GetDebugVariableRequest)(nil),     // 40: dbselect.v1.GetDebugVariableRequest
+	(*GetDebugVariableResponse)(nil),    // 41: dbselect.v1.GetDebugVariableResponse
+	(*SetDebugVariableRequest)(nil),     // 42: dbselect.v1.SetDebugVariableRequest
+	(*SetDebugVariableResponse)(nil),    // 43: dbselect.v1.SetDebugVariableResponse
+	(*GetDebugHoldsRequest)(nil),        // 44: dbselect.v1.GetDebugHoldsRequest
+	(*GetDebugHoldsResponse)(nil),       // 45: dbselect.v1.GetDebugHoldsResponse
+	(*DebugLock)(nil),                   // 46: dbselect.v1.DebugLock
+	(*ExtendDebugRequest)(nil),          // 47: dbselect.v1.ExtendDebugRequest
+	(*ExtendDebugResponse)(nil),         // 48: dbselect.v1.ExtendDebugResponse
+	(*EndDebugRequest)(nil),             // 49: dbselect.v1.EndDebugRequest
+	(*EndDebugResponse)(nil),            // 50: dbselect.v1.EndDebugResponse
+	(RoutinePart)(0),                    // 51: dbselect.v1.RoutinePart
+	(*ArgumentValue)(nil),               // 52: dbselect.v1.ArgumentValue
+	(*durationpb.Duration)(nil),         // 53: google.protobuf.Duration
+	(*ExecuteQueryResponse)(nil),        // 54: dbselect.v1.ExecuteQueryResponse
+	(*RoutineOutputs)(nil),              // 55: dbselect.v1.RoutineOutputs
+	(*QueryError)(nil),                  // 56: dbselect.v1.QueryError
+	(*timestamppb.Timestamp)(nil),       // 57: google.protobuf.Timestamp
+	(TypeCategory)(0),                   // 58: dbselect.v1.TypeCategory
+	(*Cell)(nil),                        // 59: dbselect.v1.Cell
 }
 var file_dbselect_v1_debug_proto_depIdxs = []int32{
 	0,  // 0: dbselect.v1.DebugUnit.kind:type_name -> dbselect.v1.DebugUnitKind
-	50, // 1: dbselect.v1.DebugUnit.part:type_name -> dbselect.v1.RoutinePart
+	51, // 1: dbselect.v1.DebugUnit.part:type_name -> dbselect.v1.RoutinePart
 	7,  // 2: dbselect.v1.DebugSource.unit:type_name -> dbselect.v1.DebugUnit
 	10, // 3: dbselect.v1.DebugCall.routine:type_name -> dbselect.v1.DebugRoutineCall
-	51, // 4: dbselect.v1.DebugRoutineCall.values:type_name -> dbselect.v1.ArgumentValue
+	52, // 4: dbselect.v1.DebugRoutineCall.values:type_name -> dbselect.v1.ArgumentValue
 	7,  // 5: dbselect.v1.DebugProblem.unit:type_name -> dbselect.v1.DebugUnit
 	7,  // 6: dbselect.v1.DebugTable.unit:type_name -> dbselect.v1.DebugUnit
 	9,  // 7: dbselect.v1.CheckDebugRequest.call:type_name -> dbselect.v1.DebugCall
 	12, // 8: dbselect.v1.CheckDebugResponse.problems:type_name -> dbselect.v1.DebugProblem
 	11, // 9: dbselect.v1.CheckDebugResponse.support:type_name -> dbselect.v1.DebugSupport
 	13, // 10: dbselect.v1.CheckDebugResponse.tables:type_name -> dbselect.v1.DebugTable
-	52, // 11: dbselect.v1.CheckDebugResponse.pause_limit:type_name -> google.protobuf.Duration
-	52, // 12: dbselect.v1.CheckDebugResponse.max_pause_limit:type_name -> google.protobuf.Duration
-	52, // 13: dbselect.v1.CheckDebugResponse.abandoned_limit:type_name -> google.protobuf.Duration
+	53, // 11: dbselect.v1.CheckDebugResponse.pause_limit:type_name -> google.protobuf.Duration
+	53, // 12: dbselect.v1.CheckDebugResponse.max_pause_limit:type_name -> google.protobuf.Duration
+	53, // 13: dbselect.v1.CheckDebugResponse.abandoned_limit:type_name -> google.protobuf.Duration
 	7,  // 14: dbselect.v1.CheckDebugResponse.prepared:type_name -> dbselect.v1.DebugUnit
 	7,  // 15: dbselect.v1.GetDebugSourceRequest.unit:type_name -> dbselect.v1.DebugUnit
 	8,  // 16: dbselect.v1.GetDebugSourceResponse.source:type_name -> dbselect.v1.DebugSource
 	7,  // 17: dbselect.v1.PrepareDebugRequest.units:type_name -> dbselect.v1.DebugUnit
 	7,  // 18: dbselect.v1.DebugBreakpoint.unit:type_name -> dbselect.v1.DebugUnit
 	2,  // 19: dbselect.v1.DebugBreakpoint.state:type_name -> dbselect.v1.DebugBreakpointState
-	21, // 20: dbselect.v1.DebugBreakpoint.condition:type_name -> dbselect.v1.DebugCondition
+	22, // 20: dbselect.v1.DebugBreakpoint.condition:type_name -> dbselect.v1.DebugCondition
 	1,  // 21: dbselect.v1.DebugCondition.comparison:type_name -> dbselect.v1.DebugComparison
 	9,  // 22: dbselect.v1.StartDebugRequest.call:type_name -> dbselect.v1.DebugCall
 	20, // 23: dbselect.v1.StartDebugRequest.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
-	52, // 24: dbselect.v1.StartDebugRequest.pause_limit:type_name -> google.protobuf.Duration
-	24, // 25: dbselect.v1.StartDebugResponse.started:type_name -> dbselect.v1.DebugStarted
-	26, // 26: dbselect.v1.StartDebugResponse.paused:type_name -> dbselect.v1.DebugPaused
-	29, // 27: dbselect.v1.StartDebugResponse.running:type_name -> dbselect.v1.DebugRunning
-	53, // 28: dbselect.v1.StartDebugResponse.run:type_name -> dbselect.v1.ExecuteQueryResponse
-	54, // 29: dbselect.v1.StartDebugResponse.outputs:type_name -> dbselect.v1.RoutineOutputs
-	25, // 30: dbselect.v1.StartDebugResponse.breakpoints:type_name -> dbselect.v1.DebugBreakpoints
-	30, // 31: dbselect.v1.StartDebugResponse.returned:type_name -> dbselect.v1.DebugReturned
-	31, // 32: dbselect.v1.StartDebugResponse.ended:type_name -> dbselect.v1.DebugEnded
+	53, // 24: dbselect.v1.StartDebugRequest.pause_limit:type_name -> google.protobuf.Duration
+	25, // 25: dbselect.v1.StartDebugResponse.started:type_name -> dbselect.v1.DebugStarted
+	27, // 26: dbselect.v1.StartDebugResponse.paused:type_name -> dbselect.v1.DebugPaused
+	30, // 27: dbselect.v1.StartDebugResponse.running:type_name -> dbselect.v1.DebugRunning
+	54, // 28: dbselect.v1.StartDebugResponse.run:type_name -> dbselect.v1.ExecuteQueryResponse
+	55, // 29: dbselect.v1.StartDebugResponse.outputs:type_name -> dbselect.v1.RoutineOutputs
+	26, // 30: dbselect.v1.StartDebugResponse.breakpoints:type_name -> dbselect.v1.DebugBreakpoints
+	31, // 31: dbselect.v1.StartDebugResponse.returned:type_name -> dbselect.v1.DebugReturned
+	32, // 32: dbselect.v1.StartDebugResponse.ended:type_name -> dbselect.v1.DebugEnded
 	20, // 33: dbselect.v1.DebugStarted.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
 	20, // 34: dbselect.v1.DebugBreakpoints.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
 	3,  // 35: dbselect.v1.DebugPaused.reason:type_name -> dbselect.v1.DebugPauseReason
-	28, // 36: dbselect.v1.DebugPaused.frames:type_name -> dbselect.v1.DebugFrame
-	55, // 37: dbselect.v1.DebugPaused.exception:type_name -> dbselect.v1.QueryError
-	56, // 38: dbselect.v1.DebugPaused.end_time:type_name -> google.protobuf.Timestamp
-	27, // 39: dbselect.v1.DebugPaused.unjudged:type_name -> dbselect.v1.DebugUnjudged
+	29, // 36: dbselect.v1.DebugPaused.frames:type_name -> dbselect.v1.DebugFrame
+	56, // 37: dbselect.v1.DebugPaused.exception:type_name -> dbselect.v1.QueryError
+	57, // 38: dbselect.v1.DebugPaused.end_time:type_name -> google.protobuf.Timestamp
+	28, // 39: dbselect.v1.DebugPaused.unjudged:type_name -> dbselect.v1.DebugUnjudged
 	7,  // 40: dbselect.v1.DebugFrame.unit:type_name -> dbselect.v1.DebugUnit
-	56, // 41: dbselect.v1.DebugReturned.end_time:type_name -> google.protobuf.Timestamp
-	4,  // 42: dbselect.v1.DebugEnded.reason:type_name -> dbselect.v1.DebugEndReason
-	55, // 43: dbselect.v1.DebugEnded.error:type_name -> dbselect.v1.QueryError
-	28, // 44: dbselect.v1.DebugEnded.frames:type_name -> dbselect.v1.DebugFrame
-	5,  // 45: dbselect.v1.ResumeDebugRequest.step:type_name -> dbselect.v1.DebugStep
-	20, // 46: dbselect.v1.SetDebugBreakpointsRequest.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
-	20, // 47: dbselect.v1.SetDebugBreakpointsResponse.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
-	6,  // 48: dbselect.v1.DebugVariable.scope:type_name -> dbselect.v1.DebugVariableScope
-	57, // 49: dbselect.v1.DebugVariable.category:type_name -> dbselect.v1.TypeCategory
-	58, // 50: dbselect.v1.DebugVariable.value:type_name -> dbselect.v1.Cell
-	36, // 51: dbselect.v1.ListDebugVariablesResponse.variables:type_name -> dbselect.v1.DebugVariable
-	36, // 52: dbselect.v1.GetDebugVariableResponse.variable:type_name -> dbselect.v1.DebugVariable
-	58, // 53: dbselect.v1.SetDebugVariableRequest.value:type_name -> dbselect.v1.Cell
-	36, // 54: dbselect.v1.SetDebugVariableResponse.variable:type_name -> dbselect.v1.DebugVariable
-	45, // 55: dbselect.v1.GetDebugHoldsResponse.locks:type_name -> dbselect.v1.DebugLock
-	56, // 56: dbselect.v1.ExtendDebugResponse.end_time:type_name -> google.protobuf.Timestamp
-	31, // 57: dbselect.v1.EndDebugResponse.ended:type_name -> dbselect.v1.DebugEnded
-	14, // 58: dbselect.v1.DebugService.CheckDebug:input_type -> dbselect.v1.CheckDebugRequest
-	16, // 59: dbselect.v1.DebugService.GetDebugSource:input_type -> dbselect.v1.GetDebugSourceRequest
-	18, // 60: dbselect.v1.DebugService.PrepareDebug:input_type -> dbselect.v1.PrepareDebugRequest
-	22, // 61: dbselect.v1.DebugService.StartDebug:input_type -> dbselect.v1.StartDebugRequest
-	32, // 62: dbselect.v1.DebugService.ResumeDebug:input_type -> dbselect.v1.ResumeDebugRequest
-	34, // 63: dbselect.v1.DebugService.SetDebugBreakpoints:input_type -> dbselect.v1.SetDebugBreakpointsRequest
-	37, // 64: dbselect.v1.DebugService.ListDebugVariables:input_type -> dbselect.v1.ListDebugVariablesRequest
-	39, // 65: dbselect.v1.DebugService.GetDebugVariable:input_type -> dbselect.v1.GetDebugVariableRequest
-	41, // 66: dbselect.v1.DebugService.SetDebugVariable:input_type -> dbselect.v1.SetDebugVariableRequest
-	43, // 67: dbselect.v1.DebugService.GetDebugHolds:input_type -> dbselect.v1.GetDebugHoldsRequest
-	46, // 68: dbselect.v1.DebugService.ExtendDebug:input_type -> dbselect.v1.ExtendDebugRequest
-	48, // 69: dbselect.v1.DebugService.EndDebug:input_type -> dbselect.v1.EndDebugRequest
-	15, // 70: dbselect.v1.DebugService.CheckDebug:output_type -> dbselect.v1.CheckDebugResponse
-	17, // 71: dbselect.v1.DebugService.GetDebugSource:output_type -> dbselect.v1.GetDebugSourceResponse
-	19, // 72: dbselect.v1.DebugService.PrepareDebug:output_type -> dbselect.v1.PrepareDebugResponse
-	23, // 73: dbselect.v1.DebugService.StartDebug:output_type -> dbselect.v1.StartDebugResponse
-	33, // 74: dbselect.v1.DebugService.ResumeDebug:output_type -> dbselect.v1.ResumeDebugResponse
-	35, // 75: dbselect.v1.DebugService.SetDebugBreakpoints:output_type -> dbselect.v1.SetDebugBreakpointsResponse
-	38, // 76: dbselect.v1.DebugService.ListDebugVariables:output_type -> dbselect.v1.ListDebugVariablesResponse
-	40, // 77: dbselect.v1.DebugService.GetDebugVariable:output_type -> dbselect.v1.GetDebugVariableResponse
-	42, // 78: dbselect.v1.DebugService.SetDebugVariable:output_type -> dbselect.v1.SetDebugVariableResponse
-	44, // 79: dbselect.v1.DebugService.GetDebugHolds:output_type -> dbselect.v1.GetDebugHoldsResponse
-	47, // 80: dbselect.v1.DebugService.ExtendDebug:output_type -> dbselect.v1.ExtendDebugResponse
-	49, // 81: dbselect.v1.DebugService.EndDebug:output_type -> dbselect.v1.EndDebugResponse
-	70, // [70:82] is the sub-list for method output_type
-	58, // [58:70] is the sub-list for method input_type
-	58, // [58:58] is the sub-list for extension type_name
-	58, // [58:58] is the sub-list for extension extendee
-	0,  // [0:58] is the sub-list for field type_name
+	21, // 41: dbselect.v1.DebugRunning.passes:type_name -> dbselect.v1.DebugPasses
+	57, // 42: dbselect.v1.DebugReturned.end_time:type_name -> google.protobuf.Timestamp
+	4,  // 43: dbselect.v1.DebugEnded.reason:type_name -> dbselect.v1.DebugEndReason
+	56, // 44: dbselect.v1.DebugEnded.error:type_name -> dbselect.v1.QueryError
+	29, // 45: dbselect.v1.DebugEnded.frames:type_name -> dbselect.v1.DebugFrame
+	5,  // 46: dbselect.v1.ResumeDebugRequest.step:type_name -> dbselect.v1.DebugStep
+	20, // 47: dbselect.v1.SetDebugBreakpointsRequest.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
+	20, // 48: dbselect.v1.SetDebugBreakpointsResponse.breakpoints:type_name -> dbselect.v1.DebugBreakpoint
+	21, // 49: dbselect.v1.SetDebugBreakpointsResponse.passes:type_name -> dbselect.v1.DebugPasses
+	6,  // 50: dbselect.v1.DebugVariable.scope:type_name -> dbselect.v1.DebugVariableScope
+	58, // 51: dbselect.v1.DebugVariable.category:type_name -> dbselect.v1.TypeCategory
+	59, // 52: dbselect.v1.DebugVariable.value:type_name -> dbselect.v1.Cell
+	37, // 53: dbselect.v1.ListDebugVariablesResponse.variables:type_name -> dbselect.v1.DebugVariable
+	37, // 54: dbselect.v1.GetDebugVariableResponse.variable:type_name -> dbselect.v1.DebugVariable
+	59, // 55: dbselect.v1.SetDebugVariableRequest.value:type_name -> dbselect.v1.Cell
+	37, // 56: dbselect.v1.SetDebugVariableResponse.variable:type_name -> dbselect.v1.DebugVariable
+	46, // 57: dbselect.v1.GetDebugHoldsResponse.locks:type_name -> dbselect.v1.DebugLock
+	57, // 58: dbselect.v1.ExtendDebugResponse.end_time:type_name -> google.protobuf.Timestamp
+	32, // 59: dbselect.v1.EndDebugResponse.ended:type_name -> dbselect.v1.DebugEnded
+	14, // 60: dbselect.v1.DebugService.CheckDebug:input_type -> dbselect.v1.CheckDebugRequest
+	16, // 61: dbselect.v1.DebugService.GetDebugSource:input_type -> dbselect.v1.GetDebugSourceRequest
+	18, // 62: dbselect.v1.DebugService.PrepareDebug:input_type -> dbselect.v1.PrepareDebugRequest
+	23, // 63: dbselect.v1.DebugService.StartDebug:input_type -> dbselect.v1.StartDebugRequest
+	33, // 64: dbselect.v1.DebugService.ResumeDebug:input_type -> dbselect.v1.ResumeDebugRequest
+	35, // 65: dbselect.v1.DebugService.SetDebugBreakpoints:input_type -> dbselect.v1.SetDebugBreakpointsRequest
+	38, // 66: dbselect.v1.DebugService.ListDebugVariables:input_type -> dbselect.v1.ListDebugVariablesRequest
+	40, // 67: dbselect.v1.DebugService.GetDebugVariable:input_type -> dbselect.v1.GetDebugVariableRequest
+	42, // 68: dbselect.v1.DebugService.SetDebugVariable:input_type -> dbselect.v1.SetDebugVariableRequest
+	44, // 69: dbselect.v1.DebugService.GetDebugHolds:input_type -> dbselect.v1.GetDebugHoldsRequest
+	47, // 70: dbselect.v1.DebugService.ExtendDebug:input_type -> dbselect.v1.ExtendDebugRequest
+	49, // 71: dbselect.v1.DebugService.EndDebug:input_type -> dbselect.v1.EndDebugRequest
+	15, // 72: dbselect.v1.DebugService.CheckDebug:output_type -> dbselect.v1.CheckDebugResponse
+	17, // 73: dbselect.v1.DebugService.GetDebugSource:output_type -> dbselect.v1.GetDebugSourceResponse
+	19, // 74: dbselect.v1.DebugService.PrepareDebug:output_type -> dbselect.v1.PrepareDebugResponse
+	24, // 75: dbselect.v1.DebugService.StartDebug:output_type -> dbselect.v1.StartDebugResponse
+	34, // 76: dbselect.v1.DebugService.ResumeDebug:output_type -> dbselect.v1.ResumeDebugResponse
+	36, // 77: dbselect.v1.DebugService.SetDebugBreakpoints:output_type -> dbselect.v1.SetDebugBreakpointsResponse
+	39, // 78: dbselect.v1.DebugService.ListDebugVariables:output_type -> dbselect.v1.ListDebugVariablesResponse
+	41, // 79: dbselect.v1.DebugService.GetDebugVariable:output_type -> dbselect.v1.GetDebugVariableResponse
+	43, // 80: dbselect.v1.DebugService.SetDebugVariable:output_type -> dbselect.v1.SetDebugVariableResponse
+	45, // 81: dbselect.v1.DebugService.GetDebugHolds:output_type -> dbselect.v1.GetDebugHoldsResponse
+	48, // 82: dbselect.v1.DebugService.ExtendDebug:output_type -> dbselect.v1.ExtendDebugResponse
+	50, // 83: dbselect.v1.DebugService.EndDebug:output_type -> dbselect.v1.EndDebugResponse
+	72, // [72:84] is the sub-list for method output_type
+	60, // [60:72] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_debug_proto_init() }
@@ -8062,7 +8248,7 @@ func file_dbselect_v1_debug_proto_init() {
 		(*debugCall_Routine)(nil),
 		(*debugCall_Statement)(nil),
 	}
-	file_dbselect_v1_debug_proto_msgTypes[16].OneofWrappers = []any{
+	file_dbselect_v1_debug_proto_msgTypes[17].OneofWrappers = []any{
 		(*startDebugResponse_Started)(nil),
 		(*startDebugResponse_Paused)(nil),
 		(*startDebugResponse_Running)(nil),
@@ -8079,7 +8265,7 @@ func file_dbselect_v1_debug_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_debug_proto_rawDesc), len(file_dbselect_v1_debug_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   43,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -25,16 +25,18 @@ const (
 
 	atBreakpoint = dbselectv1.DebugPauseReason_DEBUG_PAUSE_REASON_BREAKPOINT
 	atStep       = dbselectv1.DebugPauseReason_DEBUG_PAUSE_REASON_STEP
+	atStart      = dbselectv1.DebugPauseReason_DEBUG_PAUSE_REASON_START
 
 	// namesRead is how many of a frame's variables are looked through for a name.
 	namesRead = 1000
 )
 
 // onward takes the engine from the stop at from to the next one the client is to see, past each breakpoint whose
-// condition does not hold. Its caller has the turn.
+// condition does not hold or whose pass has not come. Its caller has the turn.
 func (r *Run) onward(ctx context.Context, step dbselectv1.DebugStep, from *dbselectv1.DebugPaused) (engine.DebugStop, error) {
 	ask, own := step, true
 	var passed *dbselectv1.DebugPaused
+	before := from.GetFrames()
 	for {
 		stop, err := answered(r.silent, func() (engine.DebugStop, error) { return r.engine.Resume(ctx, ask) })
 		if passed != nil && errors.Is(err, engine.ErrDebugStep) {
@@ -49,19 +51,26 @@ func (r *Run) onward(ctx context.Context, step dbselectv1.DebugStep, from *dbsel
 			return stop, err
 		}
 		at, by := stop.Paused, uint32(0)
+		came := !back(ask, before, at.GetFrames())
+		before = at.GetFrames()
 		switch at.GetReason() {
 		case atBreakpoint:
 			if err := r.settle(ctx); err != nil {
 				return engine.DebugStop{}, err
 			}
-			stands, err := r.stands(ctx, at)
+			stands, err := r.stands(ctx, at, came)
 			if err != nil || stands {
 				return stop, err
 			}
 			at.SetReason(atStep)
 			by = 1
-		case atStep:
-			if own {
+		case atStep, atStart:
+			// A step that comes to a breakpoint's line is a pass of it, and stops whatever it says.
+			if _, err := r.stands(ctx, at, came); err != nil {
+				return engine.DebugStop{}, err
+			}
+			at.SetUnjudged(nil)
+			if own || at.GetReason() == atStart {
 				return stop, nil
 			}
 		default:
@@ -100,38 +109,99 @@ func rest(step, asked dbselectv1.DebugStep, from, at []*dbselectv1.DebugFrame) (
 	return step, true
 }
 
-// stands reports whether one of the breakpoints the run has come to is to stop it: one with no condition, with one that
-// holds, or with one that cannot be judged. at is left with those alone.
-func (r *Run) stands(ctx context.Context, at *dbselectv1.DebugPaused) (bool, error) {
+// back reports whether a step out has only brought the run back into a line it stood in before: the engine names the
+// line's breakpoints again, and the run has not come to it anew.
+func back(asked dbselectv1.DebugStep, before, at []*dbselectv1.DebugFrame) bool {
+	if asked != stepOut || len(at) == 0 || len(at) >= len(before) {
+		return false
+	}
+	was := before[len(before)-len(at)]
+	return was.GetLine() == at[0].GetLine() && proto.Equal(was.GetUnit(), at[0].GetUnit())
+}
+
+// stands reports whether one of the breakpoints the run has come to is to stop it: one with no condition or with one
+// that holds, once its pass has come, or one whose condition cannot be judged. at is left with those alone. came is
+// false where the run is only back in the line, which counts no pass.
+func (r *Run) stands(ctx context.Context, at *dbselectv1.DebugPaused, came bool) (bool, error) {
 	ids := at.GetBreakpointIds()
 	if len(ids) == 0 {
 		return true, nil
 	}
 	r.mu.Lock()
-	conditions := map[string]*dbselectv1.DebugCondition{}
+	asked := map[string]*dbselectv1.DebugBreakpoint{}
 	for _, b := range r.breakpoints {
-		conditions[b.GetId()] = b.GetCondition()
+		asked[b.GetId()] = b
 	}
 	r.mu.Unlock()
 	var standing []string
 	var unjudged []*dbselectv1.DebugUnjudged
 	for _, id := range ids {
-		if c := conditions[id]; c != nil {
+		b, known := asked[id]
+		if c := b.GetCondition(); c != nil {
 			holds, why, err := r.judge(ctx, c)
 			if err != nil {
 				return false, err
 			}
 			if why != "" {
+				// What cannot be judged is no pass, since it may not have held, and stops whatever the pass.
 				unjudged = append(unjudged, dbselectv1.DebugUnjudged_builder{BreakpointId: proto.String(id), Why: proto.String(Sentence(why))}.Build())
-			} else if !holds {
+				standing = append(standing, id)
 				continue
 			}
+			if !holds {
+				continue
+			}
+		}
+		if known && r.pass(id, came) < b.GetPass() {
+			continue
 		}
 		standing = append(standing, id)
 	}
 	at.SetBreakpointIds(standing)
 	at.SetUnjudged(unjudged)
 	return len(standing) > 0, nil
+}
+
+// pass is how many passes the breakpoint has had, with this one where the run came to it.
+func (r *Run) pass(id string, came bool) uint32 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if came {
+		if r.passes == nil {
+			r.passes = map[string]uint32{}
+		}
+		r.passes[id]++
+		r.counted = true
+	}
+	return r.passes[id]
+}
+
+// counts are the passes as the client is told them, in the breakpoints' order. Its caller holds mu.
+func (r *Run) counts() []*dbselectv1.DebugPasses {
+	var counts []*dbselectv1.DebugPasses
+	for _, b := range r.breakpoints {
+		if n := r.passes[b.GetId()]; n > 0 {
+			counts = append(counts, dbselectv1.DebugPasses_builder{BreakpointId: proto.String(b.GetId()), Passes: proto.Uint32(n)}.Build())
+		}
+	}
+	return counts
+}
+
+// recount keeps the passes of the breakpoints that stay as next has them. One that has another condition counts anew:
+// its passes were those of the old one. Its caller holds mu.
+func (r *Run) recount(next []*dbselectv1.DebugBreakpoint) {
+	was := map[string]*dbselectv1.DebugCondition{}
+	for _, b := range r.breakpoints {
+		was[b.GetId()] = b.GetCondition()
+	}
+	kept := map[string]uint32{}
+	for _, b := range next {
+		if n := r.passes[b.GetId()]; n > 0 && proto.Equal(was[b.GetId()], b.GetCondition()) {
+			kept[b.GetId()] = n
+		}
+	}
+	r.counted = r.counted || len(kept) != len(r.passes)
+	r.passes = kept
 }
 
 // Sentence is a text as the client shows it by itself.

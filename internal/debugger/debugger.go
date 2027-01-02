@@ -141,6 +141,9 @@ type Run struct {
 	waiting string
 	// passed counts the breakpoints gone by since the run was last resumed, and passedSaid those the client knows of.
 	passed, passedSaid uint32
+	// passes are each breakpoint's since the run began, and counted is a change in them the client has not heard of.
+	passes  map[string]uint32
+	counted bool
 	// breakpoints and exceptions are what the client asked for last, and unset is some of it not yet the engine's.
 	breakpoints []*dbselectv1.DebugBreakpoint
 	exceptions  bool
@@ -364,19 +367,20 @@ func (r *Run) resume(ctx context.Context, step dbselectv1.DebugStep, from *dbsel
 		r.mu.Unlock()
 		return engine.DebugStop{}, context.Canceled
 	}
-	r.state, r.waiting, r.passed, r.passedSaid = running, "", 0, 0
+	r.state, r.waiting, r.passed, r.passedSaid, r.counted = running, "", 0, 0, false
 	if r.limit != nil {
 		r.limit.Stop()
 	}
+	passes := r.counts()
 	r.mu.Unlock()
-	_ = r.send(dbselectv1.StartDebugResponse_builder{Running: &dbselectv1.DebugRunning{}}.Build())
+	_ = r.send(dbselectv1.StartDebugResponse_builder{Running: dbselectv1.DebugRunning_builder{Passes: passes}.Build()}.Build())
 	stop, err := r.onward(ctx, step, from)
 	r.sayRunning(nil)
 	return stop, err
 }
 
 // sayRunning tells the client what a running routine waits for, nil for what was said before, and how often it has
-// passed a breakpoint, where either has changed.
+// passed a breakpoint, where any of it has changed.
 func (r *Run) sayRunning(waiting *string) {
 	now := &dbselectv1.DebugRunning{}
 	_ = r.sendIf(dbselectv1.StartDebugResponse_builder{Running: now}.Build(), func() bool {
@@ -385,12 +389,13 @@ func (r *Run) sayRunning(waiting *string) {
 		if waiting == nil {
 			waiting = &r.waiting
 		}
-		if r.state != running || *waiting == r.waiting && r.passed == r.passedSaid {
+		if r.state != running || *waiting == r.waiting && r.passed == r.passedSaid && !r.counted {
 			return false
 		}
-		r.waiting, r.passedSaid = *waiting, r.passed
+		r.waiting, r.passedSaid, r.counted = *waiting, r.passed, false
 		now.SetWaiting(r.waiting)
 		now.SetPassed(r.passed)
+		now.SetPasses(r.counts())
 		return true
 	})
 }
@@ -702,6 +707,7 @@ func (r *Run) SetBreakpoints(ctx context.Context, breakpoints []*dbselectv1.Debu
 		r.mu.Unlock()
 		return nil, engine.ErrDebugEnded
 	}
+	r.recount(breakpoints)
 	r.breakpoints, r.exceptions, r.unset = breakpoints, onExceptions, true
 	r.mu.Unlock()
 
@@ -726,6 +732,13 @@ func (r *Run) SetBreakpoints(ctx context.Context, breakpoints []*dbselectv1.Debu
 		now = append(now, b)
 	}
 	return now, nil
+}
+
+// Passes are each breakpoint's passes since the run began, those it has had none of left out.
+func (r *Run) Passes() []*dbselectv1.DebugPasses {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.counts()
 }
 
 // Extend gives a paused or a returned run its whole time again, and returns its end.

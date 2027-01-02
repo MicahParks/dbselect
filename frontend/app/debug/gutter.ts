@@ -22,7 +22,7 @@ export interface GutterPoint {
   line: number;
   /** mark is how it stands: set, off, moved here, refused, or waiting for the run's next stop. */
   mark: "set" | "off" | "moved" | "refused" | "pending";
-  /** when is true of one that stops only when its condition holds. */
+  /** when is true of one that does not stop each time: it has a condition, or a pass to wait for. */
   when: boolean;
   says: string;
 }

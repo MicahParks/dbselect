@@ -81,6 +81,7 @@ func Debug(t *testing.T, d Debugging) {
 		"ends":               debugEnds,
 		"breakpoints":        debugBreakpoints,
 		"conditions":         debugConditions,
+		"passes":             debugPasses,
 		"waits for a lock":   DebugWaits,
 		"a killed app":       debugKilled,
 		"refuses its states": debugRefuses,
@@ -155,8 +156,10 @@ type DebugSession struct {
 
 	messages []string
 	outputs  []*dbselectv1.RoutineOutput
-	// passed is how many breakpoints the run has gone by since it was last resumed.
+	// passed is how many breakpoints the run has gone by since it was last resumed, and passes each one's passes since
+	// the run began.
 	passed uint32
+	passes map[string]uint32
 }
 
 // StartDebug starts a run of the call, which ends with the test.
@@ -232,6 +235,10 @@ func (s *DebugSession) next(t *testing.T, what string, is func(*dbselectv1.Start
 			}
 			if e.HasRunning() {
 				s.passed = e.GetRunning().GetPassed()
+				s.passes = map[string]uint32{}
+				for _, p := range e.GetRunning().GetPasses() {
+					s.passes[p.GetBreakpointId()] = p.GetPasses()
+				}
 			}
 			if is(e) {
 				return e
@@ -548,6 +555,95 @@ func debugBreakpoints(t *testing.T, d Debugging) {
 	s.Returned(t)
 	if _, err := s.End(t.Context(), false); err != nil {
 		t.Error(err)
+	}
+}
+
+// debugPasses goes by a breakpoint until its pass has come, and stops at that one and at each after it. With a
+// condition only the passes on which it holds count, and a step that comes to the line is a pass too.
+func debugPasses(t *testing.T, d Debugging) {
+	t.Run("in a loop", func(t *testing.T) { debugPassesLoop(t, d) })
+	// The line that called is come to once, however the step out of what it called ends.
+	t.Run("back from a call", func(t *testing.T) {
+		s := StartDebug(t, d.DB, d.Call, debugger.Options{Breakpoints: []*dbselectv1.DebugBreakpoint{d.At(t, d.Unit, "call"), d.At(t, d.Inner, "twice")}})
+		wantAt(t, s.Paused(t), atBreakpoint, d.Unit, d.line(t, d.Unit, "call"), 1)
+		wantAt(t, s.Step(t, goOn), atBreakpoint, d.Inner, d.line(t, d.Inner, "twice"), 2)
+		p := s.Step(t, out)
+		if len(p.GetFrames()) != 1 || s.passes["call"] != 1 || s.passes["twice"] != 1 {
+			t.Errorf("out to %v with the passes %v, want one of each", p, s.passes)
+		}
+		if _, err := s.End(t.Context(), false); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func debugPassesLoop(t *testing.T, d Debugging) {
+	again := func(pass uint32) *dbselectv1.DebugBreakpoint {
+		b := d.At(t, d.Spun, "again")
+		b.SetPass(pass)
+		return b
+	}
+	s := StartDebug(t, d.DB, d.Spins, debugger.Options{Breakpoints: []*dbselectv1.DebugBreakpoint{again(5)}})
+	// The line adds 1 to i, which is 0 at the first pass: i is one less than the pass.
+	stood := func(p *dbselectv1.DebugPaused, i string, passes, passed uint32) {
+		t.Helper()
+		if f := p.GetFrames()[0]; f.GetLine() != d.line(t, d.Spun, "again") {
+			t.Fatalf("paused at %v, want the loop's line", p)
+		}
+		got := "none"
+		for _, v := range s.List(t, 0, "").Variables {
+			if strings.EqualFold(v.GetName(), "i") {
+				got = v.GetValue().GetText()
+			}
+		}
+		if got != i || s.passes["again"] != passes || s.passed != passed {
+			t.Fatalf("i is %s at pass %d, %d gone by since; want %s at pass %d, %d gone by", got, s.passes["again"], s.passed, i, passes, passed)
+		}
+	}
+	p := s.Paused(t)
+	stood(p, "4", 5, 4)
+	if p.GetReason() != atBreakpoint || len(p.GetBreakpointIds()) != 1 {
+		t.Errorf("paused as %v", p)
+	}
+	stood(s.Step(t, goOn), "5", 6, 0)
+
+	// A step is taken whatever the pass, and counts as one where it comes to the line.
+	if _, err := s.SetBreakpoints(t.Context(), []*dbselectv1.DebugBreakpoint{again(100)}, false); err != nil {
+		t.Fatal(err)
+	}
+	line := d.line(t, d.Spun, "again")
+	for steps := 0; ; steps++ {
+		if p = s.Step(t, over); p.GetFrames()[0].GetLine() == line {
+			break
+		}
+		if steps == 5 {
+			t.Fatalf("the steps did not come back to the loop's line: %v", p)
+		}
+	}
+	stood(p, "6", 7, 0)
+	if len(p.GetBreakpointIds()) != 0 {
+		t.Errorf("a step to a breakpoint whose pass has not come names it: %v", p)
+	}
+
+	// Another condition counts anew, and only where it holds: i is 10, 11, and 12 at its passes.
+	when := again(3)
+	when.SetCondition(dbselectv1.DebugCondition_builder{
+		Path: proto.String("i"), Comparison: dbselectv1.DebugComparison_DEBUG_COMPARISON_GREATER_OR_EQUAL.Enum(), Value: proto.String("10"),
+	}.Build())
+	if _, err := s.SetBreakpoints(t.Context(), []*dbselectv1.DebugBreakpoint{when}, false); err != nil {
+		t.Fatal(err)
+	}
+	stood(s.Step(t, goOn), "12", 3, 5)
+
+	if _, err := s.End(t.Context(), false); err != nil {
+		t.Error(err)
+	}
+	if e := s.Ended(t); e.GetReason() != dbselectv1.DebugEndReason_DEBUG_END_REASON_STOPPED || e.GetLeft() != "" {
+		t.Errorf("ended with %v", e)
+	}
+	d.clean(t, 5*time.Second)
+	if n := d.Rows(t); n != 0 {
+		t.Errorf("%d rows are left", n)
 	}
 }
 

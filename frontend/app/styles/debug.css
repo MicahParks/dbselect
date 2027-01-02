@@ -52,7 +52,7 @@
   background-color: var(--db-color-block);
 }
 
-/* One that stops only when its condition holds is a diamond: a shape reads at this size, a sign inside it does not. */
+/* One that does not stop each time is a diamond: a shape reads at this size, a sign inside it does not. */
 .cm-debug-point-when {
   border-radius: 0;
   transform: rotate(45deg) scale(0.86);
@@ -738,10 +738,24 @@
   align-items: end;
 }
 
+/* A narrow pane is short too: the comparison and its value share a row, so the form's foot stays near. */
 @container debug (width < 26rem) {
   .debug-when-fields {
-    grid-template-columns: 1fr;
+    grid-template-columns: 8rem minmax(0, 1fr);
   }
+
+  .debug-when-path {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The pass is a number of a few digits: as wide as the variable's field above it, never the form's whole row. */
+.debug-when-pass {
+  max-width: 12rem;
+}
+
+.debug-point-pass {
+  font-variant-numeric: tabular-nums;
 }
 
 .debug-passed {

@@ -201,6 +201,16 @@ message DebugBreakpoint {
 
   // condition is what must hold for the run to stop there. Unset, it stops each time.
   DebugCondition condition = 7;
+  // pass is the first pass the run stops at: it goes by the passes before it, and stops at that one and at each after
+  // it. A pass is one time the run comes to the line, and with a condition one time it comes there and the condition
+  // holds. Zero and one stop at the first.
+  uint32 pass = 8;
+}
+
+// DebugPasses is how many passes a breakpoint has had since the run began, as DebugBreakpoint.pass counts them.
+message DebugPasses {
+  string breakpoint_id = 1;
+  uint32 passes = 2;
 }
 
 // DebugCondition compares one variable of the innermost frame with one value. The app judges it each time the run comes
@@ -298,7 +308,8 @@ message DebugPaused {
   DebugPauseReason reason = 1;
   // frames are the call stack, the innermost first. The app's own call of the routine is left out.
   repeated DebugFrame frames = 2;
-  // breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold.
+  // breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold or whose pass has
+  // not come.
   repeated string breakpoint_ids = 3;
   // exception is EXCEPTION's.
   QueryError exception = 4;
@@ -338,8 +349,10 @@ message DebugFrame {
 message DebugRunning {
   // waiting says which session holds the lock the routine waits for, and is empty while it waits for none.
   string waiting = 1;
-  // passed is how often the routine came by a breakpoint whose condition did not hold, since it was last resumed.
+  // passed is how often the routine came by a breakpoint that did not stop it, since it was last resumed.
   uint32 passed = 2;
+  // passes are those of each breakpoint the run has come to, the others left out.
+  repeated DebugPasses passes = 3;
 }
 
 // DebugReturned is a routine that ran to its end, its transaction still open. EndDebug keeps what it wrote or rolls it
@@ -409,6 +422,8 @@ message SetDebugBreakpointsRequest {
 
 message SetDebugBreakpointsResponse {
   repeated DebugBreakpoint breakpoints = 1;
+  // passes are DebugRunning's, as the change left them: a breakpoint given another condition counts anew.
+  repeated DebugPasses passes = 2;
 }
 
 enum DebugVariableScope {

@@ -12,7 +12,6 @@ import { breakpoints, useBreakpoints } from "./breakpoints";
 import { useStanding } from "./debug-bar";
 import type { GutterPoint, GutterState } from "./gutter";
 import {
-  conditionSays,
   frameName,
   lineOf,
   type Point,
@@ -21,6 +20,7 @@ import {
   sentence,
   type UnitRef,
   unitKey,
+  whenSays,
 } from "./model";
 import { debugSourceQuery } from "./queries";
 import { debugs, type Live } from "./store";
@@ -36,10 +36,10 @@ export function gutterPoints(points: Point[], unit: UnitRef): GutterPoint[] {
       id: p.id,
       line: p.line,
       mark: p.disabled ? "off" : p.said?.state === "moved" ? "moved" : (p.said?.state ?? "set"),
-      when: p.condition !== undefined,
+      when: whenSays(p) !== "",
       says: [
         `Breakpoint on line ${p.line}`,
-        p.condition ? `Stops only when ${conditionSays(p.condition)}` : "",
+        whenSays(p) === "" ? "" : `Stops ${whenSays(p)}`,
         pointSays(p).replace(/\.$/, ""),
       ]
         .filter(Boolean)

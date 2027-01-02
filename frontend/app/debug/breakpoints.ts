@@ -6,6 +6,7 @@ import { persist, persisted } from "~/lib/persist";
 import {
   answered,
   type Condition,
+  PASS_MAX,
   type Point,
   relined,
   toggled,
@@ -39,6 +40,10 @@ function isPoint(p: unknown): p is Point {
   );
 }
 
+function isPass(pass: unknown): boolean {
+  return Number.isInteger(pass) && (pass as number) > 1 && (pass as number) <= PASS_MAX;
+}
+
 function load(identity: string): Point[] {
   const cached = cache.get(identity);
   if (cached) {
@@ -51,7 +56,8 @@ function load(identity: string): Point[] {
       // One that waited for a run's next stop waits for none now.
       points = parsed
         .filter(isPoint)
-        .map((p) => (p.said?.state === "pending" ? { ...p, said: undefined } : p));
+        .map((p) => (p.said?.state === "pending" ? { ...p, said: undefined } : p))
+        .map((p) => (p.pass === undefined || isPass(p.pass) ? p : { ...p, pass: undefined }));
     }
   } catch {
     // Unreadable breakpoints start over.
@@ -96,11 +102,14 @@ export const breakpoints = {
     );
   },
 
-  /** setCondition gives a breakpoint what must hold for it to stop, or with none has it stop each time. */
-  setCondition(identity: string, id: string, condition: Condition | undefined): void {
+  /**
+   * setWhen gives a breakpoint what it waits for before it stops: a condition that must hold, the first pass it stops
+   * at, or both. With neither it stops each time.
+   */
+  setWhen(identity: string, id: string, condition: Condition | undefined, pass?: number): void {
     save(
       identity,
-      load(identity).map((p) => (p.id === id ? { ...p, condition } : p)),
+      load(identity).map((p) => (p.id === id ? { ...p, condition, pass } : p)),
     );
   },
 

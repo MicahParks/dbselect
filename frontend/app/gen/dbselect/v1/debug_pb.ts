@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/debug.proto.
  */
 export const file_dbselect_v1_debug: GenFile = /*@__PURE__*/
-  fileDesc("ChdkYnNlbGVjdC92MS9kZWJ1Zy5wcm90bxILZGJzZWxlY3QudjEihwEKCURlYnVnVW5pdBIoCgRraW5kGAEgASgOMhouZGJzZWxlY3QudjEuRGVidWdVbml0S2luZBIOCgZzY2hlbWEYAiABKAkSCgoCaWQYAyABKAkSJgoEcGFydBgEIAEoDjIYLmRic2VsZWN0LnYxLlJvdXRpbmVQYXJ0EgwKBG5hbWUYBSABKAkioQEKC0RlYnVnU291cmNlEiQKBHVuaXQYASABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z1VuaXQSDgoGc291cmNlGAIgASgJEhIKCnVucmVhZGFibGUYAyABKAkSDQoFbGluZXMYBCADKA0SFAoMdW5kZWJ1Z2dhYmxlGAUgASgJEhIKCnByZXBhcmFibGUYBiABKAgSDwoHdmVyc2lvbhgHIAEoCSJaCglEZWJ1Z0NhbGwSMAoHcm91dGluZRgBIAEoCzIdLmRic2VsZWN0LnYxLkRlYnVnUm91dGluZUNhbGxIABITCglzdGF0ZW1lbnQYAiABKAlIAEIGCgR3aGF0IloKEERlYnVnUm91dGluZUNhbGwSDgoGc2NoZW1hGAEgASgJEgoKAmlkGAIgASgJEioKBnZhbHVlcxgDIAMoCzIaLmRic2VsZWN0LnYxLkFyZ3VtZW50VmFsdWUi3AEKDERlYnVnU3VwcG9ydBIdChVzdGF0ZW1lbnRfdW5zdXBwb3J0ZWQYASABKAkSJgoec3RvcF9vbl9leGNlcHRpb25zX3Vuc3VwcG9ydGVkGAIgASgJEh8KF3R5cGVkX3BhdGhzX3Vuc3VwcG9ydGVkGAMgASgJEiAKGHNldF92YXJpYWJsZV91bnN1cHBvcnRlZBgEIAEoCRIcChRzdGVwX291dF91bnN1cHBvcnRlZBgFIAEoCRIkChxjYWxsZXJfdmFyaWFibGVzX3Vuc3VwcG9ydGVkGAYgASgJIoYBCgxEZWJ1Z1Byb2JsZW0SDgoGYmxvY2tzGAEgASgIEg8KB21lc3NhZ2UYAiABKAkSCwoDZml4GAMgASgJEhEKCXN0YXRlbWVudBgEIAEoCRIkCgR1bml0GAUgASgLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0Eg8KB3ByZXBhcmUYBiABKAgiYAoKRGVidWdUYWJsZRIOCgZzY2hlbWEYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZ3cml0ZXMYAyADKAkSJAoEdW5pdBgEIAEoCzIWLmRic2VsZWN0LnYxLkRlYnVnVW5pdCJQChFDaGVja0RlYnVnUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEiQKBGNhbGwYAiABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z0NhbGwirgMKEkNoZWNrRGVidWdSZXNwb25zZRIrCghwcm9ibGVtcxgBIAMoCzIZLmRic2VsZWN0LnYxLkRlYnVnUHJvYmxlbRIqCgdzdXBwb3J0GAIgASgLMhkuZGJzZWxlY3QudjEuRGVidWdTdXBwb3J0EicKBnRhYmxlcxgDIAMoCzIXLmRic2VsZWN0LnYxLkRlYnVnVGFibGUSEwoLbW9yZV90YWJsZXMYBCABKAkSEgoKbm90X3VuZG9uZRgFIAMoCRIWCg5jb21taXRzX2l0c2VsZhgGIAEoCBIuCgtwYXVzZV9saW1pdBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIyCg9tYXhfcGF1c2VfbGltaXQYCCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SMgoPYWJhbmRvbmVkX2xpbWl0GAkgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhMKC2Nvbm5lY3Rpb25zGAogASgNEigKCHByZXBhcmVkGAsgAygLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0IlQKFUdldERlYnVnU291cmNlUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEiQKBHVuaXQYAiABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z1VuaXQiQgoWR2V0RGVidWdTb3VyY2VSZXNwb25zZRIoCgZzb3VyY2UYASABKAsyGC5kYnNlbGVjdC52MS5EZWJ1Z1NvdXJjZSJ8ChNQcmVwYXJlRGVidWdSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSJQoFdW5pdHMYAiADKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z1VuaXQSEAoIcHV0X2JhY2sYAyABKAgSFQoNdmFsaWRhdGVfb25seRgEIAEoCCI7ChRQcmVwYXJlRGVidWdSZXNwb25zZRISCgpzdGF0ZW1lbnRzGAEgAygJEg8KB2VmZmVjdHMYAiADKAki0gEKD0RlYnVnQnJlYWtwb2ludBIKCgJpZBgBIAEoCRIkCgR1bml0GAIgASgLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0EgwKBGxpbmUYAyABKA0SEAoIZGlzYWJsZWQYBCABKAgSMAoFc3RhdGUYBSABKA4yIS5kYnNlbGVjdC52MS5EZWJ1Z0JyZWFrcG9pbnRTdGF0ZRILCgN3aHkYBiABKAkSLgoJY29uZGl0aW9uGAcgASgLMhsuZGJzZWxlY3QudjEuRGVidWdDb25kaXRpb24iXwoORGVidWdDb25kaXRpb24SDAoEcGF0aBgBIAEoCRIwCgpjb21wYXJpc29uGAIgASgOMhwuZGJzZWxlY3QudjEuRGVidWdDb21wYXJpc29uEg0KBXZhbHVlGAMgASgJIrwCChFTdGFydERlYnVnUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJEiQKBGNhbGwYAyABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z0NhbGwSMQoLYnJlYWtwb2ludHMYBCADKAsyHC5kYnNlbGVjdC52MS5EZWJ1Z0JyZWFrcG9pbnQSGgoSc3RvcF9vbl9leGNlcHRpb25zGAUgASgIEhUKDXN0b3BfYXRfc3RhcnQYBiABKAgSLgoLcGF1c2VfbGltaXQYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SEAoIbWF4X3Jvd3MYCCABKA0SGAoQd3JpdGVzX2NvbmZpcm1lZBgJIAEoCBIWCg5ub190cmFuc2FjdGlvbhgKIAEoCCKqAwoSU3RhcnREZWJ1Z1Jlc3BvbnNlEiwKB3N0YXJ0ZWQYASABKAsyGS5kYnNlbGVjdC52MS5EZWJ1Z1N0YXJ0ZWRIABIqCgZwYXVzZWQYAiABKAsyGC5kYnNlbGVjdC52MS5EZWJ1Z1BhdXNlZEgAEiwKB3J1bm5pbmcYAyABKAsyGS5kYnNlbGVjdC52MS5EZWJ1Z1J1bm5pbmdIABIRCgdtZXNzYWdlGAQgASgJSAASMAoDcnVuGAUgASgLMiEuZGJzZWxlY3QudjEuRXhlY3V0ZVF1ZXJ5UmVzcG9uc2VIABIuCgdvdXRwdXRzGAYgASgLMhsuZGJzZWxlY3QudjEuUm91dGluZU91dHB1dHNIABI0CgticmVha3BvaW50cxgHIAEoCzIdLmRic2VsZWN0LnYxLkRlYnVnQnJlYWtwb2ludHNIABIuCghyZXR1cm5lZBgIIAEoCzIaLmRic2VsZWN0LnYxLkRlYnVnUmV0dXJuZWRIABIoCgVlbmRlZBgJIAEoCzIXLmRic2VsZWN0LnYxLkRlYnVnRW5kZWRIAEIHCgVldmVudCJBCgxEZWJ1Z1N0YXJ0ZWQSMQoLYnJlYWtwb2ludHMYASADKAsyHC5kYnNlbGVjdC52MS5EZWJ1Z0JyZWFrcG9pbnQiRQoQRGVidWdCcmVha3BvaW50cxIxCgticmVha3BvaW50cxgBIAMoCzIcLmRic2VsZWN0LnYxLkRlYnVnQnJlYWtwb2ludCKWAgoLRGVidWdQYXVzZWQSLQoGcmVhc29uGAEgASgOMh0uZGJzZWxlY3QudjEuRGVidWdQYXVzZVJlYXNvbhInCgZmcmFtZXMYAiADKAsyFy5kYnNlbGVjdC52MS5EZWJ1Z0ZyYW1lEhYKDmJyZWFrcG9pbnRfaWRzGAMgAygJEioKCWV4Y2VwdGlvbhgEIAEoCzIXLmRic2VsZWN0LnYxLlF1ZXJ5RXJyb3ISLAoIZW5kX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3JlZnVzZWQYBiABKAkSLAoIdW5qdWRnZWQYByADKAsyGi5kYnNlbGVjdC52MS5EZWJ1Z1VuanVkZ2VkIjMKDURlYnVnVW5qdWRnZWQSFQoNYnJlYWtwb2ludF9pZBgBIAEoCRILCgN3aHkYAiABKAkinAEKCkRlYnVnRnJhbWUSDQoFaW5kZXgYASABKA0SJAoEdW5pdBgCIAEoCzIWLmRic2VsZWN0LnYxLkRlYnVnVW5pdBIOCgZzb3VyY2UYAyABKAkSDAoEbmFtZRgEIAEoCRIMCgRsaW5lGAUgASgNEhwKFHZhcmlhYmxlc191bnJlYWRhYmxlGAYgASgJEg8KB3ZlcnNpb24YByABKAkiLwoMRGVidWdSdW5uaW5nEg8KB3dhaXRpbmcYASABKAkSDgoGcGFzc2VkGAIgASgNImAKDURlYnVnUmV0dXJuZWQSDQoFd3JvdGUYASABKAgSEgoKbm90X3VuZG9uZRgCIAMoCRIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi0AEKCkRlYnVnRW5kZWQSKwoGcmVhc29uGAEgASgOMhsuZGJzZWxlY3QudjEuRGVidWdFbmRSZWFzb24SDAoEa2VwdBgCIAEoCBISCgpub3RfdW5kb25lGAMgAygJEiYKBWVycm9yGAQgASgLMhcuZGJzZWxlY3QudjEuUXVlcnlFcnJvchInCgZmcmFtZXMYBSADKAsyFy5kYnNlbGVjdC52MS5EZWJ1Z0ZyYW1lEgwKBGxlZnQYBiABKAkSFAoMa2VwdF91bmtub3duGAcgASgIImMKElJlc3VtZURlYnVnUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJEiQKBHN0ZXAYAyABKA4yFi5kYnNlbGVjdC52MS5EZWJ1Z1N0ZXAiFQoTUmVzdW1lRGVidWdSZXNwb25zZSKUAQoaU2V0RGVidWdCcmVha3BvaW50c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRIQCghkZWJ1Z19pZBgCIAEoCRIxCgticmVha3BvaW50cxgDIAMoCzIcLmRic2VsZWN0LnYxLkRlYnVnQnJlYWtwb2ludBIaChJzdG9wX29uX2V4Y2VwdGlvbnMYBCABKAgiUAobU2V0RGVidWdCcmVha3BvaW50c1Jlc3BvbnNlEjEKC2JyZWFrcG9pbnRzGAEgAygLMhwuZGJzZWxlY3QudjEuRGVidWdCcmVha3BvaW50IqkCCg1EZWJ1Z1ZhcmlhYmxlEgwKBHBhdGgYASABKAkSDAoEbmFtZRgCIAEoCRIuCgVzY29wZRgDIAEoDjIfLmRic2VsZWN0LnYxLkRlYnVnVmFyaWFibGVTY29wZRIVCg1kZWNsYXJlZF9saW5lGAQgASgNEhEKCWRhdGFfdHlwZRgFIAEoCRIrCghjYXRlZ29yeRgGIAEoDjIZLmRic2VsZWN0LnYxLlR5cGVDYXRlZ29yeRIgCgV2YWx1ZRgHIAEoCzIRLmRic2VsZWN0LnYxLkNlbGwSDwoHdW5zaG93bhgIIAEoCRILCgNjdXQYCSABKAgSEgoKZXhwYW5kYWJsZRgKIAEoCBINCgVjb3VudBgLIAEoDRISCgp1bnNldHRhYmxlGAwgASgJIogBChlMaXN0RGVidWdWYXJpYWJsZXNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkSDQoFZnJhbWUYAyABKA0SDAoEcGF0aBgEIAEoCRIRCglwYWdlX3NpemUYBSABKA0SEgoKcGFnZV90b2tlbhgGIAEoCSJ4ChpMaXN0RGVidWdWYXJpYWJsZXNSZXNwb25zZRItCgl2YXJpYWJsZXMYASADKAsyGi5kYnNlbGVjdC52MS5EZWJ1Z1ZhcmlhYmxlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgppbmNvbXBsZXRlGAMgASgJIl8KF0dldERlYnVnVmFyaWFibGVSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkSDQoFZnJhbWUYAyABKA0SDAoEcGF0aBgEIAEoCSJIChhHZXREZWJ1Z1ZhcmlhYmxlUmVzcG9uc2USLAoIdmFyaWFibGUYASABKAsyGi5kYnNlbGVjdC52MS5EZWJ1Z1ZhcmlhYmxlIoEBChdTZXREZWJ1Z1ZhcmlhYmxlUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJEg0KBWZyYW1lGAMgASgNEgwKBHBhdGgYBCABKAkSIAoFdmFsdWUYBSABKAsyES5kYnNlbGVjdC52MS5DZWxsIkgKGFNldERlYnVnVmFyaWFibGVSZXNwb25zZRIsCgh2YXJpYWJsZRgBIAEoCzIaLmRic2VsZWN0LnYxLkRlYnVnVmFyaWFibGUiPwoUR2V0RGVidWdIb2xkc1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRIQCghkZWJ1Z19pZBgCIAEoCSJ6ChVHZXREZWJ1Z0hvbGRzUmVzcG9uc2USEwoLdHJhbnNhY3Rpb24YASABKAgSJQoFbG9ja3MYAiADKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z0xvY2sSEgoKdW5yZWFkYWJsZRgDIAEoCRIRCglzdGF0ZW1lbnQYBCABKAkiVgoJRGVidWdMb2NrEg4KBnNjaGVtYRgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHdoYXQYAyABKAkSDAoEbW9kZRgEIAEoCRIPCgd3YWl0aW5nGAUgASgNIj0KEkV4dGVuZERlYnVnUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJIkMKE0V4dGVuZERlYnVnUmVzcG9uc2USLAoIZW5kX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkgKD0VuZERlYnVnUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJEgwKBGtlZXAYAyABKAgiOgoQRW5kRGVidWdSZXNwb25zZRImCgVlbmRlZBgBIAEoCzIXLmRic2VsZWN0LnYxLkRlYnVnRW5kZWQqhAEKDURlYnVnVW5pdEtpbmQSHwobREVCVUdfVU5JVF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXREVCVUdfVU5JVF9LSU5EX1JPVVRJTkUQARIbChdERUJVR19VTklUX0tJTkRfVFJJR0dFUhACEhgKFERFQlVHX1VOSVRfS0lORF9UWVBFEAMqswIKD0RlYnVnQ29tcGFyaXNvbhIgChxERUJVR19DT01QQVJJU09OX1VOU1BFQ0lGSUVEEAASGgoWREVCVUdfQ09NUEFSSVNPTl9FUVVBTBABEh4KGkRFQlVHX0NPTVBBUklTT05fTk9UX0VRVUFMEAISGQoVREVCVUdfQ09NUEFSSVNPTl9MRVNTEAMSIgoeREVCVUdfQ09NUEFSSVNPTl9MRVNTX09SX0VRVUFMEAQSHAoYREVCVUdfQ09NUEFSSVNPTl9HUkVBVEVSEAUSJQohREVCVUdfQ09NUEFSSVNPTl9HUkVBVEVSX09SX0VRVUFMEAYSHAoYREVCVUdfQ09NUEFSSVNPTl9JU19OVUxMEAcSIAocREVCVUdfQ09NUEFSSVNPTl9JU19OT1RfTlVMTBAIKsgBChREZWJ1Z0JyZWFrcG9pbnRTdGF0ZRImCiJERUJVR19CUkVBS1BPSU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASHgoaREVCVUdfQlJFQUtQT0lOVF9TVEFURV9TRVQQARIgChxERUJVR19CUkVBS1BPSU5UX1NUQVRFX01PVkVEEAISIgoeREVCVUdfQlJFQUtQT0lOVF9TVEFURV9SRUZVU0VEEAMSIgoeREVCVUdfQlJFQUtQT0lOVF9TVEFURV9QRU5ESU5HEAQqtgEKEERlYnVnUGF1c2VSZWFzb24SIgoeREVCVUdfUEFVU0VfUkVBU09OX1VOU1BFQ0lGSUVEEAASHAoYREVCVUdfUEFVU0VfUkVBU09OX1NUQVJUEAESIQodREVCVUdfUEFVU0VfUkVBU09OX0JSRUFLUE9JTlQQAhIbChdERUJVR19QQVVTRV9SRUFTT05fU1RFUBADEiAKHERFQlVHX1BBVVNFX1JFQVNPTl9FWENFUFRJT04QBCrHAQoORGVidWdFbmRSZWFzb24SIAocREVCVUdfRU5EX1JFQVNPTl9VTlNQRUNJRklFRBAAEh0KGURFQlVHX0VORF9SRUFTT05fUkVUVVJORUQQARIbChdERUJVR19FTkRfUkVBU09OX0ZBSUxFRBACEhwKGERFQlVHX0VORF9SRUFTT05fU1RPUFBFRBADEh4KGkRFQlVHX0VORF9SRUFTT05fVElNRURfT1VUEAQSGQoVREVCVUdfRU5EX1JFQVNPTl9MT1NUEAUqfgoJRGVidWdTdGVwEhoKFkRFQlVHX1NURVBfVU5TUEVDSUZJRUQQABIXChNERUJVR19TVEVQX0NPTlRJTlVFEAESEwoPREVCVUdfU1RFUF9JTlRPEAISEwoPREVCVUdfU1RFUF9PVkVSEAMSEgoOREVCVUdfU1RFUF9PVVQQBCq9AQoSRGVidWdWYXJpYWJsZVNjb3BlEiQKIERFQlVHX1ZBUklBQkxFX1NDT1BFX1VOU1BFQ0lGSUVEEAASIQodREVCVUdfVkFSSUFCTEVfU0NPUEVfQVJHVU1FTlQQARIeChpERUJVR19WQVJJQUJMRV9TQ09QRV9MT0NBTBACEiAKHERFQlVHX1ZBUklBQkxFX1NDT1BFX1BBQ0tBR0UQAxIcChhERUJVR19WQVJJQUJMRV9TQ09QRV9ST1cQBDK2CAoMRGVidWdTZXJ2aWNlEk0KCkNoZWNrRGVidWcSHi5kYnNlbGVjdC52MS5DaGVja0RlYnVnUmVxdWVzdBofLmRic2VsZWN0LnYxLkNoZWNrRGVidWdSZXNwb25zZRJZCg5HZXREZWJ1Z1NvdXJjZRIiLmRic2VsZWN0LnYxLkdldERlYnVnU291cmNlUmVxdWVzdBojLmRic2VsZWN0LnYxLkdldERlYnVnU291cmNlUmVzcG9uc2USUwoMUHJlcGFyZURlYnVnEiAuZGJzZWxlY3QudjEuUHJlcGFyZURlYnVnUmVxdWVzdBohLmRic2VsZWN0LnYxLlByZXBhcmVEZWJ1Z1Jlc3BvbnNlEk8KClN0YXJ0RGVidWcSHi5kYnNlbGVjdC52MS5TdGFydERlYnVnUmVxdWVzdBofLmRic2VsZWN0LnYxLlN0YXJ0RGVidWdSZXNwb25zZTABElAKC1Jlc3VtZURlYnVnEh8uZGJzZWxlY3QudjEuUmVzdW1lRGVidWdSZXF1ZXN0GiAuZGJzZWxlY3QudjEuUmVzdW1lRGVidWdSZXNwb25zZRJoChNTZXREZWJ1Z0JyZWFrcG9pbnRzEicuZGJzZWxlY3QudjEuU2V0RGVidWdCcmVha3BvaW50c1JlcXVlc3QaKC5kYnNlbGVjdC52MS5TZXREZWJ1Z0JyZWFrcG9pbnRzUmVzcG9uc2USZQoSTGlzdERlYnVnVmFyaWFibGVzEiYuZGJzZWxlY3QudjEuTGlzdERlYnVnVmFyaWFibGVzUmVxdWVzdBonLmRic2VsZWN0LnYxLkxpc3REZWJ1Z1ZhcmlhYmxlc1Jlc3BvbnNlEl8KEEdldERlYnVnVmFyaWFibGUSJC5kYnNlbGVjdC52MS5HZXREZWJ1Z1ZhcmlhYmxlUmVxdWVzdBolLmRic2VsZWN0LnYxLkdldERlYnVnVmFyaWFibGVSZXNwb25zZRJfChBTZXREZWJ1Z1ZhcmlhYmxlEiQuZGJzZWxlY3QudjEuU2V0RGVidWdWYXJpYWJsZVJlcXVlc3QaJS5kYnNlbGVjdC52MS5TZXREZWJ1Z1ZhcmlhYmxlUmVzcG9uc2USVgoNR2V0RGVidWdIb2xkcxIhLmRic2VsZWN0LnYxLkdldERlYnVnSG9sZHNSZXF1ZXN0GiIuZGJzZWxlY3QudjEuR2V0RGVidWdIb2xkc1Jlc3BvbnNlElAKC0V4dGVuZERlYnVnEh8uZGJzZWxlY3QudjEuRXh0ZW5kRGVidWdSZXF1ZXN0GiAuZGJzZWxlY3QudjEuRXh0ZW5kRGVidWdSZXNwb25zZRJHCghFbmREZWJ1ZxIcLmRic2VsZWN0LnYxLkVuZERlYnVnUmVxdWVzdBodLmRic2VsZWN0LnYxLkVuZERlYnVnUmVzcG9uc2ViCGVkaXRpb25zcOkH", [file_dbselect_v1_dbselect_service, file_dbselect_v1_result, file_dbselect_v1_routine, file_google_protobuf_duration, file_google_protobuf_timestamp]);
+  fileDesc("ChdkYnNlbGVjdC92MS9kZWJ1Zy5wcm90bxILZGJzZWxlY3QudjEihwEKCURlYnVnVW5pdBIoCgRraW5kGAEgASgOMhouZGJzZWxlY3QudjEuRGVidWdVbml0S2luZBIOCgZzY2hlbWEYAiABKAkSCgoCaWQYAyABKAkSJgoEcGFydBgEIAEoDjIYLmRic2VsZWN0LnYxLlJvdXRpbmVQYXJ0EgwKBG5hbWUYBSABKAkioQEKC0RlYnVnU291cmNlEiQKBHVuaXQYASABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z1VuaXQSDgoGc291cmNlGAIgASgJEhIKCnVucmVhZGFibGUYAyABKAkSDQoFbGluZXMYBCADKA0SFAoMdW5kZWJ1Z2dhYmxlGAUgASgJEhIKCnByZXBhcmFibGUYBiABKAgSDwoHdmVyc2lvbhgHIAEoCSJaCglEZWJ1Z0NhbGwSMAoHcm91dGluZRgBIAEoCzIdLmRic2VsZWN0LnYxLkRlYnVnUm91dGluZUNhbGxIABITCglzdGF0ZW1lbnQYAiABKAlIAEIGCgR3aGF0IloKEERlYnVnUm91dGluZUNhbGwSDgoGc2NoZW1hGAEgASgJEgoKAmlkGAIgASgJEioKBnZhbHVlcxgDIAMoCzIaLmRic2VsZWN0LnYxLkFyZ3VtZW50VmFsdWUi3AEKDERlYnVnU3VwcG9ydBIdChVzdGF0ZW1lbnRfdW5zdXBwb3J0ZWQYASABKAkSJgoec3RvcF9vbl9leGNlcHRpb25zX3Vuc3VwcG9ydGVkGAIgASgJEh8KF3R5cGVkX3BhdGhzX3Vuc3VwcG9ydGVkGAMgASgJEiAKGHNldF92YXJpYWJsZV91bnN1cHBvcnRlZBgEIAEoCRIcChRzdGVwX291dF91bnN1cHBvcnRlZBgFIAEoCRIkChxjYWxsZXJfdmFyaWFibGVzX3Vuc3VwcG9ydGVkGAYgASgJIoYBCgxEZWJ1Z1Byb2JsZW0SDgoGYmxvY2tzGAEgASgIEg8KB21lc3NhZ2UYAiABKAkSCwoDZml4GAMgASgJEhEKCXN0YXRlbWVudBgEIAEoCRIkCgR1bml0GAUgASgLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0Eg8KB3ByZXBhcmUYBiABKAgiYAoKRGVidWdUYWJsZRIOCgZzY2hlbWEYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZ3cml0ZXMYAyADKAkSJAoEdW5pdBgEIAEoCzIWLmRic2VsZWN0LnYxLkRlYnVnVW5pdCJQChFDaGVja0RlYnVnUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEiQKBGNhbGwYAiABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z0NhbGwirgMKEkNoZWNrRGVidWdSZXNwb25zZRIrCghwcm9ibGVtcxgBIAMoCzIZLmRic2VsZWN0LnYxLkRlYnVnUHJvYmxlbRIqCgdzdXBwb3J0GAIgASgLMhkuZGJzZWxlY3QudjEuRGVidWdTdXBwb3J0EicKBnRhYmxlcxgDIAMoCzIXLmRic2VsZWN0LnYxLkRlYnVnVGFibGUSEwoLbW9yZV90YWJsZXMYBCABKAkSEgoKbm90X3VuZG9uZRgFIAMoCRIWCg5jb21taXRzX2l0c2VsZhgGIAEoCBIuCgtwYXVzZV9saW1pdBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIyCg9tYXhfcGF1c2VfbGltaXQYCCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SMgoPYWJhbmRvbmVkX2xpbWl0GAkgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhMKC2Nvbm5lY3Rpb25zGAogASgNEigKCHByZXBhcmVkGAsgAygLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0IlQKFUdldERlYnVnU291cmNlUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEiQKBHVuaXQYAiABKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z1VuaXQiQgoWR2V0RGVidWdTb3VyY2VSZXNwb25zZRIoCgZzb3VyY2UYASABKAsyGC5kYnNlbGVjdC52MS5EZWJ1Z1NvdXJjZSJ8ChNQcmVwYXJlRGVidWdSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSJQoFdW5pdHMYAiADKAsyFi5kYnNlbGVjdC52MS5EZWJ1Z1VuaXQSEAoIcHV0X2JhY2sYAyABKAgSFQoNdmFsaWRhdGVfb25seRgEIAEoCCI7ChRQcmVwYXJlRGVidWdSZXNwb25zZRISCgpzdGF0ZW1lbnRzGAEgAygJEg8KB2VmZmVjdHMYAiADKAki4AEKD0RlYnVnQnJlYWtwb2ludBIKCgJpZBgBIAEoCRIkCgR1bml0GAIgASgLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0EgwKBGxpbmUYAyABKA0SEAoIZGlzYWJsZWQYBCABKAgSMAoFc3RhdGUYBSABKA4yIS5kYnNlbGVjdC52MS5EZWJ1Z0JyZWFrcG9pbnRTdGF0ZRILCgN3aHkYBiABKAkSLgoJY29uZGl0aW9uGAcgASgLMhsuZGJzZWxlY3QudjEuRGVidWdDb25kaXRpb24SDAoEcGFzcxgIIAEoDSI0CgtEZWJ1Z1Bhc3NlcxIVCg1icmVha3BvaW50X2lkGAEgASgJEg4KBnBhc3NlcxgCIAEoDSJfCg5EZWJ1Z0NvbmRpdGlvbhIMCgRwYXRoGAEgASgJEjAKCmNvbXBhcmlzb24YAiABKA4yHC5kYnNlbGVjdC52MS5EZWJ1Z0NvbXBhcmlzb24SDQoFdmFsdWUYAyABKAkivAIKEVN0YXJ0RGVidWdSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkSJAoEY2FsbBgDIAEoCzIWLmRic2VsZWN0LnYxLkRlYnVnQ2FsbBIxCgticmVha3BvaW50cxgEIAMoCzIcLmRic2VsZWN0LnYxLkRlYnVnQnJlYWtwb2ludBIaChJzdG9wX29uX2V4Y2VwdGlvbnMYBSABKAgSFQoNc3RvcF9hdF9zdGFydBgGIAEoCBIuCgtwYXVzZV9saW1pdBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIQCghtYXhfcm93cxgIIAEoDRIYChB3cml0ZXNfY29uZmlybWVkGAkgASgIEhYKDm5vX3RyYW5zYWN0aW9uGAogASgIIqoDChJTdGFydERlYnVnUmVzcG9uc2USLAoHc3RhcnRlZBgBIAEoCzIZLmRic2VsZWN0LnYxLkRlYnVnU3RhcnRlZEgAEioKBnBhdXNlZBgCIAEoCzIYLmRic2VsZWN0LnYxLkRlYnVnUGF1c2VkSAASLAoHcnVubmluZxgDIAEoCzIZLmRic2VsZWN0LnYxLkRlYnVnUnVubmluZ0gAEhEKB21lc3NhZ2UYBCABKAlIABIwCgNydW4YBSABKAsyIS5kYnNlbGVjdC52MS5FeGVjdXRlUXVlcnlSZXNwb25zZUgAEi4KB291dHB1dHMYBiABKAsyGy5kYnNlbGVjdC52MS5Sb3V0aW5lT3V0cHV0c0gAEjQKC2JyZWFrcG9pbnRzGAcgASgLMh0uZGJzZWxlY3QudjEuRGVidWdCcmVha3BvaW50c0gAEi4KCHJldHVybmVkGAggASgLMhouZGJzZWxlY3QudjEuRGVidWdSZXR1cm5lZEgAEigKBWVuZGVkGAkgASgLMhcuZGJzZWxlY3QudjEuRGVidWdFbmRlZEgAQgcKBWV2ZW50IkEKDERlYnVnU3RhcnRlZBIxCgticmVha3BvaW50cxgBIAMoCzIcLmRic2VsZWN0LnYxLkRlYnVnQnJlYWtwb2ludCJFChBEZWJ1Z0JyZWFrcG9pbnRzEjEKC2JyZWFrcG9pbnRzGAEgAygLMhwuZGJzZWxlY3QudjEuRGVidWdCcmVha3BvaW50IpYCCgtEZWJ1Z1BhdXNlZBItCgZyZWFzb24YASABKA4yHS5kYnNlbGVjdC52MS5EZWJ1Z1BhdXNlUmVhc29uEicKBmZyYW1lcxgCIAMoCzIXLmRic2VsZWN0LnYxLkRlYnVnRnJhbWUSFgoOYnJlYWtwb2ludF9pZHMYAyADKAkSKgoJZXhjZXB0aW9uGAQgASgLMhcuZGJzZWxlY3QudjEuUXVlcnlFcnJvchIsCghlbmRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcmVmdXNlZBgGIAEoCRIsCgh1bmp1ZGdlZBgHIAMoCzIaLmRic2VsZWN0LnYxLkRlYnVnVW5qdWRnZWQiMwoNRGVidWdVbmp1ZGdlZBIVCg1icmVha3BvaW50X2lkGAEgASgJEgsKA3doeRgCIAEoCSKcAQoKRGVidWdGcmFtZRINCgVpbmRleBgBIAEoDRIkCgR1bml0GAIgASgLMhYuZGJzZWxlY3QudjEuRGVidWdVbml0Eg4KBnNvdXJjZRgDIAEoCRIMCgRuYW1lGAQgASgJEgwKBGxpbmUYBSABKA0SHAoUdmFyaWFibGVzX3VucmVhZGFibGUYBiABKAkSDwoHdmVyc2lvbhgHIAEoCSJZCgxEZWJ1Z1J1bm5pbmcSDwoHd2FpdGluZxgBIAEoCRIOCgZwYXNzZWQYAiABKA0SKAoGcGFzc2VzGAMgAygLMhguZGJzZWxlY3QudjEuRGVidWdQYXNzZXMiYAoNRGVidWdSZXR1cm5lZBINCgV3cm90ZRgBIAEoCBISCgpub3RfdW5kb25lGAIgAygJEiwKCGVuZF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLQAQoKRGVidWdFbmRlZBIrCgZyZWFzb24YASABKA4yGy5kYnNlbGVjdC52MS5EZWJ1Z0VuZFJlYXNvbhIMCgRrZXB0GAIgASgIEhIKCm5vdF91bmRvbmUYAyADKAkSJgoFZXJyb3IYBCABKAsyFy5kYnNlbGVjdC52MS5RdWVyeUVycm9yEicKBmZyYW1lcxgFIAMoCzIXLmRic2VsZWN0LnYxLkRlYnVnRnJhbWUSDAoEbGVmdBgGIAEoCRIUCgxrZXB0X3Vua25vd24YByABKAgiYwoSUmVzdW1lRGVidWdSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkSJAoEc3RlcBgDIAEoDjIWLmRic2VsZWN0LnYxLkRlYnVnU3RlcCIVChNSZXN1bWVEZWJ1Z1Jlc3BvbnNlIpQBChpTZXREZWJ1Z0JyZWFrcG9pbnRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJEjEKC2JyZWFrcG9pbnRzGAMgAygLMhwuZGJzZWxlY3QudjEuRGVidWdCcmVha3BvaW50EhoKEnN0b3Bfb25fZXhjZXB0aW9ucxgEIAEoCCJ6ChtTZXREZWJ1Z0JyZWFrcG9pbnRzUmVzcG9uc2USMQoLYnJlYWtwb2ludHMYASADKAsyHC5kYnNlbGVjdC52MS5EZWJ1Z0JyZWFrcG9pbnQSKAoGcGFzc2VzGAIgAygLMhguZGJzZWxlY3QudjEuRGVidWdQYXNzZXMiqQIKDURlYnVnVmFyaWFibGUSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJEi4KBXNjb3BlGAMgASgOMh8uZGJzZWxlY3QudjEuRGVidWdWYXJpYWJsZVNjb3BlEhUKDWRlY2xhcmVkX2xpbmUYBCABKA0SEQoJZGF0YV90eXBlGAUgASgJEisKCGNhdGVnb3J5GAYgASgOMhkuZGJzZWxlY3QudjEuVHlwZUNhdGVnb3J5EiAKBXZhbHVlGAcgASgLMhEuZGJzZWxlY3QudjEuQ2VsbBIPCgd1bnNob3duGAggASgJEgsKA2N1dBgJIAEoCBISCgpleHBhbmRhYmxlGAogASgIEg0KBWNvdW50GAsgASgNEhIKCnVuc2V0dGFibGUYDCABKAkiiAEKGUxpc3REZWJ1Z1ZhcmlhYmxlc1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRIQCghkZWJ1Z19pZBgCIAEoCRINCgVmcmFtZRgDIAEoDRIMCgRwYXRoGAQgASgJEhEKCXBhZ2Vfc2l6ZRgFIAEoDRISCgpwYWdlX3Rva2VuGAYgASgJIngKGkxpc3REZWJ1Z1ZhcmlhYmxlc1Jlc3BvbnNlEi0KCXZhcmlhYmxlcxgBIAMoCzIaLmRic2VsZWN0LnYxLkRlYnVnVmFyaWFibGUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhIKCmluY29tcGxldGUYAyABKAkiXwoXR2V0RGVidWdWYXJpYWJsZVJlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRIQCghkZWJ1Z19pZBgCIAEoCRINCgVmcmFtZRgDIAEoDRIMCgRwYXRoGAQgASgJIkgKGEdldERlYnVnVmFyaWFibGVSZXNwb25zZRIsCgh2YXJpYWJsZRgBIAEoCzIaLmRic2VsZWN0LnYxLkRlYnVnVmFyaWFibGUigQEKF1NldERlYnVnVmFyaWFibGVSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkSDQoFZnJhbWUYAyABKA0SDAoEcGF0aBgEIAEoCRIgCgV2YWx1ZRgFIAEoCzIRLmRic2VsZWN0LnYxLkNlbGwiSAoYU2V0RGVidWdWYXJpYWJsZVJlc3BvbnNlEiwKCHZhcmlhYmxlGAEgASgLMhouZGJzZWxlY3QudjEuRGVidWdWYXJpYWJsZSI/ChRHZXREZWJ1Z0hvbGRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRlYnVnX2lkGAIgASgJInoKFUdldERlYnVnSG9sZHNSZXNwb25zZRITCgt0cmFuc2FjdGlvbhgBIAEoCBIlCgVsb2NrcxgCIAMoCzIWLmRic2VsZWN0LnYxLkRlYnVnTG9jaxISCgp1bnJlYWRhYmxlGAMgASgJEhEKCXN0YXRlbWVudBgEIAEoCSJWCglEZWJ1Z0xvY2sSDgoGc2NoZW1hGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEd2hhdBgDIAEoCRIMCgRtb2RlGAQgASgJEg8KB3dhaXRpbmcYBSABKA0iPQoSRXh0ZW5kRGVidWdSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkiQwoTRXh0ZW5kRGVidWdSZXNwb25zZRIsCghlbmRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiSAoPRW5kRGVidWdSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSEAoIZGVidWdfaWQYAiABKAkSDAoEa2VlcBgDIAEoCCI6ChBFbmREZWJ1Z1Jlc3BvbnNlEiYKBWVuZGVkGAEgASgLMhcuZGJzZWxlY3QudjEuRGVidWdFbmRlZCqEAQoNRGVidWdVbml0S2luZBIfChtERUJVR19VTklUX0tJTkRfVU5TUEVDSUZJRUQQABIbChdERUJVR19VTklUX0tJTkRfUk9VVElORRABEhsKF0RFQlVHX1VOSVRfS0lORF9UUklHR0VSEAISGAoUREVCVUdfVU5JVF9LSU5EX1RZUEUQAyqzAgoPRGVidWdDb21wYXJpc29uEiAKHERFQlVHX0NPTVBBUklTT05fVU5TUEVDSUZJRUQQABIaChZERUJVR19DT01QQVJJU09OX0VRVUFMEAESHgoaREVCVUdfQ09NUEFSSVNPTl9OT1RfRVFVQUwQAhIZChVERUJVR19DT01QQVJJU09OX0xFU1MQAxIiCh5ERUJVR19DT01QQVJJU09OX0xFU1NfT1JfRVFVQUwQBBIcChhERUJVR19DT01QQVJJU09OX0dSRUFURVIQBRIlCiFERUJVR19DT01QQVJJU09OX0dSRUFURVJfT1JfRVFVQUwQBhIcChhERUJVR19DT01QQVJJU09OX0lTX05VTEwQBxIgChxERUJVR19DT01QQVJJU09OX0lTX05PVF9OVUxMEAgqyAEKFERlYnVnQnJlYWtwb2ludFN0YXRlEiYKIkRFQlVHX0JSRUFLUE9JTlRfU1RBVEVfVU5TUEVDSUZJRUQQABIeChpERUJVR19CUkVBS1BPSU5UX1NUQVRFX1NFVBABEiAKHERFQlVHX0JSRUFLUE9JTlRfU1RBVEVfTU9WRUQQAhIiCh5ERUJVR19CUkVBS1BPSU5UX1NUQVRFX1JFRlVTRUQQAxIiCh5ERUJVR19CUkVBS1BPSU5UX1NUQVRFX1BFTkRJTkcQBCq2AQoQRGVidWdQYXVzZVJlYXNvbhIiCh5ERUJVR19QQVVTRV9SRUFTT05fVU5TUEVDSUZJRUQQABIcChhERUJVR19QQVVTRV9SRUFTT05fU1RBUlQQARIhCh1ERUJVR19QQVVTRV9SRUFTT05fQlJFQUtQT0lOVBACEhsKF0RFQlVHX1BBVVNFX1JFQVNPTl9TVEVQEAMSIAocREVCVUdfUEFVU0VfUkVBU09OX0VYQ0VQVElPThAEKscBCg5EZWJ1Z0VuZFJlYXNvbhIgChxERUJVR19FTkRfUkVBU09OX1VOU1BFQ0lGSUVEEAASHQoZREVCVUdfRU5EX1JFQVNPTl9SRVRVUk5FRBABEhsKF0RFQlVHX0VORF9SRUFTT05fRkFJTEVEEAISHAoYREVCVUdfRU5EX1JFQVNPTl9TVE9QUEVEEAMSHgoaREVCVUdfRU5EX1JFQVNPTl9USU1FRF9PVVQQBBIZChVERUJVR19FTkRfUkVBU09OX0xPU1QQBSp+CglEZWJ1Z1N0ZXASGgoWREVCVUdfU1RFUF9VTlNQRUNJRklFRBAAEhcKE0RFQlVHX1NURVBfQ09OVElOVUUQARITCg9ERUJVR19TVEVQX0lOVE8QAhITCg9ERUJVR19TVEVQX09WRVIQAxISCg5ERUJVR19TVEVQX09VVBAEKr0BChJEZWJ1Z1ZhcmlhYmxlU2NvcGUSJAogREVCVUdfVkFSSUFCTEVfU0NPUEVfVU5TUEVDSUZJRUQQABIhCh1ERUJVR19WQVJJQUJMRV9TQ09QRV9BUkdVTUVOVBABEh4KGkRFQlVHX1ZBUklBQkxFX1NDT1BFX0xPQ0FMEAISIAocREVCVUdfVkFSSUFCTEVfU0NPUEVfUEFDS0FHRRADEhwKGERFQlVHX1ZBUklBQkxFX1NDT1BFX1JPVxAEMrYICgxEZWJ1Z1NlcnZpY2USTQoKQ2hlY2tEZWJ1ZxIeLmRic2VsZWN0LnYxLkNoZWNrRGVidWdSZXF1ZXN0Gh8uZGJzZWxlY3QudjEuQ2hlY2tEZWJ1Z1Jlc3BvbnNlElkKDkdldERlYnVnU291cmNlEiIuZGJzZWxlY3QudjEuR2V0RGVidWdTb3VyY2VSZXF1ZXN0GiMuZGJzZWxlY3QudjEuR2V0RGVidWdTb3VyY2VSZXNwb25zZRJTCgxQcmVwYXJlRGVidWcSIC5kYnNlbGVjdC52MS5QcmVwYXJlRGVidWdSZXF1ZXN0GiEuZGJzZWxlY3QudjEuUHJlcGFyZURlYnVnUmVzcG9uc2USTwoKU3RhcnREZWJ1ZxIeLmRic2VsZWN0LnYxLlN0YXJ0RGVidWdSZXF1ZXN0Gh8uZGJzZWxlY3QudjEuU3RhcnREZWJ1Z1Jlc3BvbnNlMAESUAoLUmVzdW1lRGVidWcSHy5kYnNlbGVjdC52MS5SZXN1bWVEZWJ1Z1JlcXVlc3QaIC5kYnNlbGVjdC52MS5SZXN1bWVEZWJ1Z1Jlc3BvbnNlEmgKE1NldERlYnVnQnJlYWtwb2ludHMSJy5kYnNlbGVjdC52MS5TZXREZWJ1Z0JyZWFrcG9pbnRzUmVxdWVzdBooLmRic2VsZWN0LnYxLlNldERlYnVnQnJlYWtwb2ludHNSZXNwb25zZRJlChJMaXN0RGVidWdWYXJpYWJsZXMSJi5kYnNlbGVjdC52MS5MaXN0RGVidWdWYXJpYWJsZXNSZXF1ZXN0GicuZGJzZWxlY3QudjEuTGlzdERlYnVnVmFyaWFibGVzUmVzcG9uc2USXwoQR2V0RGVidWdWYXJpYWJsZRIkLmRic2VsZWN0LnYxLkdldERlYnVnVmFyaWFibGVSZXF1ZXN0GiUuZGJzZWxlY3QudjEuR2V0RGVidWdWYXJpYWJsZVJlc3BvbnNlEl8KEFNldERlYnVnVmFyaWFibGUSJC5kYnNlbGVjdC52MS5TZXREZWJ1Z1ZhcmlhYmxlUmVxdWVzdBolLmRic2VsZWN0LnYxLlNldERlYnVnVmFyaWFibGVSZXNwb25zZRJWCg1HZXREZWJ1Z0hvbGRzEiEuZGJzZWxlY3QudjEuR2V0RGVidWdIb2xkc1JlcXVlc3QaIi5kYnNlbGVjdC52MS5HZXREZWJ1Z0hvbGRzUmVzcG9uc2USUAoLRXh0ZW5kRGVidWcSHy5kYnNlbGVjdC52MS5FeHRlbmREZWJ1Z1JlcXVlc3QaIC5kYnNlbGVjdC52MS5FeHRlbmREZWJ1Z1Jlc3BvbnNlEkcKCEVuZERlYnVnEhwuZGJzZWxlY3QudjEuRW5kRGVidWdSZXF1ZXN0Gh0uZGJzZWxlY3QudjEuRW5kRGVidWdSZXNwb25zZWIIZWRpdGlvbnNw6Qc", [file_dbselect_v1_dbselect_service, file_dbselect_v1_result, file_dbselect_v1_routine, file_google_protobuf_duration, file_google_protobuf_timestamp]);
 
 /**
  * DebugUnit is code of the database's that a breakpoint may stand in. A packaged routine's is its package's body.
@@ -574,6 +574,15 @@ export type DebugBreakpoint = Message<"dbselect.v1.DebugBreakpoint"> & {
    * @generated from field: dbselect.v1.DebugCondition condition = 7;
    */
   condition?: DebugCondition | undefined;
+
+  /**
+   * pass is the first pass the run stops at: it goes by the passes before it, and stops at that one and at each after
+   * it. A pass is one time the run comes to the line, and with a condition one time it comes there and the condition
+   * holds. Zero and one stop at the first.
+   *
+   * @generated from field: uint32 pass = 8;
+   */
+  pass: number;
 };
 
 /**
@@ -582,6 +591,30 @@ export type DebugBreakpoint = Message<"dbselect.v1.DebugBreakpoint"> & {
  */
 export const DebugBreakpointSchema: GenMessage<DebugBreakpoint> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_debug, 13);
+
+/**
+ * DebugPasses is how many passes a breakpoint has had since the run began, as DebugBreakpoint.pass counts them.
+ *
+ * @generated from message dbselect.v1.DebugPasses
+ */
+export type DebugPasses = Message<"dbselect.v1.DebugPasses"> & {
+  /**
+   * @generated from field: string breakpoint_id = 1;
+   */
+  breakpointId: string;
+
+  /**
+   * @generated from field: uint32 passes = 2;
+   */
+  passes: number;
+};
+
+/**
+ * Describes the message dbselect.v1.DebugPasses.
+ * Use `create(DebugPassesSchema)` to create a new message.
+ */
+export const DebugPassesSchema: GenMessage<DebugPasses> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_debug, 14);
 
 /**
  * DebugCondition compares one variable of the innermost frame with one value. The app judges it each time the run comes
@@ -617,7 +650,7 @@ export type DebugCondition = Message<"dbselect.v1.DebugCondition"> & {
  * Use `create(DebugConditionSchema)` to create a new message.
  */
 export const DebugConditionSchema: GenMessage<DebugCondition> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 14);
+  messageDesc(file_dbselect_v1_debug, 15);
 
 /**
  * @generated from message dbselect.v1.StartDebugRequest
@@ -692,7 +725,7 @@ export type StartDebugRequest = Message<"dbselect.v1.StartDebugRequest"> & {
  * Use `create(StartDebugRequestSchema)` to create a new message.
  */
 export const StartDebugRequestSchema: GenMessage<StartDebugRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 15);
+  messageDesc(file_dbselect_v1_debug, 16);
 
 /**
  * @generated from message dbselect.v1.StartDebugResponse
@@ -769,7 +802,7 @@ export type StartDebugResponse = Message<"dbselect.v1.StartDebugResponse"> & {
  * Use `create(StartDebugResponseSchema)` to create a new message.
  */
 export const StartDebugResponseSchema: GenMessage<StartDebugResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 16);
+  messageDesc(file_dbselect_v1_debug, 17);
 
 /**
  * DebugStarted is a run that takes the other calls. Its routine has not begun: paused or running follows.
@@ -788,7 +821,7 @@ export type DebugStarted = Message<"dbselect.v1.DebugStarted"> & {
  * Use `create(DebugStartedSchema)` to create a new message.
  */
 export const DebugStartedSchema: GenMessage<DebugStarted> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 17);
+  messageDesc(file_dbselect_v1_debug, 18);
 
 /**
  * @generated from message dbselect.v1.DebugBreakpoints
@@ -805,7 +838,7 @@ export type DebugBreakpoints = Message<"dbselect.v1.DebugBreakpoints"> & {
  * Use `create(DebugBreakpointsSchema)` to create a new message.
  */
 export const DebugBreakpointsSchema: GenMessage<DebugBreakpoints> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 18);
+  messageDesc(file_dbselect_v1_debug, 19);
 
 /**
  * @generated from message dbselect.v1.DebugPaused
@@ -824,7 +857,8 @@ export type DebugPaused = Message<"dbselect.v1.DebugPaused"> & {
   frames: DebugFrame[];
 
   /**
-   * breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold.
+   * breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold or whose pass has
+   * not come.
    *
    * @generated from field: repeated string breakpoint_ids = 3;
    */
@@ -864,7 +898,7 @@ export type DebugPaused = Message<"dbselect.v1.DebugPaused"> & {
  * Use `create(DebugPausedSchema)` to create a new message.
  */
 export const DebugPausedSchema: GenMessage<DebugPaused> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 19);
+  messageDesc(file_dbselect_v1_debug, 20);
 
 /**
  * @generated from message dbselect.v1.DebugUnjudged
@@ -886,7 +920,7 @@ export type DebugUnjudged = Message<"dbselect.v1.DebugUnjudged"> & {
  * Use `create(DebugUnjudgedSchema)` to create a new message.
  */
 export const DebugUnjudgedSchema: GenMessage<DebugUnjudged> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 20);
+  messageDesc(file_dbselect_v1_debug, 21);
 
 /**
  * @generated from message dbselect.v1.DebugFrame
@@ -947,7 +981,7 @@ export type DebugFrame = Message<"dbselect.v1.DebugFrame"> & {
  * Use `create(DebugFrameSchema)` to create a new message.
  */
 export const DebugFrameSchema: GenMessage<DebugFrame> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 21);
+  messageDesc(file_dbselect_v1_debug, 22);
 
 /**
  * DebugRunning follows each resume, and comes again when a field of it changes: every two seconds at most, and before
@@ -964,11 +998,18 @@ export type DebugRunning = Message<"dbselect.v1.DebugRunning"> & {
   waiting: string;
 
   /**
-   * passed is how often the routine came by a breakpoint whose condition did not hold, since it was last resumed.
+   * passed is how often the routine came by a breakpoint that did not stop it, since it was last resumed.
    *
    * @generated from field: uint32 passed = 2;
    */
   passed: number;
+
+  /**
+   * passes are those of each breakpoint the run has come to, the others left out.
+   *
+   * @generated from field: repeated dbselect.v1.DebugPasses passes = 3;
+   */
+  passes: DebugPasses[];
 };
 
 /**
@@ -976,7 +1017,7 @@ export type DebugRunning = Message<"dbselect.v1.DebugRunning"> & {
  * Use `create(DebugRunningSchema)` to create a new message.
  */
 export const DebugRunningSchema: GenMessage<DebugRunning> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 22);
+  messageDesc(file_dbselect_v1_debug, 23);
 
 /**
  * DebugReturned is a routine that ran to its end, its transaction still open. EndDebug keeps what it wrote or rolls it
@@ -1012,7 +1053,7 @@ export type DebugReturned = Message<"dbselect.v1.DebugReturned"> & {
  * Use `create(DebugReturnedSchema)` to create a new message.
  */
 export const DebugReturnedSchema: GenMessage<DebugReturned> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 23);
+  messageDesc(file_dbselect_v1_debug, 24);
 
 /**
  * @generated from message dbselect.v1.DebugEnded
@@ -1066,7 +1107,7 @@ export type DebugEnded = Message<"dbselect.v1.DebugEnded"> & {
  * Use `create(DebugEndedSchema)` to create a new message.
  */
 export const DebugEndedSchema: GenMessage<DebugEnded> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 24);
+  messageDesc(file_dbselect_v1_debug, 25);
 
 /**
  * @generated from message dbselect.v1.ResumeDebugRequest
@@ -1093,7 +1134,7 @@ export type ResumeDebugRequest = Message<"dbselect.v1.ResumeDebugRequest"> & {
  * Use `create(ResumeDebugRequestSchema)` to create a new message.
  */
 export const ResumeDebugRequestSchema: GenMessage<ResumeDebugRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 25);
+  messageDesc(file_dbselect_v1_debug, 26);
 
 /**
  * @generated from message dbselect.v1.ResumeDebugResponse
@@ -1106,7 +1147,7 @@ export type ResumeDebugResponse = Message<"dbselect.v1.ResumeDebugResponse"> & {
  * Use `create(ResumeDebugResponseSchema)` to create a new message.
  */
 export const ResumeDebugResponseSchema: GenMessage<ResumeDebugResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 26);
+  messageDesc(file_dbselect_v1_debug, 27);
 
 /**
  * @generated from message dbselect.v1.SetDebugBreakpointsRequest
@@ -1140,7 +1181,7 @@ export type SetDebugBreakpointsRequest = Message<"dbselect.v1.SetDebugBreakpoint
  * Use `create(SetDebugBreakpointsRequestSchema)` to create a new message.
  */
 export const SetDebugBreakpointsRequestSchema: GenMessage<SetDebugBreakpointsRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 27);
+  messageDesc(file_dbselect_v1_debug, 28);
 
 /**
  * @generated from message dbselect.v1.SetDebugBreakpointsResponse
@@ -1150,6 +1191,13 @@ export type SetDebugBreakpointsResponse = Message<"dbselect.v1.SetDebugBreakpoin
    * @generated from field: repeated dbselect.v1.DebugBreakpoint breakpoints = 1;
    */
   breakpoints: DebugBreakpoint[];
+
+  /**
+   * passes are DebugRunning's, as the change left them: a breakpoint given another condition counts anew.
+   *
+   * @generated from field: repeated dbselect.v1.DebugPasses passes = 2;
+   */
+  passes: DebugPasses[];
 };
 
 /**
@@ -1157,7 +1205,7 @@ export type SetDebugBreakpointsResponse = Message<"dbselect.v1.SetDebugBreakpoin
  * Use `create(SetDebugBreakpointsResponseSchema)` to create a new message.
  */
 export const SetDebugBreakpointsResponseSchema: GenMessage<SetDebugBreakpointsResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 28);
+  messageDesc(file_dbselect_v1_debug, 29);
 
 /**
  * @generated from message dbselect.v1.DebugVariable
@@ -1241,7 +1289,7 @@ export type DebugVariable = Message<"dbselect.v1.DebugVariable"> & {
  * Use `create(DebugVariableSchema)` to create a new message.
  */
 export const DebugVariableSchema: GenMessage<DebugVariable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 29);
+  messageDesc(file_dbselect_v1_debug, 30);
 
 /**
  * @generated from message dbselect.v1.ListDebugVariablesRequest
@@ -1287,7 +1335,7 @@ export type ListDebugVariablesRequest = Message<"dbselect.v1.ListDebugVariablesR
  * Use `create(ListDebugVariablesRequestSchema)` to create a new message.
  */
 export const ListDebugVariablesRequestSchema: GenMessage<ListDebugVariablesRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 30);
+  messageDesc(file_dbselect_v1_debug, 31);
 
 /**
  * @generated from message dbselect.v1.ListDebugVariablesResponse
@@ -1316,7 +1364,7 @@ export type ListDebugVariablesResponse = Message<"dbselect.v1.ListDebugVariables
  * Use `create(ListDebugVariablesResponseSchema)` to create a new message.
  */
 export const ListDebugVariablesResponseSchema: GenMessage<ListDebugVariablesResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 31);
+  messageDesc(file_dbselect_v1_debug, 32);
 
 /**
  * @generated from message dbselect.v1.GetDebugVariableRequest
@@ -1348,7 +1396,7 @@ export type GetDebugVariableRequest = Message<"dbselect.v1.GetDebugVariableReque
  * Use `create(GetDebugVariableRequestSchema)` to create a new message.
  */
 export const GetDebugVariableRequestSchema: GenMessage<GetDebugVariableRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 32);
+  messageDesc(file_dbselect_v1_debug, 33);
 
 /**
  * @generated from message dbselect.v1.GetDebugVariableResponse
@@ -1365,7 +1413,7 @@ export type GetDebugVariableResponse = Message<"dbselect.v1.GetDebugVariableResp
  * Use `create(GetDebugVariableResponseSchema)` to create a new message.
  */
 export const GetDebugVariableResponseSchema: GenMessage<GetDebugVariableResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 33);
+  messageDesc(file_dbselect_v1_debug, 34);
 
 /**
  * @generated from message dbselect.v1.SetDebugVariableRequest
@@ -1404,7 +1452,7 @@ export type SetDebugVariableRequest = Message<"dbselect.v1.SetDebugVariableReque
  * Use `create(SetDebugVariableRequestSchema)` to create a new message.
  */
 export const SetDebugVariableRequestSchema: GenMessage<SetDebugVariableRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 34);
+  messageDesc(file_dbselect_v1_debug, 35);
 
 /**
  * @generated from message dbselect.v1.SetDebugVariableResponse
@@ -1423,7 +1471,7 @@ export type SetDebugVariableResponse = Message<"dbselect.v1.SetDebugVariableResp
  * Use `create(SetDebugVariableResponseSchema)` to create a new message.
  */
 export const SetDebugVariableResponseSchema: GenMessage<SetDebugVariableResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 35);
+  messageDesc(file_dbselect_v1_debug, 36);
 
 /**
  * @generated from message dbselect.v1.GetDebugHoldsRequest
@@ -1445,7 +1493,7 @@ export type GetDebugHoldsRequest = Message<"dbselect.v1.GetDebugHoldsRequest"> &
  * Use `create(GetDebugHoldsRequestSchema)` to create a new message.
  */
 export const GetDebugHoldsRequestSchema: GenMessage<GetDebugHoldsRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 36);
+  messageDesc(file_dbselect_v1_debug, 37);
 
 /**
  * @generated from message dbselect.v1.GetDebugHoldsResponse
@@ -1481,7 +1529,7 @@ export type GetDebugHoldsResponse = Message<"dbselect.v1.GetDebugHoldsResponse">
  * Use `create(GetDebugHoldsResponseSchema)` to create a new message.
  */
 export const GetDebugHoldsResponseSchema: GenMessage<GetDebugHoldsResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 37);
+  messageDesc(file_dbselect_v1_debug, 38);
 
 /**
  * DebugLock is a lock the run's session holds.
@@ -1528,7 +1576,7 @@ export type DebugLock = Message<"dbselect.v1.DebugLock"> & {
  * Use `create(DebugLockSchema)` to create a new message.
  */
 export const DebugLockSchema: GenMessage<DebugLock> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 38);
+  messageDesc(file_dbselect_v1_debug, 39);
 
 /**
  * @generated from message dbselect.v1.ExtendDebugRequest
@@ -1550,7 +1598,7 @@ export type ExtendDebugRequest = Message<"dbselect.v1.ExtendDebugRequest"> & {
  * Use `create(ExtendDebugRequestSchema)` to create a new message.
  */
 export const ExtendDebugRequestSchema: GenMessage<ExtendDebugRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 39);
+  messageDesc(file_dbselect_v1_debug, 40);
 
 /**
  * @generated from message dbselect.v1.ExtendDebugResponse
@@ -1567,7 +1615,7 @@ export type ExtendDebugResponse = Message<"dbselect.v1.ExtendDebugResponse"> & {
  * Use `create(ExtendDebugResponseSchema)` to create a new message.
  */
 export const ExtendDebugResponseSchema: GenMessage<ExtendDebugResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 40);
+  messageDesc(file_dbselect_v1_debug, 41);
 
 /**
  * @generated from message dbselect.v1.EndDebugRequest
@@ -1596,7 +1644,7 @@ export type EndDebugRequest = Message<"dbselect.v1.EndDebugRequest"> & {
  * Use `create(EndDebugRequestSchema)` to create a new message.
  */
 export const EndDebugRequestSchema: GenMessage<EndDebugRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 41);
+  messageDesc(file_dbselect_v1_debug, 42);
 
 /**
  * @generated from message dbselect.v1.EndDebugResponse
@@ -1613,7 +1661,7 @@ export type EndDebugResponse = Message<"dbselect.v1.EndDebugResponse"> & {
  * Use `create(EndDebugResponseSchema)` to create a new message.
  */
 export const EndDebugResponseSchema: GenMessage<EndDebugResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_debug, 42);
+  messageDesc(file_dbselect_v1_debug, 43);
 
 /**
  * @generated from enum dbselect.v1.DebugUnitKind
