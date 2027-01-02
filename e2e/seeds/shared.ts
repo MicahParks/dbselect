@@ -13,8 +13,8 @@ export const customers = Array.from({ length: 120 }, (_, n) => {
 export const referenced = [
   "CREATE TABLE e2e_owners (id INT PRIMARY KEY, label VARCHAR(50) NOT NULL)",
   "CREATE TABLE e2e_owned (id INT PRIMARY KEY, owner_id INT NOT NULL, FOREIGN KEY (owner_id) REFERENCES e2e_owners (id))",
-  "INSERT INTO e2e_owners VALUES (1, 'alpha'), (2, 'beta')",
-  "INSERT INTO e2e_owned VALUES (1, 2), (2, 2)",
+  "INSERT INTO e2e_owners VALUES (1, 'alpha'), (2, 'beta'), (3, 'gamma')",
+  "INSERT INTO e2e_owned VALUES (1, 2), (2, 2), (3, 3), (4, 3)",
 ];
 
 /**

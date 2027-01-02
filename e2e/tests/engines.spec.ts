@@ -159,7 +159,7 @@ const sqlserver = {
   // A word alone at a batch's start is a procedure to run.
   syntaxError: /Could not find stored procedure 'SELEC'/,
   errorCode: "2812",
-  bytes: "WHERE [id] = CONVERT(VARBINARY(MAX), REPLACE('\\x",
+  bytes: "WHERE [id] = CONVERT(VARBINARY(MAX), REPLACE(N'\\x",
   // A schema change is taken back whole, and a column and a key change on a table that exists.
   shapes: {
     type: "nvarchar(20)",
@@ -250,7 +250,7 @@ const engines: {
   typed?: string;
   imports?: boolean;
   refused?: string;
-  /** inOrder runs the engine's tests one at a time, for a server several tests at once slow past an expect. */
+  /** inOrder runs the engine's tests one at a time, for a server that several at once slow past an expect, or fail. */
   inOrder?: boolean;
   /** bytes begins the commit's match of e2e_uuids' key, 16 bytes the grid shows as \x and their hex. */
   bytes?: string;
@@ -322,7 +322,7 @@ const engines: {
     query: limited,
     syntaxError: /near "SELEC": syntax error/,
     errorCode: "SQLITE_ERROR",
-    bytes: `WHERE "id" = unhex(replace('\\x`,
+    bytes: `WHERE "id" IN (unhex(replace('\\x`,
     // A schema change is taken back whole, and a column's type and a key change by making the table again.
     shapes: { type: "TEXT", rollsBack: true, alters: true },
     triggers: {},
@@ -446,6 +446,8 @@ const engines: {
   {
     name: "Firebird",
     saved: savedFirebirdName,
+    // It refuses one of two schema changes made at once: "update conflicts with concurrent update".
+    inOrder: true,
     version: /Firebird 5\.0/,
     schema: "PUBLIC",
     // The seed quotes its names in lower case, so its SQL does too.
@@ -776,7 +778,8 @@ for (const engine of engines) {
       await typeOut(page, editor, `SELECT * FROM ${named("e2e_owned")} d JOIN `);
       await offers.filter({ hasText: "foreign key" }).filter({ hasText: "e2e_owners" }).click();
       await expand();
-      await expect(page.getByRole("gridcell", { name: "beta", exact: true })).toHaveCount(2);
+      // Not beta's, which another test deletes meanwhile.
+      await expect(page.getByRole("gridcell", { name: "gamma", exact: true })).toHaveCount(2);
     });
 
     test("runs statements and shows the database's error with its code", async ({ page }) => {

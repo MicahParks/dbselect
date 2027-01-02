@@ -178,7 +178,8 @@ services:
     image: mysql:8.4
     # The first lets the unprivileged test user create triggers while the binary log is on, as it is by default. The
     # second leaves the kernel's asynchronous I/O contexts, which all servers of the machine share, to those that need them.
-    command: ["--log-bin-trust-function-creators=1", "--innodb-use-native-aio=0"]
+    # The last two wait for the disk once a second and not at each commit: only the machine's own crash loses a test's rows.
+    command: ["--log-bin-trust-function-creators=1", "--innodb-use-native-aio=0", "--innodb-flush-log-at-trx-commit=0", "--sync-binlog=0"]
     environment:
       MYSQL_ROOT_PASSWORD: dbselect
       MYSQL_DATABASE: dbselect
@@ -193,7 +194,7 @@ services:
       retries: 60
   mariadb: &mariadb
     image: mariadb:11.8
-    command: ["--event-scheduler=ON", "--innodb-use-native-aio=0"]
+    command: ["--event-scheduler=ON", "--innodb-use-native-aio=0", "--innodb-flush-log-at-trx-commit=0"]
     environment:
       MARIADB_ROOT_PASSWORD: dbselect
       MARIADB_DATABASE: dbselect

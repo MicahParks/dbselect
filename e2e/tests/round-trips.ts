@@ -67,8 +67,8 @@ export async function editRoundTrip(page: Page, schema: string, table: string) {
 
   await bar.getByRole("button", { name: "SQL" }).click();
   const sql = bar.getByLabel("Statements of the pending changes");
-  await expect(sql).toContainText("= 'alpha-edited' WHERE");
-  await expect(sql).toContainText("VALUES ('gamma', 7)");
+  await expect(sql).toContainText(/= N?'alpha-edited' WHERE/);
+  await expect(sql).toContainText(/VALUES \(N?'gamma', 7\)/);
 
   await bar.getByRole("button", { name: "Commit", exact: true }).click();
   await expect(committed(page, 2)).toBeVisible();

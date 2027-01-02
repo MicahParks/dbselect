@@ -48,8 +48,11 @@ export async function seedFirebird(url: string) {
       'CREATE TABLE "e2e_owned" ("id" INTEGER PRIMARY KEY, "owner_id" INTEGER NOT NULL, FOREIGN KEY ("owner_id") REFERENCES "e2e_owners" ("id"))',
       `INSERT INTO "e2e_owners" VALUES (1, 'alpha')`,
       `INSERT INTO "e2e_owners" VALUES (2, 'beta')`,
+      `INSERT INTO "e2e_owners" VALUES (3, 'gamma')`,
       `INSERT INTO "e2e_owned" VALUES (1, 2)`,
       `INSERT INTO "e2e_owned" VALUES (2, 2)`,
+      `INSERT INTO "e2e_owned" VALUES (3, 3)`,
+      `INSERT INTO "e2e_owned" VALUES (4, 3)`,
       // Keyed by GEN_UUID()'s bytes, which the grid shows as \x and their hex.
       'CREATE TABLE "e2e_uuids" ("id" CHAR(16) CHARACTER SET OCTETS NOT NULL PRIMARY KEY, "label" VARCHAR(50) NOT NULL)',
       'CREATE TABLE "e2e_uuid_kids" ("id" INTEGER PRIMARY KEY, "uuid_id" CHAR(16) CHARACTER SET OCTETS NOT NULL REFERENCES "e2e_uuids" ("id"))',
