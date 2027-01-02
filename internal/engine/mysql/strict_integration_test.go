@@ -121,7 +121,7 @@ func TestChangeLoose(t *testing.T) {
 						for _, st := range stmts {
 							plan = append(plan, st.SQL)
 						}
-						if !slices.Contains(plan, strictModes) {
+						if !slices.Contains(plan, strictModes) && !slices.Contains(plan, fileModes) {
 							t.Errorf("the session is not made strict by %q", plan)
 						}
 						if test.refused == "none" {

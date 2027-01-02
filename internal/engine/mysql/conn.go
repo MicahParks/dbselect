@@ -178,6 +178,7 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 		done()
 		return nil, cause(ctx, err)
 	}
+	c.tell(ctx)
 	return &rows{Rows: inner, ctx: ctx, done: done}, nil
 }
 
@@ -386,6 +387,7 @@ func (s *stmt) QueryContext(ctx context.Context, args []driver.NamedValue) (driv
 		done()
 		return nil, cause(ctx, err)
 	}
+	s.conn.tell(ctx)
 	return &preparedRows{rows{Rows: inner, ctx: ctx, done: done}}, nil
 }
 

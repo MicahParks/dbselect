@@ -123,7 +123,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		c := dbselectv1.ColumnDetails_builder{
 			Name:       proto.String(columnName),
 			Ordinal:    proto.Uint32(ordinal),
-			DataType:   proto.String(columnType),
+			DataType:   proto.String(d.shown(columnType)),
 			Category:   categoryOf(columnType).Enum(),
 			Nullable:   proto.Bool(nullable == "YES"),
 			PrimaryKey: proto.Bool(key == "PRI"),
@@ -302,9 +302,9 @@ var printed = strings.NewReplacer(`\\`, `\`, `\'`, `'`, `\n`, "\n", `\r`, "\r", 
 // than SQL is, _utf8mb4\'a\' for _utf8mb4'a'; MariaDB's is not.
 func (d *DB) expression(text string) string {
 	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
-		return text
+		return d.shown(text)
 	}
-	return printed.Replace(text)
+	return d.shown(printed.Replace(text))
 }
 
 // currentTime is a default MySQL takes without the parentheses of an expression.
@@ -315,7 +315,7 @@ var currentTime = regexp.MustCompile(`(?i)^(current_timestamp|now|localtime|loca
 func (d *DB) defaultOf(value, columnType, extra string) string {
 	switch {
 	case d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB:
-		return value
+		return d.shown(value)
 	case strings.Contains(strings.ToUpper(extra), "DEFAULT_GENERATED"):
 		if currentTime.MatchString(value) {
 			return value
@@ -348,7 +348,8 @@ func (d *DB) rowKey(ctx context.Context, schema, name string) ([]string, error) 
 	return columns, nil
 }
 
-// enumLabels reads the labels out of a column type such as enum('a','it”s').
+// enumLabels reads the labels out of a column type such as enum('a','it”s','c:\\d'), as a server writes it whatever its
+// sql_mode.
 func enumLabels(columnType string) []string {
 	lower := strings.ToLower(columnType)
 	if !strings.HasPrefix(lower, "enum(") && !strings.HasPrefix(lower, "set(") {
@@ -376,7 +377,7 @@ func enumLabels(columnType string) []string {
 			label.WriteString("'")
 			list = list[1:]
 		}
-		labels = append(labels, label.String())
+		labels = append(labels, printed.Replace(label.String()))
 	}
 }
 

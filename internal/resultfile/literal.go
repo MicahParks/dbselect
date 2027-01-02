@@ -34,6 +34,14 @@ func literalOf(engine dbselectv1.Engine, column *dbselectv1.ResultColumn, page b
 		if strings.HasPrefix(dataType, "float") {
 			return func(o *out, cell *dbselectv1.Cell) { mysqlFloat(o, cell.GetText(), page) }
 		}
+		return func(o *out, cell *dbselectv1.Cell) {
+			if cell.GetClass() == dbselectv1.CellClass_CELL_CLASS_VERBATIM {
+				// A session reads a backslash in '…' as one or as an escape, and bytes alike either way.
+				o.str("_utf8mb4 x'" + hex.EncodeToString([]byte(cell.GetText())) + "'")
+				return
+			}
+			plain(o, cell)
+		}
 	case dbselectv1.Engine_ENGINE_SQLITE:
 		return sqliteLiteral(dataType, plain)
 	case dbselectv1.Engine_ENGINE_CLICKHOUSE:

@@ -290,7 +290,11 @@ func testAlterRoutine(t *testing.T, env string, maria bool) {
 				sent = change(source)
 				return sent + ";"
 			})
-			if err != nil || plan.ID != id || len(plan.Warnings) != 0 || plan.Drops == maria {
+			var warnings []string
+			if !maria && strings.HasSuffix(id, " add_it") {
+				warnings = []string{droppedWithGrants}
+			}
+			if err != nil || plan.ID != id || !slices.Equal(plan.Warnings, warnings) || plan.Drops == maria {
 				t.Errorf("%s: %v: %v", id, err, plan)
 			}
 			if after := len(state(t)); after != before {

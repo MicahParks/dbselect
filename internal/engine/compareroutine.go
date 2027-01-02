@@ -49,7 +49,8 @@ const (
 	byHandPackageBody   = "its body cannot be read, so it is made by hand"
 )
 
-// ReadCompared is a schema as ReadWhole reads it, with its routines where the engine compares them.
+// ReadCompared is a schema as ReadWhole reads it, in its Printer's words, with its routines where the engine compares
+// them.
 func ReadCompared(ctx context.Context, db DB, schema string) (*dbselectv1.Schema, *SchemaSnapshot, error) {
 	reader, ok := db.(RoutinePlanner)
 	if !ok {
@@ -71,6 +72,7 @@ func ReadCompared(ctx context.Context, db DB, schema string) (*dbselectv1.Schema
 		return nil, nil, err
 	}
 	snapshot.Routines = routines
+	printed(db, snapshot)
 	return listed, snapshot, nil
 }
 

@@ -248,6 +248,11 @@ func openMode(t *testing.T, env, mode string) engine.DB {
 	if raw == "" {
 		t.Skipf("%s is not set", env)
 	}
+	return openModeAt(t, raw, mode)
+}
+
+func openModeAt(t *testing.T, raw, mode string) engine.DB {
+	t.Helper()
 	db, err := Driver{}.open(t.Context(), engine.Params{URL: raw, PoolSize: 2, ConnectTimeout: 10 * time.Second}, "SET SESSION sql_mode = '"+mode+"'")
 	if err != nil {
 		t.Fatal(err)

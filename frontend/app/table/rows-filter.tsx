@@ -6,6 +6,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId } from "react";
 
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
+import type { CellClass } from "~/gen/dbselect/v1/result_pb";
 import { equalTo, type NamedColumn } from "~/lib/condition";
 import { engineText } from "~/lib/engine";
 import { typed } from "~/lib/events";
@@ -57,6 +58,7 @@ export function narrowed(
   current: string,
   column: NamedColumn,
   value: string | null | undefined,
+  is?: CellClass,
 ): string | undefined {
   if (box === keyPattern) {
     return matchLiteral(value ?? "");
@@ -70,7 +72,7 @@ export function narrowed(
   const added =
     value === null || value === undefined
       ? `${quoteIdent(engine, column.name)} IS ${value === undefined && engine === Engine.DYNAMODB ? "MISSING" : "NULL"}`
-      : equalTo(engine, column, value);
+      : equalTo(engine, column, value, is);
   if (!current || added === undefined) {
     return added;
   }

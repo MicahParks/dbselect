@@ -39,6 +39,7 @@ import { DbfDeleted, JsonRows, type OpenFile } from "~/gen/dbselect/v1/files_pb"
 import { type RowCount, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import {
   cellAbsent,
+  cellClass,
   cellEdited,
   cellValue,
   gridColumns,
@@ -1083,7 +1084,8 @@ export function RowsPanel({
       return undefined;
     }
     const column = relation.columns[col] ?? { name };
-    const next = narrowed(connection.engine, box, where.trim(), column, cellValue(row, col));
+    const [value, is] = [cellValue(row, col), cellClass(row, col)];
+    const next = narrowed(connection.engine, box, where.trim(), column, value, is);
     return next === undefined ? undefined : () => apply(next);
   };
   const menuRow = menu?.cell.row;

@@ -1,7 +1,14 @@
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
-import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
+import { CellClass, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { partiql, partiqlText } from "~/lib/dynamo-literal";
-import { bytesOf, pieces, textPieces, utf8Length, type TypedColumn } from "~/lib/sql-bytes";
+import {
+  bytesOf,
+  pieces,
+  textPieces,
+  utf8Length,
+  verbatimText,
+  type TypedColumn,
+} from "~/lib/sql-bytes";
 import { bareIdent, quoteIdent, sqlLiteral } from "~/lib/syntax";
 
 /**
@@ -24,18 +31,24 @@ const DYNAMO_LONGEST = 8_000;
  * equalTo is a condition that finds the rows whose column holds the value a cell shows: = and its literal, or what the
  * engine has for a type without an = of its own, or whose = misses the value. It is undefined where there is none.
  */
-export function equalTo(engine: Engine, column: NamedColumn, value: string): string | undefined {
+export function equalTo(
+  engine: Engine,
+  column: NamedColumn,
+  value: string,
+  is?: CellClass,
+): string | undefined {
   if (value.length > (engine === Engine.DYNAMODB ? DYNAMO_LONGEST : LONGEST)) {
     return undefined;
   }
   const name = quoteIdent(engine, column.name);
-  const plain = `${name} = ${sqlLiteral(engine, value, column)}`;
+  const text = is === CellClass.VERBATIM ? verbatimText(value) : sqlLiteral(engine, value);
+  const plain = `${name} = ${is === CellClass.VERBATIM ? text : sqlLiteral(engine, value, column)}`;
   const type = (column.dataType ?? "").toLowerCase();
   const shown = `'${value.replaceAll("'", "''")}'`;
   switch (engine) {
     case Engine.MYSQL:
     case Engine.MARIADB:
-      return mysqlEqual(name, type, value, sqlLiteral(engine, value), plain);
+      return mysqlEqual(name, type, value, text, plain);
     case Engine.SQLITE:
       return sqliteEqual(name, type, value, plain);
     case Engine.FILES:

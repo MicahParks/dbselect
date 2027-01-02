@@ -130,6 +130,19 @@
   {
     "engine": "MARIADB",
     "column": "c",
+    "dataType": "enum('a\\b','a')",
+    "category": "ENUM",
+    "enumLabels": [
+      "a\\b",
+      "a"
+    ],
+    "value": "a\\b",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'615c62'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
     "dataType": "enum('so so','glad')",
     "category": "ENUM",
     "enumLabels": [
@@ -224,6 +237,15 @@
     "column": "c",
     "dataType": "longtext",
     "category": "TEXT",
+    "value": "{\"a\": \"x\\n\\\"y\\\" \\\\\"}",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'7b2261223a2022785c6e5c22795c22205c5c227d'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "longtext",
+    "category": "TEXT",
     "value": "{\"a\": 1.0,  \"b\": [true, \"it's \\\" x\"]}",
     "condition": "`c` = '{\"a\": 1.0,  \"b\": [true, \"it''s \\\\\" x\"]}'"
   },
@@ -263,6 +285,15 @@
     "category": "TEXT",
     "value": "a\nb",
     "condition": "`c` = 'a\nb'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a\\\u0000b",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'615c0062'"
   },
   {
     "engine": "MARIADB",
@@ -315,10 +346,36 @@
   {
     "engine": "MARIADB",
     "column": "c",
+    "dataType": "varbinary(9)",
+    "category": "BINARY",
+    "value": "\\x5c00",
+    "condition": "`c` = x'5c00'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "varchar(20)",
+    "category": "TEXT",
+    "value": "é\\",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'c3a95c'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
     "dataType": "varchar(40)",
     "category": "TEXT",
     "value": "C:\\temp\\it's",
     "condition": "`c` = 'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "varchar(40)",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's\\",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'433a5c74656d705c697427735c'"
   },
   {
     "engine": "MARIADB",
@@ -483,6 +540,19 @@
   {
     "engine": "MYSQL",
     "column": "c",
+    "dataType": "enum('a\\b','a')",
+    "category": "ENUM",
+    "enumLabels": [
+      "a\\b",
+      "a"
+    ],
+    "value": "a\\b",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'615c62'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
     "dataType": "enum('so so','glad')",
     "category": "ENUM",
     "enumLabels": [
@@ -561,6 +631,15 @@
     "column": "c",
     "dataType": "json",
     "category": "JSON",
+    "value": "{\"a\": \"x\\n\\\"y\\\" \\\\\"}",
+    "class": "VERBATIM",
+    "condition": "CAST(`c` AS CHAR) COLLATE utf8mb4_bin = _utf8mb4 x'7b2261223a2022785c6e5c22795c22205c5c227d'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
     "value": "{\"a\": 1.0, \"b\": [true, \"it's \\\" x\"]}",
     "condition": "CAST(`c` AS CHAR) COLLATE utf8mb4_bin = '{\"a\": 1.0, \"b\": [true, \"it''s \\\\\" x\"]}'"
   },
@@ -612,6 +691,15 @@
   {
     "engine": "MYSQL",
     "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a\\\u0000b",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'615c0062'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
     "dataType": "time(2)",
     "category": "DATETIME",
     "value": "-838:59:58.50",
@@ -652,10 +740,36 @@
   {
     "engine": "MYSQL",
     "column": "c",
+    "dataType": "varbinary(9)",
+    "category": "BINARY",
+    "value": "\\x5c00",
+    "condition": "`c` = x'5c00'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "varchar(20)",
+    "category": "TEXT",
+    "value": "é\\",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'c3a95c'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
     "dataType": "varchar(40)",
     "category": "TEXT",
     "value": "C:\\temp\\it's",
     "condition": "`c` = 'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "varchar(40)",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's\\",
+    "class": "VERBATIM",
+    "condition": "`c` = _utf8mb4 x'433a5c74656d705c697427735c'"
   },
   {
     "engine": "MYSQL",

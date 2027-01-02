@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
-import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
+import { CellClass, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { conditionBox, narrowed, withLines } from "./rows-filter";
 
 /**
@@ -21,12 +21,21 @@ interface Shown {
   comment?: string;
   equalSchema?: string;
   value: string;
+  class?: keyof typeof CellClass;
   condition: string | null;
 }
 
-function conditionOf({ engine, column, category, value, ...typed }: Shown): string | null {
+function conditionOf({
+  engine,
+  column,
+  category,
+  value,
+  class: is,
+  ...typed
+}: Shown): string | null {
   const of = { ...typed, name: column, category: TypeCategory[category] };
-  return narrowed(Engine[engine], conditionBox(Engine[engine]), "", of, value) ?? null;
+  const box = conditionBox(Engine[engine]);
+  return narrowed(Engine[engine], box, "", of, value, CellClass[is ?? "UNSPECIFIED"]) ?? null;
 }
 
 describe.each(Object.keys(files))("%s", (name) => {

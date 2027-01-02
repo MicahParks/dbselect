@@ -138,6 +138,19 @@ export function textPieces(value: string, n: number, size: (char: string) => num
 
 const encoder = new TextEncoder();
 
+/** hexOf is the hex of a text's bytes in UTF-8. */
+export function hexOf(text: string): string {
+  return Array.from(encoder.encode(text), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * verbatimText is a text for MySQL and MariaDB by its bytes, which every session reads alike: one takes a backslash in
+ * '…' as itself, and another as an escape.
+ */
+export function verbatimText(text: string): string {
+  return `_utf8mb4 x'${hexOf(text)}'`;
+}
+
 /** utf8Length is how many bytes a text is in UTF-8. */
 export function utf8Length(text: string): number {
   return encoder.encode(text).length;

@@ -33,13 +33,15 @@ type Shown struct {
 	EnumLabels []string `json:"enumLabels,omitempty"`
 	Comment    string   `json:"comment,omitempty"`
 	// EqualSchema is where the page names the schema of the = it writes.
-	EqualSchema string  `json:"equalSchema,omitempty"`
-	Value       string  `json:"value"`
-	Condition   *string `json:"condition"`
+	EqualSchema string `json:"equalSchema,omitempty"`
+	Value       string `json:"value"`
+	// Class is the cell's where the condition depends on it.
+	Class     string  `json:"class,omitempty"`
+	Condition *string `json:"condition"`
 }
 
 func (s Shown) compare(other Shown) int {
-	return cmp.Or(cmp.Compare(s.Engine, other.Engine), cmp.Compare(s.Column, other.Column), cmp.Compare(s.DataType, other.DataType), cmp.Compare(s.Category, other.Category), cmp.Compare(s.Value, other.Value), cmp.Compare(s.EqualSchema, other.EqualSchema))
+	return cmp.Or(cmp.Compare(s.Engine, other.Engine), cmp.Compare(s.Column, other.Column), cmp.Compare(s.DataType, other.DataType), cmp.Compare(s.Category, other.Category), cmp.Compare(s.Value, other.Value), cmp.Compare(s.EqualSchema, other.EqualSchema), cmp.Compare(s.Class, other.Class))
 }
 
 // Sought is a column's type, a value of it, and another, both as SQL.
@@ -92,12 +94,12 @@ func Conditions(t *testing.T, c Conditioned) {
 			if at < 0 {
 				t.Fatalf("no column %s in %v", column, relation.GetColumns())
 			}
-			_, held := shownWhere(t, c.DB, c.Schema, name, "", 10)
+			_, held, cells := shownWhere(t, c.DB, c.Schema, name, "", 10)
 			first := slices.IndexFunc(held, func(row []string) bool { return row[0] == "1" })
 			if first < 0 || held[first][at] == nullText {
 				t.Fatalf("the rows are %q", held)
 			}
-			shown := shownIn(c.DB, relation.GetColumns()[at], held[first][at])
+			shown := shownIn(c.DB, relation.GetColumns()[at], cells[first].GetCells()[at])
 			condition, offered, ok := conditionOf(t, known, shown)
 			switch {
 			case !ok:
@@ -108,7 +110,7 @@ func Conditions(t *testing.T, c Conditioned) {
 				return
 			}
 			var ids []string
-			_, found := shownWhere(t, c.DB, c.Schema, name, condition, 10)
+			_, found, _ := shownWhere(t, c.DB, c.Schema, name, condition, 10)
 			for _, row := range found {
 				ids = append(ids, row[0])
 			}
@@ -134,17 +136,17 @@ func Finds(t *testing.T, db engine.DB, schema, name string, rows uint32) {
 		columns[c.GetName()] = c
 	}
 	known := readShown(t)
-	names, held := shownWhere(t, db, schema, name, "", rows)
-	for _, row := range held {
+	names, held, cells := shownWhere(t, db, schema, name, "", rows)
+	for i, row := range held {
 		for n, column := range names {
 			if row[n] == nullText || columns[column] == nil || len(row[n]) > longShown {
 				continue
 			}
-			condition, offered, ok := conditionOf(t, known, shownIn(db, columns[column], row[n]))
+			condition, offered, ok := conditionOf(t, known, shownIn(db, columns[column], cells[i].GetCells()[n]))
 			if !ok || !offered {
 				continue
 			}
-			if _, found := shownWhere(t, db, schema, name, condition, 1000); !slices.ContainsFunc(found, func(other []string) bool { return slices.Equal(other, row) }) {
+			if _, found, _ := shownWhere(t, db, schema, name, condition, 1000); !slices.ContainsFunc(found, func(other []string) bool { return slices.Equal(other, row) }) {
 				t.Errorf("%s: %s finds %d rows, none of them %q", name, engine.Clip(condition), len(found), row)
 			}
 		}
@@ -154,13 +156,13 @@ func Finds(t *testing.T, db engine.DB, schema, name string, rows uint32) {
 // nullText stands for a NULL among a row's texts.
 const nullText = "\x00NULL"
 
-// shownWhere are the texts of the rows that a condition finds, and the names of their columns.
-func shownWhere(t *testing.T, db engine.DB, schema, name, where string, limit uint32) (columns []string, rows [][]string) {
+// shownWhere are the texts of the rows that a condition finds, with the names of their columns, and the rows themselves.
+func shownWhere(t *testing.T, db engine.DB, schema, name, where string, limit uint32) (columns []string, rows [][]string, cells []*dbselectv1.Row) {
 	t.Helper()
 	page, _, err := db.Rows(t.Context(), engine.RowsParams{Schema: schema, Name: name, Where: where, Limit: limit})
 	if err != nil {
 		t.Errorf("WHERE %s: %v", where, err)
-		return nil, nil
+		return nil, nil, nil
 	}
 	for _, c := range page.GetColumns() {
 		columns = append(columns, c.GetName())
@@ -175,10 +177,14 @@ func shownWhere(t *testing.T, db engine.DB, schema, name, where string, limit ui
 			rows[i] = append(rows[i], text)
 		}
 	}
-	return columns, rows
+	return columns, rows, page.GetRows()
 }
 
-func shownIn(db engine.DB, column *dbselectv1.ColumnDetails, value string) Shown {
+func shownIn(db engine.DB, column *dbselectv1.ColumnDetails, cell *dbselectv1.Cell) Shown {
+	class := ""
+	if cell.GetClass() == dbselectv1.CellClass_CELL_CLASS_VERBATIM {
+		class = classOf(cell)
+	}
 	return Shown{
 		Engine:      strings.TrimPrefix(db.Info().Engine.String(), "ENGINE_"),
 		Column:      column.GetName(),
@@ -187,7 +193,8 @@ func shownIn(db engine.DB, column *dbselectv1.ColumnDetails, value string) Shown
 		EnumLabels:  column.GetEnumLabels(),
 		Comment:     column.GetComment(),
 		EqualSchema: column.GetEqualSchema(),
-		Value:       value,
+		Value:       cell.GetText(),
+		Class:       class,
 	}
 }
 

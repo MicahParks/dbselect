@@ -40,10 +40,13 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	}
 	page := dialect.Page(p, key, count)
 	query := "SELECT * FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
-	result, err := d.readWhole(ctx, query, args...)
+	found := &classes{}
+	result, err := d.readWhole(context.WithValue(ctx, classesKey{}, found), query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
+	found.columns = result.GetColumns()
+	found.set(result.GetRows())
 	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, rel, where, args) })
 	if err != nil {
 		return nil, nil, err

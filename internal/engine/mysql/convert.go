@@ -246,6 +246,10 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 		return nil, fmt.Errorf("failed to read the server's settings: %w", err)
 	}
 	maria := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
+	text := engine.Literal
+	if !d.itself {
+		text = func(text string) string { return engine.Literal(escapes.Replace(text)) }
+	}
 	out := &engine.ConvertTarget{
 		TablesByCase: lower == 0, NameLength: nameLength, KeepsCase: true, FoldsCase: true,
 		Type: d.typeFor, Collate: d.collate,
@@ -310,7 +314,7 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 		Expressions: engine.ConvertExpressions{
 			Now: "CURRENT_TIMESTAMP", UTC: "(UTC_TIMESTAMP())", Today: "(CURRENT_DATE)", UUID: "(UUID())",
 			True: "1", False: "0", Length: "CHAR_LENGTH(%s)", Wrap: true, NowDigits: true,
-			Text:  func(text string) string { return engine.Literal(escapes.Replace(text)) },
+			Text:  text,
 			Bytes: func(value []byte) string { return "x'" + hex.EncodeToString(value) + "'" },
 		},
 	}

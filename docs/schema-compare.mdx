@@ -324,7 +324,7 @@ On MySQL and MariaDB, a changed key or index is dropped and made in one statemen
 
 Functions differ too:
 
-- **MySQL** replaces a function by dropping it, so dbSelect first tries the new source and its grants on a copy. If the new one is still refused, the old one is put back with its grants. If your login can't read the grants (`mysql.procs_priv`), **Apply** asks first.
+- **MySQL** replaces a function by dropping it, so dbSelect first tries the new source and its grants on a copy. If the new one is still refused, the old one is put back with its grants. If your login can't read the grants (`mysql.procs_priv`), **Apply** asks first. If it's [cut off halfway](/docs/mysql#change-a-routine), a copy keeps both.
 - **PostgreSQL** makes functions without checking their bodies, so that two can call each other. If you run the script from **Open as SQL**, put it between `BEGIN` and `COMMIT`. `SET LOCAL check_function_bodies = off` works only there.
 - **Oracle** saves a function that doesn't compile. dbSelect compiles again those that call each other, and names any that still doesn't compile.
 - **SQLite** keeps no functions or procedures in a schema.

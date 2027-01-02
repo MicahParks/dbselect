@@ -121,6 +121,7 @@ func TakeSnapshot(ctx context.Context, db Snapshotter, schema string, taken time
 	if err != nil {
 		return nil, err
 	}
+	printed(db, read)
 	g, gctx := crash.WithContext(ctx)
 	g.SetLimit(readers)
 	for _, r := range read.Relations {

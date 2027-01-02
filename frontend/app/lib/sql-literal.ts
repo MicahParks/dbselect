@@ -2,7 +2,15 @@ import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { CellClass, TypeCategory, type ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { dynamoLiteral, partiqlText } from "./dynamo-literal";
 import { oracleBlock, oracleHolds, oracleLiteral } from "./oracle-literal";
-import { bytesLiteral, bytesOf, isUTF8, textPieces, type TypedColumn } from "./sql-bytes";
+import {
+  bytesLiteral,
+  bytesOf,
+  hexOf,
+  isUTF8,
+  textPieces,
+  verbatimText,
+  type TypedColumn,
+} from "./sql-bytes";
 import { quoteIdent, sqlLiteral } from "./syntax";
 import { trinoLiteral } from "./trino-literal";
 
@@ -63,6 +71,9 @@ export function storedLiteral(engine: Engine, column: ValueColumn, cell: StoredC
   switch (engine) {
     case Engine.MYSQL:
     case Engine.MARIADB:
+      if (cell.class === CellClass.VERBATIM) {
+        return { sql: verbatimText(value) };
+      }
       return type.startsWith("float") ? mysqlFloat(value, column.page) : plain;
     case Engine.SQLITE:
       return { sql: sqliteLiteral(type, value, cell.class, plain.sql) };
@@ -139,12 +150,6 @@ function sqliteLiteral(type: string, value: string, is: CellClass | undefined, p
     return `CAST(x'${hexOf(value)}' AS TEXT)`;
   }
   return is === CellClass.TEXT ? `'${value.replaceAll("'", "''")}'` : plain;
-}
-
-function hexOf(text: string): string {
-  return Array.from(new TextEncoder().encode(text), (b) => b.toString(16).padStart(2, "0")).join(
-    "",
-  );
 }
 
 function searchTime(engine: Engine, value: string, plain: string): string {

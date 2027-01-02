@@ -14,6 +14,8 @@ const (
 	saveModes    = "SET @dbselect_modes = @@SESSION.sql_mode"
 	restoreModes = "SET SESSION sql_mode = @dbselect_modes"
 	strictModes  = "SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_ALL_TABLES')"
+	// fileModes are strictModes for a file, whose strings are written for a session in which a backslash escapes.
+	fileModes = "SET SESSION sql_mode = CONCAT(REPLACE(@@SESSION.sql_mode, 'NO_BACKSLASH_ESCAPES', ''), ',STRICT_ALL_TABLES')"
 )
 
 var _ engine.SessionSetter = (*DB)(nil)
@@ -23,22 +25,42 @@ var _ engine.SessionSetter = (*DB)(nil)
 // a type that is too long another, each with no more than a warning.
 var fitsValues = regexp.MustCompile("^CREATE (?:TABLE|(?:UNIQUE )?INDEX) |^ALTER TABLE (?:`(?:[^`]|``)*`\\.)?`(?:[^`]|``)*`\\s+(?s:.*\\n  )?(?:ADD|MODIFY) ")
 
-// SetSession makes the session strict before the first statement that fits values. A trigger and a routine keep the
-// sql_mode they are made under, so the session's own is back before each.
+// readsExpressions matches a statement at which MySQL writes the table's checks, generated columns, and default
+// expressions as SQL and reads them again: with a backslash that escapes, and then, in a session of
+// NO_BACKSLASH_ESCAPES, as one that does not, so that each such statement doubles every backslash in them.
+var readsExpressions = regexp.MustCompile(`^(?:CREATE TABLE|CREATE (?:UNIQUE )?INDEX|DROP INDEX|ALTER TABLE) `)
+
+// SetSession makes the session strict before the first statement that fits values, and has a backslash escape in it from
+// the first that needs that: on MySQL one that reads expressions, and in a file one that holds a backslash. A trigger and a routine keep the sql_mode they are made under, so the
+// session's own is back before each.
 func (d *DB) SetSession(ctx context.Context, stmts []engine.Statement) ([]engine.Statement, error) {
-	if !slices.ContainsFunc(stmts, func(st engine.Statement) bool { return fitsValues.MatchString(st.SQL) }) {
-		return stmts, nil
-	}
-	restore := restoreModes
+	escape := d.itself && !d.mariaDB()
 	// A file is for a session not known here, which its statements read.
 	file := d.plan != nil
+	wants := func(st engine.Statement) bool {
+		return fitsValues.MatchString(st.SQL) || escape && readsExpressions.MatchString(st.SQL) ||
+			file && strings.Contains(st.SQL, `\`) && st.Save == nil && !keepsMode(st.SQL)
+	}
+	if !slices.ContainsFunc(stmts, wants) {
+		return stmts, nil
+	}
+	restore, wanted := restoreModes, fileModes
 	if !file {
+		wanted = strictModes
 		var modes string
 		if err := d.db.QueryRowContext(ctx, "SELECT @@SESSION.sql_mode").Scan(&modes); err != nil {
 			return nil, err
 		}
-		if strings.Contains(modes, "STRICT_") {
+		strict := strings.Contains(modes, "STRICT_")
+		if strict && !escape {
 			return stmts, nil
+		}
+		if escape {
+			kept := slices.DeleteFunc(strings.Split(modes, ","), func(mode string) bool { return mode == "NO_BACKSLASH_ESCAPES" })
+			if !strict {
+				kept = append(kept, "STRICT_ALL_TABLES")
+			}
+			wanted = "SET SESSION sql_mode = " + engine.Literal(strings.Join(kept, ","))
 		}
 		restore = "SET SESSION sql_mode = " + engine.Literal(modes)
 	}
@@ -48,23 +70,26 @@ func (d *DB) SetSession(ctx context.Context, stmts []engine.Statement) ([]engine
 		st.Session, st.Change = true, change
 		out = append(out, st)
 	}
-	strict, saved := false, false
+	ready, saved := false, false
 	for _, st := range stmts {
 		switch {
-		case !strict && fitsValues.MatchString(st.SQL):
+		case !ready && wants(st):
 			if file && !saved {
 				set(saveModes, st.Change)
 				saved = true
 			}
-			set(strictModes, st.Change)
-			strict = true
-		case strict && (st.Save != nil || keepsMode(st.SQL)):
+			set(wanted, st.Change)
+			ready = true
+		case ready && (st.Save != nil || keepsMode(st.SQL)):
 			set(restore, st.Change)
-			strict = false
+			ready = false
+		}
+		if ready && escape {
+			st.SQL, st.Display = d.declared(st.SQL), d.declared(st.Display)
 		}
 		out = append(out, st)
 	}
-	if file && strict {
+	if file && ready {
 		set(restore, stmts[len(stmts)-1].Change)
 	}
 	return out, nil

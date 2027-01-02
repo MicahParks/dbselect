@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -53,10 +54,14 @@ type swap struct {
 	lock string
 	// ready looks at what the lock holds still, right before the drop.
 	ready func(ctx context.Context, conn *sql.Conn) error
-	// trial shows that the server takes the source, on a copy that its last statement drops. making drops the old one
-	// with its first statement and makes the new one with its second, and what follows may run twice. restore makes the
-	// old one again.
+	// trial shows that the server takes the source, on a copy that drop drops. making drops the old one with its first
+	// statement and makes the new one with its second, and what follows may run twice. restore makes the old one again
+	// with its first, and what follows may run twice too.
 	trial, making, restore []string
+	drop                   string
+	// note is said on a copy that stays until the last of making, for whoever finds it where that never ran. Empty, the
+	// trial's last statement is drop.
+	note string
 	// apart reports, after the trial, a new source that what follows it must not be sent with.
 	apart func(ctx context.Context, conn *sql.Conn) (bool, error)
 	// standing says which of the two the database has.
@@ -168,6 +173,11 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 	var cause error
 	var session int64
 	var settled, unsure, copied bool
+	// left drops the copy, and reports one it could not.
+	left := func(conn *sql.Conn) bool {
+		_, err := conn.ExecContext(context.WithoutCancel(ctx), s.drop)
+		return err != nil
+	}
 	err := d.onSeveral(ctx, func(conn *sql.Conn) error {
 		steps := slices.Concat(s.trial, s.making)
 		texts, taken, err := encoded(ctx, conn, s.session.charset, steps)
@@ -206,13 +216,22 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 			if at == 0 {
 				return &engine.RoutineRefused{Line: errorLine(err), Err: err}
 			}
-			_, dropped := conn.ExecContext(context.WithoutCancel(ctx), trial[len(trial)-1])
-			copied = at < 0 && dropped != nil
+			copied = left(conn) && at < 0
 			return &engine.RoutineRefused{What: "the old source was kept", Err: err}
+		}
+		if s.note != "" {
+			if _, err := conn.ExecContext(ctx, s.note); err != nil {
+				// A copy that does not say what it is does not stay. One that the login may not drop ends the change.
+				if _, err := conn.ExecContext(context.WithoutCancel(ctx), s.drop); err != nil {
+					copied = true
+					return &engine.RoutineRefused{What: "the old source was kept", Err: err}
+				}
+			}
 		}
 		packets := [][]string{making}
 		if s.apart != nil {
 			if apart, err := s.apart(ctx, conn); err != nil {
+				copied = left(conn)
 				return err
 			} else if apart {
 				packets = [][]string{making[:2], making[2:]}
@@ -229,18 +248,19 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 				at += done
 			}
 			if at == 0 {
+				copied = left(conn)
 				return &engine.RoutineRefused{What: "the old source was kept", Err: err}
 			}
 			cause, unsure = err, at < 0
 			if at > 1 {
 				// The new one is there. What follows it was taken on the copy a moment before.
-				settled = true
-				return afterwards(s.making[at], err)
+				settled, err = each(context.WithoutCancel(ctx), conn, "the new source was saved", making[at:])
+				return err
 			}
 			if at == 1 {
 				// The lock holds still, so nothing is written before the old one is back.
 				if err := s.putBack(context.WithoutCancel(ctx), conn); err == nil {
-					settled = true
+					settled, copied = true, left(conn)
 					return &engine.RoutineRefused{What: s.kept, Err: cause}
 				}
 			}
@@ -249,7 +269,7 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 		return nil
 	})
 	if copied {
-		d.dropCopy(ctx, session, s.trial[len(s.trial)-1])
+		d.dropCopy(ctx, session, s.drop)
 	}
 	if cause == nil || settled {
 		return err
@@ -257,9 +277,25 @@ func (d *DB) swap(ctx context.Context, s swap) error {
 	return d.settle(ctx, s, session, cause, unsure)
 }
 
-// afterwards is a refusal of a statement that follows the new one: a grant.
-func afterwards(statement string, err error) error {
-	return &engine.RoutineRefused{What: "the new source was saved, and this was refused after it: " + statement, Err: err}
+// each runs the statements that follow a source, its grants, whatever becomes of the one before, and returns those
+// refused. answered is false where the connection was lost.
+func each(ctx context.Context, conn *sql.Conn, done string, statements []string) (answered bool, err error) {
+	var refused []string
+	var first error
+	for _, st := range statements {
+		_, err := conn.ExecContext(ctx, st)
+		if err == nil {
+			continue
+		}
+		if server := (*mysql.MySQLError)(nil); !errors.As(err, &server) {
+			return false, err
+		}
+		refused, first = append(refused, st), cmp.Or(first, err)
+	}
+	if first == nil {
+		return true, nil
+	}
+	return true, &engine.RoutineRefused{What: done + ", and this was refused after it: " + strings.Join(refused, "; "), Err: first}
 }
 
 // putBack makes the old one again.
@@ -310,17 +346,27 @@ func (d *DB) settle(ctx context.Context, s swap, session int64, cause error, uns
 				}
 			}
 			var err error
-			if found, err = s.standing(ctx, conn); err != nil || found == oldStands {
+			if found, err = s.standing(ctx, conn); err != nil {
 				return err
 			}
-			if found == neither {
-				return s.putBack(ctx, conn)
-			}
-			for _, st := range s.making[2:] {
-				if _, err := conn.ExecContext(ctx, st); err != nil {
-					again = afterwards(st, err)
+			var answered bool
+			switch found {
+			case newStands:
+				if answered, again = each(ctx, conn, "the new source was saved", s.making[2:]); !answered {
+					return again
+				}
+				return nil
+			case oldStands:
+				// What put it back may have ended before its grants.
+				if answered, again = each(ctx, conn, s.kept, s.restore[1:]); !answered {
+					return again
+				}
+			default:
+				if err := s.putBack(ctx, conn); err != nil {
+					return err
 				}
 			}
+			_, _ = conn.ExecContext(ctx, s.drop)
 			return nil
 		})
 		if err == nil {
@@ -328,7 +374,7 @@ func (d *DB) settle(ctx context.Context, s swap, session int64, cause error, uns
 			case newStands:
 				return again
 			case oldStands:
-				return cause
+				return cmp.Or(again, cause)
 			}
 			return &engine.RoutineRefused{What: s.kept, Err: cause}
 		}

@@ -714,6 +714,31 @@
         "text": "1"
       },
       {
+        "text": "a\\b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c62');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "so so"
       }
     ],
@@ -1146,6 +1171,31 @@
         "text": "1"
       },
       {
+        "text": "a\\\u0000b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c0062');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "a\nb"
       }
     ],
@@ -1222,6 +1272,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', '{\"a\": 1.0,  \"b\": [true, \"it''s \\\\\" x\"]}');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "{\"a\": \"x\\n\\\"y\\\" \\\\\"}",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'7b2261223a2022785c6e5c22795c22205c5c227d');\n"
   },
   {
     "engine": "MARIADB",
@@ -1497,6 +1572,55 @@
       },
       {
         "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x5c00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'5c00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "varchar",
         "category": "TEXT"
       }
@@ -1510,6 +1634,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c697427735c');\n"
   },
   {
     "engine": "MARIADB",
@@ -1582,6 +1731,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'é');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'c3a95c');\n"
   },
   {
     "engine": "MARIADB",
@@ -2506,6 +2680,32 @@
       },
       {
         "name": "c",
+        "dataType": "enum('a\\b','a')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c62');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "enum('so so','glad')",
         "category": "ENUM"
       }
@@ -2990,6 +3190,32 @@
         "text": "1"
       },
       {
+        "text": "{\"a\": \"x\\n\\\"y\\\" \\\\\"}",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'7b2261223a2022785c6e5c22795c22205c5c227d');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "longtext",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "{\"at\": \"2024-01-15 10:30:00\"}"
       }
     ],
@@ -3094,6 +3320,32 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\\u0000b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c0062');\n"
   },
   {
     "engine": "MARIADB",
@@ -3356,6 +3608,83 @@
       },
       {
         "name": "c",
+        "dataType": "varbinary(9)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x5c00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'5c00');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'c3a95c');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "varchar(40)",
         "category": "TEXT"
       }
@@ -3369,6 +3698,32 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MARIADB",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int(11)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c697427735c');\n"
   },
   {
     "engine": "MARIADB",
@@ -4212,6 +4567,31 @@
         "text": "1"
       },
       {
+        "text": "a\\b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c62');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "enum",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "so so"
       }
     ],
@@ -4644,6 +5024,31 @@
         "text": "1"
       },
       {
+        "text": "{\"a\": \"x\\n\\\"y\\\" \\\\\"}",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'7b2261223a2022785c6e5c22795c22205c5c227d');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "{\"at\": \"2024-01-15 10:30:00.000000\"}"
       }
     ],
@@ -4696,6 +5101,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\\u0000b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c0062');\n"
   },
   {
     "engine": "MYSQL",
@@ -4971,6 +5401,55 @@
       },
       {
         "name": "c",
+        "dataType": "varbinary",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x5c00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'5c00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "varchar",
         "category": "TEXT"
       }
@@ -4984,6 +5463,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c697427735c');\n"
   },
   {
     "engine": "MYSQL",
@@ -5056,6 +5560,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'é');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'c3a95c');\n"
   },
   {
     "engine": "MYSQL",
@@ -5980,6 +6509,32 @@
       },
       {
         "name": "c",
+        "dataType": "enum('a\\b','a')",
+        "category": "ENUM"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c62');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "enum('so so','glad')",
         "category": "ENUM"
       }
@@ -6414,6 +6969,32 @@
         "text": "1"
       },
       {
+        "text": "{\"a\": \"x\\n\\\"y\\\" \\\\\"}",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'7b2261223a2022785c6e5c22795c22205c5c227d');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "json",
+        "category": "JSON"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "{\"at\": \"2024-01-15 10:30:00.000000\"}"
       }
     ],
@@ -6543,6 +7124,32 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'a,c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "text",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "a\\\u0000b",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'615c0062');\n"
   },
   {
     "engine": "MYSQL",
@@ -6780,6 +7387,83 @@
       },
       {
         "name": "c",
+        "dataType": "varbinary(9)",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "\\x5c00"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', x'5c00');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(20)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "é\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'c3a95c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
         "dataType": "varchar(40)",
         "category": "TEXT"
       }
@@ -6793,6 +7477,32 @@
       }
     ],
     "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', 'C:\\\\temp\\\\it''s');\n"
+  },
+  {
+    "engine": "MYSQL",
+    "page": true,
+    "columns": [
+      {
+        "name": "id",
+        "dataType": "int",
+        "category": "NUMBER"
+      },
+      {
+        "name": "c",
+        "dataType": "varchar(40)",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": "C:\\temp\\it's\\",
+        "class": "VERBATIM"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (`id`, `c`) VALUES ('1', _utf8mb4 x'433a5c74656d705c697427735c');\n"
   },
   {
     "engine": "MYSQL",

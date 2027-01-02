@@ -323,6 +323,14 @@ func shownRow(t *testing.T, db engine.DB, schema, name string) string {
 	return strings.Join(out, "\n")
 }
 
+// classOf is what a cell is said to be, empty where nothing is.
+func classOf(c *dbselectv1.Cell) string {
+	if c.GetClass() == dbselectv1.CellClass_CELL_CLASS_UNSPECIFIED {
+		return ""
+	}
+	return strings.TrimPrefix(c.GetClass().String(), "CELL_CLASS_")
+}
+
 func copyOf(db engine.DB, columns []*dbselectv1.ResultColumn, row *dbselectv1.Row) Copy {
 	out := Copy{Engine: strings.TrimPrefix(db.Info().Engine.String(), "ENGINE_")}
 	for i, c := range columns {
@@ -332,10 +340,7 @@ func copyOf(db engine.DB, columns []*dbselectv1.ResultColumn, row *dbselectv1.Ro
 		}
 		var cell *CopyCell
 		if !held.GetIsNull() {
-			cell = &CopyCell{Text: held.GetText()}
-			if held.GetClass() != dbselectv1.CellClass_CELL_CLASS_UNSPECIFIED {
-				cell.Class = strings.TrimPrefix(held.GetClass().String(), "CELL_CLASS_")
-			}
+			cell = &CopyCell{Text: held.GetText(), Class: classOf(held)}
 		}
 		out.Cells = append(out.Cells, cell)
 		out.Columns = append(out.Columns, CopyColumn{Name: c.GetName(), DataType: c.GetDataType(), Category: strings.TrimPrefix(c.GetCategory().String(), "TYPE_CATEGORY_")})

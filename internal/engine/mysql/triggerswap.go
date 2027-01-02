@@ -299,6 +299,7 @@ func (d *DB) planTrigger(ctx context.Context, conn *sql.Conn, schema, table, nam
 	if !names {
 		old.head, back = " ", back+", and runs with the rights of your login"
 	}
+	dropCopy := "DROP TRIGGER IF EXISTS " + quote(schema, trial)
 	s := swap{
 		name: "TRIGGER " + quote(schema, name), kept: back,
 		session: session, was: session, lock: lock,
@@ -317,7 +318,8 @@ func (d *DB) planTrigger(ctx context.Context, conn *sql.Conn, schema, table, nam
 			clearTrials(ctx, conn, "TRIGGER", schema, left)
 			return nil
 		},
-		trial:   []string{p.trying(schema, trial), "DROP TRIGGER IF EXISTS " + quote(schema, trial)},
+		trial:   []string{p.trying(schema, trial), dropCopy},
+		drop:    dropCopy,
 		making:  []string{drop, create},
 		restore: []string{old.making("", schema)},
 		standing: func(ctx context.Context, conn *sql.Conn) (standing, error) {

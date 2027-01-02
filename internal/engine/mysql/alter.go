@@ -29,8 +29,8 @@ var _ engine.SchemaComparer = (*MySQL)(nil)
 func (*MySQL) DocumentsSchemas() {}
 
 // Comparison is MySQL's and MariaDB's.
-func (*MySQL) Comparison() engine.Comparison {
-	return engine.Comparison{Syntax: sqlsplit.MySQL, Filed: indented, IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
+func (d *MySQL) Comparison() engine.Comparison {
+	return engine.Comparison{Reread: d.reread, Syntax: sqlsplit.MySQL, Filed: indented, IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
 		return "AUTO_INCREMENT", identity == "auto_increment"
 	}, Routines: comparedRoutines, Options: dividedOptions, ColumnClause: columnClause, Clauses: notEnforced, TheirComments: true}
 }
@@ -78,7 +78,7 @@ func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbse
 			return declared, nil
 		}
 		if made, _, ok := engine.Planned(ctx, schema, name); ok && len(made) > 0 {
-			declared = made[0].SQL
+			declared = d.declared(made[0].SQL)
 			return declared, nil
 		}
 		if r := d.plan.Relation(name); r != nil {
@@ -94,7 +94,7 @@ func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbse
 	for _, c := range changes {
 		if add := c.GetAddColumn(); c.HasAddColumn() {
 			if definition, err := dialect.ColumnDefinition(add); err == nil {
-				columns.written[add.GetName()] = strings.TrimPrefix(definition, quote(add.GetName())+" ")
+				columns.written[add.GetName()] = d.declared(strings.TrimPrefix(definition, quote(add.GetName())+" "))
 			}
 		}
 	}
@@ -128,25 +128,29 @@ func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbse
 				if err != nil {
 					return nil, fmt.Errorf("%s.%s: %w", schema, name, err)
 				}
+				if c.HasDataType() {
+					c = proto.CloneOf(c)
+					c.SetDataType(d.declared(c.GetDataType()))
+				}
 				definition := redefine(current, c)
 				if c.HasDefaultValue() {
 					// The old default may be no value of the new type.
-					definition = redefault(definition, strings.TrimSpace(c.GetDefaultValue()))
+					definition = redefault(definition, d.declared(strings.TrimSpace(c.GetDefaultValue())))
 				}
 				columns.written[c.GetName()] = definition
-				sql = append(sql, alter+"MODIFY COLUMN "+column+" "+columns.written[c.GetName()])
+				sql = append(sql, alter+"MODIFY COLUMN "+column+" "+d.shown(columns.written[c.GetName()]))
 			}
 			if c.HasDefaultValue() && len(sql) == 0 {
 				expression := strings.TrimSpace(c.GetDefaultValue())
 				current, err := columns.of(c.GetName())
 				if err == nil {
-					columns.written[c.GetName()] = redefault(current, expression)
+					columns.written[c.GetName()] = redefault(current, d.declared(expression))
 				}
 				switch {
 				case err == nil && (d.mariaDB() && updatesItself(current) || currentTime.MatchString(expression) || expression == "" && takesNull(current)):
 					// MariaDB's SET DEFAULT and DROP DEFAULT take the ON UPDATE away too, MySQL's SET DEFAULT takes no
 					// function but in parentheses, and its DROP DEFAULT leaves a column that no longer defaults to NULL.
-					sql = append(sql, alter+"MODIFY COLUMN "+column+" "+columns.written[c.GetName()])
+					sql = append(sql, alter+"MODIFY COLUMN "+column+" "+d.shown(columns.written[c.GetName()]))
 				case expression == "":
 					sql = append(sql, alter+"ALTER COLUMN "+column+" DROP DEFAULT")
 				default:

@@ -93,7 +93,7 @@ An edit or a new row with such a value is refused. An import stores it, and the 
 
 A table shows a `FLOAT` with all the digits that tell it from another, so a filter or an edit finds the row by what you see. A query tab shows the six digits the server sends, so [a row copied as an `INSERT`](/docs/tables#rows-as-sql) from there says in a comment that the number isn't exact.
 
-A copied row whose values your `sql_mode` may refuse, such as the date `0000-00-00`, sets the mode they need, only for that statement.
+A copied row whose values your `sql_mode` may refuse, such as the date `0000-00-00`, sets the mode they need, only for that statement. Under `NO_BACKSLASH_ESCAPES`, text with a backslash is copied as its bytes, `_utf8mb4 x'…'`, which every `sql_mode` reads the same.
 
 A table's row count is exact while the optimizer expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the optimizer's estimate, and you can ask for the exact count.
 
@@ -102,6 +102,7 @@ A table's row count is exact while the optimizer expects fewer rows than **Exact
 MySQL and MariaDB commit each statement that changes a table's structure. So dbSelect applies your changes one at a time, and stops at the first one the server refuses. The ones before it stay applied, and the rest stay pending.
 
 - A change that would cut a value short is refused, even if the server's `sql_mode` isn't strict, and the server's message names the column. There, the statements begin with the `SET SESSION sql_mode` that makes it so. dbSelect then gives its own session its mode back.
+- Under `NO_BACKSLASH_ESCAPES`, MySQL doubles the backslashes in a table's checks and expressions each time the table changes. So there, the statements first take that mode out of dbSelect's session.
 - Changing a column's type or nullability keeps its `AUTO_INCREMENT`, default, comment, and check.
 - A column's comment is set by declaring the column again, with the rest of it kept. A table's is `ALTER TABLE … COMMENT`, and a view takes none.
 - A view's query is replaced by `CREATE OR REPLACE VIEW`. That keeps its algorithm, its `SQL SECURITY`, its check option, and its definer. If your account may not name that definer, it becomes the definer itself, and the pending bar warns you before you apply.
@@ -132,6 +133,14 @@ The trigger keeps its place among the table's triggers, its definer, its `sql_mo
 - **Without the right to name another definer** (`SET_ANY_DEFINER` or `SET_USER_ID` on MySQL, `SET USER` on MariaDB, or `SUPER`), your account becomes the definer, and the trigger runs with its rights.
 
 A migration file replaces a trigger the same way, but can't put the old one back. Its trigger fires last among the table's triggers of the same event, unless its statement says `FOLLOWS` or `PRECEDES`.
+
+### Change a routine
+
+MySQL can't replace a function or a procedure, so dbSelect drops it, makes it again, and gives back its grants. MariaDB replaces one where it is, and its grants stay.
+
+While MySQL does so, a copy with the new source and the same grants stands beside the routine. Its name is `dbselect_try_` and eight letters or digits. If the server or dbSelect stops halfway, the copy stays, and its comment says how to put the routine right.
+
+The next time you change that routine, dbSelect lists the grants that only the copy has. Run those you want back, then drop the copy.
 
 ### Delete rows that reference each other
 

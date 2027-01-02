@@ -77,8 +77,8 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if err != nil {
 			return nil, fmt.Errorf("%s.%s: %w", schema, name, err)
 		}
-		columns.written[column] = recomment(current, comment, d.literal)
-		return []string{"ALTER TABLE " + rel + " MODIFY COLUMN " + quote(column) + " " + columns.written[column]}, nil
+		columns.written[column] = recomment(current, comment)
+		return []string{"ALTER TABLE " + rel + " MODIFY COLUMN " + quote(column) + " " + d.shown(columns.written[column])}, nil
 	}
 	a.ViewQuery = func(query string, kept *dbselectv1.ViewHead) ([]string, error) {
 		if d.plan != nil && kept == nil {
@@ -142,7 +142,7 @@ func algorithmOf(created string) string {
 }
 
 // recomment is a column's definition with its comment replaced, or taken out where comment is empty.
-func recomment(definition, comment string, literal func(string) string) string {
+func recomment(definition, comment string) string {
 	words := attributes(definition)
 	kept := make([]string, 0, len(words)+2)
 	for i := 0; i < len(words); i++ {

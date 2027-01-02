@@ -59,6 +59,11 @@ ORDER BY User, Host`
 	// noRoutine is the server's refusal of a routine that is not there (ER_SP_DOES_NOT_EXIST).
 	noRoutine = 1305
 
+	// copiesSQL are what a change that the server or the app did not end left, by their kind.
+	copiesSQL = `
+SELECT ROUTINE_NAME, COALESCE(ROUTINE_COMMENT, ''), CREATED < NOW() - INTERVAL 1 HOUR FROM information_schema.ROUTINES
+WHERE ROUTINE_SCHEMA = ? AND ROUTINE_TYPE = ? AND ROUTINE_NAME LIKE '` + trialPrefix + `%'`
+
 	restoreFor = 30 * time.Second
 )
 
@@ -454,20 +459,122 @@ func (d *MySQL) PlanRoutine(ctx context.Context, routine *dbselectv1.RoutineDeta
 	on := func(target string) []engine.Statement {
 		var out []engine.Statement
 		for _, g := range grants {
-			out = append(out, engine.DDL("GRANT "+g.privileges+" ON "+target+" TO "+g.account+g.option))
+			out = append(out, engine.DDL(g.on(target)))
 		}
 		return out
 	}
 	trial := quote(schema, newTrial())
 	plan.Drops = true
 	plan.Trial = append([]engine.Statement{engine.DDL(p.Named(trial))}, on(p.Kind+" "+trial)...)
-	plan.Trial = append(plan.Trial, engine.DDL("DROP "+p.Kind+" "+trial))
+	plan.Trial = append(plan.Trial, engine.DDL("DROP "+p.Kind+" IF EXISTS "+trial))
 	plan.Statements = append([]engine.Statement{engine.DDL("DROP " + target), engine.DDL(p.Creating(quote(schema)))}, on(target)...)
 	plan.Restore = append([]engine.Statement{engine.DDL(old.Creating(quote(schema)))}, on(target)...)
+	if len(grants) > 0 {
+		plan.Warnings = append(plan.Warnings, droppedWithGrants)
+	}
+	left, err := d.leftCopies(ctx, schema, p.Kind)
+	if err != nil {
+		return plan, err
+	}
+	for _, c := range left {
+		if warning != "" || !strings.HasPrefix(c.comment, copyOf(target)) {
+			continue
+		}
+		lacks, _, err := d.lacking(ctx, schema, p.Kind, c.name, target, plan.Restore[1:])
+		if err != nil {
+			return plan, err
+		}
+		if len(lacks) > 0 {
+			// They are not given here: whoever may make a routine could have made the copy.
+			plan.Warnings = append(plan.Warnings, "An earlier change of this routine was cut off before its grants were back. Its copy from then, "+c.name+
+				", has these, which the routine lacks: "+strings.Join(lacks, "; ")+". Run those you want back, then drop the copy.")
+		}
+	}
 	return plan, nil
 }
 
+// droppedWithGrants is what a change of a routine that others may run can lose.
+const droppedWithGrants = "MySQL can't replace a routine, so this drops it and makes it again, then gives back its grants. If that is cut off, a copy of it whose name starts with " +
+	trialPrefix + " stays beside it, and the copy's comment says how to put it right."
+
+const copyComment = "dbSelect's copy of "
+
+// copyOf begins the comment of a copy of a routine, which the change that made it drops as it ends.
+func copyOf(target string) string { return copyComment + target + ", " }
+
+// noteOn is that comment: what puts right what is wrong where the copy is still there. It names no account, since
+// whoever may run the copy reads it.
+func noteOn(target, copied, drop string) string {
+	return copyOf(target) + "made to change it. If this is still here, that change was cut off. " +
+		"If the routine is missing, make it again from this source, under its own name. " +
+		"Then give it the grants that are on this copy: SELECT User, Host, Proc_priv FROM mysql.procs_priv WHERE Routine_name = " +
+		engine.Literal(copied) + ". Then drop this copy: " + drop
+}
+
+// leftCopy is a copy of a routine that a change which was cut off left. old is one that no change can still be using.
+type leftCopy struct {
+	name, comment string
+	old           bool
+}
+
+func (d *MySQL) leftCopies(ctx context.Context, schema, kind string) ([]leftCopy, error) {
+	var out []leftCopy
+	err := d.each(ctx, copiesSQL, []any{schema, kind}, func(rows *sql.Rows) error {
+		var c leftCopy
+		if err := rows.Scan(&c.name, &c.comment, &c.old); err != nil {
+			return err
+		}
+		if isTrial(c.name) {
+			out = append(out, c)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to look for copies of the routine: %w", err)
+	}
+	return out, nil
+}
+
+// lacking are the grants on a copy that are not among held, as the grants of target that they were. known is false
+// where the login may not read them.
+func (d *MySQL) lacking(ctx context.Context, schema, kind, copied, target string, held []engine.Statement) (lacks []string, known bool, err error) {
+	grants, warning, err := d.routineGrants(ctx, schema, copied, kind)
+	for _, g := range grants {
+		if st := g.on(target); !slices.ContainsFunc(held, func(h engine.Statement) bool { return h.SQL == st }) {
+			lacks = append(lacks, st)
+		}
+	}
+	return lacks, warning == "", err
+}
+
+// clearCopies drops what changes that were cut off left, but for a copy of another routine, and for one with a grant that
+// this routine lacks.
+func (d *MySQL) clearCopies(ctx context.Context, conn *sql.Conn, schema, kind, target string, held []engine.Statement) {
+	left, err := d.leftCopies(ctx, schema, kind)
+	if err != nil {
+		return
+	}
+	for _, c := range left {
+		if !c.old {
+			continue
+		}
+		if strings.HasPrefix(c.comment, copyComment) {
+			if !strings.HasPrefix(c.comment, copyOf(target)) {
+				continue
+			}
+			if lacks, known, err := d.lacking(ctx, schema, kind, c.name, target, held); err != nil || !known || len(lacks) > 0 {
+				continue
+			}
+		}
+		_, _ = conn.ExecContext(ctx, "DROP "+kind+" IF EXISTS "+quote(schema, c.name))
+	}
+}
+
 type routineGrant struct{ privileges, account, option string }
+
+func (g routineGrant) on(target string) string {
+	return "GRANT " + g.privileges + " ON " + target + " TO " + g.account + g.option
+}
 
 // routineGrants are the grants on a routine, which its drop takes with it, or a warning where the login may not read
 // them.
@@ -524,11 +631,6 @@ func (d *MySQL) ApplyRoutine(ctx context.Context, plan engine.RoutinePlan) error
 	})
 }
 
-// oldCopiesSQL are the copies that a server which stopped there left. Another's may be in use.
-const oldCopiesSQL = `
-SELECT ROUTINE_NAME FROM information_schema.ROUTINES
-WHERE ROUTINE_SCHEMA = ? AND ROUTINE_TYPE = ? AND CREATED < NOW() - INTERVAL 1 HOUR`
-
 // unended is one statement without the semicolon that may end it.
 func unended(text string) string {
 	tokens := sqlsplit.Tokens(text, sqlsplit.MySQL)
@@ -557,12 +659,17 @@ func (d *MySQL) swapRoutine(ctx context.Context, plan engine.RoutinePlan) error 
 	session := madeUnder{setup: sqlOf(plan.Setup)}
 	trial, making := sqlOf(plan.Trial), sqlOf(plan.Statements)
 	trial[0], making[1] = unended(trial[0]), unended(making[1])
+	// The copy holds the new source and the grants until the routine does.
+	last := len(trial) - 1
+	drop := trial[last]
+	trial, making = trial[:last:last], append(making, drop)
+	var note string
 	var apart func(ctx context.Context, conn *sql.Conn) (bool, error)
-	if copied, err := engine.ParseRoutine(trial[0], sqlsplit.MySQL); err == nil && len(making) > 2 {
+	if copied, err := engine.ParseRoutine(trial[0], sqlsplit.MySQL); err == nil {
+		note = "ALTER " + copied.Kind + " " + quote(copied.Schema.Text, copied.Name.Text) + " COMMENT " + literal(noteOn(target, copied.Name.Text, drop))
 		// The server keeps the semicolon after some sources as their own, and one that others follow has one after it.
-		kept := "SELECT ROUTINE_DEFINITION INTO @dbselect_kept FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = " +
-			engine.Literal(copied.Schema.Text) + " AND ROUTINE_NAME = " + engine.Literal(copied.Name.Text) + " AND ROUTINE_TYPE = " + engine.Literal(copied.Kind)
-		trial = slices.Insert(trial, len(trial)-1, kept)
+		trial = append(trial, "SELECT ROUTINE_DEFINITION INTO @dbselect_kept FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = "+
+			engine.Literal(copied.Schema.Text)+" AND ROUTINE_NAME = "+engine.Literal(copied.Name.Text)+" AND ROUTINE_TYPE = "+engine.Literal(copied.Kind))
 		apart = func(ctx context.Context, conn *sql.Conn) (bool, error) {
 			var body sql.NullString
 			err := conn.QueryRowContext(ctx, "SELECT @dbselect_kept").Scan(&body)
@@ -573,12 +680,10 @@ func (d *MySQL) swapRoutine(ctx context.Context, plan engine.RoutinePlan) error 
 		name: target, kept: "the old source was put back",
 		session: session, was: session,
 		ready: func(ctx context.Context, conn *sql.Conn) error {
-			if left, err := texts(ctx, conn, oldCopiesSQL, old.Schema.Text, old.Kind); err == nil {
-				clearTrials(ctx, conn, old.Kind, old.Schema.Text, left)
-			}
+			d.clearCopies(ctx, conn, old.Schema.Text, old.Kind, target, plan.Restore[1:])
 			return nil
 		},
-		trial: trial, making: making, restore: sqlOf(plan.Restore), apart: apart,
+		trial: trial, making: making, restore: sqlOf(plan.Restore), apart: apart, drop: drop, note: note,
 		standing: func(ctx context.Context, conn *sql.Conn) (standing, error) {
 			made, err := showCreate(ctx, conn, target)
 			var refused *mysql.MySQLError

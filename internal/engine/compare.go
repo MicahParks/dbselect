@@ -74,6 +74,20 @@ type Comparison struct {
 	Filed func(text string) string
 	// Routines is nil on an engine whose routines are not compared.
 	Routines *RoutineComparison
+	// Reread turns a schema in its Printer's words into what the target's sessions read. Nil is one that needs none.
+	Reread func(s *SchemaSnapshot)
+}
+
+// Printer is an engine whose sessions may read the text of a schema otherwise than another server of its kind does.
+type Printer interface {
+	// Printed turns a schema that Relation read into the words that every server of the engine's has for it.
+	Printed(s *SchemaSnapshot)
+}
+
+func printed(db DB, s *SchemaSnapshot) {
+	if p, ok := db.(Printer); ok {
+		p.Printed(s)
+	}
 }
 
 // readers is how many relations and sequences ReadSchema reads at once.
@@ -303,6 +317,11 @@ type comparer struct {
 // matched by name. A name qualified by its own side's schema is read unqualified, and text is compared with its
 // white space collapsed.
 func Compare(source, target *SchemaSnapshot, c Comparison) []*dbselectv1.SchemaDifference {
+	if c.Reread != nil {
+		source, target = cloneSchema(source), cloneSchema(target)
+		c.Reread(source)
+		c.Reread(target)
+	}
 	k := &comparer{c: c, from: source.Schema, to: target.Schema, fromQualified: qualifier(source.Schema), toQualified: qualifier(target.Schema)}
 	k.enums(source.Enums, target.Enums)
 	k.relations(source.Relations, target.Relations)

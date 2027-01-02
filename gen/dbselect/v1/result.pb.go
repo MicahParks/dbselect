@@ -101,6 +101,9 @@ const (
 	// ENCODED is a value shown as another is: text that is not UTF-8, as its bytes, and a document of DynamoDB's with a set
 	// or bytes in it, as JSON.
 	CellClass_CELL_CLASS_ENCODED CellClass = 3
+	// VERBATIM is text with a backslash, or a zero byte, from a session of MySQL's or MariaDB's whose literals take a
+	// backslash as itself (NO_BACKSLASH_ESCAPES).
+	CellClass_CELL_CLASS_VERBATIM CellClass = 4
 )
 
 // Enum value maps for CellClass.
@@ -110,12 +113,14 @@ var (
 		1: "CELL_CLASS_TEXT",
 		2: "CELL_CLASS_NUMBER",
 		3: "CELL_CLASS_ENCODED",
+		4: "CELL_CLASS_VERBATIM",
 	}
 	CellClass_value = map[string]int32{
 		"CELL_CLASS_UNSPECIFIED": 0,
 		"CELL_CLASS_TEXT":        1,
 		"CELL_CLASS_NUMBER":      2,
 		"CELL_CLASS_ENCODED":     3,
+		"CELL_CLASS_VERBATIM":    4,
 	}
 )
 
@@ -5597,12 +5602,13 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x12TYPE_CATEGORY_UUID\x10\b\x12\x16\n" +
 	"\x12TYPE_CATEGORY_ENUM\x10\t\x12\x17\n" +
 	"\x13TYPE_CATEGORY_OTHER\x10\n" +
-	"*k\n" +
+	"*\x84\x01\n" +
 	"\tCellClass\x12\x1a\n" +
 	"\x16CELL_CLASS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fCELL_CLASS_TEXT\x10\x01\x12\x15\n" +
 	"\x11CELL_CLASS_NUMBER\x10\x02\x12\x16\n" +
-	"\x12CELL_CLASS_ENCODED\x10\x03*\x8c\x01\n" +
+	"\x12CELL_CLASS_ENCODED\x10\x03\x12\x17\n" +
+	"\x13CELL_CLASS_VERBATIM\x10\x04*\x8c\x01\n" +
 	"\n" +
 	"RowProblem\x12\x1b\n" +
 	"\x17ROW_PROBLEM_UNSPECIFIED\x10\x00\x12\x14\n" +
