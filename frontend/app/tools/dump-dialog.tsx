@@ -24,9 +24,13 @@ import {
   useTools,
 } from "./parts";
 import { OpenDump, opensDump } from "./open-dump";
+import { running } from "./lifecycle";
+import { closeToolDialog } from "./open";
 import { useToolRun, type ToolRun } from "./run";
 import { RunView } from "./run-view";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
+
+const close = () => closeToolDialog("dump");
 
 const scopes: Record<Scope, string> = {
   database: "Whole database",
@@ -60,10 +64,10 @@ export function DumpDialog({
   const tool = useToolRun(connection.id, round);
   return (
     <ToolDialog
-      kind="dump"
       open={open}
       label={`Dump ${nameOf(connection.database)}`}
-      run={tool.run}
+      busy={running(tool.run)}
+      onClose={close}
     >
       {round > 0 && traits?.dump && (
         <Form key={round} open={open} dump={traits.dump} preset={tables} tool={tool} />
@@ -299,12 +303,13 @@ function Form({
         />
       )}
       <RunFooter
-        kind="dump"
+        noun="dump"
         tool={tool}
         action="Dump"
         icon={faFileArrowDown}
         why={why}
         onStart={start}
+        onClose={close}
       />
     </>
   );

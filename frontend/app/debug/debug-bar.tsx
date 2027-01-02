@@ -9,7 +9,7 @@ import { faRotateLeft } from "@fortawesome/sharp-solid-svg-icons/faRotateLeft";
 import { faShare } from "@fortawesome/sharp-solid-svg-icons/faShare";
 import { faStop } from "@fortawesome/sharp-solid-svg-icons/faStop";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 
 import { Busy } from "~/components/feedback";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
@@ -17,6 +17,7 @@ import { DebugStep } from "~/gen/dbselect/v1/debug_pb";
 import { errorMessage } from "~/lib/api";
 import { useLasting } from "~/lib/lasting";
 import { useNarrow } from "~/lib/narrow";
+import { useNow } from "~/lib/now";
 import {
   frameName,
   leavesSays,
@@ -44,20 +45,6 @@ const SOON = 60_000;
 export function useStanding(live: Live): boolean {
   const away = useLasting(live.phase === "running" && live.stops > 0, SETTLED);
   return live.phase === "paused" || (live.phase === "running" && live.stops > 0 && !away);
-}
-
-/** useNow is the time, each second while on. */
-function useNow(on: boolean): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!on) {
-      return;
-    }
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [on]);
-  return now;
 }
 
 /**

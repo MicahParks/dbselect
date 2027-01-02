@@ -1,7 +1,7 @@
 import { isAccess, isAccessPath } from "~/access/model";
 import { openAccess } from "~/access/open";
 import { meetTable, openDumps } from "~/dump/open";
-import { isDataFiles, isDump, isFiles, openFileQuery } from "~/files/model";
+import { fileName, isDataFiles, isDump, isFiles, openFileQuery } from "~/files/model";
 import { connect } from "~/files/unlock";
 import { RelationKind } from "~/gen/dbselect/v1/catalog_pb";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
@@ -256,11 +256,6 @@ export interface SourceFile {
   path: string;
   name: string;
   schema?: string;
-}
-
-/** fileName is the last part of a path of any system. */
-export function fileName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
 }
 
 /** sourceFile is the file a comparison names, or nothing where its source is a schema. */

@@ -25,10 +25,14 @@ import {
   dumpDirectory,
   useTools,
 } from "./parts";
+import { running } from "./lifecycle";
+import { closeToolDialog } from "./open";
 import { useToolRun, type ToolRun } from "./run";
 import { RunView } from "./run-view";
 import { OpenDump, opensDump } from "./open-dump";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
+
+const close = () => closeToolDialog("restore");
 
 /**
  * RestoreDialog reads a dump into the connection's database with the database's own tool. It names the database
@@ -43,7 +47,6 @@ export function RestoreDialog({ open, round }: { open: boolean; round: number })
   const [drops, setDrops] = useState(false);
   return (
     <ToolDialog
-      kind="restore"
       open={open}
       label={
         traits?.dump?.restoreNewDatabase
@@ -51,7 +54,8 @@ export function RestoreDialog({ open, round }: { open: boolean; round: number })
           : `Restore into ${nameOf(connection.database)}`
       }
       danger={drops}
-      run={tool.run}
+      busy={running(tool.run)}
+      onClose={close}
     >
       {round > 0 && traits?.dump && (
         <Form key={round} open={open} dump={traits.dump} tool={tool} onDrops={setDrops} />
@@ -301,13 +305,14 @@ function Form({
         />
       )}
       <RunFooter
-        kind="restore"
+        noun="restore"
         tool={tool}
         action="Restore"
         icon={faFileArrowUp}
         danger={clean}
         why={why}
         onStart={start}
+        onClose={close}
       />
     </>
   );

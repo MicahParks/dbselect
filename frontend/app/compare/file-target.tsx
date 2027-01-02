@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faCircleCheck } from "@fortawesome/sharp-solid-svg-icons/faCircleCheck";
@@ -41,6 +40,7 @@ import {
 } from "./files";
 import { type Migrated, useMigration } from "./migration-dialog";
 import { byHand } from "./model";
+import { Reading } from "./reading";
 import { RoutineNotes } from "./routine-notes";
 import { type Picked, Sides } from "./sides";
 import { tickCommands, Ticked, TickList, tickTools, useTicks } from "./ticks";
@@ -252,16 +252,7 @@ export function FileTarget() {
       </State>
     );
   } else if (compare.isPending) {
-    body = (
-      <div className="pane-state compare-reading">
-        <Busy>Reading both sides…</Busy>
-        <div className="compare-skeleton" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <wa-skeleton key={i} effect="sheen"></wa-skeleton>
-          ))}
-        </div>
-      </div>
-    );
+    body = <Reading>Reading both sides…</Reading>;
   } else if (compare.error) {
     body = (
       <State>

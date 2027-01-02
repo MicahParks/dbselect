@@ -1,11 +1,9 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
 import type WaTreeItem from "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
 import "@awesome.me/webawesome-pro/dist/components/tree/tree.js";
 import { faArrowRotateRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRotateRight";
-import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -13,9 +11,9 @@ import { useMatch, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import type { AcrossSource } from "~/gen/dbselect/v1/across_pb";
 import { engineName } from "~/lib/engine";
-import { typed } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import { catalogQuery } from "~/lib/session";
 import { Branch } from "~/workspace/catalog";
@@ -105,20 +103,13 @@ export function Sources() {
   return (
     <>
       <div className="sidebar-tools">
-        <wa-input
-          className="catalog-filter label-hidden"
-          size="s"
+        <FilterField
           label="Filter tables"
           placeholder="Filter tables…"
-          type="search"
+          className="catalog-filter"
           value={filter}
-          onInput={(e) => setFilter(typed(e))}
-          with-clear
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </span>
-        </wa-input>
+          onChange={setFilter}
+        />
         <wa-button
           id="across-refresh"
           size="s"

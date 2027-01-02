@@ -7,13 +7,13 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import type { Command } from "~/components/palette";
 import type { ToolbarItem } from "~/components/toolbar";
 import type { CompareUses } from "~/dependencies/difference-uses";
 import type { SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import type { Judged } from "~/impact/impact";
 import { countOf } from "~/lib/text";
-import { FilterField } from "./filter-field";
 import { GroupItem } from "./group-item";
 import { appliable, chosen, type Group, grouped, matching, type Overrides, setAll } from "./model";
 

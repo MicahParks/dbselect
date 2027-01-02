@@ -1,11 +1,9 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
-import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faShieldHalved } from "@fortawesome/sharp-solid-svg-icons/faShieldHalved";
@@ -18,6 +16,7 @@ import { useNavigate } from "react-router";
 import { openDecidedAiWrites } from "~/components/ai-writes";
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { notify } from "~/components/toast";
 import {
   McpAccess,
@@ -28,7 +27,6 @@ import { FILTER_FROM } from "~/connect/saved-card";
 import { configClient } from "~/lib/api";
 import { savedLetters } from "~/files/letters";
 import { engineName } from "~/lib/engine";
-import { typed } from "~/lib/events";
 import { useMedia } from "~/lib/media";
 import { accessAllowed, accessLevels, accessText, aiReadOnly, asksToRead } from "~/lib/mcp";
 import { McpDumpFolder } from "./mcp-dump-folder";
@@ -126,20 +124,13 @@ export function McpAccessList({
       ) : (
         <>
           {saved.length >= FILTER_FROM && (
-            <wa-input
-              className="access-filter label-hidden"
+            <FilterField
               label="Filter"
               placeholder="Filter by name or engine…"
-              type="search"
-              size="s"
-              with-clear
+              className="access-filter"
               value={filter}
-              onInput={(e) => setFilter(typed(e))}
-            >
-              <span slot="start">
-                <FontAwesomeIcon icon={faMagnifyingGlass} />
-              </span>
-            </wa-input>
+              onChange={setFilter}
+            />
           )}
           <ul className="access-list" aria-label="AI access of each saved connection">
             {shown.map((c) => {

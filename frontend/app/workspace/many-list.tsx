@@ -2,8 +2,8 @@ import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { FilterField } from "~/compare/filter-field";
 import { Elapsed } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { markOf } from "~/lib/mark";
 import { formatDuration } from "~/lib/text";
 import { answerText, lacking, type Answer, type ManyColumn } from "./many";

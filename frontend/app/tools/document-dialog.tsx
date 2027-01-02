@@ -31,10 +31,13 @@ import {
 } from "./document";
 import { running } from "./lifecycle";
 import { reformatted, type Table } from "./model";
+import { closeToolDialog } from "./open";
 import { PickMany, SavePath } from "./parts";
 import { useDocumentRun, type DocumentRun } from "./run";
 import { Going, Outcome } from "./run-view";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
+
+const close = () => closeToolDialog("document");
 
 const NOTHING: Documented = { schema: "" };
 
@@ -58,14 +61,18 @@ export function DocumentDialog({
   /** documented is what the dialog was opened on; it keeps the last through its closing. */
   documented?: Documented;
 }) {
-  const { connection } = useWorkspace();
-  const documenting = useDocumentRun(connection.id, round);
+  const documenting = useDocumentRun(round);
   const [last, setLast] = useState(documented ?? NOTHING);
   if (documented && documented !== last) {
     setLast(documented);
   }
   return (
-    <ToolDialog kind="document" open={open} label={`Document ${last.schema}`} run={documenting.run}>
+    <ToolDialog
+      open={open}
+      label={`Document ${last.schema}`}
+      busy={running(documenting.run)}
+      onClose={close}
+    >
       {round > 0 && <Form key={round} documented={last} documenting={documenting} />}
     </ToolDialog>
   );
@@ -267,12 +274,13 @@ function Form({ documented, documenting }: { documented: Documented; documenting
         </div>
       )}
       <RunFooter
-        kind="document"
+        noun="document"
         tool={documenting}
         action="Document"
         icon={faFileLines}
         why={catalog.isPending ? "Reading the catalog…" : waitsFor(options, holds)}
         onStart={start}
+        onClose={close}
       />
     </>
   );

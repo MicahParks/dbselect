@@ -3,13 +3,11 @@ import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import "@awesome.me/webawesome-pro/dist/components/details/details.js";
 import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
 import type WaButton from "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import { faArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowLeft";
 import { faCheck } from "@fortawesome/sharp-solid-svg-icons/faCheck";
 import { faInbox } from "@fortawesome/sharp-solid-svg-icons/faInbox";
-import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
@@ -35,9 +33,9 @@ import {
   outcomeOf,
   outcomeWords,
   secondsLeft,
-  useNow,
   waitingOf,
 } from "~/lib/approvals";
+import { useNow } from "~/lib/now";
 import { autofocus } from "~/lib/autofocus";
 import { engineName } from "~/lib/engine";
 import { own, typed } from "~/lib/events";
@@ -49,6 +47,7 @@ import { countOf, revealed } from "~/lib/text";
 import { ConnectionName } from "./connection-name";
 import { ErrorCallout } from "./error-callout";
 import { Busy, EmptyState } from "./feedback";
+import { FilterField } from "./filter-field";
 import { TabPanel, Tabs } from "./tabs";
 import { notify } from "./toast";
 
@@ -543,20 +542,12 @@ function Decided({ decided }: { decided: Approval[] }) {
   return (
     <div className="ai-writes-decided">
       {decided.length >= FILTER_FROM && (
-        <wa-input
-          className="label-hidden"
+        <FilterField
           label="Filter"
           placeholder="Filter by connection, client, or SQL…"
-          type="search"
-          size="s"
-          with-clear
           value={filter}
-          onInput={(e) => setFilter(typed(e))}
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </span>
-        </wa-input>
+          onChange={setFilter}
+        />
       )}
       {shown.map((a) => {
         const { word, chip } = outcomeOf(a.state);

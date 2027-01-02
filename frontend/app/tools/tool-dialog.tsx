@@ -9,31 +9,30 @@ import type { ReactNode } from "react";
 
 import { own } from "~/lib/events";
 import { running, type Lifecycle } from "./lifecycle";
-import { closeToolDialog, type DialogKind } from "./open";
 import type { RunOf } from "./run";
 
 /**
- * ToolDialog is the frame of the Dump, the Restore, and the Export all rows dialog. It stays mounted and shut
- * until it opens, and while its run goes neither Escape nor a click outside closes it: Cancel is the one way to
- * stop a run.
+ * ToolDialog is the frame of a dialog that runs something: a dump, an export, a file written. It stays mounted and
+ * shut until it opens, and while it is busy neither Escape nor a click outside closes it: its own Cancel is the one
+ * way to stop a run.
  */
 export function ToolDialog({
-  kind,
   open,
   label,
   danger,
-  run,
+  busy,
+  onClose,
   children,
 }: {
-  kind: DialogKind;
   open: boolean;
   label: string;
   /** danger draws the dialog as one for what cannot be taken back. */
   danger?: boolean;
-  run: Lifecycle;
+  busy: boolean;
+  /** onClose is told once the dialog is gone. */
+  onClose: () => void;
   children: ReactNode;
 }) {
-  const busy = running(run);
   return (
     <wa-dialog
       className={danger ? "tool-dialog danger-dialog" : "tool-dialog"}
@@ -45,7 +44,7 @@ export function ToolDialog({
           event.preventDefault();
         }
       })}
-      onwa-after-hide={own(() => closeToolDialog(kind))}
+      onwa-after-hide={own(onClose)}
     >
       {children}
     </wa-dialog>
@@ -54,28 +53,33 @@ export function ToolDialog({
 
 /**
  * RunFooter is the dialog's buttons at each point of a run: Cancel and the action before it, the way to stop it
- * while it goes, and after it Close, with the way back to the options where it did not finish. `why` says what
+ * while it goes, and after it Close, with the way back to what was asked where it did not finish. `why` says what
  * the action still waits for.
  */
 export function RunFooter({
-  kind,
+  noun,
+  asked = "the options",
   tool,
   action,
   icon,
   danger,
   why,
   onStart,
+  onClose,
 }: {
-  kind: DialogKind;
+  /** noun is what runs, as its Cancel calls it. */
+  noun: string;
+  /** asked is what the way back leads to. */
+  asked?: string;
   tool: Pick<RunOf<Lifecycle, never>, "run" | "cancel" | "reset">;
   action: string;
   icon: IconDefinition;
   danger?: boolean;
   why: string;
   onStart: () => void;
+  onClose: () => void;
 }) {
   const { run } = tool;
-  const close = () => closeToolDialog(kind);
   if (run.phase === "idle") {
     return (
       <>
@@ -84,7 +88,7 @@ export function RunFooter({
             {why}
           </span>
         )}
-        <wa-button slot="footer" appearance="plain" onClick={close}>
+        <wa-button slot="footer" appearance="plain" onClick={onClose}>
           Cancel
         </wa-button>
         <wa-button
@@ -110,7 +114,7 @@ export function RunFooter({
         loading={run.phase === "cancelling"}
         onClick={tool.cancel}
       >
-        Cancel the {kind}
+        Cancel the {noun}
       </wa-button>
     );
   }
@@ -118,10 +122,14 @@ export function RunFooter({
     <>
       {run.phase !== "done" && (
         <wa-button slot="footer" appearance="plain" onClick={tool.reset}>
-          Back to the options
+          Back to {asked}
         </wa-button>
       )}
-      <wa-button slot="footer" variant={run.phase === "done" ? "brand" : "neutral"} onClick={close}>
+      <wa-button
+        slot="footer"
+        variant={run.phase === "done" ? "brand" : "neutral"}
+        onClick={onClose}
+      >
         Close
       </wa-button>
     </>

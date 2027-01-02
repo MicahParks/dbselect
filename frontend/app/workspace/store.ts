@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { isFileId } from "~/lib/folder";
-import { fileName } from "~/compare/files";
+import { fileName } from "~/files/model";
 import { listenerSet } from "~/lib/listeners";
 import { keepTabs, keptTabs } from "./kept-tabs";
 import { manyRuns } from "./many-runs";
@@ -920,20 +920,26 @@ function isComparedFile(file: unknown): boolean {
 
 const COMPARE_KEYS = { source: "source", sourceSchema: "from", targetSchema: "to" } as const;
 
+/** sidesOf is a query that names the schemas of a compare or a conversion, each left out while it is empty. */
+function sidesOf(c: Conversion): URLSearchParams {
+  const named = Object.entries(COMPARE_KEYS).map(([field, key]) => [
+    key,
+    c[field as keyof typeof COMPARE_KEYS],
+  ]);
+  return new URLSearchParams(named.filter(([, name]) => name !== ""));
+}
+
+/** pageHref is a workspace's page with its query, where there is one. */
+function pageHref(connectionId: string, page: string, query: URLSearchParams): string {
+  return `/c/${connectionId}/${page}${query.size === 0 ? "" : `?${query}`}`;
+}
+
 /**
- * compareHref is a compare in its target's workspace. Its schemas are its query, each left out while it is
- * empty: a compare opens before its source is picked. The data view and its one table are named there too.
+ * compareHref is a compare in its target's workspace. Its schemas are its query: a compare opens before its source is
+ * picked. The data view and its one table are named there too.
  */
 export function compareHref(connectionId: string, c: Comparison): string {
-  const query = new URLSearchParams();
-  for (const [field, key] of Object.entries(COMPARE_KEYS) as [
-    keyof typeof COMPARE_KEYS,
-    string,
-  ][]) {
-    if (c[field] !== "") {
-      query.set(key, c[field]);
-    }
-  }
+  const query = sidesOf(c);
   if (c.file) {
     query.set(c.file.format, c.file.path);
     if (c.file.schema !== undefined) {
@@ -949,8 +955,7 @@ export function compareHref(connectionId: string, c: Comparison): string {
   if (c.table && c.sourceTable) {
     query.set("with", c.sourceTable);
   }
-  const text = query.toString();
-  return `/c/${connectionId}/compare${text === "" ? "" : `?${text}`}`;
+  return pageHref(connectionId, "compare", query);
 }
 
 /** comparisonOf is the comparison a compare's query names. */
@@ -972,17 +977,7 @@ export function comparisonOf(search: string): Comparison {
 
 /** convertHref is a conversion in its target's workspace, its schemas its query as a compare's are. */
 export function convertHref(connectionId: string, c: Conversion): string {
-  const query = new URLSearchParams();
-  for (const [field, key] of Object.entries(COMPARE_KEYS) as [
-    keyof typeof COMPARE_KEYS,
-    string,
-  ][]) {
-    if (c[field] !== "") {
-      query.set(key, c[field]);
-    }
-  }
-  const text = query.toString();
-  return `/c/${connectionId}/convert${text === "" ? "" : `?${text}`}`;
+  return pageHref(connectionId, "convert", sidesOf(c));
 }
 
 /** conversionOf is the conversion a query names. */

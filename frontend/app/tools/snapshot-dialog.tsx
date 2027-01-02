@@ -1,6 +1,5 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
-import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
@@ -15,10 +14,10 @@ import { useId, useRef, useState } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
 import { notify } from "~/components/toast";
+import { fileName } from "~/files/model";
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import type { SnapshotContents } from "~/gen/dbselect/v1/schema_compare_pb";
 import { client } from "~/lib/api";
-import { own } from "~/lib/events";
 import { fileNameOf } from "~/lib/download";
 import { countUsage } from "~/lib/reporting";
 import { catalogQuery } from "~/lib/session";
@@ -26,6 +25,7 @@ import { countOf } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
 import { closeToolDialog, type Snapped } from "./open";
 import { SavePath } from "./parts";
+import { ToolDialog } from "./tool-dialog";
 
 const NOTHING: Snapped = { schema: "" };
 
@@ -50,24 +50,18 @@ export function SnapshotDialog({
   const [writing, setWriting] = useState(false);
   const saved = useRef(false);
   return (
-    <wa-dialog
-      className="tool-dialog"
+    <ToolDialog
       label={last.choice ? "Save a schema snapshot" : `Save a snapshot of ${last.schema}`}
       open={open}
-      light-dismiss={!writing}
-      onwa-hide={own((event) => {
-        if (writing && open) {
-          event.preventDefault();
-        }
-      })}
-      onwa-after-hide={own(() => {
+      busy={writing}
+      onClose={() => {
         close();
         // What goes on may ask in a dialog of its own, so this one has gone first.
         if (saved.current) {
           saved.current = false;
           last.onSaved?.();
         }
-      })}
+      }}
     >
       {round > 0 && (
         <Form
@@ -81,7 +75,7 @@ export function SnapshotDialog({
           }}
         />
       )}
-    </wa-dialog>
+    </ToolDialog>
   );
 }
 
@@ -124,7 +118,7 @@ function Form({
       });
     },
     onSuccess: (saved) => {
-      const name = saved.path.split(/[\\/]/).pop() ?? saved.path;
+      const name = fileName(saved.path);
       countUsage(Feature.EXPORTS);
       notify(
         saved.unchanged

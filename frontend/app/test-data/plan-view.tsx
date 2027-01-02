@@ -2,7 +2,6 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/progress-bar/progress-bar.js";
-import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowRotateLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowRotateLeft";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
@@ -17,12 +16,14 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { FilterField } from "~/compare/filter-field";
+import { Reading } from "~/compare/reading";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ErrorCallout } from "~/components/error-callout";
-import { Busy, Elapsed, EmptyState } from "~/components/feedback";
+import { Elapsed, EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
+import { fileName } from "~/files/model";
 import type { TestDataGeneratorInfo } from "~/gen/dbselect/v1/test_data_pb";
 import { typed } from "~/lib/events";
 import { countOf, formatCount } from "~/lib/text";
@@ -39,7 +40,6 @@ import {
   withRows,
   yours,
 } from "./model";
-import { fileOf } from "./save-dialog";
 import type { TestData, TestDataState } from "./store";
 import { TableItem } from "./table-item";
 
@@ -304,14 +304,7 @@ export function PlanView({
 
   if (plan === undefined) {
     return state.planError === undefined ? (
-      <div className="pane-state compare-reading">
-        <Busy>Reading the tables of {schema}…</Busy>
-        <div className="compare-skeleton" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <wa-skeleton key={i} effect="sheen"></wa-skeleton>
-          ))}
-        </div>
-      </div>
+      <Reading>Reading the tables of {schema}…</Reading>
     ) : (
       <div className="pane-scroll compare-scroll">
         <ErrorCallout
@@ -342,7 +335,7 @@ export function PlanView({
         <div className="data-progress">
           <div className="tool-progress">
             <wa-progress-bar
-              label={`Writing ${fileOf(saving.path)}`}
+              label={`Writing ${fileName(saving.path)}`}
               value={
                 (100 *
                   (saving.table + (place ? saving.rows / Math.max(1, Number(place.rows)) : 0))) /
@@ -351,7 +344,7 @@ export function PlanView({
             ></wa-progress-bar>
             <span className="tool-progress-text" role="status">
               <span>
-                Writing <span className="mono">{fileOf(saving.path)}</span>: table{" "}
+                Writing <span className="mono">{fileName(saving.path)}</span>: table{" "}
                 {formatCount(saving.table + 1)} of {formatCount(plan.order.length)}
               </span>
               <Elapsed />

@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
 import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
@@ -11,7 +10,6 @@ import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotat
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
-import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faShapes } from "@fortawesome/sharp-solid-svg-icons/faShapes";
 import { faSliders } from "@fortawesome/sharp-solid-svg-icons/faSliders";
@@ -24,6 +22,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { compareFiles } from "~/compare/files";
+import { FilterField } from "~/components/filter-field";
 import { DumpHead, DumpMark } from "~/dump/status";
 import { FileChanged } from "~/files/file-changed";
 import { fileIcon, fileName, isDataFiles, isDump, isFiles } from "~/files/model";
@@ -31,7 +30,6 @@ import { openFiles } from "~/files/open";
 import { type Package, type Relation, type Routine } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
-import { typed } from "~/lib/events";
 import { catalogQuery, invalidateCatalog } from "~/lib/session";
 import { typesColumns } from "~/table/import/types";
 import { NewTableDialog } from "~/table/new-table";
@@ -109,20 +107,13 @@ export function Catalog() {
   return (
     <>
       <div className="sidebar-tools">
-        <wa-input
-          className="catalog-filter label-hidden"
-          size="s"
+        <FilterField
           label="Filter"
           placeholder="Filter…"
-          type="search"
+          className="catalog-filter"
           value={filter}
-          onInput={(e) => setFilter(typed(e))}
-          with-clear
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </span>
-        </wa-input>
+          onChange={setFilter}
+        />
         {files && (
           <>
             <wa-button id="add-files" size="s" appearance="plain" onClick={openFiles}>

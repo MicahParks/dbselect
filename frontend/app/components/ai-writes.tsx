@@ -14,10 +14,10 @@ import {
   leftText,
   secondsLeft,
   useApprovals,
-  useNow,
   useWatchApprovals,
   waitingOf,
 } from "~/lib/approvals";
+import { useNow } from "~/lib/now";
 import { desktop } from "~/lib/desktop";
 import { listenerSet } from "~/lib/listeners";
 import { useSavedConnections } from "~/lib/session";

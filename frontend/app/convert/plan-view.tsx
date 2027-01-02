@@ -1,7 +1,6 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import "@awesome.me/webawesome-pro/dist/components/progress-bar/progress-bar.js";
-import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
@@ -18,9 +17,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { FilterField } from "~/compare/filter-field";
+import { Reading } from "~/compare/reading";
 import { ErrorCallout } from "~/components/error-callout";
-import { Busy, EmptyState } from "~/components/feedback";
+import { EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { downloadFile, fileNameOf } from "~/lib/download";
@@ -334,14 +334,7 @@ export function PlanView({
       )}
       <div ref={scroll} className="pane-scroll compare-scroll" tabIndex={-1}>
         {listed === undefined && state.planError === undefined ? (
-          <div className="pane-state compare-reading">
-            <Busy>Listing the tables of {names.source}…</Busy>
-            <div className="compare-skeleton" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, i) => (
-                <wa-skeleton key={i} effect="sheen"></wa-skeleton>
-              ))}
-            </div>
-          </div>
+          <Reading>Listing the tables of {names.source}…</Reading>
         ) : listed === undefined ? (
           <ErrorCallout
             title="The tables could not be listed"

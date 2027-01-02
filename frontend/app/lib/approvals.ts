@@ -1,5 +1,5 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { type Approval, ApprovalState } from "~/gen/dbselect/v1/approval_service_pb";
 import { approvalClient } from "./api";
@@ -74,20 +74,6 @@ export function secondsLeft(approval: Approval, now: number): number {
 /** leftText is seconds as a countdown: "4:12". */
 export function leftText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/** useNow is the time, read again each second while on. */
-export function useNow(on: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!on) {
-      return;
-    }
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [on]);
-  return now;
 }
 
 /** outcomeOf is a request that no longer waits, in a word and the chip it is drawn as. */

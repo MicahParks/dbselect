@@ -30,10 +30,13 @@ import {
 } from "./export";
 import { running } from "./lifecycle";
 import { reformatted } from "./model";
+import { closeToolDialog } from "./open";
 import { SavePath } from "./parts";
 import { useExportRun, type ExportRun } from "./run";
 import { Going, Outcome } from "./run-view";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
+
+const close = () => closeToolDialog("export");
 
 /**
  * ExportDialog writes every row a statement returns to a file on the machine dbSelect runs on. The binary runs
@@ -59,7 +62,12 @@ export function ExportDialog({
     setLast(statement);
   }
   return (
-    <ToolDialog kind="export" open={open} label="Export all rows to file" run={exporting.run}>
+    <ToolDialog
+      open={open}
+      label="Export all rows to file"
+      busy={running(exporting.run)}
+      onClose={close}
+    >
       {last && <Form key={round} statement={last} exporting={exporting} />}
     </ToolDialog>
   );
@@ -218,12 +226,13 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
         </div>
       )}
       <RunFooter
-        kind="export"
+        noun="export"
         tool={exporting}
         action="Export"
         icon={faFileExport}
         why={waitsFor(options, pick !== undefined)}
         onStart={() => start()}
+        onClose={close}
       />
     </>
   );

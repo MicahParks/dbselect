@@ -16,6 +16,7 @@ import { type ReactNode, useId, useMemo, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { countOf, formatCount } from "~/lib/text";
@@ -27,7 +28,6 @@ import { compared, differing, progressOf, sameRows, sections } from "./data-run"
 import { checkedIn, rowsOf, setTables, unsyncable } from "./data-selection";
 import type { DataCompare, DataState } from "./data-store";
 import { editNotes, NoteItems, unprovenSays } from "./excel-notes";
-import { FilterField } from "./filter-field";
 import { NotHeld } from "./not-held";
 import { ReportDialog } from "./report-dialog";
 import { countPairs } from "./files";

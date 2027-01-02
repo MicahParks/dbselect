@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -7,6 +6,7 @@ import { type ReactNode, useState } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import { notify } from "~/components/toast";
+import { fileName } from "~/files/model";
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import {
   type MigrationFile,
@@ -15,11 +15,10 @@ import {
 } from "~/gen/dbselect/v1/schema_compare_pb";
 import { client } from "~/lib/api";
 import { fileNameOf } from "~/lib/download";
-import { own } from "~/lib/events";
 import { countUsage } from "~/lib/reporting";
 import { countOf } from "~/lib/text";
 import { SavePath } from "~/tools/parts";
-import { fileName } from "./files";
+import { ToolDialog } from "~/tools/tool-dialog";
 import { downOf } from "./migration";
 
 /** Migrated is a compare whose checked differences are written as a migration. */
@@ -46,22 +45,11 @@ export function useMigration(migrated: Migrated): { write: () => void; dialog: R
       setOpen(true);
     },
     dialog: (
-      <wa-dialog
-        className="tool-dialog"
-        label="Write migration"
-        open={open}
-        light-dismiss={!writing}
-        onwa-hide={own((event) => {
-          if (writing && open) {
-            event.preventDefault();
-          }
-        })}
-        onwa-after-hide={own(close)}
-      >
+      <ToolDialog label="Write migration" open={open} busy={writing} onClose={close}>
         {round > 0 && (
           <Form key={round} migrated={asked} open={open} onWriting={setWriting} onClose={close} />
         )}
-      </wa-dialog>
+      </ToolDialog>
     ),
   };
 }

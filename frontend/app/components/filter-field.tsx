@@ -10,26 +10,31 @@ export function FilterField({
   ref,
   label,
   placeholder,
+  className = "",
   value,
   onChange,
+  onKeyDown,
 }: {
   ref?: (field: WaInput | null) => void;
   label: string;
   placeholder: string;
+  className?: string;
   value: string;
   onChange: (value: string) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
 }) {
   return (
     <wa-input
       ref={ref}
       size="s"
       label={label}
-      className="label-hidden"
+      className={`label-hidden ${className}`}
       placeholder={placeholder}
       type="search"
       with-clear
       value={value}
       onInput={(e) => onChange(typed(e))}
+      onKeyDown={onKeyDown}
     >
       <span slot="start">
         <FontAwesomeIcon icon={faMagnifyingGlass} />

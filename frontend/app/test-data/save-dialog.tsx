@@ -3,17 +3,13 @@ import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import { useState } from "react";
 
 import { notify } from "~/components/toast";
+import { fileName } from "~/files/model";
 import { errorMessage } from "~/lib/api";
 import { fileNameOf } from "~/lib/download";
 import { own } from "~/lib/events";
 import { countOf } from "~/lib/text";
 import { SavePath } from "~/tools/parts";
 import type { TestData } from "./store";
-
-/** fileOf is a path's file, by which a sentence calls it. */
-export function fileOf(path: string): string {
-  return path.split(/[/\\]/).at(-1) || path;
-}
 
 /** SaveDialog asks where the plan's rows are written as SQL. The file is written behind the plan, which says how far. */
 export function SaveDialog({
@@ -39,7 +35,7 @@ export function SaveDialog({
         notify(`The SQL could not be saved: ${errorMessage(written.error)}`, "danger", 8000);
       } else {
         notify(
-          `Saved ${countOf(written.rows, "row")} to ${fileOf(written.path)}. Nothing was filled.`,
+          `Saved ${countOf(written.rows, "row")} to ${fileName(written.path)}. Nothing was filled.`,
         );
       }
     });

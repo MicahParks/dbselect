@@ -1,6 +1,5 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/drawer/drawer.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import { faArrowUpRightFromSquare } from "@fortawesome/sharp-solid-svg-icons/faArrowUpRightFromSquare";
@@ -9,7 +8,6 @@ import { faEllipsis } from "@fortawesome/sharp-solid-svg-icons/faEllipsis";
 import { faExpand } from "@fortawesome/sharp-solid-svg-icons/faExpand";
 import { faListTree } from "@fortawesome/sharp-solid-svg-icons/faListTree";
 import { faLocationCrosshairs } from "@fortawesome/sharp-solid-svg-icons/faLocationCrosshairs";
-import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faMagnifyingGlassMinus } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassMinus";
 import { faMagnifyingGlassPlus } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassPlus";
 import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
@@ -26,6 +24,7 @@ import {
   type PictureChoice,
 } from "~/components/export-dropdown";
 import { EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { ZOOM_STEP } from "~/diagram/pan-zoom";
@@ -34,7 +33,7 @@ import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { DependencyDirection, DependencyKind } from "~/gen/dbselect/v1/dependency_pb";
 import { errorMessage } from "~/lib/api";
 import { can, engineName } from "~/lib/engine";
-import { own, typed } from "~/lib/events";
+import { own } from "~/lib/events";
 import { useNarrow } from "~/lib/narrow";
 import { catalogQuery } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
@@ -285,24 +284,17 @@ export function GraphPanel({ of }: { of: GraphOf }) {
       grow: true,
       basis: 8,
       slot: (
-        <wa-input
-          size="s"
+        <FilterField
           label="Find"
-          className="label-hidden diagram-filter"
           placeholder="Find a name or kind…"
-          type="search"
-          with-clear
+          className="diagram-filter"
           value={needle}
-          onInput={(e) => {
+          onChange={(text) => {
             sought.current = 0;
-            setNeedle(String(typed(e)));
+            setNeedle(text);
           }}
           onKeyDown={onFind}
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </span>
-        </wa-input>
+        />
       ),
     },
     {

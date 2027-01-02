@@ -1,17 +1,18 @@
-import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
-import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import { faCircleInfo } from "@fortawesome/sharp-solid-svg-icons/faCircleInfo";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 
 import { desktop, type Extension } from "~/lib/desktop";
-import { own } from "~/lib/events";
-import { follow, running } from "~/tools/lifecycle";
+import { running } from "~/tools/lifecycle";
 import { SavePath } from "~/tools/parts";
+import { useRun } from "~/tools/run";
 import { Going, Outcome } from "~/tools/run-view";
+import { RunFooter, ToolDialog } from "~/tools/tool-dialog";
 import { idleScript, reduceScript, type ScriptRun, type Wrote } from "./data-run";
+
+const scriptRuns = { idle: idleScript, reduce: reduceScript };
 
 /**
  * SaveDialog names a file on the machine dbSelect runs on and writes it from a compare: its checked rows as SQL, or a
@@ -52,51 +53,25 @@ export function SaveDialog({
   /** children say what the file will hold. */
   children: ReactNode;
 }) {
-  const [run, dispatch] = useReducer(reduceScript, idleScript);
+  const tool = useRun(scriptRuns, round);
+  const { run } = tool;
   const [path, setPath] = useState("");
   // The path the OS save dialog gave, which asked before replacing a file there.
   const [chosen, setChosen] = useState("");
-  const stop = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
-    dispatch({ type: "reset" });
     setPath("");
     setChosen("");
   }, [round]);
-  useEffect(() => () => stop.current?.abort(), []);
 
   const busy = running(run);
   const file = path.trim();
   const pick = desktop()?.pickSaveFile;
-  const start = () => {
-    const mine = new AbortController();
-    stop.current = mine;
-    dispatch({ type: "start", time: Date.now() });
-    follow(
-      write(file, chosen !== "" && file === chosen, mine.signal),
-      (events) => dispatch({ type: "events", events }),
-      (error) =>
-        dispatch({ type: "closed", time: Date.now(), cancelled: mine.signal.aborted, error }),
-    );
-  };
-  const cancel = () => {
-    dispatch({ type: "cancelling" });
-    stop.current?.abort();
-  };
+  const start = () =>
+    tool.start((_, signal) => write(file, chosen !== "" && file === chosen, signal));
   const why = file === "" ? (pick ? "Choose the file to write." : "Name the file to write.") : "";
 
   return (
-    <wa-dialog
-      className="tool-dialog"
-      label={label}
-      open={open}
-      light-dismiss={!busy}
-      onwa-hide={own((event) => {
-        if (busy && open) {
-          event.preventDefault();
-        }
-      })}
-      onwa-after-hide={own(onClose)}
-    >
+    <ToolDialog label={label} open={open} busy={busy} onClose={onClose}>
       {run.phase === "idle" ? (
         <div className="tool-form">
           <wa-callout variant="neutral">
@@ -141,49 +116,16 @@ export function SaveDialog({
           />
         </div>
       )}
-      {run.phase === "idle" ? (
-        <>
-          {why !== "" && (
-            <span slot="footer" className="tool-why">
-              {why}
-            </span>
-          )}
-          <wa-button slot="footer" appearance="plain" onClick={onClose}>
-            Cancel
-          </wa-button>
-          <wa-button slot="footer" variant="brand" disabled={why !== ""} onClick={start}>
-            <span slot="start">
-              <FontAwesomeIcon icon={faFloppyDisk} />
-            </span>
-            Save
-          </wa-button>
-        </>
-      ) : busy ? (
-        <wa-button
-          slot="footer"
-          appearance="outlined"
-          variant="danger"
-          loading={run.phase === "cancelling"}
-          onClick={cancel}
-        >
-          Cancel the save
-        </wa-button>
-      ) : (
-        <>
-          {run.phase !== "done" && (
-            <wa-button slot="footer" appearance="plain" onClick={() => dispatch({ type: "reset" })}>
-              Back to the file
-            </wa-button>
-          )}
-          <wa-button
-            slot="footer"
-            variant={run.phase === "done" ? "brand" : "neutral"}
-            onClick={onClose}
-          >
-            Close
-          </wa-button>
-        </>
-      )}
-    </wa-dialog>
+      <RunFooter
+        noun="save"
+        asked="the file"
+        tool={tool}
+        action="Save"
+        icon={faFloppyDisk}
+        why={why}
+        onStart={start}
+        onClose={onClose}
+      />
+    </ToolDialog>
   );
 }

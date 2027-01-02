@@ -16,10 +16,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
-import { FilterField } from "~/compare/filter-field";
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import {
   type IndexFinding,

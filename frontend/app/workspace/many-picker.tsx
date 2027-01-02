@@ -11,9 +11,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { AcrossPointer } from "~/across/pointer";
-import { FilterField } from "~/compare/filter-field";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { TabPanel, Tabs } from "~/components/tabs";
 import {
   Capability,

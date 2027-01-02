@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faCircleCheck } from "@fortawesome/sharp-solid-svg-icons/faCircleCheck";
 import { faEquals } from "@fortawesome/sharp-solid-svg-icons/faEquals";
@@ -9,7 +8,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 
 import { ErrorCallout } from "~/components/error-callout";
-import { Busy, EmptyState } from "~/components/feedback";
+import { EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { client } from "~/lib/api";
@@ -29,6 +28,7 @@ import {
 } from "./file-notes";
 import { CompareFrame, type Frame, Unpicked } from "./frame";
 import { byHand } from "./model";
+import { Reading } from "./reading";
 import { RoutineNotes } from "./routine-notes";
 
 const ROUTINES = "function, and procedure";
@@ -165,17 +165,10 @@ export function StructureView({ frame }: { frame: Frame }) {
             </EmptyState>
           </div>
         ) : compare.isPending ? (
-          <div className="pane-state compare-reading">
-            <Busy>
-              Reading {sourceName}
-              {file ? "" : ` and ${targetName}`}…
-            </Busy>
-            <div className="compare-skeleton" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, i) => (
-                <wa-skeleton key={i} effect="sheen"></wa-skeleton>
-              ))}
-            </div>
-          </div>
+          <Reading>
+            Reading {sourceName}
+            {file ? "" : ` and ${targetName}`}…
+          </Reading>
         ) : compare.error ? (
           <div className="pane-state">
             <ErrorCallout

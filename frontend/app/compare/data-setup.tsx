@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
@@ -12,7 +11,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
-import { Busy, EmptyState } from "~/components/feedback";
+import { EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { unfinished, useDump } from "~/dump/model";
@@ -29,10 +29,10 @@ import {
   type Pair,
 } from "./data-plan";
 import type { DataCompare, DataState, Sides } from "./data-store";
-import { FilterField } from "./filter-field";
 import { countPairs } from "./files";
 import type { Frame } from "./frame";
 import { PairItem } from "./pair-item";
+import { Reading } from "./reading";
 
 /**
  * DataSetup is a data compare before it reads a row: the pairs of tables, each to compare or not, with what
@@ -225,16 +225,9 @@ export function DataSetup({
       )}
       <div className="pane-scroll compare-scroll" tabIndex={-1}>
         {listing.isPending ? (
-          <div className="pane-state compare-reading">
-            <Busy>
-              Listing the tables of {frame.sourceName} and {frame.targetName}…
-            </Busy>
-            <div className="compare-skeleton" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, i) => (
-                <wa-skeleton key={i} effect="sheen"></wa-skeleton>
-              ))}
-            </div>
-          </div>
+          <Reading>
+            Listing the tables of {frame.sourceName} and {frame.targetName}…
+          </Reading>
         ) : listing.error ? (
           <ErrorCallout
             title="The tables could not be listed"

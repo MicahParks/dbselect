@@ -24,7 +24,8 @@ interface Live {
 interface Runs<R extends Lifecycle, E> {
   idle: R;
   reduce: (run: R, step: Step<E>) => R;
-  stop: (connectionId: string, id: string) => Promise<unknown>;
+  /** stop is left out of a run that ends with its stream, which giving up on it closes. */
+  stop?: (connectionId: string, id: string) => Promise<unknown>;
 }
 
 /** RunOf is a dialog's run: what its events have told, and the ways to start, stop, and forget it. */
@@ -41,10 +42,10 @@ export interface RunOf<R extends Lifecycle, M> {
  * it and waits for its stream to end; a caller that goes away while it runs cancels it. Each round, an opening of
  * the dialog, starts afresh.
  */
-function useRun<R extends Lifecycle, E>(
+export function useRun<R extends Lifecycle, E>(
   runs: Runs<R, E>,
-  connectionId: string,
   round: number,
+  connectionId = "",
 ): RunOf<R, E> {
   const [run, dispatch] = useReducer(runs.reduce, runs.idle);
   const live = useRef<Live | null>(null);
@@ -76,6 +77,10 @@ function useRun<R extends Lifecycle, E>(
     // The server stops the run and ends the stream once nothing of the run is left, so what the dialog then says
     // was kept is true. A server that could not be asked, or a stream that outlives the grace, is given up on.
     const giveUp = () => mine.stop.abort();
+    if (!runs.stop) {
+      giveUp();
+      return;
+    }
     void runs.stop(connectionId, mine.id).then(() => setTimeout(giveUp, GRACE), giveUp);
   }, [runs, connectionId]);
 
@@ -99,7 +104,7 @@ export type ToolRun = RunOf<tool.Run, { event?: ToolRunEvent }>;
 
 /** useToolRun runs one dump or restore at a time on a connection. */
 export function useToolRun(connectionId: string, round: number): ToolRun {
-  const { run, start, cancel, reset } = useRun(toolRuns, connectionId, round);
+  const { run, start, cancel, reset } = useRun(toolRuns, round, connectionId);
   const begin = useCallback<ToolRun["start"]>(
     (open) =>
       start(async function* (runId, signal) {
@@ -125,20 +130,18 @@ export type ExportRun = RunOf<exported.Run, ExportQueryResponse>;
 
 /** useExportRun runs one export of a statement's rows to a file at a time on a connection. */
 export function useExportRun(connectionId: string, round: number): ExportRun {
-  return useRun(exportRuns, connectionId, round);
+  return useRun(exportRuns, round, connectionId);
 }
 
 const documentRuns: Runs<documented.Run, ExportSchemaDocumentResponse> = {
   idle: documented.idle,
   reduce: documented.reduce,
-  // The server is asked nothing: it stops at the end of the stream, which giving up on it closes.
-  stop: () => Promise.reject(new Error("a document stops with its stream")),
 };
 
 /** DocumentRun is the Document schema dialog's run. */
 export type DocumentRun = RunOf<documented.Run, ExportSchemaDocumentResponse>;
 
-/** useDocumentRun writes one schema document at a time on a connection. */
-export function useDocumentRun(connectionId: string, round: number): DocumentRun {
-  return useRun(documentRuns, connectionId, round);
+/** useDocumentRun writes one schema document at a time. */
+export function useDocumentRun(round: number): DocumentRun {
+  return useRun(documentRuns, round);
 }

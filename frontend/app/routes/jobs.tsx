@@ -1,6 +1,5 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
@@ -18,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
+import { FilterField } from "~/components/filter-field";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
@@ -25,7 +25,6 @@ import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { type JobScheduler, JobSchedulerState } from "~/gen/dbselect/v1/server_job_pb";
 import { client } from "~/lib/api";
 import { can, engineName } from "~/lib/engine";
-import { typed } from "~/lib/events";
 import { label } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
@@ -153,20 +152,12 @@ export default function JobsTab() {
       grow: true,
       basis: 9,
       slot: (
-        <wa-input
-          className="label-hidden"
+        <FilterField
           label="Filter the jobs"
           placeholder="Filter by name, owner, or what it runs…"
-          size="s"
-          type="search"
-          with-clear
           value={needle}
-          onInput={(e) => setNeedle(typed(e))}
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </span>
-        </wa-input>
+          onChange={setNeedle}
+        />
       ),
     },
     {
