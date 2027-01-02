@@ -183,3 +183,11 @@ func TestPlanProperties(t *testing.T) {
 		t.Errorf("the scan's threads = %q", got)
 	}
 }
+
+func TestUnbracket(t *testing.T) {
+	for name, want := range map[string]string{"[a b]": "a b", "[a]]b]": "a]b", "[a]]]": "a]", "": ""} {
+		if got := unbracket(name); got != want {
+			t.Errorf("%s is %s, want %s", name, got, want)
+		}
+	}
+}

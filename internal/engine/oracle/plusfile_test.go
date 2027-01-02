@@ -55,7 +55,8 @@ func TestUnitOf(t *testing.T) {
 		"CREATE /* it */ FUNCTION a.f RETURN NUMBER IS":                 {"FUNCTION", "A", "F"},
 		"CREATE TYPE t AS OBJECT (a NUMBER)":                            {"TYPE", "S", "T"},
 		"CREATE TABLE package (a NUMBER)":                               {},
-		"DROP PROCEDURE p":                                              {},
+		"CREATE PROCEDURE IF NOT EXISTS body IS BEGIN NULL; END;":       {"PROCEDURE", "S", "BODY"},
+		"DROP PROCEDURE p": {},
 	} {
 		if kind, owner, name := unitOf(sql, "S"); kind != want[0] || kind != "" && (owner != want[1] || name != want[2]) {
 			t.Errorf("%s: got %s %s.%s", sql, kind, owner, name)

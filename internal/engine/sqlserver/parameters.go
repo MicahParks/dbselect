@@ -9,9 +9,6 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
-// maxDecimal is decimal's most digits.
-const maxDecimal = 38
-
 // binder names each value, which the driver sends as sp_executesql's parameters. A decimal and a date go as text
 // within a cast, which reads ISO 8601 alike under every language and DATEFORMAT.
 var binder = engine.Binder{
@@ -27,7 +24,7 @@ var binder = engine.Binder{
 		case v.Type == dbselectv1.ParameterType_PARAMETER_TYPE_BOOLEAN:
 			arg = v.Bool
 		case v.Type == dbselectv1.ParameterType_PARAMETER_TYPE_NUMBER:
-			number, exact := v.Number(maxDecimal)
+			number, exact := v.Number(mostDigits)
 			arg = number
 			if exact {
 				mark = cast(fmt.Sprintf("decimal(%d,%d)", v.Precision, v.Scale))

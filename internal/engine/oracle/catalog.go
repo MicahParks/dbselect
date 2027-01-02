@@ -146,145 +146,104 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 	)
 	others := without("owner", includeSystem)
 	g, gctx := crash.WithContext(ctx)
-	g.Go(func() error {
-		err := d.each(gctx, schemasSQL, nil, func(rows *sql.Rows) error {
-			var name, maintained string
-			if err := rows.Scan(&name, &maintained); err != nil {
-				return err
-			}
-			isSystem := maintained == "Y"
-			if !isSystem || includeSystem {
-				schemas = append(schemas, dbselectv1.Schema_builder{Name: proto.String(name), System: proto.Bool(isSystem)}.Build())
+	read := func(what, query string, fn func(rows *sql.Rows) error) {
+		g.Go(func() error {
+			if err := d.each(gctx, query, nil, fn); err != nil {
+				return fmt.Errorf("failed to list %s: %w", what, err)
 			}
 			return nil
 		})
-		if err != nil {
-			return fmt.Errorf("failed to list schemas: %w", err)
+	}
+	read("schemas", schemasSQL, func(rows *sql.Rows) error {
+		var name, maintained string
+		if err := rows.Scan(&name, &maintained); err != nil {
+			return err
+		}
+		isSystem := maintained == "Y"
+		if !isSystem || includeSystem {
+			schemas = append(schemas, dbselectv1.Schema_builder{Name: proto.String(name), System: proto.Bool(isSystem)}.Build())
 		}
 		return nil
 	})
-	g.Go(func() error {
-		query := fmt.Sprintf(relationsSQL, without("t.owner", includeSystem), without("v.owner", includeSystem), without("m.owner", includeSystem))
-		err := d.each(gctx, query, nil, func(rows *sql.Rows) error {
-			var schemaName, name, kind, comment string
-			var estimate int64
-			if err := rows.Scan(&schemaName, &name, &kind, &estimate, &comment); err != nil {
-				return err
-			}
-			relations = append(relations, owned[*dbselectv1.Relation]{schemaName, dbselectv1.Relation_builder{
-				Name:          proto.String(name),
-				Kind:          relationKinds[kind].Enum(),
-				Comment:       proto.String(strings.TrimSpace(comment)),
-				EstimatedRows: proto.Float64(float64(estimate)),
-			}.Build()})
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list relations: %w", err)
+	read("relations", fmt.Sprintf(relationsSQL, without("t.owner", includeSystem), without("v.owner", includeSystem), without("m.owner", includeSystem)), func(rows *sql.Rows) error {
+		var schemaName, name, kind, comment string
+		var estimate int64
+		if err := rows.Scan(&schemaName, &name, &kind, &estimate, &comment); err != nil {
+			return err
 		}
+		relations = append(relations, owned[*dbselectv1.Relation]{schemaName, dbselectv1.Relation_builder{
+			Name:          proto.String(name),
+			Kind:          relationKinds[kind].Enum(),
+			Comment:       proto.String(strings.TrimSpace(comment)),
+			EstimatedRows: proto.Float64(float64(estimate)),
+		}.Build()})
 		return nil
 	})
-	g.Go(func() error {
-		err := d.each(gctx, fmt.Sprintf(sequencesSQL, without("sequence_owner", includeSystem)), nil, func(rows *sql.Rows) error {
-			var schemaName, name string
-			if err := rows.Scan(&schemaName, &name); err != nil {
-				return err
-			}
-			sequences = append(sequences, owned[*dbselectv1.Sequence]{schemaName, dbselectv1.Sequence_builder{
-				Name:     proto.String(name),
-				DataType: proto.String("NUMBER"),
-			}.Build()})
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list sequences: %w", err)
+	read("sequences", fmt.Sprintf(sequencesSQL, without("sequence_owner", includeSystem)), func(rows *sql.Rows) error {
+		var schemaName, name string
+		if err := rows.Scan(&schemaName, &name); err != nil {
+			return err
 		}
+		sequences = append(sequences, owned[*dbselectv1.Sequence]{schemaName, dbselectv1.Sequence_builder{
+			Name:     proto.String(name),
+			DataType: proto.String("NUMBER"),
+		}.Build()})
 		return nil
 	})
-	g.Go(func() error {
-		err := d.each(gctx, fmt.Sprintf(columnNamesSQL, others), nil, func(rows *sql.Rows) error {
-			var c columnName
-			var hidden string
-			if err := rows.Scan(&c.relation[0], &c.relation[1], &c.name, &hidden); err != nil {
-				return err
-			}
-			c.hidden = hidden == "YES"
-			columns = append(columns, c)
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list columns: %w", err)
+	read("columns", fmt.Sprintf(columnNamesSQL, others), func(rows *sql.Rows) error {
+		var c columnName
+		var hidden string
+		if err := rows.Scan(&c.relation[0], &c.relation[1], &c.name, &hidden); err != nil {
+			return err
 		}
+		c.hidden = hidden == "YES"
+		columns = append(columns, c)
 		return nil
 	})
-	g.Go(func() error {
-		err := d.each(gctx, fmt.Sprintf(routinesSQL, others), nil, func(rows *sql.Rows) error {
-			var schemaName, name, objectType string
-			if err := rows.Scan(&schemaName, &name, &objectType); err != nil {
-				return err
-			}
-			kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
-			if objectType == "PROCEDURE" {
-				kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
-			}
-			routines = append(routines, owned[*dbselectv1.Routine]{schemaName, plsql(name, name, kind)})
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list routines: %w", err)
+	read("routines", fmt.Sprintf(routinesSQL, others), func(rows *sql.Rows) error {
+		var schemaName, name, objectType string
+		if err := rows.Scan(&schemaName, &name, &objectType); err != nil {
+			return err
 		}
+		kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
+		if objectType == "PROCEDURE" {
+			kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
+		}
+		routines = append(routines, owned[*dbselectv1.Routine]{schemaName, plsql(name, name, kind)})
 		return nil
 	})
-	g.Go(func() error {
-		err := d.each(gctx, fmt.Sprintf(packagesSQL, others), nil, func(rows *sql.Rows) error {
-			var schemaName, name string
-			var hasBody, valid bool
-			if err := rows.Scan(&schemaName, &name, &hasBody, &valid); err != nil {
-				return err
-			}
-			packages = append(packages, owned[*dbselectv1.Package]{schemaName, dbselectv1.Package_builder{
-				Name:    proto.String(name),
-				HasBody: proto.Bool(hasBody),
-				Valid:   proto.Bool(valid),
-			}.Build()})
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list packages: %w", err)
+	read("packages", fmt.Sprintf(packagesSQL, others), func(rows *sql.Rows) error {
+		var schemaName, name string
+		var hasBody, valid bool
+		if err := rows.Scan(&schemaName, &name, &hasBody, &valid); err != nil {
+			return err
 		}
+		packages = append(packages, owned[*dbselectv1.Package]{schemaName, dbselectv1.Package_builder{
+			Name:    proto.String(name),
+			HasBody: proto.Bool(hasBody),
+			Valid:   proto.Bool(valid),
+		}.Build()})
 		return nil
 	})
-	g.Go(func() error {
-		err := d.each(gctx, fmt.Sprintf(packageRoutinesSQL, others), nil, func(rows *sql.Rows) error {
-			var key routineKey
-			if err := rows.Scan(&key.schema, &key.pkg, &key.name, &key.subprogram); err != nil {
-				return err
-			}
-			packageRoutines = append(packageRoutines, packaged{key, plsql(packagedID(key.pkg, key.name, key.subprogram), key.name, dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE)})
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list packages' routines: %w", err)
+	read("packages' routines", fmt.Sprintf(packageRoutinesSQL, others), func(rows *sql.Rows) error {
+		var key routineKey
+		if err := rows.Scan(&key.schema, &key.pkg, &key.name, &key.subprogram); err != nil {
+			return err
 		}
+		packageRoutines = append(packageRoutines, packaged{key, plsql(packagedID(key.pkg, key.name, key.subprogram), key.name, dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE)})
 		return nil
 	})
-	g.Go(func() error {
-		err := d.each(gctx, fmt.Sprintf(argumentsSQL, others), nil, func(rows *sql.Rows) error {
-			var a argument
-			var name, dataType sql.NullString
-			if err := rows.Scan(&a.routine.schema, &a.routine.pkg, &a.routine.name, &a.routine.subprogram, &a.position, &name, &dataType); err != nil {
-				return err
-			}
-			if a.routine.pkg == " " {
-				a.routine.subprogram = 0
-			}
-			a.name, a.dataType = strings.ToLower(name.String), dataType.String
-			arguments = append(arguments, a)
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("failed to list routines' arguments: %w", err)
+	read("routines' arguments", fmt.Sprintf(argumentsSQL, others), func(rows *sql.Rows) error {
+		var a argument
+		var name, dataType sql.NullString
+		if err := rows.Scan(&a.routine.schema, &a.routine.pkg, &a.routine.name, &a.routine.subprogram, &a.position, &name, &dataType); err != nil {
+			return err
 		}
+		if a.routine.pkg == " " {
+			a.routine.subprogram = 0
+		}
+		a.name, a.dataType = strings.ToLower(name.String), dataType.String
+		arguments = append(arguments, a)
 		return nil
 	})
 	if err := g.Wait(); err != nil {

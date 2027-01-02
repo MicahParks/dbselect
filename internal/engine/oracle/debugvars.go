@@ -95,8 +95,8 @@ DECLARE
   p SYS.DBMS_DEBUG.PROGRAM_INFO;
   st BINARY_INTEGER;
 BEGIN
-%s
-  st := SYS.DBMS_DEBUG.SET_VALUE(0, :1);
+%[1]s
+  st := SYS.DBMS_DEBUG.SET_VALUE(%[2]s, :1);
   :2 := st;
 END;`
 
@@ -197,6 +197,15 @@ const (
 
 func mayAsk(name string) bool { return len(name) <= longestAsk && askable.MatchString(name) }
 
+// place is where a block finds a variable: the lines that make p the package it is of, and p, or for one of no package
+// no line and the number of its frame.
+func (e entry) place(index int) (lines, of string) {
+	if e.name == "" {
+		return "", strconv.Itoa(index)
+	}
+	return fmt.Sprintf(ofPackage, e.namespace(), engine.Literal(e.owner), engine.Literal(e.name)), "p"
+}
+
 // values reads names in the frame DBMS_DEBUG numbers index, or in the package of that kind.
 func (r *debugRun) values(index int, pkg entry, names []string) ([]asked, error) {
 	if len(names) == 0 {
@@ -209,10 +218,7 @@ func (r *debugRun) values(index int, pkg entry, names []string) ([]asked, error)
 	if err != nil {
 		return nil, err
 	}
-	of, in := "", strconv.Itoa(index)
-	if pkg.name != "" {
-		of, in = fmt.Sprintf(ofPackage, pkg.namespace(), engine.Literal(pkg.owner), engine.Literal(pkg.name)), "p"
-	}
+	of, in := pkg.place(index)
 	out, err := r.askText(fmt.Sprintf(valuesSQL, of, in, index), string(list))
 	if err != nil {
 		return nil, err
@@ -443,10 +449,7 @@ func (r *debugRun) elements(ctx context.Context, index int, v known, shape value
 		page.Incomplete = "Oracle's debugger does not list the keys of a collection indexed by text. Name an element to read it, as in " + v.path + "('a key')."
 		return page, nil
 	}
-	of := ""
-	if v.pkg.name != "" {
-		of = fmt.Sprintf(ofPackage, v.pkg.namespace(), engine.Literal(v.pkg.owner), engine.Literal(v.pkg.name))
-	}
+	of, _ := v.pkg.place(index)
 	if !mayAsk(v.asks) {
 		return page, engine.ErrDebugPath
 	}
@@ -776,12 +779,8 @@ func (r *debugRun) SetVariable(ctx context.Context, i uint32, path string, value
 	if err != nil {
 		return nil, err
 	}
-	query := fmt.Sprintf(setSQL, "")
-	query = strings.Replace(query, "SET_VALUE(0,", "SET_VALUE("+strconv.Itoa(index)+",", 1)
-	if v.pkg.name != "" {
-		query = fmt.Sprintf(setSQL, fmt.Sprintf(ofPackage, v.pkg.namespace(), engine.Literal(v.pkg.owner), engine.Literal(v.pkg.name)))
-		query = strings.Replace(query, "SET_VALUE(0,", "SET_VALUE(p,", 1)
-	}
+	of, in := v.pkg.place(index)
+	query := fmt.Sprintf(setSQL, of, in)
 	if !mayAsk(v.asks) {
 		return nil, engine.ErrDebugPath
 	}

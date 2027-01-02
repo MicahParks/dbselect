@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	mssql "github.com/microsoft/go-mssqldb"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -206,13 +205,6 @@ func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 
 	var constraint *dbselectv1.Constraint
-	onDelete := ""
-	finish := func() {
-		if constraint != nil {
-			constraint.SetDefinition(dialect.Constraint(constraint, onDelete) + engine.OnUpdate(constraint.GetOnUpdate()))
-			r.SetConstraints(append(r.GetConstraints(), constraint))
-		}
-	}
 	err = d.each(ctx, constraintsSQL, target, func(rows *sql.Rows) error {
 		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, updateRule, check, beyond string
 		var ordinal int
@@ -220,7 +212,6 @@ func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			return err
 		}
 		if constraint == nil || constraint.GetName() != constraintName {
-			finish()
 			constraint = dbselectv1.Constraint_builder{
 				Name:             proto.String(constraintName),
 				Kind:             constraintKinds[constraintType].Enum(),
@@ -229,17 +220,14 @@ func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				Definition:       proto.String(check),
 				Beyond:           proto.String(strings.TrimSpace(beyond)),
 			}.Build()
-			onDelete = strings.ReplaceAll(deleteRule, "_", " ")
+			r.SetConstraints(append(r.GetConstraints(), constraint))
 			switch constraintType {
 			case "F":
-				constraint.SetOnDelete(onDelete)
+				constraint.SetOnDelete(strings.ReplaceAll(deleteRule, "_", " "))
 				constraint.SetOnUpdate(strings.ReplaceAll(updateRule, "_", " "))
 			case "C":
 				constraint.SetCheck(check)
 				hidden["checks"] = hidden["checks"] || check == ""
-			}
-			if onDelete == "NO ACTION" {
-				onDelete = ""
 			}
 		}
 		if columnName != "" {
@@ -253,7 +241,7 @@ func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe constraints: %w", err)
 	}
-	finish()
+	defineConstraints(r)
 
 	var index *dbselectv1.Index
 	parts := &IndexParts{Filters: map[string]string{}, Options: map[string]string{}, Descending: map[string][]string{}}
@@ -333,6 +321,21 @@ func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	r.SetUnreadable(unreadable(hidden))
 	engine.CheckColumns(r, sqlsplit.TSQL)
 	return r, nil
+}
+
+// defineConstraints writes the definition of each constraint, once it has its columns.
+func defineConstraints(r *dbselectv1.RelationDetails) {
+	for _, c := range r.GetConstraints() {
+		c.SetDefinition(constraintDefinition(c))
+	}
+}
+
+func constraintDefinition(c *dbselectv1.Constraint) string {
+	onDelete := c.GetOnDelete()
+	if onDelete == "NO ACTION" {
+		onDelete = ""
+	}
+	return dialect.Constraint(c, onDelete) + engine.OnUpdate(c.GetOnUpdate())
 }
 
 const versioned, historyOf = "SYSTEM_VERSIONING = ON", "HISTORY OF "
@@ -444,7 +447,7 @@ func (d *DB) columnstoreOrder(ctx context.Context, indexes []*dbselectv1.Index, 
 		ordered[index] = append(ordered[index], column)
 		return nil
 	})
-	if refused := (mssql.Error{}); errors.As(err, &refused) && refused.Number == noColumn {
+	if refusedWith(err, noColumn) {
 		return nil, nil
 	}
 	if err != nil {

@@ -3,12 +3,10 @@ package oracle
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strconv"
 	"time"
 
-	"github.com/sijms/go-ora/v3/network"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -37,8 +35,7 @@ FROM sys.dual`
 // Activity lists the server's sessions. A login without V$SESSION sees only its own.
 func (d *DB) Activity(ctx context.Context) (engine.Activity, error) {
 	out, err := d.activity(ctx)
-	var refused *network.OracleError
-	if errors.As(err, &refused) && refused.ErrCode == 942 {
+	if refusedWith(err, 942) {
 		own, err := d.own(ctx)
 		return engine.Activity{Backends: own}, err
 	}
@@ -138,8 +135,7 @@ func (*DB) ListsLockWaits() {}
 // which it then does.
 func (d *DB) Terminate(ctx context.Context, s engine.Session) error {
 	_, err := d.db.ExecContext(ctx, "ALTER SYSTEM KILL SESSION "+session(s)+" IMMEDIATE")
-	var refused *network.OracleError
-	if errors.As(err, &refused) && refused.ErrCode == 31 {
+	if refusedWith(err, 31) {
 		return nil
 	}
 	return err

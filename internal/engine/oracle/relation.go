@@ -233,10 +233,6 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		Triggers:      triggers,
 		Options:       proto.String(found.options),
 	}.Build()
-	columns := make([]columnInfo, len(details))
-	for i, c := range details {
-		columns[i] = columnInfo{name: c.GetName(), declared: c.GetDataType(), nullable: c.GetNullable(), collation: c.GetCollation()}
-	}
 	for _, c := range constraints {
 		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
 			r.SetPrimaryKey(c.GetColumns())
@@ -271,7 +267,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			}
 		}
 	}
-	r.SetRowKey(candidates.key(columns, found))
+	r.SetRowKey(candidates.key(briefOf(details), found))
 	return r, nil
 }
 
@@ -312,15 +308,6 @@ func (d *DB) triggers(ctx context.Context, target []any) ([]*dbselectv1.Trigger,
 func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Constraint, error) {
 	var out []*dbselectv1.Constraint
 	var constraint *dbselectv1.Constraint
-	onDelete := ""
-	finish := func() {
-		if constraint != nil {
-			if constraint.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK {
-				constraint.SetDefinition(dialect.Constraint(constraint, onDelete))
-			}
-			out = append(out, constraint)
-		}
-	}
 	err := d.each(ctx, constraintsSQL, target, func(rows *sql.Rows) error {
 		var constraintName, constraintType, generated, deferrable, deferred, status, validated string
 		var columnName, refSchema, refTable, refColumn, deleteRule, check sql.NullString
@@ -331,7 +318,6 @@ func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Const
 			return nil
 		}
 		if constraint == nil || constraint.GetName() != constraintName {
-			finish()
 			constraint = dbselectv1.Constraint_builder{
 				Name:             proto.String(constraintName),
 				Kind:             constraintKinds[constraintType].Enum(),
@@ -339,16 +325,13 @@ func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Const
 				ReferencedTable:  proto.String(refTable.String),
 				Beyond:           proto.String(stateOf(deferrable, deferred, status, validated)),
 			}.Build()
+			out = append(out, constraint)
 			switch constraintType {
 			case "C":
 				constraint.SetDefinition("CHECK (" + strings.TrimSpace(check.String) + ")")
 				constraint.SetCheck(strings.TrimSpace(check.String))
 			case "R":
 				constraint.SetOnDelete(deleteRule.String)
-			}
-			onDelete = deleteRule.String
-			if onDelete == "NO ACTION" {
-				onDelete = ""
 			}
 		}
 		if columnName.Valid && !slices.Contains(constraint.GetColumns(), columnName.String) {
@@ -362,8 +345,21 @@ func (d *DB) constraints(ctx context.Context, target []any) ([]*dbselectv1.Const
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe constraints: %w", err)
 	}
-	finish()
+	for _, c := range out {
+		if c.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK {
+			c.SetDefinition(constraintDefinition(c))
+		}
+	}
 	return out, nil
+}
+
+// constraintDefinition is the definition of a constraint that has its columns.
+func constraintDefinition(c *dbselectv1.Constraint) string {
+	onDelete := c.GetOnDelete()
+	if onDelete == "NO ACTION" {
+		onDelete = ""
+	}
+	return dialect.Constraint(c, onDelete)
 }
 
 // stateOf is what a constraint says of when it holds, where it is not always and for every row.
@@ -618,11 +614,15 @@ func (d *DB) columns(ctx context.Context, schema, name string) ([]columnInfo, er
 	if err != nil {
 		return nil, err
 	}
+	return briefOf(details), nil
+}
+
+func briefOf(details []*dbselectv1.ColumnDetails) []columnInfo {
 	out := make([]columnInfo, len(details))
 	for i, c := range details {
 		out[i] = columnInfo{name: c.GetName(), declared: c.GetDataType(), nullable: c.GetNullable(), collation: c.GetCollation()}
 	}
-	return out, nil
+	return out
 }
 
 // rowKey is the columns an edit finds a row by, or none.

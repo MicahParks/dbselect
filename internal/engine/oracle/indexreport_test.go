@@ -56,3 +56,12 @@ func TestIndexReportReadsNoPack(t *testing.T) {
 		}
 	}
 }
+
+// TestReadsCounters knows the report's own statements among the server's.
+func TestReadsCounters(t *testing.T) {
+	for query, own := range map[string]bool{indexUseSQL: true, statementsSQL: true, statementTextsSQL: true, "SELECT total FROM orders": false} {
+		if readsCounters(query) != own {
+			t.Errorf("the report's own is %v: %s", !own, query)
+		}
+	}
+}

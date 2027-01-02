@@ -3,9 +3,6 @@ package sqlserver
 import (
 	"context"
 	"database/sql"
-	"errors"
-
-	mssql "github.com/microsoft/go-mssqldb"
 
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
@@ -26,10 +23,7 @@ func again[T any](read func() (T, error)) (T, error) {
 	return out, err
 }
 
-func deadlocked(err error) bool {
-	var refused mssql.Error
-	return errors.As(err, &refused) && refused.Number == deadlockVictim
-}
+func deadlocked(err error) bool { return refusedWith(err, deadlockVictim) }
 
 // each reads a query of the pool's, again after a deadlock that came before its first row. What fn did with rows before
 // one that came later stays: a caller that can forget it reads all of it again.

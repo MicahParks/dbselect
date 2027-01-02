@@ -324,7 +324,7 @@ func warnings(w *element) ([]*dbselectv1.PlanProperty, spill) {
 		case "ColumnsWithNoStatistics", "ColumnsWithStaleStatistics":
 			var columns []string
 			for _, ref := range c.find("ColumnReference", "") {
-				columns = append(columns, unbracket(ref.attrs["Table"])+"."+unbracket(ref.attrs["Column"]))
+				columns = append(columns, unbracket(ref.attrs["Table"])+"."+ref.attrs["Column"])
 			}
 			what := "no"
 			if c.name == "ColumnsWithStaleStatistics" {
@@ -507,13 +507,17 @@ func seek(predicates *element) string {
 
 // columnRef names a column reference as table.column.
 func columnRef(ref *element) string {
-	parts := slices.DeleteFunc([]string{unbracket(ref.attrs["Alias"]), unbracket(ref.attrs["Column"])}, func(s string) bool { return s == "" })
+	parts := slices.DeleteFunc([]string{unbracket(ref.attrs["Alias"]), ref.attrs["Column"]}, func(s string) bool { return s == "" })
 	if len(parts) == 2 {
 		return parts[0] + "." + parts[1]
 	}
 	return strings.Join(parts, "")
 }
 
+// unbracket is the name of a table, an alias, or an index, which a plan writes in brackets. It writes a column's as it is.
 func unbracket(s string) string {
-	return strings.TrimSuffix(strings.TrimPrefix(s, "["), "]")
+	if len(s) < 2 || s[0] != '[' || s[len(s)-1] != ']' {
+		return s
+	}
+	return strings.ReplaceAll(s[1:len(s)-1], "]]", "]")
 }

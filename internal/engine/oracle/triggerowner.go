@@ -78,7 +78,7 @@ func (d *DB) triggerOf(schema, definition string) string {
 // makesAgain is a trigger whose definition makes it again in schema. It refuses one of another schema's, which Oracle may
 // drop with what it is on and not let this login make again.
 func (d *DB) makesAgain(schema string, t *dbselectv1.Trigger) (*dbselectv1.Trigger, error) {
-	if owner, name, _ := triggerName(t.GetDefinition()); owner != "" && owner != schema {
+	if owner, name, _ := triggerName(t.GetDefinition(), schema); owner != "" && owner != schema {
 		return nil, fmt.Errorf("its trigger %s is in another schema, %s, so nothing was changed: drop that trigger in a query tab first, and make it again after", name, owner)
 	}
 	t = proto.CloneOf(t)
@@ -119,7 +119,7 @@ func (d *DB) ownersOf(ctx context.Context, schema, table string, changes []*dbse
 		}
 	}
 	for _, t := range triggers {
-		owner, _, _ := triggerName(t.GetDefinition())
+		owner, _, _ := triggerName(t.GetDefinition(), schema)
 		owner = cmp.Or(owner, schema)
 		if other := owners[t.GetName()]; other != "" && changed(t.GetName()) {
 			return nil, fmt.Errorf("%s has two triggers %s, one in the schema %s and one in %s, so nothing was changed: change the one you mean in a query tab", table, t.GetName(), other, owner)

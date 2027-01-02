@@ -65,10 +65,9 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []a
 	}
 	var plan *dbselectv1.Plan
 	err := d.RolledBack(ctx, conn, func() error {
-		id := "dbselect_" + strconv.FormatUint(explained.Add(1), 10)
-		explain := fmt.Sprintf(explainStatement, id)
-		if _, err := conn.ExecContext(ctx, explain+query); err != nil {
-			return &prefixed{error: err, by: len(explain)}
+		id, err := explainPlan(ctx, conn, query)
+		if err != nil {
+			return err
 		}
 		root, err := planNodes(ctx, conn, 0, planTableSQL, id)
 		if err != nil {
@@ -85,6 +84,16 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []a
 		return err
 	})
 	return plan, err
+}
+
+// explainPlan has the server write a statement's plan into PLAN_TABLE, under the id returned.
+func explainPlan(ctx context.Context, conn *sql.Conn, query string) (id string, err error) {
+	id = "dbselect_" + strconv.FormatUint(explained.Add(1), 10)
+	explain := fmt.Sprintf(explainStatement, id)
+	if _, err := conn.ExecContext(ctx, explain+query); err != nil {
+		return "", &prefixed{error: err, by: len(explain)}
+	}
+	return id, nil
 }
 
 // analyzed runs the statement and reads its cursor's plan with what each operation did. The statement runs under a

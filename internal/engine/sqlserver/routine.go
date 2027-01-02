@@ -76,12 +76,8 @@ func (t *declaredType) dest() []any {
 }
 
 func (t *declaredType) String() string {
-	switch {
-	case t.userDefined:
+	if t.userDefined {
 		return quote(t.schema, t.name)
-	case t.name == "vector":
-		// Eight bytes of header, and four a dimension.
-		return fmt.Sprintf("vector(%d)", (t.maxLength-8)/4)
 	}
 	return typeName(t.name, t.maxLength, t.precision, t.scale)
 }
@@ -119,21 +115,17 @@ func (d *DB) routines(ctx context.Context, schema, name string) ([]*dbselectv1.R
 		if err := rows.Scan(&name, &objectType, &definition, &encrypted, &shipped, &comment); err != nil {
 			return err
 		}
+		kind, language := routineOf(objectType)
 		r := dbselectv1.RoutineDetails_builder{
 			Id:       proto.String(name),
 			Schema:   proto.String(schema),
 			Name:     proto.String(name),
-			Kind:     dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION.Enum(),
-			Language: proto.String("SQL"),
+			Kind:     kind.Enum(),
+			Language: proto.String(language),
 			Comment:  proto.String(comment),
 		}
-		if objectType == "P" || objectType == "PC" {
-			r.Kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE.Enum()
-		}
-		clr := objectType == "PC" || objectType == "FS" || objectType == "FT"
 		switch {
-		case clr:
-			r.Language = proto.String("CLR")
+		case language == inNET:
 			r.Unreadable = proto.String("it is written in .NET: the database holds its compiled assembly, not its source")
 		case encrypted:
 			r.Unreadable = proto.String("SQL Server holds it encrypted, so its source cannot be read")
@@ -242,94 +234,15 @@ func renamed(definition, schema, name string) string {
 	return p.Named(quote(schema, name))
 }
 
-// token is a T-SQL token that is neither space nor a comment.
-type token struct {
-	text       string
-	start, end int
-}
-
-// tokensOf are the tokens of a routine's header. A name in quotes keeps them.
-func tokensOf(r []rune) []token {
-	var out []token
-	word := func(c rune) bool {
-		return unicode.IsLetter(c) || unicode.IsDigit(c) || strings.ContainsRune("_@#$.", c)
-	}
-	for i := 0; i < len(r); {
-		start := i
-		next := func(n int) rune {
-			if i+n < len(r) {
-				return r[i+n]
-			}
-			return 0
-		}
-		quoted := func(end rune) {
-			for i++; i < len(r); i++ {
-				if r[i] != end {
-					continue
-				}
-				if next(1) != end {
-					i++
-					return
-				}
-				i++
-			}
-		}
-		switch c := r[i]; {
-		case unicode.IsSpace(c):
-			i++
-			continue
-		case c == '-' && next(1) == '-':
-			for i < len(r) && r[i] != '\n' {
-				i++
-			}
-			continue
-		case c == '/' && next(1) == '*':
-			depth := 0
-			for i < len(r) {
-				switch {
-				case r[i] == '/' && next(1) == '*':
-					depth++
-					i += 2
-				case r[i] == '*' && next(1) == '/':
-					depth--
-					i += 2
-				default:
-					i++
-				}
-				if depth == 0 {
-					break
-				}
-			}
-			continue
-		case (c == 'N' || c == 'n') && next(1) == '\'':
-			i++
-			quoted('\'')
-		case c == '\'' || c == '"':
-			quoted(c)
-		case c == '[':
-			quoted(']')
-		case word(c):
-			for i < len(r) && word(r[i]) {
-				i++
-			}
-		default:
-			i++
-		}
-		out = append(out, token{text: string(r[start:i]), start: start, end: i})
-	}
-	return out
-}
-
 // parameterDefaults are the defaults a routine's header declares, by the parameter's name in lower case, each as it is
 // written: the catalog holds none of them.
 func parameterDefaults(definition string) map[string]string {
 	_, rest := sqlsplit.CutLead(definition, sqlsplit.TSQL, "CREATE", "OR", "ALTER", "PROCEDURE", "PROC", "FUNCTION")
 	_, rest = sqlsplit.CutName(rest, sqlsplit.TSQL)
-	r := []rune(rest)
-	tokens := tokensOf(r)
+	tokens := sqlsplit.Tokens(rest, sqlsplit.TSQL)
 	i := 0
 	is := func(words ...string) bool {
-		return i < len(tokens) && slices.ContainsFunc(words, func(w string) bool { return strings.EqualFold(tokens[i].text, w) })
+		return i < len(tokens) && slices.ContainsFunc(words, func(w string) bool { return strings.EqualFold(tokens[i].Text, w) })
 	}
 	if is(";") {
 		// A numbered procedure's number.
@@ -339,29 +252,21 @@ func parameterDefaults(definition string) map[string]string {
 		i++
 	}
 	defaults := map[string]string{}
-	for i < len(tokens) && strings.HasPrefix(tokens[i].text, "@") {
-		name := strings.ToLower(tokens[i].text)
+	for i < len(tokens) && strings.HasPrefix(tokens[i].Text, "@") {
+		name, depth := strings.ToLower(tokens[i].Text), tokens[i].Depth
 		if i++; is("AS") {
 			i++
 		}
-		depth, from := 0, -1
-		to := 0
-		for ; i < len(tokens) && (depth > 0 || !is(",", ")", "AS", "WITH", "FOR", "RETURNS")); i++ {
-			switch tokens[i].text {
-			case "(":
-				depth++
-			case ")":
-				depth--
-			case "=":
-				from = tokens[i].end
-				continue
-			}
-			if from >= 0 && !is("OUT", "OUTPUT", "READONLY") {
-				to = tokens[i].end
+		from, to := -1, 0
+		for ; i < len(tokens) && tokens[i].Depth >= depth && (tokens[i].Depth > depth || !is(",", "AS", "WITH", "FOR", "RETURNS")); i++ {
+			if is("=") {
+				from = tokens[i].End
+			} else if from >= 0 && !is("OUT", "OUTPUT", "READONLY") {
+				to = tokens[i].End
 			}
 		}
 		if from >= 0 && to > from {
-			defaults[name] = strings.TrimSpace(string(r[from:to]))
+			defaults[name] = strings.TrimSpace(string([]rune(rest)[from:to]))
 		}
 		if !is(",") {
 			break
@@ -373,19 +278,13 @@ func parameterDefaults(definition string) map[string]string {
 
 // constant is a parameter's default as an expression: a bare word there is a string, and nowhere else.
 func constant(text string) string {
-	tokens := tokensOf([]rune(text))
+	tokens := sqlsplit.Tokens(text, sqlsplit.TSQL)
 	if len(tokens) != 1 || strings.EqualFold(text, "NULL") {
 		return text
 	}
-	c := []rune(tokens[0].text)
-	switch {
-	case c[0] == '[' || c[0] == '"':
-		names, _ := sqlsplit.CutName(text, sqlsplit.TSQL)
-		if len(names) == 1 {
-			return nLiteral(names[0].Text)
-		}
-	case unicode.IsLetter(c[0]) && c[len(c)-1] != '\'':
-		return nLiteral(tokens[0].text)
+	t := tokens[0]
+	if first := []rune(t.Text)[0]; t.Kind == sqlsplit.Quoted || t.Kind == sqlsplit.Word && unicode.IsLetter(first) {
+		return nLiteral(t.Name(sqlsplit.TSQL).Text)
 	}
 	return text
 }

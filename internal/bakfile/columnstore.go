@@ -21,7 +21,7 @@ const (
 	groupMost = 1 << 20
 	// columnsMost is how much the columns of a group may hold at once while its rows are read.
 	columnsMost = 2 << 30
-	wrappedBlob = 1 << 31
+	framedBlob  = 1 << 31
 
 	groupInvisible  = 0
 	groupOpen       = 1
@@ -47,9 +47,9 @@ type rowGroup struct {
 
 // columnBlob is where a segment or a dictionary is, and how many bytes it has.
 type columnBlob struct {
-	wrapped bool
-	size    int64
-	at      []byte
+	framed bool
+	size   int64
+	at     []byte
 	// last is the last of the numbers a dictionary gives.
 	last int64
 }
@@ -122,7 +122,7 @@ func (g *columnGroups) fill(c *catalog) error {
 		slices.SortFunc(groups, func(a, b *rowGroup) int { return cmp.Compare(a.id, b.id) })
 	}
 	blob := func(r *systemRow) columnBlob {
-		return columnBlob{wrapped: uint32(r.number("version"))&wrappedBlob != 0, size: r.number("on_disk_size"), at: slices.Clone(r.bytes("data_ptr"))}
+		return columnBlob{framed: uint32(r.number("version"))&framedBlob != 0, size: r.number("on_disk_size"), at: slices.Clone(r.bytes("data_ptr"))}
 	}
 	err = c.table("syscscolsegments", func(r *systemRow) error {
 		group := byID[groupKey{r.number("hobt_id"), int32(r.number("segment_id"))}]
@@ -185,52 +185,31 @@ func (d *Database) columnGroupsOf(ctx context.Context, t *Table, p *partition) e
 	if l.columns[0].stored > l.columns[1].stored {
 		group, row = 1, 0
 	}
-	if err := l.prepare(); err != nil {
-		return err
-	}
 	byID := map[int32]*rowGroup{}
 	for _, g := range of.groups {
 		g.gone = nil
 		byID[g.id] = g
 	}
-	var record record
-	return c.walk(of.deleted.inRow, func(p page) (err error) {
-		defer guard(&err, func() string { return what })
-		if err := record.open(l, p); err != nil {
-			return err
+	return c.eachRecord(of.deleted.inRow, l, what, func(values []raw) error {
+		var pair [2]uint32
+		for i, column := range []int{group, row} {
+			switch v := values[column]; {
+			case v.state == null:
+			case v.state != inline || len(v.b) != 4:
+				return damaged("%s has a row that is none of such a list", what)
+			default:
+				pair[i] = u32(v.b, 0)
+			}
 		}
-		for i := range p.slots() {
-			at := p.slot(i)
-			if at < pageHeader {
-				continue
-			}
-			ok, err := record.read(l, p, at)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				continue
-			}
-			var pair [2]uint32
-			for i, column := range []int{group, row} {
-				switch v := record.values[column]; {
-				case v.state == null:
-				case v.state != inline || len(v.b) != 4:
-					return damaged("%s has a row that is none of such a list", what)
-				default:
-					pair[i] = u32(v.b, 0)
-				}
-			}
-			g := byID[int32(pair[0])]
-			if g == nil {
-				// One of a group that was made anew without it.
-				continue
-			}
-			if int64(pair[1]) >= g.rows {
-				return damaged("%s has a row that is not in its row group", what)
-			}
-			g.gone = append(g.gone, pair[1])
+		g := byID[int32(pair[0])]
+		if g == nil {
+			// One of a group that was made anew without it.
+			return nil
 		}
+		if int64(pair[1]) >= g.rows {
+			return damaged("%s has a row that is not in its row group", what)
+		}
+		g.gone = append(g.gone, pair[1])
 		return nil
 	})
 }
@@ -287,10 +266,10 @@ func (s *pageStore) openBlob(b *columnBlob, units [3]uint64, what string) (_ sou
 	if size != b.size {
 		return nil, damaged("%s is %d bytes long, and should be %d", what, size, b.size)
 	}
-	if !b.wrapped {
+	if !b.framed {
 		return out, nil
 	}
-	return unwrap(out, what)
+	return unframe(out, what)
 }
 
 func (b *storedBlob) size() int64 { return b.total }
@@ -359,8 +338,8 @@ const (
 	framesMost = 1 << 20
 )
 
-// wrappedSource is a blob that is compressed once more, in frames.
-type wrappedSource struct {
+// framedSource is a blob that is compressed once more, in frames.
+type framedSource struct {
 	in     *storedBlob
 	what   string
 	frames []frame
@@ -379,8 +358,8 @@ type frame struct {
 	packed, size int
 }
 
-func unwrap(in *storedBlob, what string) (*wrappedSource, error) {
-	out := &wrappedSource{in: in, what: what}
+func unframe(in *storedBlob, what string) (*framedSource, error) {
+	out := &framedSource{in: in, what: what}
 	b, err := in.read(0, 4)
 	if err != nil {
 		return nil, err
@@ -404,9 +383,9 @@ func unwrap(in *storedBlob, what string) (*wrappedSource, error) {
 	return out, nil
 }
 
-func (w *wrappedSource) size() int64 { return w.total }
+func (w *framedSource) size() int64 { return w.total }
 
-func (w *wrappedSource) read(at int64, n int) ([]byte, error) {
+func (w *framedSource) read(at int64, n int) ([]byte, error) {
 	if at < 0 || n < 0 || at+int64(n) > w.total {
 		return nil, damaged("%s ends before what it names", w.what)
 	}
@@ -434,7 +413,7 @@ func (w *wrappedSource) read(at int64, n int) ([]byte, error) {
 	return out, nil
 }
 
-func (w *wrappedSource) unpacked(i int) ([]byte, error) {
+func (w *framedSource) unpacked(i int) ([]byte, error) {
 	for k := range w.kept {
 		if w.kept[k].frame == i {
 			return w.kept[k].bytes, nil
@@ -458,8 +437,8 @@ func (w *wrappedSource) unpacked(i int) ([]byte, error) {
 	return into.bytes, nil
 }
 
-// readWrapped reads a long value of a column of a columnstore that is not among its column's others.
-func (s *pageStore) readWrapped(at []byte, size int64, units [3]uint64, what string) ([]byte, error) {
+// readFramed reads a long value of a column of a columnstore that is not among its column's others.
+func (s *pageStore) readFramed(at []byte, size int64, units [3]uint64, what string) ([]byte, error) {
 	if size > valueMost {
 		return nil, unread("%s is %d MB long, more than dbSelect reads of one value", what, size>>20)
 	}
@@ -472,7 +451,7 @@ func (s *pageStore) readWrapped(at []byte, size int64, units [3]uint64, what str
 	}
 	if len(held) >= 4 && u32(held, 0) == 0 {
 		in := &storedBlob{lob: &lob{store: s, what: what}, small: held, total: int64(len(held))}
-		w, err := unwrap(in, what)
+		w, err := unframe(in, what)
 		if err == nil && w.total == size {
 			out := make([]byte, 0, size)
 			for i := range w.frames {
@@ -500,7 +479,7 @@ func (s *pageStore) longValue(b []byte, units [3]uint64, what string) ([]byte, e
 	case len(b) >= 1 && b[0] == 0x21:
 		return b[1:], nil
 	case len(b) == 22 && b[0] == 0x11 && b[1] == 1:
-		return s.readWrapped(b[6:22], int64(u32(b, 2)), units, what)
+		return s.readFramed(b[6:22], int64(u32(b, 2)), units, what)
 	}
 	return nil, damaged("%s is held in a way there is not", what)
 }
@@ -1334,7 +1313,7 @@ func (r *groupReader) reached(column int) error {
 	}
 	for _, blob := range blobs {
 		plain := *blob
-		plain.wrapped = false
+		plain.framed = false
 		in, err := r.table.db.store.openBlob(&plain, r.part.units, r.what(column))
 		if err != nil {
 			return err

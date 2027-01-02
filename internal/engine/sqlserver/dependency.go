@@ -279,6 +279,9 @@ const (
 	goes      = dbselectv1.DependencyEffect_DEPENDENCY_EFFECT_GOES
 	breaks    = dbselectv1.DependencyEffect_DEPENDENCY_EFFECT_BREAKS
 	unknown   = dbselectv1.DependencyEffect_DEPENDENCY_EFFECT_UNKNOWN
+
+	onRecord = dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_RECORDED
+	inText   = dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_NAMED
 )
 
 // onColumn is the effect on what is on a column: refused by every drop of it, and by a type further from its own
@@ -454,7 +457,7 @@ func (d *DB) usedBy(ctx context.Context, q engine.DependencyQuery, rel string, o
 	class, recorded := "OBJECT", 0
 	if o.objectType == "TYPE" {
 		class = "TYPE"
-		if err := d.each(ctx, typeUsersSQL, []any{o.id}, objectRows(&out, dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_RECORDED)); err != nil {
+		if err := d.each(ctx, typeUsersSQL, []any{o.id}, objectRows(&out, onRecord)); err != nil {
 			return err
 		}
 		if change.drop {
@@ -514,7 +517,7 @@ func (d *DB) usedBy(ctx context.Context, q engine.DependencyQuery, rel string, o
 		if err := rows.Scan(&schema, &name, &base); err != nil {
 			return err
 		}
-		dep := recordedDependency(otherObject(synonymType, schema, "", name), nil, "CREATE SYNONYM "+quote(schema, name)+" FOR "+base, anotherName)
+		dep := newDependency(onRecord, otherObject(synonymType, schema, "", name), nil, "CREATE SYNONYM "+quote(schema, name)+" FOR "+base, anotherName)
 		if change.drop && change.column == "" {
 			dep.SetEffect(breaks)
 		}
@@ -588,11 +591,11 @@ func (d *DB) unread(ctx context.Context, unnamed int, users []dependencyUser, le
 	return err
 }
 
-func recordedDependency(object *dbselectv1.DependencyObject, columns []string, source, note string) *dbselectv1.Dependency {
+func newDependency(evidence dbselectv1.DependencyEvidence, object *dbselectv1.DependencyObject, columns []string, source, note string) *dbselectv1.Dependency {
 	return dbselectv1.Dependency_builder{
 		Object:   object,
 		Columns:  columns,
-		Evidence: dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_RECORDED.Enum(),
+		Evidence: evidence.Enum(),
 		Source:   proto.String(source),
 		Note:     proto.String(note),
 	}.Build()
@@ -661,7 +664,7 @@ func recordedUser(scan engine.NameScan, o dependencyObject, change dependencyCha
 	slices.Sort(columns)
 	columns = slices.Compact(columns)
 
-	evidence, starred := dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_RECORDED, false
+	evidence, starred := onRecord, false
 	note := ""
 	if bound && slices.Contains([]string{"V", "FN", "IF", "TF", "P", "TR"}, u.objectType) {
 		note = schemaBound
@@ -683,7 +686,7 @@ func recordedUser(scan engine.NameScan, o dependencyObject, change dependencyCha
 				note = readsAll
 			}
 		case c.short && written:
-			evidence = dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_NAMED
+			evidence = inText
 		case c.short && u.encrypted:
 			return nil, true
 		default:
@@ -693,8 +696,7 @@ func recordedUser(scan engine.NameScan, o dependencyObject, change dependencyCha
 			columns = []string{change.column}
 		}
 	}
-	dep = recordedDependency(object, columns, source, note)
-	dep.SetEvidence(evidence)
+	dep = newDependency(evidence, object, columns, source, note)
 	dep.SetEffect(userEffect(change, u, bound, own, starred))
 	return dep, false
 }
@@ -742,8 +744,7 @@ func namedUser(scan engine.NameScan, o dependencyObject, change dependencyChange
 		}
 		used = []string{change.column}
 	}
-	dep := recordedDependency(dependencyOf(u.objectType, u.word, u.schema, u.parent, u.name), used, "", "")
-	dep.SetEvidence(dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_NAMED)
+	dep := newDependency(inText, dependencyOf(u.objectType, u.word, u.schema, u.parent, u.name), used, "", "")
 	dep.SetEffect(userEffect(change, u, false, u.parentID == o.id, false))
 	if u.objectType == "TR" {
 		dep.SetSource(strings.TrimSpace(u.text))
@@ -804,7 +805,7 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 		if !uses(all) {
 			return
 		}
-		dep := recordedDependency(engine.PartObject(index.kind(), index.schema, index.table, index.name), all, index.definition(), "")
+		dep := newDependency(onRecord, engine.PartObject(index.kind(), index.schema, index.table, index.name), all, index.definition(), "")
 		allowed := grown
 		if slices.Contains(filtered, change.column) {
 			allowed = never
@@ -875,7 +876,7 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 		case history:
 			note = "holds this table's history"
 		}
-		dep := recordedDependency(engine.RelationObject(schema, name, dbselectv1.RelationKind_RELATION_KIND_TABLE), nil, "", note)
+		dep := newDependency(onRecord, engine.RelationObject(schema, name, dbselectv1.RelationKind_RELATION_KIND_TABLE), nil, "", note)
 		if (change.drop || change.retype) && (change.column == "" || !history) {
 			dep.SetEffect(stops)
 		}
@@ -914,7 +915,7 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 		if !uses(on) || change.onColumn(allowed) != stops || b.kind == defaultType && change.retype {
 			continue
 		}
-		dep := recordedDependency(otherObject(b.kind, o.schema, o.name, b.name), on, "", "")
+		dep := newDependency(onRecord, otherObject(b.kind, o.schema, o.name, b.name), on, "", "")
 		dep.SetEffect(stops)
 		if b.kind == defaultType {
 			dep.SetSource("DEFAULT " + texts[b])
@@ -1014,17 +1015,15 @@ func (k *fkey) dependency(id int64) *dbselectv1.Dependency {
 		columns = append(columns, k.referenced...)
 	}
 	slices.Sort(columns)
-	onDelete := k.onDelete
-	if onDelete == "NO ACTION" {
-		onDelete = ""
-	}
-	definition := dialect.Constraint(dbselectv1.Constraint_builder{
+	definition := constraintDefinition(dbselectv1.Constraint_builder{
 		Kind:              dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY.Enum(),
 		Columns:           k.columns,
 		ReferencedSchema:  proto.String(k.referencedSchema),
 		ReferencedTable:   proto.String(k.referencedName),
 		ReferencedColumns: k.referenced,
-	}.Build(), onDelete) + engine.OnUpdate(k.onUpdate)
+		OnDelete:          proto.String(k.onDelete),
+		OnUpdate:          proto.String(k.onUpdate),
+	}.Build())
 	return engine.ForeignKeyDependent(k.schema, k.table, k.name, slices.Compact(columns), definition)
 }
 
@@ -1081,8 +1080,7 @@ func objectRows(out *[]*dbselectv1.Dependency, evidence dbselectv1.DependencyEvi
 		object := dependencyOf(objectType, "", schema, "", name)
 		dep := at[engine.DependencyKey(object)]
 		if dep == nil {
-			dep = recordedDependency(object, nil, "", "")
-			dep.SetEvidence(evidence)
+			dep = newDependency(evidence, object, nil, "", "")
 			at[engine.DependencyKey(object)] = dep
 			*out = append(*out, dep)
 		}
@@ -1095,7 +1093,7 @@ func objectRows(out *[]*dbselectv1.Dependency, evidence dbselectv1.DependencyEvi
 
 func (d *DB) uses(ctx context.Context, q engine.DependencyQuery, o dependencyObject, level *dbselectv1.DependencyLevel) error {
 	var out []*dbselectv1.Dependency
-	recorded := objectRows(&out, dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_RECORDED)
+	recorded := objectRows(&out, onRecord)
 	switch o.objectType {
 	case "SN":
 		err := d.each(ctx, synonymSQL, []any{o.id}, recorded)
@@ -1136,7 +1134,7 @@ func (d *DB) uses(ctx context.Context, q engine.DependencyQuery, o dependencyObj
 			if k.parentID != o.id || k.referencedID == o.id || column != "" && !slices.Contains(k.columns, column) {
 				continue
 			}
-			out = append(out, recordedDependency(engine.RelationObject(k.referencedSchema, k.referencedName, dbselectv1.RelationKind_RELATION_KIND_TABLE), k.referenced, "", "by the foreign key "+k.name))
+			out = append(out, newDependency(onRecord, engine.RelationObject(k.referencedSchema, k.referencedName, dbselectv1.RelationKind_RELATION_KIND_TABLE), k.referenced, "", "by the foreign key "+k.name))
 		}
 	}
 	named, err := d.definedBy(ctx, o, text)
@@ -1186,6 +1184,6 @@ func (d *DB) definedBy(ctx context.Context, o dependencyObject, text string) ([]
 	}
 	var out []*dbselectv1.Dependency
 	err := d.each(ctx, "SELECT DISTINCT RTRIM(o.type), SCHEMA_NAME(o.schema_id), o.name, '' FROM (VALUES "+strings.Join(values, ", ")+") v (own, dbo) JOIN sys.objects o ON o.object_id = COALESCE(OBJECT_ID(v.own), OBJECT_ID(v.dbo)) WHERE o.type IN ('U', 'V', 'SN')",
-		args, objectRows(&out, dbselectv1.DependencyEvidence_DEPENDENCY_EVIDENCE_NAMED))
+		args, objectRows(&out, inText))
 	return out, err
 }

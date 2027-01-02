@@ -358,12 +358,20 @@ func (c *catalog) table(name string, call func(r *systemRow) error) error {
 			}
 		}
 	}
+	return c.eachRecord(set.inRow, l, "the system table "+name, func(values []raw) error {
+		row.values = values
+		return errors.Join(call(row), row.err)
+	})
+}
+
+// eachRecord calls with the values of every row of a unit, which hold until the next.
+func (c *catalog) eachRecord(unit *allocUnit, l *layout, what string, call func(values []raw) error) error {
 	if err := l.prepare(); err != nil {
 		return err
 	}
 	var record record
-	return c.walk(set.inRow, func(p page) (err error) {
-		defer guard(&err, func() string { return "the system table " + name })
+	return c.walk(unit, func(p page) (err error) {
+		defer guard(&err, func() string { return what })
 		if err := record.open(l, p); err != nil {
 			return err
 		}
@@ -379,8 +387,7 @@ func (c *catalog) table(name string, call func(r *systemRow) error) error {
 			if !ok {
 				continue
 			}
-			row.values = record.values
-			if err := errors.Join(call(row), row.err); err != nil {
+			if err := call(record.values); err != nil {
 				return err
 			}
 		}

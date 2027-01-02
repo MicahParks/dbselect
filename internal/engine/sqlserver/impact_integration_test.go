@@ -4,11 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/golang-sql/sqlexp"
 	mssql "github.com/microsoft/go-mssqldb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -25,7 +28,7 @@ const (
 
 var impactDrop = []string{
 	"DROP VIEW IF EXISTS impact.v",
-	"DROP TABLE IF EXISTS impact.large, impact.t, impact.heap, impact.other, impact.lone, impact.temporary, impact.squeezed, impact.wide, impact.parent",
+	"DROP TABLE IF EXISTS impact.large, impact.t, impact.heap, impact.other, impact.temporary, impact.squeezed, impact.wide, impact.parent",
 }
 
 var impactSetup = append(impactDrop[:2:2],
@@ -37,18 +40,23 @@ var impactSetup = append(impactDrop[:2:2],
 		CONSTRAINT t_uni UNIQUE (nn))`,
 	"CREATE TABLE impact.heap (id INT NOT NULL, maybe INT, pad CHAR(200) NOT NULL DEFAULT 'x')",
 	"CREATE TABLE impact.other (id INT NOT NULL CONSTRAINT other_pk PRIMARY KEY NONCLUSTERED, pad CHAR(200) NOT NULL DEFAULT 'x')",
-	"CREATE TABLE impact.lone (id INT NOT NULL CONSTRAINT lone_pk PRIMARY KEY, pad CHAR(200) NOT NULL DEFAULT 'x')",
 	"CREATE TABLE impact.squeezed (id INT NOT NULL PRIMARY KEY, qty INT) WITH (DATA_COMPRESSION = ROW)",
 	"CREATE TABLE impact.wide (id INT NOT NULL PRIMARY KEY, a VARCHAR(4000), b VARCHAR(4000))",
 	"INSERT INTO impact.parent SELECT TOP 10000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a CROSS JOIN sys.all_columns b",
 	"INSERT INTO impact.t (id, email, note, qty, nn, parent_id, code, amount, at, keyed) SELECT id, 'e', N'n', id, id, id, 'c', 1, SYSDATETIME(), 'k' FROM impact.parent",
 	"INSERT INTO impact.heap (id, maybe) SELECT id, id FROM impact.parent",
 	"INSERT INTO impact.other (id) SELECT id FROM impact.parent",
-	"INSERT INTO impact.lone (id) SELECT id FROM impact.parent",
 	"CREATE INDEX t_keyed ON impact.t (keyed)",
 	"CREATE TRIGGER impact.t_touch ON impact.t AFTER DELETE AS RETURN",
 	"CREATE VIEW impact.v AS SELECT id FROM impact.parent",
 )
+
+// largeSetup makes a table of far more pages than the catalog's that a statement reads.
+var largeSetup = []string{
+	"DROP TABLE IF EXISTS impact.large",
+	"CREATE TABLE impact.large (id INT NOT NULL CONSTRAINT large_pk PRIMARY KEY, pad CHAR(200) NOT NULL DEFAULT 'x')",
+	"INSERT INTO impact.large (id) SELECT TOP 100000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a CROSS JOIN sys.all_columns b",
+}
 
 var impactCases = map[string]et.ImpactCase{
 	"add a column":                       {Change: et.AddColumn("x", "INT", "", true)},
@@ -86,7 +94,7 @@ var impactCases = map[string]et.ImpactCase{
 	"add a check":                        {Change: et.AddCheck("t_added", "qty > 0"), Gentle: true},
 	"add a foreign key":                  {Change: et.AddForeignKey("t_added", "parent_id", "impact", "parent", "id"), Gentle: true},
 	"drop a primary key":                 {Change: et.DropConstraint(primaryKey, "t_pk")},
-	"drop a primary key alone":           {Table: "lone", Change: et.DropConstraint(primaryKey, "lone_pk")},
+	"drop a primary key alone":           {Table: "large", Setup: largeSetup, Change: et.DropConstraint(primaryKey, "large_pk")},
 	"drop a nonclustered primary key":    {Table: "other", Change: et.DropConstraint(primaryKey, "other_pk")},
 	"drop a unique key":                  {Change: et.DropConstraint(uniqueKey, "t_uni")},
 	"drop a foreign key":                 {Change: et.DropConstraint(foreignKey, "t_fk")},
@@ -103,13 +111,9 @@ var impactCases = map[string]et.ImpactCase{
 	"drop a trigger":                     {Change: dbselectv1.TableChange_builder{DropTrigger: new("t_touch")}.Build()},
 	"disable a trigger":                  {Change: dbselectv1.TableChange_builder{SetTriggerEnabled: dbselectv1.TriggerEnabled_builder{Name: new("t_touch")}.Build()}.Build()},
 	"replace a trigger":                  {Change: et.ReplaceTrigger("t_touch", "CREATE TRIGGER impact.t_touch ON impact.t AFTER UPDATE AS RETURN")},
-	// Its drop reads some 400 pages of the catalog, whatever its size, so it has many more.
-	"drop the table": {Table: "large", Setup: []string{
-		"CREATE TABLE impact.large (id INT NOT NULL PRIMARY KEY, pad CHAR(200) NOT NULL DEFAULT 'x')",
-		"INSERT INTO impact.large (id) SELECT TOP 100000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a CROSS JOIN sys.all_columns b",
-	}},
-	"comment on a view": {Table: "v", Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
-	"change a view":     {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact.parent WHERE id > 1")}.Build()},
+	"drop the table":                     {Table: "large", Setup: largeSetup},
+	"comment on a view":                  {Table: "v", Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
+	"change a view":                      {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact.parent WHERE id > 1")}.Build()},
 }
 
 // anyEdition are the cases with statements for a gentler way on an edition that makes no change online.
@@ -134,9 +138,8 @@ func runAll(t *testing.T, db *sql.DB, statements ...string) {
 }
 
 // TestImpact makes each change in a transaction and reads, before it is taken back, the lock the session holds on the
-// table, the pages it read, and the log it wrote, and whether another session's read and write wait for it. It runs
-// alone: a busy server forgets a statement's plan, and to compile it again reads pages too. The suite's servers are
-// Developer: for Standard or Express, set the URL to a server run with that MSSQL_PID.
+// table, the pages of it that were read, and the log it wrote, and whether another session's read and write wait for it.
+// The suite's servers are Developer: for Standard or Express, set the URL to a server run with that MSSQL_PID.
 func TestImpact(t *testing.T) {
 	eachServer(t, func(t *testing.T, _, url string) {
 		db := openAs(t, owned(t, url), "dbselect")
@@ -154,14 +157,7 @@ func TestImpact(t *testing.T) {
 				runAll(t, db.db, c.Setup...)
 				impact := et.Judge(t, db, "impact", c.Table, c.Change).GetChanges()[0]
 				stmts := et.Plan(t, db, "impact", c)
-				// The first run reads the catalog's pages and compiles, so the second is measured.
-				measureImpact(t, db, c.Table, stmts)
 				got, lock := measureImpact(t, db, c.Table, stmts)
-				if got.Work == scans {
-					// So does a second run where a busy server has forgotten its plans. A change that scans does each time.
-					again, _ := measureImpact(t, db, c.Table, stmts)
-					got.Work = again.Work
-				}
 				if lock == shared && got.Blocking == blocksAll {
 					// Once built, the index's statistics are locked, which a statement being compiled waits for:
 					// TestImpactOnline measures what waits as it is built.
@@ -180,6 +176,48 @@ func TestImpact(t *testing.T) {
 	})
 }
 
+// tableRead is what STATISTICS IO says of a table that a statement read.
+var tableRead = regexp.MustCompile(`Table '([^']+)'\. .*?logical reads (\d+)`)
+
+// readsOf runs a statement and counts the pages it read: of the table, as STATISTICS IO names it, and in all. The latter
+// has the catalog's that compiling reads, up to 30,000 for sp_rename on a server short of memory for its plans.
+func readsOf(t *testing.T, tx *sql.Tx, table, statement string) (own, all int64) {
+	t.Helper()
+	ctx := t.Context()
+	counted := "DECLARE @before BIGINT = (SELECT logical_reads FROM sys.dm_exec_requests WHERE session_id = @@SPID); " +
+		"SET STATISTICS IO ON; EXEC (" + nLiteral(statement) + "); SET STATISTICS IO OFF; " +
+		"SELECT logical_reads - @before FROM sys.dm_exec_requests WHERE session_id = @@SPID"
+	messages := &sqlexp.ReturnMessage{}
+	rows, err := tx.QueryContext(ctx, counted, messages)
+	if err != nil {
+		t.Fatalf("%s: %v", statement, err)
+	}
+	defer rows.Close()
+	for active := true; active; {
+		switch m := messages.Message(ctx).(type) {
+		case sqlexp.MsgNotice:
+			if read := tableRead.FindStringSubmatch(m.Message.String()); read != nil && read[1] == table {
+				n, _ := strconv.ParseInt(read[2], 10, 64)
+				own += n
+			}
+		case sqlexp.MsgError:
+			t.Fatalf("%s: %v", statement, m.Error)
+		case sqlexp.MsgNext:
+			for rows.Next() {
+				if err := rows.Scan(&all); err != nil {
+					t.Fatal(err)
+				}
+			}
+		case sqlexp.MsgNextResultSet:
+			active = rows.NextResultSet()
+		}
+		if ctx.Err() != nil {
+			t.Fatal(ctx.Err())
+		}
+	}
+	return own, all
+}
+
 func measureImpact(t *testing.T, db *DB, table string, stmts []engine.Statement) (et.Measured, string) {
 	t.Helper()
 	ctx := t.Context()
@@ -193,11 +231,10 @@ func measureImpact(t *testing.T, db *DB, table string, stmts []engine.Statement)
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var id, pages, clustered, reads, readsAfter, log int64
+	var id, pages, clustered, own, all, log int64
 	const state = `
 SELECT COALESCE((SELECT SUM(used_page_count) FROM sys.dm_db_partition_stats WHERE object_id = @p1 AND index_id < 2), 0),
        COALESCE((SELECT MAX(hobt_id) FROM sys.partitions WHERE object_id = @p1 AND index_id < 2), 0),
-       (SELECT logical_reads FROM sys.dm_exec_requests WHERE session_id = @@SPID),
        COALESCE((SELECT SUM(d.database_transaction_log_bytes_used) FROM sys.dm_tran_database_transactions d
                  JOIN sys.dm_tran_session_transactions s ON s.transaction_id = d.transaction_id
                  WHERE s.session_id = @@SPID AND d.database_id = DB_ID()), 0)`
@@ -206,21 +243,15 @@ SELECT COALESCE((SELECT SUM(used_page_count) FROM sys.dm_db_partition_stats WHER
 		t.Fatal(err)
 	}
 	var before int64
-	if err := tx.QueryRowContext(ctx, state, id).Scan(&pages, &before, &reads, &log); err != nil {
+	if err := tx.QueryRowContext(ctx, state, id).Scan(&pages, &before, &log); err != nil {
 		t.Fatal(err)
 	}
-	// One batch each, their reads added up: a request counts its own.
 	for _, st := range stmts {
-		var n int64
-		counted := "DECLARE @before BIGINT = (SELECT logical_reads FROM sys.dm_exec_requests WHERE session_id = @@SPID); EXEC (" + nLiteral(st.SQL) + "); " +
-			"SELECT logical_reads - @before FROM sys.dm_exec_requests WHERE session_id = @@SPID"
-		if err := tx.QueryRowContext(ctx, counted).Scan(&n); err != nil {
-			t.Fatalf("%s: %v", st.SQL, err)
-		}
-		readsAfter += n
+		ofTable, inAll := readsOf(t, tx, table, st.SQL)
+		own, all = own+ofTable, all+inAll
 	}
 	var pagesAfter int64
-	if err := tx.QueryRowContext(ctx, state, id).Scan(&pagesAfter, &clustered, &reads, &log); err != nil {
+	if err := tx.QueryRowContext(ctx, state, id).Scan(&pagesAfter, &clustered, &log); err != nil {
 		t.Fatal(err)
 	}
 	got := et.Measured{Blocking: dbselectv1.Blocking_BLOCKING_NONE, Work: dbselectv1.TableWork_TABLE_WORK_NONE}
@@ -228,10 +259,15 @@ SELECT COALESCE((SELECT SUM(used_page_count) FROM sys.dm_db_partition_stats WHER
 	// A rewrite logs each of the 10,000 rows, and an index built on the side only its pages' allocation.
 	case log > 800<<10 || clustered != before && log > 100<<10 && pagesAfter > pages:
 		got.Work = rewrites
-	case readsAfter >= pages && pages > 100:
+	// Some of a table's pages say where its others are, and a scan reads none of those.
+	case pages > 100 && own >= pages*9/10:
+		got.Work = scans
+	// Dropping a clustered index reads the table by no query, and STATISTICS IO is silent: of a large table, what was read
+	// in all tells.
+	case pages > 2000 && all >= pages:
 		got.Work = scans
 	}
-	t.Logf("%d pages, %d reads, %d KB of log", pages, readsAfter, log>>10)
+	t.Logf("%d pages, %d reads of them, %d in all, %d KB of log", pages, own, all, log>>10)
 	var lock string
 	err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(CASE request_mode WHEN 'Sch-M' THEN 'Sch-M' END), MAX(CASE request_mode WHEN 'S' THEN 'S' END), '')
 		FROM sys.dm_tran_locks WHERE request_session_id = @@SPID AND resource_type = 'OBJECT' AND resource_database_id = DB_ID() AND resource_associated_entity_id = @p1`, id).Scan(&lock)

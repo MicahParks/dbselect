@@ -83,15 +83,18 @@ func TestTriggerName(t *testing.T) {
 		definition, owner, name string
 		ok                      bool
 	}{
-		"bare":      {definition: "CREATE TRIGGER t1 AFTER INSERT ON x", name: "T1", ok: true},
-		"replace":   {definition: "create or replace editionable trigger t$1#\nBEFORE", name: "T$1#", ok: true},
-		"quoted":    {definition: `CREATE TRIGGER "Mixed" AFTER`, name: "Mixed", ok: true},
+		"bare":      {definition: "CREATE TRIGGER t1 AFTER INSERT ON x", owner: "S", name: "T1", ok: true},
+		"replace":   {definition: "create or replace editionable trigger t$1#\nBEFORE", owner: "S", name: "T$1#", ok: true},
+		"quoted":    {definition: `CREATE TRIGGER "Mixed" AFTER`, owner: "S", name: "Mixed", ok: true},
 		"qualified": {definition: `CREATE TRIGGER app."Mixed" AFTER`, owner: "APP", name: "Mixed", ok: true},
 		"none":      {definition: "CREATE VIEW v AS SELECT 1"},
+		"a comment": {definition: "-- The trigger orders_audit does the rest.\nCREATE /* trigger */ TRIGGER /* of */ t1 AFTER", owner: "S", name: "T1", ok: true},
+		"new alone": {definition: "CREATE TRIGGER IF NOT EXISTS t1 AFTER", owner: "S", name: "T1", ok: true},
+		"a word":    {definition: "CREATE TRIGGER body AFTER", owner: "S", name: "BODY", ok: true},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			owner, trigger, ok := triggerName(tc.definition)
+			owner, trigger, ok := triggerName(tc.definition, "S")
 			if owner != tc.owner || trigger != tc.name || ok != tc.ok {
 				t.Errorf("triggerName = %q, %q, %v", owner, trigger, ok)
 			}

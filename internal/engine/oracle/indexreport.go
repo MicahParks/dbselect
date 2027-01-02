@@ -4,14 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/sijms/go-ora/v3/network"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -352,9 +349,7 @@ func (d *DB) indexUse(ctx context.Context, conn *sql.Conn, schemas []string, f *
 // refused is a part a statement could not read: where the login may not, with the role it needs.
 func (d *DB) refused(ctx context.Context, q sqldb.Queryer, step dbselectv1.IndexReportStep, err error) *dbselectv1.ReportGap {
 	gap := engine.UnreadPart(d, step, err)
-	var denied *network.OracleError
-	// ORA-00942 is a view the login may not see, ORA-01031 and 26ai's ORA-41900 a missing privilege.
-	if errors.As(err, &denied) && slices.Contains([]int{942, 1031, 41900}, denied.ErrCode) {
+	if forbidden(err) {
 		var user string
 		if sqldb.Each(ctx, q, "SELECT USER FROM sys.dual", nil, func(rows *sql.Rows) error { return rows.Scan(&user) }) != nil {
 			return gap
@@ -499,10 +494,14 @@ func (d *DB) QueryTexts(ctx context.Context, _ bool, queries []*engine.QueryCoun
 		if err := rows.Scan(&id, &text); err != nil {
 			return err
 		}
-		// The report's own reads of the counters are no one's slow query.
-		if q, ok := byID[id]; ok && !strings.Contains(text.String, "v$sqlstats") && !strings.Contains(text.String, "dba_index_usage") {
+		if q, ok := byID[id]; ok && !readsCounters(text.String) {
 			q.Text = text.String
 		}
 		return nil
 	})
+}
+
+// readsCounters reports a statement of the report's own, which is no one's slow query.
+func readsCounters(text string) bool {
+	return strings.Contains(text, "sys.v_$sqlstats") || strings.Contains(text, "sys.dba_index_usage")
 }

@@ -1,6 +1,7 @@
 package sqlserver
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -12,8 +13,10 @@ import (
 // Types are SQL Server's own, for a backup, which has no server to ask.
 func Types() engine.ConvertTypes { return &DB{utf8: true, json: true} }
 
-// IndexParts are what of a table's indexes their messages do not say, each by the name of an index.
+// IndexParts are what of a table's indexes their messages do not say, each by the name of an index, and of its columns:
+// Bases has the type whose values one made with CREATE TYPE … FROM holds, by the name of the column.
 type IndexParts struct {
+	Bases               map[string]string
 	Descending, Ordered map[string][]string
 	Filters, Options    map[string]string
 }
@@ -35,15 +38,9 @@ func (p *IndexParts) describe(r *dbselectv1.RelationDetails) {
 // its keys and its indexes.
 func Describe(r *dbselectv1.RelationDetails, parts *IndexParts) {
 	for _, c := range r.GetColumns() {
-		c.SetCategory(categoryOf(c.GetDataType()))
+		c.SetCategory(categoryOf(cmp.Or(parts.Bases[c.GetName()], c.GetDataType())))
 	}
-	for _, c := range r.GetConstraints() {
-		onDelete := c.GetOnDelete()
-		if onDelete == "NO ACTION" {
-			onDelete = ""
-		}
-		c.SetDefinition(dialect.Constraint(c, onDelete) + engine.OnUpdate(c.GetOnUpdate()))
-	}
+	defineConstraints(r)
 	parts.describe(r)
 	engine.CheckColumns(r, sqlsplit.TSQL)
 }

@@ -2,11 +2,9 @@ package oracle
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
-	"github.com/sijms/go-ora/v3/network"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -24,9 +22,8 @@ SELECT name, open_mode, NVL(total_size, 0) FROM sys.v_$pdbs WHERE name <> 'PDB$S
 func (d *DB) Databases(ctx context.Context) ([]*dbselectv1.Database, error) {
 	var out []*dbselectv1.Database
 	rows, err := d.db.QueryContext(ctx, databasesSQL)
-	var refused *network.OracleError
 	switch {
-	case errors.As(err, &refused) && refused.ErrCode == 942:
+	case refusedWith(err, 942):
 	case err != nil:
 		return nil, fmt.Errorf("failed to list databases: %w", err)
 	default:

@@ -200,6 +200,15 @@ func describe(err error) *dbselectv1.QueryError {
 	}.Build()
 }
 
+// refusedWith reports an error of the server's by any of these numbers.
+func refusedWith(err error, numbers ...int32) bool {
+	refused, ok := errors.AsType[mssql.Error](err)
+	return ok && slices.Contains(numbers, refused.Number)
+}
+
+// unseen reports what the server refuses a login that may not see its state.
+func unseen(err error) bool { return refusedWith(err, 297, 300, 371) }
+
 // gone are the error of a shutdown, and those Azure SQL's gateway gives for a database that it lost or is moving.
 var gone = []int32{6005, 40197, 40501, 40540, 40613, 42108, 42109}
 
@@ -208,7 +217,7 @@ var gone = []int32{6005, 40197, 40501, 40540, 40613, 42108, 42109}
 func sessionEnded(err error) bool {
 	const endsSession = 20
 	var refused mssql.Error
-	return errors.As(err, new(mssql.ServerError)) || errors.As(err, &refused) && (refused.Class >= endsSession || slices.Contains(gone, refused.Number))
+	return errors.As(err, new(mssql.ServerError)) || errors.As(err, &refused) && refused.Class >= endsSession || refusedWith(err, gone...)
 }
 
 // referencing and otherKind are the kinds of constraint 547 names, words no language translates: REFERENCE alone is a

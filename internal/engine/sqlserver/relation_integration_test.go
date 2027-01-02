@@ -40,6 +40,27 @@ func testIndexes(t *testing.T, _, url string) {
 		}
 		et.SameLines(t, table, got, want)
 	}
+
+	// A plan names what it reads as it is called, not in the brackets a statement needs.
+	et.Exec(t, db, "CREATE INDEX [odd]]one] ON dbo.indexed (b, [c]]c])")
+	ran, err := run(t.Context(), db, engine.ExecParams{SQL: "SELECT [c]]c] FROM dbo.indexed WITH (INDEX ([odd]]one])) ORDER BY [c]]c]", MaxRows: 1, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN})
+	if err != nil || ran.kinds() != "started done finished" {
+		t.Fatalf("explained: %s: %v %v", ran.kinds(), ran, err)
+	}
+	var named []string
+	for _, n := range et.PlanNodes(ran[1].GetDone().GetPlan().GetRoot()) {
+		for _, p := range n.GetProperties() {
+			if p.GetName() == "Order by" {
+				named = append(named, p.GetValue())
+			}
+		}
+		if n.GetRelation() != "" {
+			named = append(named, n.GetRelation(), n.GetDetail())
+		}
+	}
+	if got := strings.Join(named, "; "); !strings.HasPrefix(got, "c]c") || !strings.Contains(got, "; indexed; ") || !strings.Contains(got, "using odd]one") {
+		t.Errorf("the plan names %s", got)
+	}
 }
 
 // A login that may read a table and not its definition opens it, and is told what is left out.

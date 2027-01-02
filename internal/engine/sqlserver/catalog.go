@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
+	"slices"
 
 	"google.golang.org/protobuf/proto"
 
@@ -57,6 +57,24 @@ var relationKinds = map[string]dbselectv1.RelationKind{
 
 // tableFunctions return a table rather than a value.
 var tableFunctions = []string{"IF", "TF", "FT"}
+
+const (
+	inSQL = "SQL"
+	// inNET is a routine whose code is an assembly's.
+	inNET = "CLR"
+)
+
+// routineOf is what a routine is by its type in sys.objects.
+func routineOf(objectType string) (kind dbselectv1.RoutineKind, language string) {
+	kind, language = dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION, inSQL
+	if objectType == "P" || objectType == "PC" {
+		kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
+	}
+	if slices.Contains([]string{"PC", "FS", "FT"}, objectType) {
+		language = inNET
+	}
+	return kind, language
+}
 
 func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Schema, error) {
 	return again(func() ([]*dbselectv1.Schema, error) { return d.catalog(ctx, includeSystem) })
@@ -149,19 +167,10 @@ func (d *DB) catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		if !ok {
 			return nil
 		}
-		kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
-		if objectType == "P" || objectType == "PC" {
-			kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
+		if slices.Contains(tableFunctions, objectType) {
+			returns = "TABLE"
 		}
-		for _, t := range tableFunctions {
-			if objectType == t {
-				returns = "TABLE"
-			}
-		}
-		language := "SQL"
-		if strings.HasSuffix(objectType, "C") || objectType == "FS" || objectType == "FT" {
-			language = "CLR"
-		}
+		kind, language := routineOf(objectType)
 		schema.SetRoutines(append(schema.GetRoutines(), dbselectv1.Routine_builder{
 			Name:       proto.String(name),
 			Kind:       kind.Enum(),

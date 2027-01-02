@@ -12,9 +12,6 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
-// maxDecimal is NUMBER's most digits.
-const maxDecimal = 38
-
 // binder names each value by a number, since Oracle takes no reserved word for a bind variable's name and :date is
 // one. A decimal and a date go as text within a TO_ function whose format does not follow the session's. A date and
 // time without a fraction is a DATE: a TIMESTAMP compared with a DATE column would keep its index from serving.
@@ -28,7 +25,7 @@ func (d *DB) binder() engine.Binder {
 			}
 			switch v.Type {
 			case dbselectv1.ParameterType_PARAMETER_TYPE_BOOLEAN:
-				if d.booleans {
+				if d.major >= booleans {
 					return "TO_BOOLEAN(" + name + ")", strconv.FormatBool(v.Bool), nil
 				}
 				if v.Bool {
@@ -36,7 +33,7 @@ func (d *DB) binder() engine.Binder {
 				}
 				return name, 0, nil
 			case dbselectv1.ParameterType_PARAMETER_TYPE_NUMBER:
-				number, exact := v.Number(maxDecimal)
+				number, exact := v.Number(mostDigits)
 				if exact {
 					mask := strings.Repeat("9", max(1, v.Precision-v.Scale)) + "D" + strings.Repeat("9", v.Scale)
 					return fmt.Sprintf("TO_NUMBER(%s, '%s', 'NLS_NUMERIC_CHARACTERS=''.,''')", name, mask), number, nil

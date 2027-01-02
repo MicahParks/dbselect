@@ -362,11 +362,11 @@ func widens(was, is string) bool {
 func (a assessing) dropIndex(name string) *dbselectv1.ChangeImpact {
 	kind, ok := a.indexes[name]
 	switch {
-	case ok && kind > 2:
+	case ok && kind > nonclustered:
 		return engine.NotKnown("dbSelect has not measured dropping an index of this kind.")
-	case kind == 1 && len(a.indexes) > 1:
+	case kind == clustered && len(a.indexes) > 1:
 		return works(indexes, "The rows are stored in this index, so the table's other indexes are built again without it.")
-	case kind == 1:
+	case kind == clustered:
 		return works(scans, "The rows are stored in this index, so SQL Server reads them all to leave them without it.")
 	}
 	return instant()

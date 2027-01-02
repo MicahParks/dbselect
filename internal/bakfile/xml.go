@@ -2,6 +2,7 @@ package bakfile
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"math"
 	"strconv"
 	"strings"
@@ -419,7 +420,7 @@ func (x *xmlReader) atom(token byte) (units xmlSpan, ascii string, wide bool, er
 	case 0x85:
 		ascii = base64.StdEncoding.EncodeToString(x.take(x.number()))
 	case 0x84:
-		ascii = strings.ToUpper(hexOf(x.take(x.number())))
+		ascii = strings.ToUpper(hex.EncodeToString(x.take(x.number())))
 	case 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F:
 		ascii, err = x.date(token)
 	default:
@@ -428,13 +429,12 @@ func (x *xmlReader) atom(token byte) (units xmlSpan, ascii string, wide bool, er
 	return nil, ascii, false, err
 }
 
-func hexOf(b []byte) string {
-	const digits = "0123456789abcdef"
-	out := make([]byte, 0, 2*len(b))
-	for _, c := range b {
-		out = append(out, digits[c>>4], digits[c&15])
+// shortened is a number without the zeros at the end of its fraction.
+func shortened(number string) string {
+	if strings.Contains(number, ".") {
+		return strings.TrimSuffix(strings.TrimRight(number, "0"), ".")
 	}
-	return string(out)
+	return number
 }
 
 func (x *xmlReader) decimal() (string, error) {
@@ -446,10 +446,7 @@ func (x *xmlReader) decimal() (string, error) {
 	if b[0] > 38 || b[1] > b[0] || b[2] > 1 {
 		return "", errXML
 	}
-	out := string(appendDecimal(nil, b[2:], int(b[1])))
-	if strings.Contains(out, ".") {
-		out = strings.TrimSuffix(strings.TrimRight(out, "0"), ".")
-	}
+	out := shortened(string(appendDecimal(nil, b[2:], int(b[1]))))
 	if out == "-0" {
 		out = "0"
 	}
@@ -475,16 +472,10 @@ func xmlFloat(v float64, digits int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	short := func(s string) string {
-		if strings.Contains(s, ".") {
-			s = strings.TrimSuffix(strings.TrimRight(s, "0"), ".")
-		}
-		return s
-	}
 	if exponent >= -6 && exponent <= 5 {
-		return short(strconv.FormatFloat(v, 'f', max(0, digits-1-exponent), 64)), nil
+		return shortened(strconv.FormatFloat(v, 'f', max(0, digits-1-exponent), 64)), nil
 	}
-	if mantissa = short(mantissa); !strings.Contains(mantissa, ".") {
+	if mantissa = shortened(mantissa); !strings.Contains(mantissa, ".") {
 		mantissa += ".0"
 	}
 	return mantissa + "E" + strconv.Itoa(exponent), nil

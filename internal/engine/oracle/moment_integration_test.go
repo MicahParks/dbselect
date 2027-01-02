@@ -55,7 +55,7 @@ func TestMoment(t *testing.T) {
 			t.Errorf("made just after: %d rows, %v", rows, err)
 		}
 		// What was read holds the reader to its moment.
-		if _, err := read(first, "MOMENT_C"); !tooYoung(err) || db.Describe(err).GetHint() == "" {
+		if _, err := read(first, "MOMENT_C"); !refusedWith(err, tableChanged) || db.Describe(err).GetHint() == "" {
 			t.Errorf("made after the first read: %v", err)
 		}
 	})

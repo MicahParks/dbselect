@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/sijms/go-ora/v3/network"
 	"google.golang.org/protobuf/proto"
@@ -134,7 +133,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 	// A trigger that does not compile is made anyway, invalid, and every write to its table fails until it is
 	// fixed: so a new trigger is checked, and dropped with its errors named where it did not compile.
 	a.TriggerName = func(definition string) string {
-		_, name, _ := triggerName(definition)
+		_, name, _ := triggerName(definition, schema)
 		return name
 	}
 	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
@@ -154,7 +153,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		definition = d.triggerOf(schema, definition)
 		// One that says OR REPLACE may take the place of one that is there.
 		head, _, _ := sqlsplit.CutWord(definition, sqlsplit.Oracle, "TRIGGER")
-		if owner, trigger, ok := triggerName(definition); ok && (owner == "" || owner == schema) && sqlsplit.HasWord(head, sqlsplit.Oracle, "REPLACE") {
+		if owner, trigger, ok := triggerName(definition, schema); ok && owner == schema && sqlsplit.HasWord(head, sqlsplit.Oracle, "REPLACE") {
 			was, err := d.triggerNow(ctx, schema, name, trigger)
 			if err != nil {
 				return nil, err
@@ -397,10 +396,7 @@ func (d *DB) triggerNow(ctx context.Context, schema, table, trigger string) (*db
 // not compile. It leaves a trigger that has the new one's name alone. ok is false where there is none to replace, or
 // the new one's name cannot be read. owed is what the table is without where the block is cut short.
 func replaceTrigger(schema, table string, was *dbselectv1.Trigger, definition string, changes []*dbselectv1.TableChange) (block string, owed []engine.Owed, ok bool) {
-	owner, trigger, named := triggerName(definition)
-	if owner == "" {
-		owner = schema
-	}
+	owner, trigger, named := triggerName(definition, schema)
 	if was == nil || !named {
 		return "", nil, false
 	}
@@ -451,12 +447,9 @@ func dropTrigger(trigger string) string {
 // compiled is the block that checks the trigger a definition makes, in schema where it names none: one that did
 // not compile is dropped, refused with its errors. None where the definition's trigger cannot be read.
 func compiled(schema, definition string) []string {
-	owner, trigger, ok := triggerName(definition)
+	owner, trigger, ok := triggerName(definition, schema)
 	if !ok {
 		return nil
-	}
-	if owner == "" {
-		owner = schema
 	}
 	return []string{`DECLARE
   errors VARCHAR2(4000);
@@ -489,63 +482,13 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 	return applied, err
 }
 
-// triggerName is the owner and the name a CREATE TRIGGER names after TRIGGER, a bare name in upper case as Oracle
-// folds it; the owner is empty where it names none.
-func triggerName(definition string) (string, string, bool) {
-	r := []rune(definition)
-	i := 0
-	// The words before TRIGGER hold no quote.
-	for {
-		for i < len(r) && !unicode.IsLetter(r[i]) {
-			i++
-		}
-		if i >= len(r) {
-			return "", "", false
-		}
-		j := i
-		for j < len(r) && (unicode.IsLetter(r[j]) || unicode.IsDigit(r[j]) || r[j] == '_') {
-			j++
-		}
-		word := string(r[i:j])
-		i = j
-		if strings.EqualFold(word, "TRIGGER") {
-			break
-		}
-	}
-	part := func() (string, bool) {
-		for i < len(r) && unicode.IsSpace(r[i]) {
-			i++
-		}
-		if i < len(r) && r[i] == '"' {
-			j := i + 1
-			for j < len(r) && r[j] != '"' {
-				j++
-			}
-			if j >= len(r) {
-				return "", false
-			}
-			name := string(r[i+1 : j])
-			i = j + 1
-			return name, name != ""
-		}
-		j := i
-		for j < len(r) && (unicode.IsLetter(r[j]) || unicode.IsDigit(r[j]) || r[j] == '_' || r[j] == '$' || r[j] == '#') {
-			j++
-		}
-		name := strings.ToUpper(string(r[i:j]))
-		i = j
-		return name, name != ""
-	}
-	first, ok := part()
-	if !ok {
+// triggerName is the owner and the name of the trigger a definition makes, in schema where it names no owner.
+func triggerName(definition, schema string) (owner, name string, ok bool) {
+	kind, owner, name := unitOf(definition, schema)
+	if kind != "TRIGGER" || name == "" {
 		return "", "", false
 	}
-	if i < len(r) && r[i] == '.' {
-		i++
-		second, ok := part()
-		return first, second, ok
-	}
-	return "", first, true
+	return owner, name, true
 }
 
 // metadata reads DBMS_METADATA's DDL on a connection that leaves out the storage and the terminator.

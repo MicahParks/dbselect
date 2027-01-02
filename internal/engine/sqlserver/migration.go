@@ -120,7 +120,7 @@ func refuses(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []strin
 		}
 		for _, c := range changes {
 			table := c.GetAlterTable().GetName()
-			reads := slices.ContainsFunc(sqlsplit.Tokens(r.GetViewQuery(), sqlsplit.TSQL), func(t sqlsplit.Token) bool { return strings.EqualFold(strings.Trim(t.Text, `[]"`), table) })
+			reads := slices.ContainsFunc(sqlsplit.Tokens(r.GetViewQuery(), sqlsplit.TSQL), func(t sqlsplit.Token) bool { return strings.EqualFold(t.Name(sqlsplit.TSQL).Text, table) })
 			if reads && slices.ContainsFunc(c.GetAlterTable().GetChanges(), func(change *dbselectv1.TableChange) bool {
 				return change.HasAlterColumn() || change.HasDropColumn()
 			}) {
@@ -150,7 +150,7 @@ func viewParts(definition string) (columns []string, options string) {
 		case t.Text == "(" && t.Kind == sqlsplit.Mark && columns == nil:
 			for i++; i < len(tokens) && tokens[i].Text != ")"; i++ {
 				if tokens[i].Text != "," {
-					columns = append(columns, unquoted(tokens[i].Text))
+					columns = append(columns, tokens[i].Name(sqlsplit.TSQL).Text)
 				}
 			}
 		case strings.EqualFold(t.Text, "WITH"):
@@ -177,18 +177,6 @@ func viewHead(columns []string, options string) (string, error) {
 		}
 	}
 	return dialect.ViewColumns(columns) + " WITH " + options, nil
-}
-
-// unquoted is a name without its quotes.
-func unquoted(name string) string {
-	switch {
-	case len(name) < 2:
-	case name[0] == '[' && name[len(name)-1] == ']':
-		return strings.ReplaceAll(name[1:len(name)-1], "]]", "]")
-	case name[0] == '"' && name[len(name)-1] == '"':
-		return strings.ReplaceAll(name[1:len(name)-1], `""`, `"`)
-	}
-	return name
 }
 
 // named is the dialect with the names of a table's defaults, where they were given ones.

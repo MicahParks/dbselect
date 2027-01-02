@@ -31,10 +31,7 @@ func (d *DB) Owes(schema, table string, r engine.Replacement) engine.Owed {
 func owes(schema, table string, was *dbselectv1.Constraint, again, now *dbselectv1.ConstraintSpec) engine.Owed {
 	what := map[dbselectv1.ConstraintKind]string{ofPrimary: "primary key", ofUnique: "unique key", ofForeign: "foreign key"}[was.GetKind()]
 	where := func(c *dbselectv1.ConstraintSpec) string {
-		of := c.GetReferencedSchema()
-		if of == "" {
-			of = schema
-		}
+		of := cmp.Or(c.GetReferencedSchema(), schema)
 		return "(" + foundWhere(schema, table, dbselectv1.Constraint_builder{Kind: c.GetKind().Enum(), Columns: c.GetColumns(), ReferencedSchema: new(of), ReferencedTable: new(c.GetReferencedTable())}.Build()) + ")"
 	}
 	out := engine.Owed{
@@ -61,10 +58,7 @@ func owes(schema, table string, was *dbselectv1.Constraint, again, now *dbselect
 func triggerOwes(schema, table string, was *dbselectv1.Trigger, definition string, off bool) []engine.Owed {
 	old, now := "("+engine.Literal(schema)+", "+engine.Literal(was.GetName())+")", ""
 	out := engine.Owed{What: "the trigger " + was.GetName() + " of " + table}
-	owner, name, _ := triggerName(definition)
-	if owner == "" {
-		owner = schema
-	}
+	owner, name, _ := triggerName(definition, schema)
 	if name != was.GetName() {
 		now = ", (" + engine.Literal(owner) + ", " + engine.Literal(name) + ")"
 		out.Back = append(out.Back, dropTrigger(quote(owner, name)))
@@ -187,12 +181,11 @@ func (d *DB) runs(ctx context.Context, statements []string) error {
 	for _, sql := range statements {
 		for {
 			_, err := d.db.ExecContext(ctx, sql)
-			var refused *network.OracleError
-			if errors.As(err, &refused) && refused.ErrCode == 54 && outlasts(ctx, time.Second) {
+			if refusedWith(err, 54) && outlasts(ctx, time.Second) {
 				continue
 			}
 			// A trigger that did not compile before is made again as it was.
-			if err != nil && (refused == nil || refused.ErrCode != 24344) {
+			if err != nil && !refusedWith(err, 24344) {
 				return err
 			}
 			break

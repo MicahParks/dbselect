@@ -181,7 +181,8 @@ func (d *Database) freed(c *changes, id pageID) bool {
 	if len(c.maps) == changesMost {
 		return false
 	}
-	for _, at := range []pageID{{id.file, max(id.page/pfsPages*pfsPages, 1)}, {id.file, max(id.page/gamPages*gamPages, 2)}} {
+	gam, pfs := mapsOf(id)
+	for _, at := range []pageID{pfs, gam} {
 		if last, ok := c.maps[at]; ok {
 			if p, err := d.store.read(at); err != nil || p.lsn().less(last) {
 				return false

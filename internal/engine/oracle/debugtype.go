@@ -60,18 +60,20 @@ func builtIn(text string) (valueShape, bool) {
 
 const cursorUnshown = "A cursor's rows are not shown: reading them would take them from the routine."
 
+// unknownShape is a type's that is the database's to check.
+var unknownShape = valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER, unknown: true}
+
 // shape finds what a value of the type is made of, from the source of what declares it and from the catalog.
 func (r *debugRun) shape(ctx context.Context, t typeRef, depth int) (valueShape, error) {
-	unknown := valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER, unknown: true}
 	if depth > deepest {
-		return unknown, nil
+		return unknownShape, nil
 	}
 	if t.query != "" {
 		return r.row(ctx, t, t.query)
 	}
 	p := parsePLSQL(t.text)
 	if len(p.tokens) == 0 || t.unit == nil {
-		return unknown, nil
+		return unknownShape, nil
 	}
 	deeper := func(text string) (valueShape, error) {
 		return r.shape(ctx, typeRef{text: text, unit: t.unit, scope: t.scope}, depth+1)
@@ -89,7 +91,7 @@ func (r *debugRun) shape(ctx context.Context, t typeRef, depth int) (valueShape,
 	case "TABLE", "VARRAY", "VARYING":
 		of := slices.IndexFunc(p.tokens, func(k sqlsplit.Token) bool { return strings.EqualFold(k.Text, "OF") })
 		if of < 0 {
-			return unknown, nil
+			return unknownShape, nil
 		}
 		s := valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_ARRAY, counted: true}
 		index := len(p.tokens)
@@ -109,7 +111,7 @@ func (r *debugRun) shape(ctx context.Context, t typeRef, depth int) (valueShape,
 		if p.word(1) == "CURSOR" {
 			return valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER, unshown: cursorUnshown}, nil
 		}
-		return unknown, nil
+		return unknownShape, nil
 	}
 
 	var names []string
@@ -123,14 +125,14 @@ func (r *debugRun) shape(ctx context.Context, t typeRef, depth int) (valueShape,
 	}
 	switch {
 	case len(names) == 0:
-		return unknown, nil
+		return unknownShape, nil
 	case p.mark(i, "%") && p.word(i+1) == "ROWTYPE":
-		return r.rowType(ctx, t, names, depth)
+		return r.rowType(ctx, t, names)
 	case p.mark(i, "%") && p.word(i+1) == "TYPE":
 		return r.sameType(ctx, t, names, depth)
 	}
 	if found, ok, err := r.declaredType(ctx, t, names); err != nil {
-		return unknown, err
+		return unknownShape, err
 	} else if ok {
 		return r.shape(ctx, found, depth+1)
 	}
@@ -187,12 +189,17 @@ func (r *debugRun) packageOf(ctx context.Context, t typeRef, names []string) (*d
 	return r.units[entry{e.owner, e.name, packageKind}], nil
 }
 
+// ownerOf is the schema whose names the code of t's unit finds first.
+func (r *debugRun) ownerOf(t typeRef) string {
+	if t.unit != nil && t.unit.owner != "" {
+		return t.unit.owner
+	}
+	return r.info.DefaultSchema
+}
+
 // object finds an object by name as the code of t's unit does: in its owner's schema, then behind a synonym.
 func (r *debugRun) object(ctx context.Context, t typeRef, names []string, there func(entry) (bool, error)) (entry, error) {
-	owner := r.info.DefaultSchema
-	if t.unit != nil && t.unit.owner != "" {
-		owner = t.unit.owner
-	}
+	owner := r.ownerOf(t)
 	if len(names) > 2 || len(names) == 0 {
 		return entry{}, nil
 	}
@@ -284,7 +291,7 @@ func (r *debugRun) cursorOf(ctx context.Context, t typeRef, names []string) (typ
 	return typeRef{query: spec.code.root.cursors[name], unit: spec, scope: spec.code.root}, nil
 }
 
-func (r *debugRun) rowType(ctx context.Context, t typeRef, names []string, depth int) (valueShape, error) {
+func (r *debugRun) rowType(ctx context.Context, t typeRef, names []string) (valueShape, error) {
 	row := valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER}
 	cursor, err := r.cursorOf(ctx, t, names)
 	if err != nil {
@@ -333,32 +340,31 @@ func (r *debugRun) sameType(ctx context.Context, t typeRef, names []string, dept
 			return s, err
 		}
 	}
-	unknown := valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER, unknown: true}
 	if len(names) < 2 {
-		return unknown, nil
+		return unknownShape, nil
 	}
 	columns, err := r.table(ctx, t, names[:len(names)-1])
 	if err != nil {
-		return unknown, err
+		return unknownShape, err
 	}
 	if s, ok, err := field(columns); ok || err != nil {
 		return s, err
 	}
 	spec, err := r.packageOf(ctx, t, names[:len(names)-1])
 	if err != nil || spec == nil {
-		return unknown, err
+		return unknownShape, err
 	}
 	for _, v := range spec.code.root.variables {
 		if v.name == names[len(names)-1] {
 			return r.shape(ctx, typeRef{text: v.dataType, unit: spec, scope: spec.code.root}, depth+1)
 		}
 	}
-	return unknown, nil
+	return unknownShape, nil
 }
 
 // schemaType is an object type's or a collection type's of a schema.
 func (r *debugRun) schemaType(ctx context.Context, t typeRef, names []string) (valueShape, error) {
-	out := valueShape{category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER, unknown: true}
+	out := unknownShape
 	_, err := r.object(ctx, t, names, func(e entry) (bool, error) {
 		key := e.owner + "\x1f" + e.name
 		if s, ok := r.types[key]; ok {
@@ -405,10 +411,7 @@ func (r *debugRun) row(ctx context.Context, t typeRef, query string) (valueShape
 	if !queryStart.MatchString(query) {
 		return s, nil
 	}
-	owner := r.info.DefaultSchema
-	if t.unit != nil && t.unit.owner != "" {
-		owner = t.unit.owner
-	}
+	owner := r.ownerOf(t)
 	key := "query\x1f" + owner + "\x1f" + query
 	if known, ok := r.types[key]; ok {
 		return known, nil
@@ -469,31 +472,16 @@ var columnTypes = map[string]string{
 }
 
 func (r *debugRun) describeQuery(ctx context.Context, query, owner string) ([]field, error) {
-	var text sql.NullString
 	rows, err := r.db.QueryContext(ctx, unplanted(describeSQL), query, owner)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for {
-		columns, err := rows.Columns()
-		if err != nil {
-			return nil, err
-		}
-		if len(columns) > 0 {
-			break
-		}
-		if !rows.NextResultSet() {
-			return nil, rows.Err()
-		}
-	}
-	for rows.Next() {
-		if err := rows.Scan(&text); err != nil {
-			return nil, err
-		}
+	text, err := returned(rows)
+	if err != nil {
+		return nil, err
 	}
 	var out []field
-	for _, row := range strings.Split(strings.TrimSuffix(text.String, rowEnd), rowEnd) {
+	for _, row := range strings.Split(strings.TrimSuffix(text, rowEnd), rowEnd) {
 		f := strings.Split(row, fieldEnd)
 		if len(f) != 3 {
 			continue
@@ -504,5 +492,5 @@ func (r *debugRun) describeQuery(ctx context.Context, query, owner string) ([]fi
 		}
 		out = append(out, field{f[0], catalogType(of, "")})
 	}
-	return out, rows.Err()
+	return out, nil
 }

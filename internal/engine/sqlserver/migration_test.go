@@ -1,6 +1,33 @@
 package sqlserver
 
-import "testing"
+import (
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+func TestRefuses(t *testing.T) {
+	drop := func(table string) []*dbselectv1.SchemaChange {
+		return []*dbselectv1.SchemaChange{dbselectv1.SchemaChange_builder{AlterTable: dbselectv1.TableChanges_builder{
+			Name:    proto.String(table),
+			Changes: []*dbselectv1.TableChange{dbselectv1.TableChange_builder{DropColumn: proto.String("a")}.Build()},
+		}.Build()}.Build()}
+	}
+	view := dbselectv1.RelationDetails_builder{
+		Name:       proto.String("v"),
+		Definition: proto.String("CREATE VIEW v WITH SCHEMABINDING AS SELECT b FROM dbo.[a]]b]"),
+		ViewQuery:  proto.String("SELECT b FROM dbo.[a]]b]"),
+	}.Build()
+	plan := &engine.Blueprint{Now: &engine.SchemaSnapshot{Relations: []*dbselectv1.RelationDetails{view}}}
+	for table, want := range map[string]int{"a]b": 1, "a]]b": 0, "other": 0} {
+		if got := refuses(plan, drop(table)); len(got) != want {
+			t.Errorf("a column of %s: %q", table, got)
+		}
+	}
+}
 
 func TestViewHead(t *testing.T) {
 	for name, test := range map[string]struct{ definition, want string }{

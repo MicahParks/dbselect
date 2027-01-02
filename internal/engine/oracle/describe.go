@@ -32,9 +32,9 @@ func answer(ctx context.Context, conn *sql.Conn, cmd *sqlsplit.Command) ([]sqldb
 	case "SHOW CON_NAME":
 		return []sqldb.Answer{{Query: `SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS "CON_NAME" FROM sys.dual`}}, nil
 	case "SHOW PARAMETERS", "SHOW SPPARAMETERS":
-		view := "v$parameter"
+		view := "sys.v_$parameter"
 		if cmd.Name == "SHOW SPPARAMETERS" {
-			view = "v$spparameter"
+			view = "sys.v_$spparameter"
 		}
 		return []sqldb.Answer{{
 			Query: `SELECT name AS "Name", type AS "Type", display_value AS "Value" FROM ` + view + `

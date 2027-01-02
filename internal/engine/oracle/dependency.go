@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -14,7 +13,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/sijms/go-ora/v3/network"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -187,8 +185,7 @@ type dictionary struct {
 
 func (d *DB) dictionary(ctx context.Context) (dictionary, error) {
 	err := d.each(ctx, dbaSQL, nil, func(*sql.Rows) error { return nil })
-	var refused *network.OracleError
-	if errors.As(err, &refused) && slices.Contains([]int{942, 1031, 41900}, refused.ErrCode) {
+	if forbidden(err) {
 		return dictionary{DB: d}, nil
 	}
 	return dictionary{DB: d, dba: true}, err
@@ -885,16 +882,13 @@ func (d dictionary) foreignKeys(ctx context.Context, schema, table string) ([]fk
 			Kind:             dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY.Enum(),
 			ReferencedSchema: proto.String(schema),
 			ReferencedTable:  proto.String(table),
+			OnDelete:         proto.String(row[6]),
 		}.Build()
 		for ; i < len(rows) && slices.Equal(rows[i][:3], row[:3]); i++ {
 			c.SetColumns(append(c.GetColumns(), rows[i][4]))
 			c.SetReferencedColumns(append(c.GetReferencedColumns(), rows[i][5]))
 		}
-		onDelete := row[6]
-		if onDelete == "NO ACTION" {
-			onDelete = ""
-		}
-		out = append(out, fkey{row[3], engine.ForeignKeyDependent(row[0], row[1], row[2], c.GetReferencedColumns(), dialect.Constraint(c, onDelete))})
+		out = append(out, fkey{row[3], engine.ForeignKeyDependent(row[0], row[1], row[2], c.GetReferencedColumns(), constraintDefinition(c))})
 	}
 	return out, nil
 }

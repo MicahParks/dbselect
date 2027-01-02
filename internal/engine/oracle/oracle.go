@@ -93,8 +93,6 @@ type DB struct {
 	major int
 	// narrow is a database whose character set is not Unicode, which an NVARCHAR2 and an NCLOB hold more than.
 	narrow bool
-	// booleans is a server with the BOOLEAN type: 23ai and later.
-	booleans bool
 	// plan is what the planners read in the server's place: a file's.
 	plan *engine.Blueprint
 	// described are the schemas whose tables a data compare, a conversion, or a query across databases may read.
@@ -218,9 +216,18 @@ var unsettled = []int{28, 603, 1012, 1089, 1092, 2050, 2052, 2053, 2054, 3113, 3
 
 // sessionEnded reports an error that says no more of a commit than a lost connection does.
 func sessionEnded(err error) bool {
-	refused, ok := errors.AsType[*network.OracleError](err)
-	return ok && slices.Contains(unsettled, refused.ErrCode)
+	return refusedWith(err, unsettled...)
 }
+
+// refusedWith reports an error of Oracle's with one of codes.
+func refusedWith(err error, codes ...int) bool {
+	refused, ok := errors.AsType[*network.OracleError](err)
+	return ok && slices.Contains(codes, refused.ErrCode)
+}
+
+// forbidden reports a view that the login may not see, ORA-00942, or a privilege it lacks, ORA-01031 and 26ai's
+// ORA-41900.
+func forbidden(err error) bool { return refusedWith(err, 942, 1031, 41900) }
 
 // offset is where in its statement Oracle found an error, from 0, or -1: in the customer's text, where dbselect sent
 // its own before it.
@@ -326,7 +333,6 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 	d.domain = domain.String
 	first, _, _ := strings.Cut(version, ".")
 	d.major, _ = strconv.Atoi(first)
-	d.booleans = hasBooleans(version)
 	d.narrow = charset != "AL32UTF8" && charset != "UTF8"
 	if named := release(version); named != "" {
 		version = named + " (" + version + ")"
@@ -377,13 +383,6 @@ func release(full string) string {
 		return strconv.Itoa(major) + "c"
 	}
 	return ""
-}
-
-// hasBooleans reports a version with a BOOLEAN type in its SQL.
-func hasBooleans(full string) bool {
-	major, _, _ := strings.Cut(full, ".")
-	n, err := strconv.Atoi(major)
-	return err == nil && n >= 23
 }
 
 // sessionSetup is what each connection runs as it opens, in one round trip: text in ISO formats, which values

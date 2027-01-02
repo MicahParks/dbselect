@@ -62,7 +62,7 @@ type assessing struct {
 // Assess judges by rules TestImpact measures: the blocks each change read, the redo it wrote, and whether others read
 // and wrote the table as it ran.
 func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (*dbselectv1.TableImpact, error) {
-	a := assessing{schema: schema, name: name, rel: quote(schema, name), columns: map[string]impactColumn{}, leads: map[string]bool{}, major: majorOf(d.info.ServerVersion)}
+	a := assessing{schema: schema, name: name, rel: quote(schema, name), columns: map[string]impactColumn{}, leads: map[string]bool{}, major: d.major}
 	var rows sql.NullFloat64
 	var analyzed sql.NullTime
 	var sort sql.NullString

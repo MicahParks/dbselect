@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -84,8 +83,7 @@ func (c clock) time() *dbselectv1.ServerTime {
 // everyJob runs read on every job's views, or on those the login may reach where it may not read them.
 func everyJob(read func(prefix string) error) (every bool, err error) {
 	err = read("dba")
-	var refused *network.OracleError
-	if errors.As(err, &refused) && slices.Contains([]int{942, 1031, 41900}, refused.ErrCode) {
+	if forbidden(err) {
 		return false, read("all")
 	}
 	return true, err

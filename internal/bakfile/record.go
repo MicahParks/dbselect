@@ -283,17 +283,7 @@ func (r *record) readPlain(l *layout, b []byte) (bool, error) {
 		}
 		last = end
 	}
-	value := func(i int) raw {
-		from := at
-		if i > 0 {
-			from = u16(ends, 2*i-2) & 0x7FFF
-		}
-		end := u16(ends, 2*i)
-		if end&0x8000 != 0 {
-			return raw{away, b[from : end&0x7FFF]}
-		}
-		return raw{inline, b[from:end]}
-	}
+	value := func(i int) raw { return valueAt(b, ends, i, at) }
 	if kind == recordForwarded {
 		// Its last value is where the row was before.
 		if many == 0 {
@@ -353,6 +343,19 @@ func (r *record) readPlain(l *layout, b []byte) (bool, error) {
 	return true, nil
 }
 
+// valueAt is the ith of the values of any length that stand in b one after another from a place on. ends say where each
+// ends, and by their top bit that it is away.
+func valueAt(b, ends []byte, i, from int) raw {
+	if i > 0 {
+		from = u16(ends, 2*i-2) & 0x7FFF
+	}
+	end := u16(ends, 2*i)
+	if end&0x8000 != 0 {
+		return raw{away, b[from : end&0x7FFF]}
+	}
+	return raw{inline, b[from:end]}
+}
+
 func unpadded(kind byte, b []byte) []byte {
 	pad := byte(0)
 	if kind == typeChar || kind == typeVarchar {
@@ -386,18 +389,9 @@ func sparseValue(b []byte, column int) raw {
 	n := u16(b, 2)
 	ids, ends := b[4:4+2*n], b[4+2*n:4+4*n]
 	for i := range n {
-		if u16(ids, 2*i) != column {
-			continue
+		if u16(ids, 2*i) == column {
+			return valueAt(b, ends, i, 4+4*n)
 		}
-		from := 4 + 4*n
-		if i > 0 {
-			from = u16(ends, 2*i-2) & 0x7FFF
-		}
-		end := u16(ends, 2*i)
-		if end&0x8000 != 0 {
-			return raw{away, b[from : end&0x7FFF]}
-		}
-		return raw{inline, b[from:end]}
 	}
 	return raw{}
 }
@@ -419,23 +413,29 @@ type packedValue struct {
 	b    []byte
 }
 
-// readValues reads the columns of a compressed record, whose kind is the caller's to have looked at.
-func readValues(table string, b []byte, out []packedValue) ([]packedValue, error) {
-	at := 1
-	n := int(b[at])
-	at++
-	if n&0x80 != 0 {
-		n = n&0x7F<<8 | int(b[at])
+// packedCodes are the codes of a compressed record's columns, two to a byte, and the place of the values after them.
+// shares is how many runs of columns follow the first, each of which has a byte before the short values and one before
+// the long ones.
+func packedCodes(b []byte) (codes []byte, columns, shares, at int) {
+	at = 2
+	if columns = int(b[1]); columns&0x80 != 0 {
+		columns = columns&0x7F<<8 | int(b[2])
 		at++
 	}
-	codes := b[at : at+(n+1)/2]
-	at += len(codes)
-	shares := max((n+packedShare-1)/packedShare-1, 0)
-	at += shares
+	codes = b[at : at+(columns+1)/2]
+	shares = max((columns+packedShare-1)/packedShare-1, 0)
+	return codes, columns, shares, at + len(codes) + shares
+}
+
+func packedCode(codes []byte, column int) byte { return codes[column/2] >> (4 * (column & 1)) & 15 }
+
+// readValues reads the columns of a compressed record, whose kind is the caller's to have looked at.
+func readValues(table string, b []byte, out []packedValue) ([]packedValue, error) {
+	codes, n, shares, at := packedCodes(b)
 	out = slices.Grow(out[:0], n)[:n]
 	long := 0
 	for i := range out {
-		v := packedValue{code: codes[i/2] >> (4 * (i & 1)) & 15}
+		v := packedValue{code: packedCode(codes, i)}
 		switch {
 		case v.code >= 2 && v.code <= 9:
 			v.b = b[at : at+int(v.code)-1]

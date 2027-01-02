@@ -498,6 +498,7 @@ func (s *Service) WriteDataSync(ctx context.Context, req *dbselectv1.WriteDataSy
 		if to, finish, err = createFile(path, req.GetOverwrite()); err != nil {
 			return exportFileError(err)
 		}
+		defer func() { _ = finish(false) }()
 	}
 	buf := bufio.NewWriterSize(to, exportBuffer)
 	written, err := r.Script(ctx, sel, header, buf, syncProgress(stop, func(p *dbselectv1.DataSyncProgress) error {
@@ -533,6 +534,7 @@ func (s *Service) WriteDataReport(ctx context.Context, req *dbselectv1.WriteData
 	if err != nil {
 		return exportFileError(err)
 	}
+	defer func() { _ = finish(false) }()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	buf := bufio.NewWriterSize(file, exportBuffer)

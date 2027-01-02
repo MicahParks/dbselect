@@ -373,6 +373,11 @@ func (r *debugRun) askText(query string, args ...any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return returned(rows)
+}
+
+// returned is the one text of a block's result, empty where it returned none.
+func returned(rows *sql.Rows) (string, error) {
 	defer rows.Close()
 	for {
 		if columns, err := rows.Columns(); err != nil {
@@ -1005,17 +1010,11 @@ const waitingSQL = `
 SELECT b.sid, b.username, b.program FROM sys.v_$session s JOIN sys.v_$session b ON b.sid = s.blocking_session
 WHERE s.sid = :1 AND s.blocking_session_status = 'VALID' AND s.blocking_instance = USERENV('INSTANCE')`
 
-// hidden reports the refusal of a login that may not read V$SESSION or V$LOCK.
-func hidden(err error) bool {
-	var refused *network.OracleError
-	return errors.As(err, &refused) && slices.Contains([]int{942, 1031, 41900}, refused.ErrCode)
-}
-
 func (r *debugRun) Waiting(ctx context.Context) (string, error) {
 	var sid int64
 	var user, program sql.NullString
 	err := r.db.QueryRowContext(ctx, waitingSQL, r.self.PID).Scan(&sid, &user, &program)
-	if errors.Is(err, sql.ErrNoRows) || hidden(err) {
+	if errors.Is(err, sql.ErrNoRows) || forbidden(err) {
 		return "", nil
 	}
 	if err != nil {
@@ -1090,7 +1089,7 @@ func (r *debugRun) Holds(ctx context.Context) (*dbselectv1.GetDebugHoldsResponse
 			}.Build()))
 		}
 	}
-	if hidden(err) {
+	if forbidden(err) {
 		out.SetUnreadable("This login may not read which locks a session holds.")
 		out.SetStatement("GRANT SELECT_CATALOG_ROLE TO " + quote(r.info.Username))
 		out.SetTransaction(r.holding && r.wrote)
@@ -1151,7 +1150,7 @@ func (r *debugRun) finish(ctx context.Context, keep bool) error {
 		return fmt.Errorf("the session has ended: %w", errRolledBack)
 	}
 	if keep {
-		answer, err := r.ask(fmt.Sprintf(setSQL, ""), "CHOICE := 'keep';")
+		answer, err := r.ask(fmt.Sprintf(setSQL, "", "0"), "CHOICE := 'keep';")
 		if err != nil {
 			return err
 		}

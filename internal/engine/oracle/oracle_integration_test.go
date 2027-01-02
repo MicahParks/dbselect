@@ -965,7 +965,7 @@ func testServer(t *testing.T, s server) {
 
 	t.Run("parameters", func(t *testing.T) {
 		yes := "1"
-		if db.booleans {
+		if db.major >= booleans {
 			yes = "true"
 		}
 		enginetest.BindsParameters(t, enginetest.Parameters{

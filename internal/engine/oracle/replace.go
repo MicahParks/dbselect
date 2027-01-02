@@ -1,6 +1,7 @@
 package oracle
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -139,10 +140,7 @@ func fitsKey(schema, table string, key *dbselectv1.ConstraintSpec) (engine.State
 	if _, state := divided(key.GetBeyond()); state != "" || len(key.GetColumns()) != len(key.GetReferencedColumns()) {
 		return engine.Statement{}, false
 	}
-	of := key.GetReferencedSchema()
-	if of == "" {
-		of = schema
-	}
+	of := cmp.Or(key.GetReferencedSchema(), schema)
 	var has, alike []string
 	for i, c := range key.GetColumns() {
 		has = append(has, "c."+quote(c)+" IS NOT NULL")

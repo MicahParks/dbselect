@@ -2,6 +2,7 @@ package sqlserver
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 
 	"google.golang.org/protobuf/proto"
@@ -25,18 +26,13 @@ func (d *DB) Databases(ctx context.Context) ([]*dbselectv1.Database, error) {
 }
 
 func (d *DB) databases(ctx context.Context) ([]*dbselectv1.Database, error) {
-	rows, err := d.db.QueryContext(ctx, databasesSQL)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list databases: %w", err)
-	}
-	defer rows.Close()
 	var out []*dbselectv1.Database
-	for rows.Next() {
+	err := d.each(ctx, databasesSQL, nil, func(rows *sql.Rows) error {
 		var name, owner string
 		var size int64
 		var current, allow bool
 		if err := rows.Scan(&name, &owner, &size, &current, &allow); err != nil {
-			return nil, fmt.Errorf("failed to scan databases: %w", err)
+			return err
 		}
 		out = append(out, dbselectv1.Database_builder{
 			Name:             proto.String(name),
@@ -45,8 +41,9 @@ func (d *DB) databases(ctx context.Context) ([]*dbselectv1.Database, error) {
 			Current:          proto.Bool(current),
 			AllowConnections: proto.Bool(allow),
 		}.Build())
-	}
-	if err := rows.Err(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return nil, fmt.Errorf("failed to list databases: %w", err)
 	}
 	return out, nil

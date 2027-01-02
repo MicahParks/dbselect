@@ -3,12 +3,10 @@ package sqlserver
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strconv"
 	"time"
 
-	mssql "github.com/microsoft/go-mssqldb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -37,8 +35,7 @@ var (
 // and no statement's text.
 func (d *DB) Activity(ctx context.Context) (engine.Activity, error) {
 	out, err := d.activity(ctx, withText)
-	var refused mssql.Error
-	if errors.As(err, &refused) && (refused.Number == 297 || refused.Number == 300 || refused.Number == 371) {
+	if unseen(err) {
 		out, err = d.activity(ctx, withoutText)
 	}
 	return out, err

@@ -87,8 +87,7 @@ func (d *DB) agent(ctx context.Context) (agent, error) {
 	a.unseen = !a.runs && !seesSessions
 	err = d.row(ctx, agentRolesSQL).Scan(&a.lists, &a.seesAll, &a.operates)
 	// 916 is a login msdb does not let in.
-	var refused mssql.Error
-	if err != nil && (!errors.As(err, &refused) || refused.Number != 916) {
+	if err != nil && !refusedWith(err, 916) {
 		return agent{}, fmt.Errorf("failed to read the login's roles in msdb: %w", err)
 	}
 	a.lists, a.seesAll, a.operates = a.lists || sysadmin, a.seesAll || sysadmin, a.operates || sysadmin

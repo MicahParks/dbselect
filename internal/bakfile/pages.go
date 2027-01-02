@@ -361,9 +361,14 @@ func (s *pageStore) mapPage(id pageID, kind byte, size int) ([]byte, error) {
 	return b, nil
 }
 
+// mapsOf are the two pages that say whether a page is in use: the map of its extent, and the one of its state.
+func mapsOf(id pageID) (gam, pfs pageID) {
+	return pageID{id.file, max(id.page/gamPages*gamPages, 2)}, pageID{id.file, max(id.page/pfsPages*pfsPages, 1)}
+}
+
 // live reports a page the database uses. A backup has more: what was once a table's, and is no longer.
 func (s *pageStore) live(id pageID) (bool, error) {
-	gam := pageID{id.file, max(id.page/gamPages*gamPages, 2)}
+	gam, pfs := mapsOf(id)
 	b, err := s.mapPage(gam, pageGAM, bitmapSize)
 	if err != nil {
 		return false, err
@@ -371,7 +376,7 @@ func (s *pageStore) live(id pageID) (bool, error) {
 	if extent := id.page % gamPages / 8; b[extent/8]>>(extent%8)&1 != 0 {
 		return false, nil
 	}
-	states, err := s.mapPage(pageID{id.file, max(id.page/pfsPages*pfsPages, 1)}, pagePFS, pfsPages)
+	states, err := s.mapPage(pfs, pagePFS, pfsPages)
 	if err != nil {
 		return false, err
 	}

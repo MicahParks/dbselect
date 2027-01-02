@@ -122,21 +122,21 @@ func asText(sql string, program bool) string {
 // unitOf is the program a statement makes, in schema where it names none: its type in ALL_OBJECTS, its owner, and its
 // name. The type is empty where it makes none.
 func unitOf(sql, schema string) (kind, owner, name string) {
-	lead, rest := sqlsplit.CutLead(sql, sqlsplit.Oracle, "CREATE", "OR", "REPLACE", "EDITIONABLE", "NONEDITIONABLE", "IF", "NOT", "EXISTS",
-		"PROCEDURE", "FUNCTION", "PACKAGE", "TYPE", "TRIGGER", "BODY")
-	if len(lead) == 0 || lead[0] != "CREATE" {
+	lead, rest := sqlsplit.CutLead(sql, sqlsplit.Oracle, "CREATE", "OR", "REPLACE", "EDITIONABLE", "NONEDITIONABLE")
+	words := append(sqlsplit.Words(rest, sqlsplit.Oracle, 2), "", "")
+	kind = strings.ToUpper(words[0])
+	if len(lead) == 0 || lead[0] != "CREATE" || !slices.Contains([]string{"PROCEDURE", "FUNCTION", "PACKAGE", "TYPE", "TRIGGER"}, kind) {
 		return "", "", ""
 	}
-	for _, word := range lead {
-		switch word {
-		case "PROCEDURE", "FUNCTION", "PACKAGE", "TYPE", "TRIGGER":
-			kind = word
-		case "BODY":
-			kind += " BODY"
-		}
+	// None of these words is reserved, so a unit may be named by one.
+	_, rest, _ = sqlsplit.CutWord(rest, sqlsplit.Oracle, kind)
+	if (kind == "PACKAGE" || kind == "TYPE") && strings.EqualFold(words[1], "BODY") {
+		kind += " BODY"
+		_, rest, _ = sqlsplit.CutWord(rest, sqlsplit.Oracle, "BODY")
 	}
+	_, rest = sqlsplit.CutLead(rest, sqlsplit.Oracle, "IF", "NOT", "EXISTS")
 	parts, _ := sqlsplit.CutName(rest, sqlsplit.Oracle)
-	if kind == "" || len(parts) == 0 {
+	if len(parts) == 0 {
 		return "", "", ""
 	}
 	names := make([]string, len(parts))

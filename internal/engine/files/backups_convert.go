@@ -127,6 +127,7 @@ func (d *backupConvert) relation(s *backupSource, t *backupTable) *dbselectv1.Re
 	if t.Key != nil {
 		out.PrimaryKey = t.Key.Columns
 	}
+	parts := &sqlserver.IndexParts{Bases: map[string]string{}, Filters: map[string]string{}, Options: map[string]string{}, Descending: map[string][]string{}, Ordered: map[string][]string{}}
 	for i, c := range shape.Columns {
 		column := dbselectv1.ColumnDetails_builder{
 			Name: &c.Name, Ordinal: proto.Uint32(uint32(i + 1)), DataType: proto.String(cmp.Or(c.Alias, c.Type, "varbinary(max)")), Nullable: &c.Nullable,
@@ -144,9 +145,11 @@ func (d *backupConvert) relation(s *backupSource, t *backupTable) *dbselectv1.Re
 		if c.Identity {
 			column.Identity = proto.String("identity")
 		}
+		if c.Alias != "" {
+			parts.Bases[c.Name] = c.Type
+		}
 		out.Columns = append(out.Columns, column.Build())
 	}
-	parts := &sqlserver.IndexParts{Filters: map[string]string{}, Options: map[string]string{}, Descending: map[string][]string{}, Ordered: map[string][]string{}}
 	var hidden []string
 	for _, i := range shape.Indexes {
 		index := dbselectv1.Index_builder{Name: &i.Name, Unique: &i.Unique, Primary: &i.Primary, Method: &i.Kind, Include: i.Include}

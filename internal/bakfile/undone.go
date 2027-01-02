@@ -186,18 +186,9 @@ func plainEnd(b []byte) int {
 
 // packedEnd is how long a compressed row is without its tag.
 func packedEnd(b []byte) int {
-	at := 1
-	n := int(b[at])
-	at++
-	if n&0x80 != 0 {
-		n = n&0x7F<<8 | int(b[at])
-		at++
-	}
-	codes := b[at : at+(n+1)/2]
-	shares := max((n+packedShare-1)/packedShare-1, 0)
-	at += len(codes) + shares
+	codes, n, shares, at := packedCodes(b)
 	for i := range n {
-		switch code := codes[i/2] >> (4 * (i & 1)) & 15; {
+		switch code := packedCode(codes, i); {
 		case code >= 2 && code <= 9:
 			at += int(code) - 1
 		case code == packedSymbol:

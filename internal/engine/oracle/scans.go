@@ -136,12 +136,10 @@ func (d *DB) scanPlan(ctx context.Context, conn *sql.Conn, q engine.PlannedQuery
 	}
 	var root *scanRow
 	err := d.RolledBack(ctx, conn, func() error {
-		id := "dbselect_" + strconv.FormatUint(explained.Add(1), 10)
-		explain := fmt.Sprintf(explainStatement, id)
-		if _, err := conn.ExecContext(ctx, explain+strings.TrimRight(strings.TrimSpace(q.GetQuery()), "; \n\t")); err != nil {
-			return &prefixed{error: err, by: len(explain)}
+		id, err := explainPlan(ctx, conn, strings.TrimRight(strings.TrimSpace(q.GetQuery()), "; \n\t"))
+		if err != nil {
+			return err
 		}
-		var err error
 		if root, err = readScanRows(ctx, conn, plannedScansSQL, id); err == nil && root == nil {
 			err = errors.New("the server gave no plan")
 		}
@@ -700,7 +698,7 @@ func (d *DB) ColumnFacts(ctx context.Context, columns map[engine.TableName][]str
 			c := t.columns[name]
 			f := engine.ColumnFact{
 				Distinct: c.distinct, Bytes: c.bytes, Refused: c.kind == "",
-				Remedy: "BEGIN SYS.DBMS_STATS.GATHER_TABLE_STATS(" + text(table.Schema) + ", " + text(table.Name) + "); END;\n/",
+				Remedy: "BEGIN SYS.DBMS_STATS.GATHER_TABLE_STATS(" + engine.Literal(table.Schema) + ", " + engine.Literal(table.Name) + "); END;\n/",
 			}
 			if t.rows > 0 {
 				f.Nulls = min(1, c.nulls/t.rows)
@@ -709,9 +707,4 @@ func (d *DB) ColumnFacts(ctx context.Context, columns map[engine.TableName][]str
 		}
 	}
 	return out, nil
-}
-
-// text is a name as a string of SQL.
-func text(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }

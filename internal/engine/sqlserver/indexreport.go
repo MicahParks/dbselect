@@ -3,14 +3,11 @@ package sqlserver
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	mssql "github.com/microsoft/go-mssqldb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -476,8 +473,7 @@ func (d *DB) indexUse(ctx context.Context, schemas []string, f *engine.IndexFact
 // refused is a part a statement could not read: where the login may not, with the grant it needs.
 func (d *DB) refused(ctx context.Context, step dbselectv1.IndexReportStep, err error) *dbselectv1.ReportGap {
 	gap := engine.UnreadPart(d, step, err)
-	var denied mssql.Error
-	if !errors.As(err, &denied) || denied.Number != 297 && denied.Number != 300 && denied.Number != 371 {
+	if !unseen(err) {
 		return gap
 	}
 	var login, user string

@@ -3,14 +3,11 @@ package oracle
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/sijms/go-ora/v3/network"
 
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
@@ -27,11 +24,6 @@ const (
 )
 
 const readOnly = "SET TRANSACTION READ ONLY"
-
-func tooYoung(err error) bool {
-	var refused *network.OracleError
-	return errors.As(err, &refused) && refused.ErrCode == tableChanged
-}
 
 // described are the schemas whose tables were described, and so may be read.
 type described struct {
@@ -112,7 +104,7 @@ func (m *moment) ReadData(ctx context.Context, st engine.DataStatement, columns 
 		if err == nil {
 			m.read = true
 		}
-		if m.read || !tooYoung(err) || time.Since(began) > settling {
+		if m.read || !refusedWith(err, tableChanged) || time.Since(began) > settling {
 			return err
 		}
 		if err := pause(ctx, time.Second/4); err != nil {

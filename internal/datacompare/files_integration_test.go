@@ -194,6 +194,8 @@ func TestFileAndTable(t *testing.T) {
 				where := fmt.Sprintf("id = %d", id)
 				for _, f := range has {
 					switch v := r[f.name]; {
+					case to.oracle() && v == "" && (f.kind == "text" || f.kind == "blob"):
+						where += " AND SYS.DBMS_LOB.GETLENGTH(" + f.name + "_) = 0"
 					case v == null || (to.oracle() && v == ""):
 						where += " AND " + f.name + "_ IS NULL"
 					case !f.loose:

@@ -2,6 +2,7 @@ package bakfile
 
 import (
 	"bytes"
+	"encoding/hex"
 	"math"
 	"slices"
 	"strconv"
@@ -358,7 +359,7 @@ func appendVariant(arena, b []byte) (Value, []byte, error) {
 	case KindReal:
 		arena = strconv.AppendFloat(arena, v.Real, 'g', -1, 64)
 	case KindBytes:
-		arena = append(append(arena, "0x"...), strings.ToUpper(hexOf(v.Bytes))...)
+		arena = append(append(arena, "0x"...), strings.ToUpper(hex.EncodeToString(v.Bytes))...)
 	default:
 		return v, arena, nil
 	}

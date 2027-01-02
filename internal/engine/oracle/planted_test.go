@@ -13,10 +13,10 @@ import (
 // ofOracle are names that Oracle finds in the session's current schema before it finds its own by their public synonyms:
 // its dictionary's, its packages', and DUAL. A session's current schema may be another login's, by a logon trigger or an
 // ALTER SESSION, so the app's own statements name SYS. A function of SQL's own is found first wherever it is called.
-var ofOracle = regexp.MustCompile(`(?i)(?:^|[^\w$.:'#])((?:(?:FROM|JOIN)\s+(?:(?:all|dba|user|cdb|nls|session)_\w+|dual|product_component_version|plan_table|g?v\$\w+))|(?:dbms|utl)_\w+\.\w+)`)
+var ofOracle = regexp.MustCompile(`(?i)(?:^|[^\w$.:'#])(^(?:g?v\$|(?:all|dba|user|cdb|nls|session)_)\w+$|(?:(?:FROM|JOIN)\s+(?:(?:all|dba|user|cdb|nls|session)_\w+|dual|product_component_version|plan_table|g?v\$\w+))|(?:dbms|utl)_\w+\.\w+)`)
 
 // forReaders are texts the customer is shown, not statements.
-var forReaders = regexp.MustCompile(`^"(ANALYZE reads |DBMS_SCHEDULER\.RUN_JOB"$)`)
+var forReaders = regexp.MustCompile(`^"(ANALYZE reads |DBMS_SCHEDULER\.RUN_JOB"$|V\$SQLSTATS"$)`)
 
 func TestDictionaryNamesSYS(t *testing.T) {
 	files, err := filepath.Glob("*.go")
