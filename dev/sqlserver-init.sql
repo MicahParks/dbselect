@@ -12,7 +12,9 @@ IF SUSER_ID('dbselect') IS NULL
 GO
 USE dbselect;
 IF USER_ID('dbselect') IS NULL CREATE USER dbselect FOR LOGIN dbselect;
-ALTER ROLE db_owner ADD MEMBER dbselect;
+-- Made a member again, it would wait for a transaction that made a schema, and IS_ROLEMEMBER for one that made a user.
+IF NOT EXISTS (SELECT 1 FROM sys.database_role_members WHERE role_principal_id = USER_ID('db_owner') AND member_principal_id = USER_ID('dbselect'))
+    ALTER ROLE db_owner ADD MEMBER dbselect;
 GO
 -- The test login sees every session's state, as an administrator's would; the plain login sees only its own.
 -- VIEW SERVER PERFORMANCE STATE is 2022's, VIEW SERVER STATE before: each is named in a string, since 2019

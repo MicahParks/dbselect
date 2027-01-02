@@ -40,14 +40,22 @@ const mostRecasts = 32
 var unkept = &engine.PassedOver{Reason: "pg_stat_statements keeps it with a number in place of a value that PostgreSQL reads only written out, so it could not be planned. Type it with its values under A query to plan."}
 
 // replanned runs plan on a statement in a planning transaction of its own, and again for each value that
-// pg_stat_statements put a parameter in place of where the server takes none: it is the server that says where.
-func (d *DB) replanned(ctx context.Context, q engine.PlannedQuery, sql string, plan func(tx pgx.Tx, sql string) error) (string, error) {
+// pg_stat_statements put a parameter in place of where the server takes none: it is the server that says where. What is
+// written then names nothing that the text did not.
+func (d *DB) replanned(ctx context.Context, q engine.PlannedQuery, plan func(tx pgx.Tx, query plannable) error) error {
 	var first error
+	var sql string
 	for range mostRecasts {
-		err := d.planning(ctx, func(tx pgx.Tx) error { return plan(tx, sql) })
+		err := d.planning(ctx, q, func(tx pgx.Tx, query plannable) error {
+			if sql == "" {
+				sql = query.sql
+			}
+			query.sql = sql
+			return plan(tx, query)
+		})
 		var stopped *unparsed
 		if !errors.As(err, &stopped) {
-			return sql, err
+			return err
 		}
 		next, parameter, ok := recast(sql, stopped.at)
 		if first == nil {
@@ -60,7 +68,7 @@ func (d *DB) replanned(ctx context.Context, q engine.PlannedQuery, sql string, p
 		}
 		sql = next
 	}
-	return sql, first
+	return first
 }
 
 // recast writes the parameter at a character of a statement where the server takes one: pg_stat_statements keeps

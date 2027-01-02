@@ -19,6 +19,7 @@ interface Shown {
   category: keyof typeof TypeCategory;
   enumLabels?: string[];
   comment?: string;
+  equalSchema?: string;
   value: string;
   condition: string | null;
 }

@@ -96,7 +96,7 @@ func testSuggestIndexes(t *testing.T, url string) {
 		}
 		count := "SELECT (SELECT count(*) FROM pg_prepared_statements WHERE name LIKE 'dbselect%')"
 		if tried != "" {
-			count += " + (SELECT count(*) FROM hypopg())"
+			count += " + (SELECT count(*) FROM public.hypopg())"
 		}
 		var left int
 		if err := one.(*PostgreSQL).pool.QueryRow(context.Background(), count).Scan(&left); err != nil || left != 0 {

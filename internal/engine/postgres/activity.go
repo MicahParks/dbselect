@@ -16,7 +16,7 @@ import (
 const activitySQL = `
 SELECT pid::int8, COALESCE(datname, ''), COALESCE(usename, ''), application_name, COALESCE(client_addr::text, ''),
        COALESCE(backend_type, ''), COALESCE(state, ''), COALESCE(wait_event_type, ''), COALESCE(wait_event, ''), COALESCE(query, ''),
-       backend_start, query_start, state_change, now(),
+       backend_start, query_start, state_change, pg_catalog.now(),
        CASE WHEN wait_event_type = 'Lock' THEN pg_catalog.pg_blocking_pids(pid)::int8[] ELSE '{}' END
 FROM pg_catalog.pg_stat_activity
 ORDER BY backend_start`

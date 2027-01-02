@@ -38,7 +38,7 @@ WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND ` + nsFilter + `
 ORDER BY n.nspname, c.relname`
 
 const columnNamesSQL = `
-SELECT n.nspname, c.relname, array_agg(a.attname ORDER BY a.attnum)
+SELECT n.nspname, c.relname, pg_catalog.array_agg(a.attname ORDER BY a.attnum)
 FROM pg_catalog.pg_attribute a
 JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace

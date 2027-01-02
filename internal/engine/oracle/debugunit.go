@@ -21,23 +21,23 @@ import (
 
 const (
 	debugSourcesSQL = `
-SELECT name, type, JSON_ARRAYAGG(text ORDER BY line NULL ON NULL RETURNING CLOB) FROM all_source
+SELECT name, type, JSON_ARRAYAGG(text ORDER BY line NULL ON NULL RETURNING CLOB) FROM sys.all_source
 WHERE owner = :1 AND name IN (%s)
 GROUP BY name, type`
 
 	debugSettingsSQL = `
-SELECT name, type, plsql_optimize_level, plsql_debug, plsql_ccflags FROM all_plsql_object_settings
+SELECT name, type, plsql_optimize_level, plsql_debug, plsql_ccflags FROM sys.all_plsql_object_settings
 WHERE owner = :1 AND name IN (%s)`
 
 	debugObjectsSQL = `
-SELECT object_name, object_type, status FROM all_objects
+SELECT object_name, object_type, status FROM sys.all_objects
 WHERE owner = :1 AND object_name IN (%s) AND object_type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'PACKAGE BODY', 'TRIGGER', 'TYPE', 'TYPE BODY')`
 
-	debugGrantsSQL = `SELECT table_name, 'x', 'x' FROM all_tab_privs WHERE table_schema = :1 AND table_name IN (%s) AND privilege = 'DEBUG'`
+	debugGrantsSQL = `SELECT table_name, 'x', 'x' FROM sys.all_tab_privs WHERE table_schema = :1 AND table_name IN (%s) AND privilege = 'DEBUG'`
 
 	// A right of a role counts, as it does for DBMS_DEBUG.
 	debugRightsSQL = `
-SELECT privilege FROM session_privs
+SELECT privilege FROM sys.session_privs
 WHERE privilege IN ('DEBUG CONNECT SESSION', 'DEBUG ANY PROCEDURE', 'ALTER ANY PROCEDURE', 'ALTER ANY TRIGGER', 'ALTER ANY TYPE')`
 
 	// lineMapSQL returns the lines a breakpoint may stand on as bits. It needs no session to debug.
@@ -421,7 +421,7 @@ func (g *debugging) source(ctx context.Context, u *debugUnit) (*dbselectv1.Debug
 
 // dependentsSQL are the objects that use the named ones, which Oracle may compile again after them.
 const dependentsSQL = `
-SELECT DISTINCT owner || '.' || name FROM all_dependencies
+SELECT DISTINCT owner || '.' || name FROM sys.all_dependencies
 WHERE referenced_owner = :1 AND referenced_name = :2 AND referenced_type = :3 AND NOT (owner = :4 AND name = :5)
 ORDER BY 1`
 

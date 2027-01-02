@@ -55,8 +55,8 @@ BEGIN
     END IF;
     r := r || TO_CLOB(st || CHR(31) || c || CHR(31)) || REPLACE(REPLACE(TO_CLOB(v), CHR(27), CHR(27) || '0'), CHR(30), CHR(27) || '1') || CHR(30);
   END LOOP;
-  OPEN dbselect_rows FOR SELECT r FROM dual;
-  DBMS_SQL.RETURN_RESULT(dbselect_rows);
+  OPEN dbselect_rows FOR SELECT r FROM sys.dual;
+  SYS.DBMS_SQL.RETURN_RESULT(dbselect_rows);
 END;`
 
 	// ofPackage makes p the package whose variables are asked for.
@@ -86,8 +86,8 @@ BEGIN
     END IF;
     i := e.NEXT(i);
   END LOOP;
-  OPEN dbselect_rows FOR SELECT r FROM dual;
-  DBMS_SQL.RETURN_RESULT(dbselect_rows);
+  OPEN dbselect_rows FOR SELECT r FROM sys.dual;
+  SYS.DBMS_SQL.RETURN_RESULT(dbselect_rows);
 END;`
 
 	setSQL = `
@@ -103,43 +103,43 @@ END;`
 	// describeSQL names the columns of a query, which parsing it reads and does not run.
 	describeSQL = `
 DECLARE
-  c INTEGER := DBMS_SQL.OPEN_CURSOR;
+  c INTEGER := SYS.DBMS_SQL.OPEN_CURSOR;
   n INTEGER;
-  d DBMS_SQL.DESC_TAB2;
+  d SYS.DBMS_SQL.DESC_TAB2;
   r CLOB;
   dbselect_rows SYS_REFCURSOR;
 BEGIN
   BEGIN
-    DBMS_SQL.PARSE(c, :1, DBMS_SQL.NATIVE, NULL, NULL, FALSE, :2);
-    DBMS_SQL.DESCRIBE_COLUMNS2(c, n, d);
+    SYS.DBMS_SQL.PARSE(c, :1, SYS.DBMS_SQL.NATIVE, NULL, NULL, FALSE, :2);
+    SYS.DBMS_SQL.DESCRIBE_COLUMNS2(c, n, d);
     FOR i IN 1 .. n LOOP
       r := r || d(i).col_name || CHR(31) || d(i).col_type || CHR(31) || d(i).col_charsetform || CHR(30);
     END LOOP;
   EXCEPTION WHEN OTHERS THEN
     r := NULL;
   END;
-  DBMS_SQL.CLOSE_CURSOR(c);
-  OPEN dbselect_rows FOR SELECT r FROM dual;
-  DBMS_SQL.RETURN_RESULT(dbselect_rows);
+  SYS.DBMS_SQL.CLOSE_CURSOR(c);
+  OPEN dbselect_rows FOR SELECT r FROM sys.dual;
+  SYS.DBMS_SQL.RETURN_RESULT(dbselect_rows);
 END;`
 
 	debugColumnsSQL = `
-SELECT column_name, data_type, data_type_owner FROM all_tab_cols
+SELECT column_name, data_type, data_type_owner FROM sys.all_tab_cols
 WHERE owner = :1 AND table_name = :2 AND hidden_column = 'NO'
 ORDER BY column_id`
 
 	debugTypeSQL = `
-SELECT t.typecode, c.elem_type_owner, c.elem_type_name FROM all_types t
-LEFT JOIN all_coll_types c ON c.owner = t.owner AND c.type_name = t.type_name
+SELECT t.typecode, c.elem_type_owner, c.elem_type_name FROM sys.all_types t
+LEFT JOIN sys.all_coll_types c ON c.owner = t.owner AND c.type_name = t.type_name
 WHERE t.owner = :1 AND t.type_name = :2`
 
 	debugAttributesSQL = `
-SELECT attr_name, attr_type_name, attr_type_owner FROM all_type_attrs
+SELECT attr_name, attr_type_name, attr_type_owner FROM sys.all_type_attrs
 WHERE owner = :1 AND type_name = :2
 ORDER BY attr_no`
 
 	debugSynonymSQL = `
-SELECT table_owner, table_name, owner FROM all_synonyms
+SELECT table_owner, table_name, owner FROM sys.all_synonyms
 WHERE synonym_name = :1 AND owner IN (:2, 'PUBLIC') AND db_link IS NULL
 ORDER BY CASE owner WHEN 'PUBLIC' THEN 1 ELSE 0 END`
 
@@ -351,7 +351,7 @@ var (
 func (r *debugRun) rowOf(ctx context.Context, u *debugUnit) ([]known, error) {
 	var owner, table, event, kind string
 	var names sql.NullString
-	err := r.db.QueryRowContext(ctx, "SELECT table_owner, NVL(table_name, ' '), triggering_event, trigger_type, referencing_names FROM all_triggers WHERE owner = :1 AND trigger_name = :2", u.owner, u.name).
+	err := r.db.QueryRowContext(ctx, "SELECT table_owner, NVL(table_name, ' '), triggering_event, trigger_type, referencing_names FROM sys.all_triggers WHERE owner = :1 AND trigger_name = :2", u.owner, u.name).
 		Scan(&owner, &table, &event, &kind, &names)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

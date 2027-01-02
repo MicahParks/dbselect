@@ -24,23 +24,28 @@ var (
 // genericPlan is the version whose EXPLAIN plans a statement with its parameters left open.
 const genericPlan = 160000
 
-// planning runs one plan in a transaction of its own, a second's wait for a lock at most, and ten for the statement:
-// read only and rolled back, since planning runs the functions it can work out beforehand, and one may notify or set
-// something. Names are found by the login's own path, as its queries are.
-func (d *DB) planning(ctx context.Context, plan func(pgx.Tx) error) error {
+// planning has a query planned in a transaction of its own, a second's wait for a lock at most, and ten for the
+// statement: read only and rolled back, since planning runs the functions it can work out beforehand, and one may notify
+// or set something. Names are found by the login's own path, as its queries are. What plans gets the text to plan here
+// alone, once it is known to run no other login's code.
+func (d *DB) planning(ctx context.Context, q engine.PlannedQuery, plan func(tx pgx.Tx, text plannable) error) error {
 	tx, err := d.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', '1s', true), set_config('statement_timeout', '10s', true), set_config('plan_cache_mode', 'force_generic_plan', true)"); err != nil {
+	if _, err := tx.Exec(ctx, "SELECT pg_catalog.set_config('lock_timeout', '1s', true), pg_catalog.set_config('statement_timeout', '10s', true), pg_catalog.set_config('plan_cache_mode', 'force_generic_plan', true), pg_catalog.set_config('jit', 'off', true)"); err != nil {
 		return err
 	}
-	return plan(tx)
+	if err := othersCode(ctx, tx, q); err != nil {
+		return err
+	}
+	return plan(tx, plannableOf(q))
 }
 
 // explain returns the plan of a statement with its parameters left open, and runs nothing.
-func explain(ctx context.Context, tx pgx.Tx, sql string) (string, error) {
+func explain(ctx context.Context, tx pgx.Tx, query plannable) (string, error) {
+	sql := query.sql
 	var version int32
 	if err := tx.QueryRow(ctx, "SELECT pg_catalog.current_setting('server_version_num')::int4").Scan(&version); err != nil {
 		return "", err
@@ -79,7 +84,7 @@ func explain(ctx context.Context, tx pgx.Tx, sql string) (string, error) {
 		if parameters > 0 {
 			execute += "(" + strings.TrimSuffix(strings.Repeat("NULL, ", int(parameters)), ", ") + ")"
 		}
-		return tx.QueryRow(ctx, "EXPLAIN (VERBOSE, FORMAT JSON) "+execute, pgx.QueryExecModeExec).Scan(&text)
+		return tx.Conn().QueryRow(ctx, "EXPLAIN (VERBOSE, FORMAT JSON) "+execute, pgx.QueryExecModeExec).Scan(&text)
 	})
 	if _, e := tx.Exec(ctx, "DEALLOCATE "+name, pgx.QueryExecModeExec); err == nil {
 		err = e
@@ -118,15 +123,20 @@ func limits(tokens []sqlsplit.Token) (known bool, at int) {
 	return known, at
 }
 
-// plannable is a query's text as it is planned: pg_stat_statements leaves out the value of its LIMIT, which the rows each
-// call returned stand in for. known is a text whose every limit is a number.
-func plannable(q engine.PlannedQuery) (sql string, known bool) {
-	sql = strings.TrimRight(strings.TrimSpace(q.GetQuery()), "; \n\t")
+// plannable is a query's text as it is planned. known is one whose every limit is a number.
+type plannable struct {
+	sql   string
+	known bool
+}
+
+// plannableOf fills in the LIMIT whose value pg_stat_statements leaves out, for which the rows each call returned stand.
+func plannableOf(q engine.PlannedQuery) plannable {
+	sql := strings.TrimRight(strings.TrimSpace(q.GetQuery()), "; \n\t")
 	tokens := sqlsplit.Tokens(sql, sqlsplit.PostgreSQL)
 	known, at := limits(tokens)
 	returned := math.Ceil(q.Returned())
 	if at < 0 || returned < 1 {
-		return sql, known
+		return plannable{sql, known}
 	}
 	number := func(i int) (int, bool) {
 		if tokens[i].Text != "$" || i+1 >= len(tokens) || tokens[i+1].Offset != tokens[i].End {
@@ -137,7 +147,7 @@ func plannable(q engine.PlannedQuery) (sql string, known bool) {
 	}
 	gone, ok := number(at)
 	if !ok {
-		return sql, known
+		return plannable{sql, known}
 	}
 	var out strings.Builder
 	runes := []rune(sql)
@@ -151,7 +161,7 @@ func plannable(q engine.PlannedQuery) (sql string, known bool) {
 			out.WriteString(string(runes[from:tokens[i].Offset]) + strconv.FormatFloat(returned, 'f', 0, 64))
 		case n == gone:
 			// The same parameter elsewhere is not the limit's alone.
-			return sql, known
+			return plannable{sql, known}
 		default:
 			out.WriteString(string(runes[from:tokens[i].Offset]) + "$" + strconv.Itoa(n-1))
 		}
@@ -159,7 +169,7 @@ func plannable(q engine.PlannedQuery) (sql string, known bool) {
 	}
 	out.WriteString(string(runes[from:]))
 	known, _ = limits(sqlsplit.Tokens(out.String(), sqlsplit.PostgreSQL))
-	return out.String(), known
+	return plannable{out.String(), known}
 }
 
 // scanned is a scan of the plan's, before its conditions are judged by the types of its table's columns.
@@ -364,7 +374,7 @@ SELECT t.schema, t.name, COALESCE(rn.nspname, ''), COALESCE(r.relname, ''), c.re
              JOIN pg_catalog.pg_am am ON am.oid = o.opcmethod AND am.amname = 'btree'
              WHERE o.opcdefault AND (o.opcintype = b.base OR EXISTS (SELECT FROM pg_catalog.pg_cast k
                    WHERE k.castsource = b.base AND k.casttarget = o.opcintype AND k.castmethod = 'b' AND k.castcontext = 'i')))
-FROM unnest($1::text[], $2::text[]) t (schema, name)
+FROM ROWS FROM (pg_catalog.unnest($1::text[]), pg_catalog.unnest($2::text[])) t (schema, name)
 JOIN pg_catalog.pg_namespace n ON n.nspname = t.schema
 JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = t.name
 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
@@ -423,12 +433,13 @@ func (d *PostgreSQL) PlanScans(ctx context.Context, q engine.PlannedQuery) ([]en
 	if why := engine.PlansOnly(q.GetQuery(), sqlsplit.PostgreSQL, d.OnlyReads); why != nil {
 		return nil, why
 	}
-	sql, known := plannable(q)
-	r := &scanReader{known: known, tables: map[string]engine.TableName{}}
+	r := &scanReader{tables: map[string]engine.TableName{}}
 	var tables map[engine.TableName]*scannedTable
 	var cost float64
-	sql, err := d.replanned(ctx, q, sql, func(tx pgx.Tx, sql string) error {
-		text, err := explain(ctx, tx, sql)
+	collates := false
+	err := d.replanned(ctx, q, func(tx pgx.Tx, query plannable) error {
+		r.known, collates = query.known, sqlsplit.HasWord(query.sql, sqlsplit.PostgreSQL, "COLLATE")
+		text, err := explain(ctx, tx, query)
 		if err != nil {
 			return err
 		}
@@ -453,7 +464,6 @@ func (d *PostgreSQL) PlanScans(ctx context.Context, q engine.PlannedQuery) ([]en
 	if err != nil {
 		return nil, err
 	}
-	collates := sqlsplit.HasWord(sql, sqlsplit.PostgreSQL, "COLLATE")
 	var out []engine.TableScan
 	for _, s := range r.scans {
 		scan, err := r.scan(s, tables, cost, collates)
@@ -621,7 +631,7 @@ SELECT t.schema, t.name, a.attname,
        NOT (y.typtype = 'e' OR EXISTS (SELECT FROM pg_catalog.pg_opclass o JOIN pg_catalog.pg_am am ON am.oid = o.opcmethod AND am.amname = 'btree'
             WHERE o.opcdefault AND (o.opcintype = b.base OR EXISTS (SELECT FROM pg_catalog.pg_cast k
                   WHERE k.castsource = b.base AND k.casttarget = o.opcintype AND k.castmethod = 'b' AND k.castcontext = 'i'))))
-FROM unnest($1::text[], $2::text[], $3::text[]) t (schema, name, col)
+FROM ROWS FROM (pg_catalog.unnest($1::text[]), pg_catalog.unnest($2::text[]), pg_catalog.unnest($3::text[])) t (schema, name, col)
 JOIN pg_catalog.pg_namespace n ON n.nspname = t.schema
 JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = t.name
 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attname = t.col AND NOT a.attisdropped
@@ -630,7 +640,7 @@ CROSS JOIN LATERAL (WITH RECURSIVE d (oid, base) AS (
     UNION ALL SELECT y.oid, y.typbasetype FROM d JOIN pg_catalog.pg_type y ON y.oid = d.base WHERE d.base <> 0)
   SELECT d.oid AS base FROM d WHERE d.base = 0) b
 JOIN pg_catalog.pg_type y ON y.oid = b.base
-CROSS JOIN LATERAL (SELECT sum(GREATEST(p.reltuples, 0)) AS live FROM pg_catalog.pg_class p
+CROSS JOIN LATERAL (SELECT pg_catalog.sum(GREATEST(p.reltuples, 0)) AS live FROM pg_catalog.pg_class p
     WHERE p.oid = c.oid AND c.relkind <> 'p' OR c.relkind = 'p' AND p.oid IN (SELECT relid FROM pg_catalog.pg_partition_tree(c.oid) WHERE isleaf)) h
 LEFT JOIN pg_catalog.pg_stats s ON s.schemaname = t.schema AND s.tablename = t.name AND s.attname = a.attname AND s.inherited = (c.relkind = 'p')`
 
@@ -693,13 +703,12 @@ const hypoSQL = `SELECT COALESCE((SELECT n.nspname FROM pg_catalog.pg_extension 
 
 func (d *PostgreSQL) TryIndex(ctx context.Context, q engine.PlannedQuery, x engine.NewIndex) (*engine.IndexTrial, error) {
 	var trial *engine.IndexTrial
-	sql, _ := plannable(q)
-	_, err := d.replanned(ctx, q, sql, func(tx pgx.Tx, sql string) error {
+	err := d.replanned(ctx, q, func(tx pgx.Tx, query plannable) error {
 		var schema string
 		if err := tx.QueryRow(ctx, hypoSQL).Scan(&schema); err != nil || schema == "" {
 			return err
 		}
-		before, err := explain(ctx, tx, sql)
+		before, err := explain(ctx, tx, query)
 		if err != nil {
 			return err
 		}
@@ -711,7 +720,7 @@ func (d *PostgreSQL) TryIndex(ctx context.Context, q engine.PlannedQuery, x engi
 		found.Before, _ = top.Number("Total Cost")
 		create := "CREATE INDEX ON " + ident(x.Schema, x.Table) + " (" + x.Key(dialect) + ")"
 		for range mostForgotten {
-			after, name, stood, err := explainWith(ctx, tx, ident(schema), create, sql)
+			after, name, stood, err := explainWith(ctx, tx, ident(schema), create, query)
 			if err != nil {
 				return err
 			}
@@ -737,19 +746,20 @@ const mostForgotten = 5
 
 // explainWith returns a statement's plan with an index that is not there, and the index's name. stood is false where the
 // planner may not have been offered it: HypoPG forgets one whose table is vacuumed, analyzed, or altered meanwhile.
-func explainWith(ctx context.Context, tx pgx.Tx, schema, create, sql string) (plan, name string, stood bool, err error) {
+func explainWith(ctx context.Context, tx pgx.Tx, schema, create string, query plannable) (plan, name string, stood bool, err error) {
 	var id int64
-	if err := tx.QueryRow(ctx, "SELECT indexrelid::int8, indexname FROM "+schema+".hypopg_create_index($1)", create).Scan(&id, &name); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT indexrelid::int8, indexname FROM "+schema+".hypopg_create_index($1::text)", create).Scan(&id, &name); err != nil {
 		return "", "", false, err
 	}
 	err = pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
-		if plan, err = explain(ctx, tx, sql); err != nil {
+		if plan, err = explain(ctx, tx, query); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, "SELECT COALESCE("+schema+".hypopg_get_indexdef($1::int8::oid) LIKE 'CREATE%', false)", id).Scan(&stood)
 	})
 	// It is the session's, not the transaction's: the next to use the connection is not to plan with it.
-	if _, e := tx.Exec(ctx, "SELECT "+schema+".hypopg_drop_index($1::int8::oid)", id); err == nil {
+	var dropped bool
+	if e := tx.QueryRow(ctx, "SELECT "+schema+".hypopg_drop_index($1::int8::oid)", id).Scan(&dropped); err == nil {
 		err = e
 	}
 	return plan, name, stood, err

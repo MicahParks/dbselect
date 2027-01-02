@@ -13,13 +13,13 @@ import (
 // indexSettings are an index's settings beside its definition, a line for each, as CREATE INDEX takes them: none that is
 // what Oracle would give it. The partitions of one that is not divided as its table is are not among them.
 const indexSettings = `CASE WHEN i.index_type LIKE '%NORMAL%' OR i.index_type LIKE '%BITMAP%' THEN
-         CASE WHEN EXISTS (SELECT 1 FROM all_part_indexes p WHERE p.owner = i.owner AND p.index_name = i.index_name AND p.locality = 'LOCAL') THEN 'LOCAL' || CHR(10) END ||
+         CASE WHEN EXISTS (SELECT 1 FROM sys.all_part_indexes p WHERE p.owner = i.owner AND p.index_name = i.index_name AND p.locality = 'LOCAL') THEN 'LOCAL' || CHR(10) END ||
          CASE WHEN i.visibility = 'INVISIBLE' THEN 'INVISIBLE' || CHR(10) END ||
          CASE WHEN i.compression = 'ENABLED' THEN 'COMPRESS ' || i.prefix_length || CHR(10) WHEN i.compression LIKE 'ADVANCED%' THEN 'COMPRESS ' || i.compression || CHR(10) END ||
          CASE WHEN i.logging = 'NO' AND i.temporary = 'N' THEN 'NOLOGGING' || CHR(10) END ||
          CASE WHEN TRIM(i.degree) = 'DEFAULT' THEN 'PARALLEL' || CHR(10) WHEN TRIM(i.degree) NOT IN ('0', '1') THEN 'PARALLEL ' || TRIM(i.degree) || CHR(10) END ||
-         CASE WHEN i.temporary = 'N' AND i.tablespace_name <> COALESCE((SELECT u.default_tablespace FROM user_users u WHERE u.username = i.owner),
-                   (SELECT t.tablespace_name FROM all_tables t WHERE t.owner = i.table_owner AND t.table_name = i.table_name))
+         CASE WHEN i.temporary = 'N' AND i.tablespace_name <> COALESCE((SELECT u.default_tablespace FROM sys.user_users u WHERE u.username = i.owner),
+                   (SELECT t.tablespace_name FROM sys.all_tables t WHERE t.owner = i.table_owner AND t.table_name = i.table_name))
               THEN 'TABLESPACE "' || i.tablespace_name || '"' END END`
 
 const unseen = "INVISIBLE"

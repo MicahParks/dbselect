@@ -72,7 +72,7 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 		conn.Release()
 		return nil, err
 	}
-	i := &importer{conn: conn, tx: tx, columns: len(columns)}
+	i := &importer{conn: conn, tx: askingTx{tx, d}, columns: len(columns)}
 	types := make([]string, len(columns))
 	for n, c := range columns {
 		if of := held[c].held; of != nil {
@@ -83,7 +83,7 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 		}
 	}
 	i.cut = engine.NewCuts(columns, types)
-	i.insert = dialect.InsertSQL(ident(schema, name), columns, 1)
+	i.insert = d.dialect().InsertSQL(ident(schema, name), columns, 1)
 	if _, err := i.pc().Prepare(ctx, "", i.insert, nil); err != nil {
 		return nil, i.end(err)
 	}
@@ -167,7 +167,7 @@ func (i *importer) ask(ctx context.Context) error {
 		for n, s := range spans {
 			texts[n] = s.text
 		}
-		rows, err := i.tx.Query(ctx, "SELECT u.n FROM unnest($1::text[]) WITH ORDINALITY u (v, n) WHERE u.v::interval::"+declared+" <> u.v::interval", texts)
+		rows, err := i.tx.Query(ctx, "SELECT u.n FROM pg_catalog.unnest($1::text[]) WITH ORDINALITY u (v, n) WHERE u.v::interval::"+declared+" <> u.v::interval", texts)
 		if err != nil {
 			return err
 		}

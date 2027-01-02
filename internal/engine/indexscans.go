@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -61,6 +62,8 @@ func (q PlannedQuery) Returned() float64 {
 type PassedOver struct {
 	// Reason is a sentence, and Remedy a statement that would let the query be judged, for the customer to run.
 	Reason, Remedy string
+	// Runs is a query left out since planning it could run another login's code.
+	Runs bool
 }
 
 func (p *PassedOver) Error() string { return p.Reason }
@@ -290,6 +293,19 @@ func SuggestIndexes(ctx context.Context, db DB, planner QueryPlanner, queries []
 		for _, r := range read {
 			passed.add(r.query, passedSystem)
 		}
+	}
+	runs := 0
+	for why, queries := range passed {
+		if why.Runs {
+			runs += len(queries)
+		}
+	}
+	if runs > 0 {
+		left := "1 query was"
+		if runs > 1 {
+			left = fmt.Sprintf("%d queries were", runs)
+		}
+		out.Notes = append(out.Notes, left+" not planned, since that could run another login's code with your rights. Which code, and whose, is with the queries passed over.")
 	}
 	out.Passed = passed.list()
 	return out.Build(), nil

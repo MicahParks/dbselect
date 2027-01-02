@@ -52,10 +52,34 @@ func testConditions(t *testing.T, db *DB, sought []enginetest.Sought, types ...s
 
 const moods = `CREATE TYPE "Conditioned Mood" AS ENUM ('so so', 'glad')`
 
+// extended are those of extensions, which leave the = of every other type as it is.
+var extended = []enginetest.Sought{
+	{Type: "CITEXT", Value: "'It''s'", Other: "'its'"}, {Type: "CITEXT[]", Value: "ARRAY['a'::CITEXT]", Other: "'{}'"}, {Type: "HSTORE", Value: `'a=>1, "b c"=>NULL'`, Other: "''"}, {Type: "LTREE", Value: "'a.b'", Other: "'a'"},
+}
+
+// TestConditions finds rows where another login has made an = for each type that lacks one of exactly its own, and where
+// no one has made any but extensions.
 func TestConditions(t *testing.T) {
+	types := []string{moods, `CREATE TYPE "Conditioned Pair" AS (n INT, "a text" TEXT, j JSON)`,
+		"CREATE DOMAIN conditioned_json AS JSON", `CREATE DOMAIN conditioned_mood AS "Conditioned Mood"`, "CREATE DOMAIN conditioned_number AS NUMERIC(10,2) CHECK (VALUE > 0)"}
+	sought := slices.Concat(conditioned, postgresAlone)
 	eachServer(t, func(t *testing.T, url string) {
-		testConditions(t, openDB(t, url), slices.Concat(conditioned, postgresAlone), moods, `CREATE TYPE "Conditioned Pair" AS (n INT, "a text" TEXT, j JSON)`,
-			"CREATE DOMAIN conditioned_json AS JSON", `CREATE DOMAIN conditioned_mood AS "Conditioned Mood"`, "CREATE DOMAIN conditioned_number AS NUMERIC(10,2) CHECK (VALUE > 0)")
+		testConditions(t, openDB(t, url), sought, types...)
+	})
+	eachServer(t, func(t *testing.T, url string) {
+		sessionless(t, url)
+		db := openDB(t, ownDatabase(t, url, "conditions_db"))
+		enginetest.ExecCommitted(t, db, "CREATE EXTENSION citext", "CREATE EXTENSION hstore", "CREATE EXTENSION ltree")
+		testConditions(t, db, slices.Concat(sought, extended), types...)
+		r, err := db.Relation(t.Context(), "public", "conditioned")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range r.GetColumns() {
+			if c.GetEqualSchema() != "" {
+				t.Errorf("the = of %s is written as one of %s", c.GetName(), c.GetEqualSchema())
+			}
+		}
 	})
 }
 

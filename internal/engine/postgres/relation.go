@@ -31,7 +31,8 @@ LEFT JOIN pg_catalog.pg_tablespace t ON t.oid = c.reltablespace
 LEFT JOIN pg_catalog.pg_am am ON am.oid = c.relam
 WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`
 
-const columnsSQL = `
+// columnsSQL is a relation's columns, between what equal_schema is read by and that of each.
+const columnsSQL = `%s
 SELECT a.attname, a.attnum,
        pg_catalog.format_type(a.atttypid, a.atttypmod), t.typcategory::text, t.typname,
        NOT a.attnotnull,
@@ -44,12 +45,19 @@ SELECT a.attname, a.attnum,
        CASE WHEN a.attcollation <> t.typcollation THEN COALESCE(
             (SELECT 'COLLATE ' || CASE WHEN n.nspname = 'pg_catalog' THEN '' ELSE pg_catalog.quote_ident(n.nspname) || '.' END || pg_catalog.quote_ident(c.collname)
              FROM pg_catalog.pg_collation c JOIN pg_catalog.pg_namespace n ON n.oid = c.collnamespace WHERE c.oid = a.attcollation), '')
-            ELSE '' END
+            ELSE '' END,
+       %s
 FROM pg_catalog.pg_attribute a
 JOIN pg_catalog.pg_type t ON t.oid = a.atttypid
 LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
 WHERE a.attrelid = $1 AND a.attnum > 0 AND NOT a.attisdropped
 ORDER BY a.attnum`
+
+var (
+	relationColumnsSQL = fmt.Sprintf(columnsSQL, equalWith, equalSQL)
+	// CockroachDB has no operators of a login's own.
+	cockroachColumnsSQL = fmt.Sprintf(columnsSQL, "", "''")
+)
 
 // What an identity column's sequence has that a new one's has not.
 const identitiesSQL = `
@@ -69,11 +77,11 @@ WHERE a.attrelid = $1 AND a.attidentity <> ''`
 
 const constraintsSQL = `
 SELECT con.conname, con.contype::text,
-       ARRAY(SELECT a.attname FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
+       ARRAY(SELECT a.attname FROM pg_catalog.unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum ORDER BY k.ord),
        pg_catalog.pg_get_constraintdef(con.oid, true),
        COALESCE(fn.nspname, ''), COALESCE(fc.relname, ''),
-       ARRAY(SELECT a.attname FROM unnest(con.confkey) WITH ORDINALITY k(attnum, ord)
+       ARRAY(SELECT a.attname FROM pg_catalog.unnest(con.confkey) WITH ORDINALITY k(attnum, ord)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum ORDER BY k.ord),
        COALESCE(con.confdeltype::text, ''), COALESCE(con.confupdtype::text, '')
 FROM pg_catalog.pg_constraint con
@@ -85,8 +93,8 @@ ORDER BY CASE con.contype WHEN 'p' THEN 0 WHEN 'u' THEN 1 WHEN 'f' THEN 2 WHEN '
 const indexesSQL = `
 SELECT ci.relname, pg_catalog.pg_get_indexdef(i.indexrelid), i.indisunique, i.indisprimary, am.amname,
        pg_catalog.pg_relation_size(i.indexrelid),
-       ARRAY(SELECT pg_catalog.pg_get_indexdef(i.indexrelid, k, true) FROM generate_series(1, i.indnkeyatts) k),
-       ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY k(num, at)
+       ARRAY(SELECT pg_catalog.pg_get_indexdef(i.indexrelid, k, true) FROM pg_catalog.generate_series(1, i.indnkeyatts) k),
+       ARRAY(SELECT a.attname::text FROM pg_catalog.unnest(i.indkey) WITH ORDINALITY k(num, at)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.num
              WHERE k.at > i.indnkeyatts ORDER BY k.at)
 FROM pg_catalog.pg_index i
@@ -164,14 +172,18 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if err != nil {
 		return nil, err
 	}
-	err = d.each(ctx, columnsSQL, oid, func(row pgx.CollectableRow) error {
+	columns := relationColumnsSQL
+	if d.cockroach {
+		columns = cockroachColumnsSQL
+	}
+	err = d.each(ctx, columns, oid, func(row pgx.CollectableRow) error {
 		var c dbselectv1.ColumnDetails
-		var colName, dataType, typcategory, typname, defaultValue, colComment, identity, generated, collation string
+		var colName, dataType, typcategory, typname, defaultValue, colComment, identity, generated, collation, equal string
 		var attnum int16
 		var nullable bool
 		var labels []string
 		err := row.Scan(&colName, &attnum, &dataType, &typcategory, &typname, &nullable,
-			&defaultValue, &colComment, &identity, &generated, &labels, &collation)
+			&defaultValue, &colComment, &identity, &generated, &labels, &collation, &equal)
 		if err != nil {
 			return err
 		}
@@ -186,6 +198,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		c.SetComment(colComment)
 		c.SetEnumLabels(labels)
 		c.SetCollation(collation)
+		if equal != "" {
+			c.SetEqualSchema(equal)
+		}
 		switch identity {
 		case "a":
 			c.SetIdentity("always")

@@ -35,14 +35,14 @@ const impactSQL = `
 SELECT o.object_type, t.num_rows, t.last_analyzed,
        CASE WHEN t.temporary = 'Y' THEN 'temporary' WHEN t.iot_type IS NOT NULL THEN 'index-organized' WHEN t.partitioned = 'YES' THEN 'partitioned'
             WHEN t.cluster_name IS NOT NULL THEN 'clustered' WHEN t.compression = 'ENABLED' THEN 'compressed' ELSE 'heap' END
-FROM all_objects o
-LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name
+FROM sys.all_objects o
+LEFT JOIN sys.all_tables t ON t.owner = o.owner AND t.table_name = o.object_name
 WHERE o.owner = :1 AND o.object_name = :2 AND o.object_type IN ('TABLE', 'VIEW')`
 
 const impactColumnsSQL = `
 SELECT c.column_name, c.data_type, c.char_length, c.data_length, NVL(c.data_precision, -1), NVL(c.data_scale, -1), NVL(c.char_used, 'B'), c.nullable,
        CASE WHEN c.virtual_column = 'YES' OR c.identity_column = 'YES' OR c.user_generated = 'NO' THEN 1 ELSE 0 END
-FROM all_tab_cols c WHERE c.owner = :1 AND c.table_name = :2`
+FROM sys.all_tab_cols c WHERE c.owner = :1 AND c.table_name = :2`
 
 type impactColumn struct {
 	dataType, unit                       string
@@ -88,7 +88,7 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the table's columns: %w", err)
 	}
-	err = d.each(ctx, "SELECT column_name FROM all_ind_columns WHERE table_owner = :1 AND table_name = :2 AND column_position = 1", []any{schema, name}, func(rows *sql.Rows) error {
+	err = d.each(ctx, "SELECT column_name FROM sys.all_ind_columns WHERE table_owner = :1 AND table_name = :2 AND column_position = 1", []any{schema, name}, func(rows *sql.Rows) error {
 		var column string
 		if err := rows.Scan(&column); err != nil {
 			return err

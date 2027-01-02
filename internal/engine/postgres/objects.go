@@ -34,7 +34,7 @@ func (*PostgreSQL) AltersTriggers() {}
 func (*PostgreSQL) DisablesTriggers() {}
 
 const relationKindSQL = `
-SELECT c.relkind::text, COALESCE(array_to_string(c.reloptions, ', '), '')
+SELECT c.relkind::text, COALESCE(pg_catalog.array_to_string(c.reloptions, ', '), '')
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2`

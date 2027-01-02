@@ -28,9 +28,9 @@ func answer(ctx context.Context, conn *sql.Conn, cmd *sqlsplit.Command) ([]sqldb
 	case "SHOW ERRORS":
 		return errorsOf(cmd.Args)
 	case "SHOW USER":
-		return []sqldb.Answer{{Query: `SELECT USER AS "User" FROM dual`}}, nil
+		return []sqldb.Answer{{Query: `SELECT USER AS "User" FROM sys.dual`}}, nil
 	case "SHOW CON_NAME":
-		return []sqldb.Answer{{Query: `SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS "CON_NAME" FROM dual`}}, nil
+		return []sqldb.Answer{{Query: `SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS "CON_NAME" FROM sys.dual`}}, nil
 	case "SHOW PARAMETERS", "SHOW SPPARAMETERS":
 		view := "v$parameter"
 		if cmd.Name == "SHOW SPPARAMETERS" {
@@ -80,7 +80,7 @@ type object struct {
 
 // resolveSQL is what a name reaches, its own schema's before a public synonym's.
 const resolveSQL = `
-SELECT owner, object_name, object_type FROM all_objects
+SELECT owner, object_name, object_type FROM sys.all_objects
 WHERE object_name = :1 AND subobject_name IS NULL
   AND (owner = NVL(:2, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'))
          AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'PROCEDURE', 'FUNCTION', 'PACKAGE', 'TYPE', 'SYNONYM')
@@ -103,7 +103,7 @@ func resolve(ctx context.Context, conn *sql.Conn, owner, name string) (*object, 
 		}
 		var link sql.NullString
 		var tableOwner sql.NullString
-		err = conn.QueryRowContext(ctx, "SELECT table_owner, table_name, db_link FROM all_synonyms WHERE owner = :1 AND synonym_name = :2", o.owner, o.name).Scan(&tableOwner, &name, &link)
+		err = conn.QueryRowContext(ctx, "SELECT table_owner, table_name, db_link FROM sys.all_synonyms WHERE owner = :1 AND synonym_name = :2", o.owner, o.name).Scan(&tableOwner, &name, &link)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
@@ -170,7 +170,7 @@ const describedType = `CASE
          ELSE c.data_type END`
 
 const describedSQL = `SELECT c.column_name AS "Name", CASE c.nullable WHEN 'N' THEN 'NOT NULL' END AS "Null?", ` + describedType + ` AS "Type"
-FROM all_tab_columns c
+FROM sys.all_tab_columns c
 WHERE c.owner = :1 AND c.table_name = :2
 ORDER BY c.column_id`
 
@@ -178,7 +178,7 @@ const attributesSQL = `SELECT a.attr_name AS "Name",
        CASE WHEN a.attr_type_owner IS NOT NULL THEN a.attr_type_owner || '.' END || a.attr_type_name
          || CASE WHEN a.length IS NOT NULL THEN '(' || a.length || ')'
                  WHEN a.precision IS NOT NULL THEN '(' || a.precision || CASE WHEN a.scale <> 0 THEN ',' || a.scale END || ')' END AS "Type"
-FROM all_type_attrs a
+FROM sys.all_type_attrs a
 WHERE a.owner = :1 AND a.type_name = :2
 ORDER BY a.attr_no`
 
@@ -191,7 +191,7 @@ const argumentColumns = `NVL(a.argument_name, CASE a.position WHEN 0 THEN 'RETUR
 const programsSQL = `SELECT p.procedure_name AS "Program",
        CASE WHEN MIN(a.position) OVER (PARTITION BY p.subprogram_id) = 0 THEN 'FUNCTION' ELSE 'PROCEDURE' END AS "Kind",
        ` + argumentColumns + `
-FROM all_procedures p LEFT JOIN all_arguments a ON a.owner = p.owner AND a.object_id = p.object_id AND a.subprogram_id = p.subprogram_id
+FROM sys.all_procedures p LEFT JOIN sys.all_arguments a ON a.owner = p.owner AND a.object_id = p.object_id AND a.subprogram_id = p.subprogram_id
      AND a.data_level = 0 AND a.data_type IS NOT NULL
 WHERE p.owner = :1 AND p.object_name = :2 AND p.procedure_name IS NOT NULL AND (p.procedure_name = :3 OR :4 IS NULL)
 ORDER BY p.subprogram_id, a.sequence`
@@ -199,7 +199,7 @@ ORDER BY p.subprogram_id, a.sequence`
 // programSQL is a procedure's or a function's own.
 const programSQL = `SELECT p.object_name AS "Program", p.object_type AS "Kind",
        ` + argumentColumns + `
-FROM all_procedures p LEFT JOIN all_arguments a ON a.owner = p.owner AND a.object_id = p.object_id AND a.package_name IS NULL
+FROM sys.all_procedures p LEFT JOIN sys.all_arguments a ON a.owner = p.owner AND a.object_id = p.object_id AND a.package_name IS NULL
      AND a.data_level = 0 AND a.data_type IS NOT NULL
 WHERE p.owner = :1 AND p.object_name = :2 AND p.object_type IN ('PROCEDURE', 'FUNCTION')
 ORDER BY a.sequence`
@@ -210,7 +210,7 @@ func errorsOf(args []string) ([]sqldb.Answer, error) {
 	const columns = `SELECT e.type AS "Type", e.name AS "Name", e.line AS "Line", e.position AS "Column", e.text AS "Error", e.attribute AS "Severity"
 `
 	if len(args) == 0 {
-		return []sqldb.Answer{{Query: columns + `FROM user_errors e LEFT JOIN user_objects o ON o.object_name = e.name AND o.object_type = e.type
+		return []sqldb.Answer{{Query: columns + `FROM sys.user_errors e LEFT JOIN sys.user_objects o ON o.object_name = e.name AND o.object_type = e.type
 ORDER BY o.last_ddl_time DESC NULLS LAST, e.name, e.type, e.sequence`}}, nil
 	}
 	parts, err := nameParts(args[len(args)-1])
@@ -225,7 +225,7 @@ ORDER BY o.last_ddl_time DESC NULLS LAST, e.name, e.type, e.sequence`}}, nil
 		owner = parts[0]
 	}
 	return []sqldb.Answer{{
-		Query: columns + `FROM all_errors e
+		Query: columns + `FROM sys.all_errors e
 WHERE e.type = :1 AND e.name = :2 AND e.owner = NVL(:3, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'))
 ORDER BY e.sequence`,
 		Args: []any{strings.ToUpper(strings.Join(args[:len(args)-1], " ")), parts[len(parts)-1], owner},

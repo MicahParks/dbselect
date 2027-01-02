@@ -29,7 +29,7 @@ const running = `  PROCEDURE run(statement VARCHAR2) IS
   BEGIN
     EXECUTE IMMEDIATE statement;
   EXCEPTION WHEN busy THEN
-    DBMS_SESSION.SLEEP(1);
+    SYS.DBMS_SESSION.SLEEP(1);
     run(statement);
   END;
 `
@@ -122,8 +122,8 @@ func (d *DB) PlanReplace(ctx context.Context, schema, table string, r engine.Rep
 	if isKey(r.New.GetKind()) {
 		// The key may have taken an index that was there.
 		b.found = true
-		b.step("SELECT COUNT(*) INTO found FROM all_indexes i WHERE i.owner = " + engine.Literal(schema) + " AND i.index_name = " + engine.Literal(beside.GetName()) +
-			"\n  AND NOT EXISTS (SELECT 1 FROM all_indexes o WHERE o.owner = i.owner AND o.index_name = " + engine.Literal(r.New.GetName()) + ")")
+		b.step("SELECT COUNT(*) INTO found FROM sys.all_indexes i WHERE i.owner = " + engine.Literal(schema) + " AND i.index_name = " + engine.Literal(beside.GetName()) +
+			"\n  AND NOT EXISTS (SELECT 1 FROM sys.all_indexes o WHERE o.owner = i.owner AND o.index_name = " + engine.Literal(r.New.GetName()) + ")")
 		b.step("IF found = 1 THEN\n    run(" + engine.Literal("ALTER INDEX "+quote(schema, beside.GetName())+" RENAME TO "+quote(r.New.GetName())) + ");\n  END IF")
 	}
 	return b.statement(), nil
@@ -223,7 +223,7 @@ func fits(schema, table string, key *dbselectv1.ConstraintSpec) (string, bool) {
 		what, why = "primary key", "two have the same value there, or one has none"
 		twice += "\n    OR EXISTS (SELECT 1 FROM " + rel + " WHERE " + strings.Join(null, " OR ") + ")"
 	}
-	return "SELECT COUNT(*) INTO found FROM dual WHERE " + twice + ";\n  IF found > 0 THEN\n    RAISE_APPLICATION_ERROR(-20000, " +
+	return "SELECT COUNT(*) INTO found FROM sys.dual WHERE " + twice + ";\n  IF found > 0 THEN\n    RAISE_APPLICATION_ERROR(-20000, " +
 		engine.Literal(fmt.Sprintf("The rows of %s do not fit the %s (%s): %s. Nothing was changed.", table, what, strings.Join(key.GetColumns(), ", "), why)) + ");\n  END IF", true
 }
 
@@ -368,7 +368,7 @@ func (b *replaceBlock) keep(columns []string) {
 	}
 }
 
-const ownNotNullSQL = `SELECT c.search_condition_vc FROM all_constraints c
+const ownNotNullSQL = `SELECT c.search_condition_vc FROM sys.all_constraints c
 WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_type = 'C' AND c.status = 'ENABLED' AND c.search_condition_vc LIKE '%" IS NOT NULL'`
 
 // keysAlone are those of a primary key's columns that take no NULL for the key's sake alone, and all of them where the
@@ -396,7 +396,7 @@ func (b *replaceBlock) statement() []engine.Statement {
 	var declared, first string
 	if b.was != nil && b.lookedUp() {
 		declared = "  name VARCHAR2(128);\n"
-		first = "  SELECT MIN(c.constraint_name) INTO name FROM all_constraints c\n  WHERE " + foundWhere(b.schema, b.table, b.was) + ";\n"
+		first = "  SELECT MIN(c.constraint_name) INTO name FROM sys.all_constraints c\n  WHERE " + foundWhere(b.schema, b.table, b.was) + ";\n"
 	}
 	if b.found {
 		declared += "  found NUMBER;\n"

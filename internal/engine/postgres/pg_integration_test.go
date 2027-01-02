@@ -6,6 +6,7 @@ import (
 	"fmt"
 	neturl "net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -102,10 +104,19 @@ func serverOf(url string) server {
 			return s
 		}
 	}
+	if p, ok := plantedByURL.Load(url); ok {
+		return p.(*planted).server
+	}
 	return server{}
 }
 
-// eachServer runs test on each server whose URL is set.
+// unplanted are the tests that run without traps: those whose own fixtures name what the traps take the place of, and
+// the debugger's, which has a test of its own for them.
+var unplanted = regexp.MustCompile(`^Test(Dependencies|Fill|Compare|Debug|CheckDebug)`)
+
+// eachServer runs test on each server whose URL is set, in a database where another login has made an operator and a
+// function for every name the app's statements use (plant), and fails where a statement of the app's ran one. A pooler
+// reaches one database alone, which has none.
 func eachServer(t *testing.T, test func(t *testing.T, url string)) {
 	for _, s := range servers {
 		t.Run("PostgreSQL "+s.version, func(t *testing.T) {
@@ -114,7 +125,13 @@ func eachServer(t *testing.T, test func(t *testing.T, url string)) {
 			if url == "" {
 				t.Skipf("%s is not set", s.env)
 			}
-			test(t, url)
+			if s.pooler || unplanted.MatchString(t.Name()) {
+				test(t, url)
+				return
+			}
+			p := plantedOn(t, s, url)
+			defer p.fell(t)
+			test(t, p.url)
 		})
 	}
 }
@@ -132,7 +149,19 @@ func testDB(t *testing.T, url string) *DB {
 // openDB opens the server at url for a test whose schema is its own, which may run beside the others (t.Parallel).
 func openDB(t *testing.T, url string) *DB {
 	t.Helper()
-	db, err := openParams(context.Background(), nil, engine.Params{URL: url, Pooler: serverOf(url).pooler, PoolSize: 4, ApplicationName: "dbselect/test", ConnectTimeout: 10 * time.Second}, "")
+	params := engine.Params{URL: url, Pooler: serverOf(url).pooler, PoolSize: 4, ApplicationName: "dbselect/test", ConnectTimeout: 10 * time.Second}
+	dsn, err := dsnOf(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := plantedByURL.Load(url); ok {
+		cfg.ConnConfig.Tracer = p.(*planted).witness
+	}
+	db, err := open(context.Background(), nil, cfg, params)
 	if err != nil {
 		t.Fatal(err)
 	}

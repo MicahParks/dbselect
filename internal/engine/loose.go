@@ -11,8 +11,9 @@ import (
 type Loose struct {
 	// Find is the text a filter or a key compares in place of the one shown.
 	Find func(shown string) string
-	// Equal renders the column equal to a parameter that holds text, or nothing where = does.
-	Equal func(column, param, text string) string
+	// Equal renders the column equal to a parameter that holds text, or nothing where = does. Shown is how a statement
+	// shown to the customer has it, Equal's where nil.
+	Equal, Shown func(column, param, text string) string
 	// Bytewise renders the column or a text it is compared with as they compare and sort by their bytes, in a session
 	// that does so by a language's rules, as Oracle's may: a key and the order that breaks a page's ties go by them too.
 	Bytewise func(expr string) string
@@ -20,6 +21,8 @@ type Loose struct {
 	// customer, or nothing where it is shown as any text is.
 	Value   func(param, text string) string
 	Literal func(text string) string
+	// By is what = compares it by.
+	By Compared
 }
 
 // WithLoose is d for a relation whose loose columns are those named.
@@ -28,23 +31,34 @@ func (d Dialect) WithLoose(columns map[string]Loose) Dialect {
 	return d
 }
 
+// Bare is d as the statements shown to the customer have it: each operator by its sign alone.
+func (d Dialect) Bare() Dialect {
+	d.Builtin = ""
+	return d
+}
+
 // equal renders column, whose quoted name is name, equal to one of params, which hold texts and are rendered by sought.
 // It names them in their order, by which a server that numbers no parameter binds them.
 func (d Dialect) equal(column, name string, params, texts []string) string {
 	var plain, conds []string
+	loose := d.loose[column]
+	equal := loose.Equal
+	if d.bare() && loose.Shown != nil {
+		equal = loose.Shown
+	}
 	flush := func() {
 		switch len(plain) {
 		case 0:
 		case 1:
-			conds = append(conds, name+" = "+plain[0])
+			conds = append(conds, name+" "+d.Op(loose.By.Schema, "=")+" "+plain[0])
 		default:
-			conds = append(conds, name+" IN ("+strings.Join(plain, ", ")+")")
+			conds = append(conds, d.OneOf(name, loose.By, plain, nil))
 		}
 		plain = nil
 	}
 	for i, p := range params {
 		cond := ""
-		if equal := d.loose[column].Equal; equal != nil {
+		if equal != nil {
 			cond = equal(name, p, texts[i])
 		}
 		if cond == "" {

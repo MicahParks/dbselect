@@ -26,20 +26,20 @@ const (
 	// V$SQL are of no pack.
 	heldScansSQL = `
 SELECT ` + scanRows + `
-FROM v$sql_plan WHERE sql_id = :1 AND child_number = (SELECT MAX(s.child_number) KEEP (DENSE_RANK LAST ORDER BY s.elapsed_time) FROM v$sql s WHERE s.sql_id = :2)
+FROM sys.v_$sql_plan WHERE sql_id = :1 AND child_number = (SELECT MAX(s.child_number) KEEP (DENSE_RANK LAST ORDER BY s.elapsed_time) FROM sys.v_$sql s WHERE s.sql_id = :2)
 ORDER BY id`
 	plannedScansSQL = `
 SELECT ` + scanRows + `
-FROM plan_table WHERE statement_id = :1 ORDER BY id`
+FROM sys.plan_table$ WHERE statement_id = :1 ORDER BY id`
 
 	// scannedColumnsSQL is a table's columns with what the optimizer's statistics say of each.
 	scannedColumnsSQL = `
 SELECT c.column_name, c.data_type, c.data_length, NVL(c.char_length, 0), c.nullable, NVL(c.num_distinct, 0), NVL(c.num_nulls, 0), NVL(t.num_rows, 0)
-FROM all_tab_columns c LEFT JOIN all_tables t ON t.owner = c.owner AND t.table_name = c.table_name
+FROM sys.all_tab_columns c LEFT JOIN sys.all_tables t ON t.owner = c.owner AND t.table_name = c.table_name
 WHERE c.owner = :1 AND c.table_name = :2`
 
-	scannedIndexSQL  = `SELECT i.table_owner, i.table_name FROM all_indexes i WHERE i.owner = :1 AND i.index_name = :2`
-	scannedOwnersSQL = `SELECT u.username FROM all_users u WHERE u.oracle_maintained = 'Y'`
+	scannedIndexSQL  = `SELECT i.table_owner, i.table_name FROM sys.all_indexes i WHERE i.owner = :1 AND i.index_name = :2`
+	scannedOwnersSQL = `SELECT u.username FROM sys.all_users u WHERE u.oracle_maintained = 'Y'`
 )
 
 // keyLimit is what an index's key may hold in the usual block of 8 KB.
@@ -700,7 +700,7 @@ func (d *DB) ColumnFacts(ctx context.Context, columns map[engine.TableName][]str
 			c := t.columns[name]
 			f := engine.ColumnFact{
 				Distinct: c.distinct, Bytes: c.bytes, Refused: c.kind == "",
-				Remedy: "BEGIN DBMS_STATS.GATHER_TABLE_STATS(" + text(table.Schema) + ", " + text(table.Name) + "); END;\n/",
+				Remedy: "BEGIN SYS.DBMS_STATS.GATHER_TABLE_STATS(" + text(table.Schema) + ", " + text(table.Name) + "); END;\n/",
 			}
 			if t.rows > 0 {
 				f.Nulls = min(1, c.nulls/t.rows)

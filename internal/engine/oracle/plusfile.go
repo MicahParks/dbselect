@@ -25,7 +25,7 @@ const (
 func plusStatement(sql string) string {
 	sql = strings.TrimSpace(sql)
 	// A PL/SQL unit's semicolons are its own, and a slash on a line of its own ends it.
-	blocks, err := sqlsplit.Split(sql+";\nSELECT 1 FROM dual", sqlsplit.Oracle)
+	blocks, err := sqlsplit.Split(sql+";\nSELECT 1 FROM sys.dual", sqlsplit.Oracle)
 	program := err == nil && len(blocks) == 1
 	if !program {
 		sql = strings.TrimRight(sql, "; \t\n")
@@ -194,7 +194,7 @@ func compiles(programs []string) string {
 	for some := range slices.Chunk(programs, 1000) {
 		in = append(in, "(owner, object_type, object_name) IN (\n    "+strings.Join(some, ",\n    ")+")")
 	}
-	invalid := "FROM all_objects WHERE status = 'INVALID' AND (" + strings.Join(in, " OR ") + ")"
+	invalid := "FROM sys.all_objects WHERE status = 'INVALID' AND (" + strings.Join(in, " OR ") + ")"
 	return `DECLARE
   broken NUMBER;
   first VARCHAR2(400);

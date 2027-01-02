@@ -132,7 +132,7 @@ func foundBy(schema, table string, c *dbselectv1.Constraint, before, after strin
 	if after != "" {
 		run += " || " + engine.Literal(after)
 	}
-	return "DECLARE\n  name VARCHAR2(128);\nBEGIN\n  SELECT MIN(c.constraint_name) INTO name FROM all_constraints c\n  WHERE " + foundWhere(schema, table, c) + ";\n  EXECUTE IMMEDIATE " + run + ";\nEND;"
+	return "DECLARE\n  name VARCHAR2(128);\nBEGIN\n  SELECT MIN(c.constraint_name) INTO name FROM sys.all_constraints c\n  WHERE " + foundWhere(schema, table, c) + ";\n  EXECUTE IMMEDIATE " + run + ";\nEND;"
 }
 
 // foundWhere finds a constraint c of a table's by what it is.
@@ -140,14 +140,14 @@ func foundWhere(schema, table string, c *dbselectv1.Constraint) string {
 	where := "c.owner = " + engine.Literal(schema) + " AND c.table_name = " + engine.Literal(table) + " AND c.constraint_type = "
 	columns := " AND " + engine.Literal(dialect.Columns(c.GetColumns())) + " = (\n    " +
 		"SELECT LISTAGG('\"' || k.column_name || '\"', ', ') WITHIN GROUP (ORDER BY k.position)\n    " +
-		"FROM all_cons_columns k WHERE k.owner = c.owner AND k.constraint_name = c.constraint_name)"
+		"FROM sys.all_cons_columns k WHERE k.owner = c.owner AND k.constraint_name = c.constraint_name)"
 	switch c.GetKind() {
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
 		where += "'P'"
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
 		where += "'U'" + columns
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
-		where += "'R'" + columns + "\n    AND (c.r_owner, c.r_constraint_name) IN (SELECT r.owner, r.constraint_name FROM all_constraints r\n    WHERE r.owner = " +
+		where += "'R'" + columns + "\n    AND (c.r_owner, c.r_constraint_name) IN (SELECT r.owner, r.constraint_name FROM sys.all_constraints r\n    WHERE r.owner = " +
 			engine.Literal(c.GetReferencedSchema()) + " AND r.table_name = " + engine.Literal(c.GetReferencedTable()) + ")"
 	default:
 		where += "'C' AND c.search_condition_vc = " + engine.Literal(cmp.Or(c.GetCheck(), c.GetDefinition()))

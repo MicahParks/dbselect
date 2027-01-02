@@ -21,12 +21,12 @@ import (
 const (
 	relationSQL = `
 SELECT o.object_type, c.comments, NVL(t.num_rows, -1), t.iot_type, t.row_movement, NVL(t.temporary, 'N'),
-       CASE WHEN EXISTS (SELECT 1 FROM all_external_tables e WHERE e.owner = o.owner AND e.table_name = o.object_name)
+       CASE WHEN EXISTS (SELECT 1 FROM sys.all_external_tables e WHERE e.owner = o.owner AND e.table_name = o.object_name)
             THEN 1 ELSE 0 END,
        NVL(t.partitioned, 'NO'), NVL(t.duration, ' ')
-FROM all_objects o
-LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name
-LEFT JOIN all_tab_comments c ON c.owner = o.owner AND c.table_name = o.object_name
+FROM sys.all_objects o
+LEFT JOIN sys.all_tables t ON t.owner = o.owner AND t.table_name = o.object_name
+LEFT JOIN sys.all_tab_comments c ON c.owner = o.owner AND c.table_name = o.object_name
 WHERE o.owner = :1 AND o.object_name = :2 AND o.subobject_name IS NULL
   AND o.object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW')
 ORDER BY CASE o.object_type WHEN 'MATERIALIZED VIEW' THEN 0 ELSE 1 END
@@ -37,10 +37,10 @@ FETCH FIRST 1 ROWS ONLY`
 SELECT c.column_name, NVL(c.column_id, 0), c.data_type, c.data_length, NVL(c.char_length, 0), c.char_used,
        c.data_precision, c.data_scale, c.nullable, c.virtual_column, NVL(c.identity_column, 'NO'), m.comments,
        c.data_default, NVL(c.default_on_null, 'NO'), NVL(c.collation, ' '),
-       CASE WHEN c.identity_column = 'YES' THEN (SELECT i.identity_options FROM all_tab_identity_cols i
+       CASE WHEN c.identity_column = 'YES' THEN (SELECT i.identity_options FROM sys.all_tab_identity_cols i
         WHERE i.owner = c.owner AND i.table_name = c.table_name AND i.column_name = c.column_name) END, c.hidden_column, {newer}
-FROM all_tab_cols c
-LEFT JOIN all_col_comments m ON m.owner = c.owner AND m.table_name = c.table_name AND m.column_name = c.column_name
+FROM sys.all_tab_cols c
+LEFT JOIN sys.all_col_comments m ON m.owner = c.owner AND m.table_name = c.table_name AND m.column_name = c.column_name
 WHERE c.owner = :1 AND c.table_name = :2 AND (c.hidden_column = 'NO' OR c.user_generated = 'YES')
 ORDER BY c.column_id NULLS LAST, c.internal_column_id`
 
@@ -52,59 +52,59 @@ ORDER BY c.column_id NULLS LAST, c.internal_column_id`
 	constraintsSQL = `
 SELECT c.constraint_name, c.constraint_type, cc.column_name, rc.owner, rc.table_name, rc.column_name, c.delete_rule,
        c.search_condition_vc, c.generated, c.deferrable, c.deferred, c.status, c.validated
-FROM all_constraints c
-LEFT JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-LEFT JOIN all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
+FROM sys.all_constraints c
+LEFT JOIN sys.all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+LEFT JOIN sys.all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
 WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_type IN ('P', 'U', 'R', 'C')
 ORDER BY c.constraint_name, cc.position, cc.column_name`
 
 	indexesSQL = `
 SELECT i.owner, i.index_name, i.uniqueness, i.index_type, ic.column_name, ic.descend, e.column_expression,
-       CASE WHEN EXISTS (SELECT 1 FROM all_constraints k WHERE k.owner = i.table_owner AND k.table_name = i.table_name
+       CASE WHEN EXISTS (SELECT 1 FROM sys.all_constraints k WHERE k.owner = i.table_owner AND k.table_name = i.table_name
                          AND k.constraint_type = 'P' AND k.index_name = i.index_name) THEN 1 ELSE 0 END,
        ` + indexSettings + `
-FROM all_indexes i
-JOIN all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
-LEFT JOIN all_ind_expressions e ON e.index_owner = i.owner AND e.index_name = i.index_name AND e.column_position = ic.column_position
+FROM sys.all_indexes i
+JOIN sys.all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
+LEFT JOIN sys.all_ind_expressions e ON e.index_owner = i.owner AND e.index_name = i.index_name AND e.column_position = ic.column_position
 WHERE i.table_owner = :1 AND i.table_name = :2 AND i.index_type <> 'LOB'
 ORDER BY i.index_name, ic.column_position`
 
 	triggersSQL = `
 SELECT trigger_name, status, description, when_clause, trigger_body
-FROM all_triggers
+FROM sys.all_triggers
 WHERE table_owner = :1 AND table_name = :2
 ORDER BY trigger_name`
 
-	viewSQL  = `SELECT text FROM all_views WHERE owner = :1 AND view_name = :2`
-	mviewSQL = `SELECT query FROM all_mviews WHERE owner = :1 AND mview_name = :2`
+	viewSQL  = `SELECT text FROM sys.all_views WHERE owner = :1 AND view_name = :2`
+	mviewSQL = `SELECT query FROM sys.all_mviews WHERE owner = :1 AND mview_name = :2`
 
 	// metadataTransforms leave the storage and the terminator out of DBMS_METADATA's DDL, for the session that
 	// asks for it.
 	metadataTransforms = `
 BEGIN
-  DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'SEGMENT_ATTRIBUTES', FALSE);
-  DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', FALSE);
+  SYS.DBMS_METADATA.SET_TRANSFORM_PARAM(SYS.DBMS_METADATA.SESSION_TRANSFORM, 'SEGMENT_ATTRIBUTES', FALSE);
+  SYS.DBMS_METADATA.SET_TRANSFORM_PARAM(SYS.DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', FALSE);
 END;`
-	tableDDLSQL = `SELECT DBMS_METADATA.GET_DDL('TABLE', :1, :2) FROM dual`
+	tableDDLSQL = `SELECT SYS.DBMS_METADATA.GET_DDL('TABLE', :1, :2) FROM sys.dual`
 
 	// A table's segments are its own, its indexes', and its LOBs': USER_SEGMENTS, so the login's own tables only.
 	sizesSQL = `
 SELECT NVL(SUM(CASE WHEN s.segment_name = :1 THEN s.bytes END), 0), NVL(SUM(s.bytes), 0)
-FROM user_segments s
+FROM sys.user_segments s
 WHERE s.segment_name = :2
-   OR s.segment_name IN (SELECT index_name FROM user_indexes WHERE table_name = :3)
-   OR s.segment_name IN (SELECT segment_name FROM user_lobs WHERE table_name = :4)`
+   OR s.segment_name IN (SELECT index_name FROM sys.user_indexes WHERE table_name = :3)
+   OR s.segment_name IN (SELECT segment_name FROM sys.user_lobs WHERE table_name = :4)`
 
 	// The keys a row key may be: enabled primary and unique keys, and unique indexes of columns alone.
 	keysSQL = `
 SELECT c.constraint_name, c.constraint_type, cc.column_name, cc.position
-FROM all_constraints c
-JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+FROM sys.all_constraints c
+JOIN sys.all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
 WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_type IN ('P', 'U') AND c.status = 'ENABLED'
 UNION ALL
 SELECT i.index_name, 'I', ic.column_name, ic.column_position
-FROM all_indexes i
-JOIN all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
+FROM sys.all_indexes i
+JOIN sys.all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
 WHERE i.table_owner = :3 AND i.table_name = :4 AND i.uniqueness = 'UNIQUE' AND i.index_type IN ('NORMAL', 'NORMAL/REV')
 ORDER BY 1, 2, 4`
 )

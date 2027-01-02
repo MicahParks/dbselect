@@ -158,7 +158,7 @@ func (w *Cascade) found(ctx context.Context, rel string, columns []string, match
 	var out [][]any
 	var total uint64
 	for _, b := range w.batches(matches, "c", func(where string) string {
-		return "SELECT " + list + ", COUNT(*) FROM " + rel + " c WHERE " + where + " GROUP BY " + list
+		return "SELECT " + list + ", " + w.c.Dialect.Func("COUNT") + "(*) FROM " + rel + " c WHERE " + where + " GROUP BY " + list
 	}) {
 		rows, err := w.values.Values(ctx, b.sql, b.args)
 		if err != nil {

@@ -26,7 +26,7 @@ import (
 // DB is one open database: the pool for the app's own SQL, consoles beside it for the customer's, and the SSH
 // tunnel they run over.
 type DB struct {
-	pool *pgxpool.Pool
+	pool *asking
 	// console is what each console connects with: the pool's settings, tunnel, and cancel handling.
 	console *pgx.ConnConfig
 	tunnels *sshtunnel.Tunnels
@@ -319,7 +319,8 @@ func open(ctx context.Context, tunnels *sshtunnel.Tunnels, cfg *pgxpool.Config, 
 		unregister(gssKey)
 		return nil, fmt.Errorf("failed to create connection pool: %w", err)
 	}
-	d := &DB{pool: pool, console: console, tunnels: tunnels, tunnel: tunnel, gssKey: gssKey, params: params}
+	d := &DB{console: console, tunnels: tunnels, tunnel: tunnel, gssKey: gssKey, params: params}
+	d.pool = &asking{pool, d}
 	if err := pool.AcquireFunc(ctx, func(conn *pgxpool.Conn) error {
 		d.syntax = syntaxOf(conn.Conn().PgConn())
 		return conn.Ping(ctx)
@@ -370,14 +371,15 @@ var errPooledCockroach = fmt.Errorf("%w a connection through a pooler: this serv
 // become a superuser or holds a predefined role that reads or writes the server's files, runs its programs, or ends
 // other sessions; on CockroachDB, a member of admin, or one that holds CANCELQUERY (cockroachCancelsSQL).
 const infoSQL = `
-SELECT current_database(), COALESCE(current_schema(), ''), current_user, current_setting('server_version'),
+SELECT pg_catalog.current_database(), COALESCE(pg_catalog.current_schema(), ''), current_user, pg_catalog.current_setting('server_version'),
        EXISTS (
            SELECT FROM pg_catalog.pg_roles r
-           WHERE (r.rolsuper OR r.rolname IN ('pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program', 'pg_signal_backend'))
+           WHERE (r.rolsuper OR r.rolname OPERATOR(pg_catalog.=) ANY (
+                   ARRAY['pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program', 'pg_signal_backend']::pg_catalog.name[]))
              AND pg_catalog.pg_has_role(current_user, r.oid, 'MEMBER')
        ),
        pg_catalog.version(),
-       COALESCE(pg_catalog.current_setting('block_size', true), '0')::float8`
+       COALESCE(pg_catalog.current_setting('block_size', true), '0')::double precision`
 
 func (d *DB) Info() engine.Info {
 	return d.info

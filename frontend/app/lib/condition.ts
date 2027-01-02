@@ -1,13 +1,19 @@
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { bytesOf, pieces, type TypedColumn } from "~/lib/sql-bytes";
-import { quoteIdent, sqlLiteral } from "~/lib/syntax";
+import { bareIdent, quoteIdent, sqlLiteral } from "~/lib/syntax";
 
 /**
  * NamedColumn is what of a column a condition on it follows: an enum's labels tell it from a domain over one, and a
- * search field's comment names the other ways it is indexed.
+ * search field's comment names the other ways it is indexed. equalSchema is the schema of its type's =, where a bare =
+ * may be another login's.
  */
-export type NamedColumn = TypedColumn & { name: string; enumLabels?: string[]; comment?: string };
+export type NamedColumn = TypedColumn & {
+  name: string;
+  enumLabels?: string[];
+  comment?: string;
+  equalSchema?: string;
+};
 
 /** LONGEST is the longest value a condition is made of: ClickHouse reads 256 KB of a statement, DynamoDB 8,192 characters. */
 const LONGEST = 50_000;
@@ -57,11 +63,7 @@ export function equalTo(engine: Engine, column: NamedColumn, value: string): str
       return firebirdEqual(name, type, column, value, shown, plain);
     case Engine.POSTGRESQL:
     case Engine.COCKROACHDB:
-      // An oid is compared with text that is a number, and the name shown is its type's own.
-      if (/^reg[a-z]+$/.test(type)) {
-        return `${plain}::${type}`;
-      }
-      return postgresEqual(column) ? plain : `${name}::text = ${sqlLiteral(engine, value)}`;
+      return postgresEqual(engine, name, column, value);
     case Engine.SQLSERVER:
       return sqlServerEqual(name, type, column, value, plain);
     case Engine.ORACLE:
@@ -282,8 +284,33 @@ function trinoJSON(type: string): boolean {
 const POSTGRES_EQUAL =
   /^(bigint|integer|smallint|numeric|real|double precision|money|oid|text|character|character varying|name|boolean|date|interval|uuid|bytea|jsonb|inet|cidr|macaddr|macaddr8|bit|bit varying|tsvector|tsquery|pg_lsn|xid|xid8|(time|timestamp) with(out)? time zone|(int4|int8|num|ts|tstz|date)(multi)?range|(\w+\.)?(citext|hstore|ltree|geometry|geography|vector|halfvec|sparsevec))$/;
 
-/** postgresEqual reports a column whose = finds the value shown. */
-function postgresEqual({ dataType = "", category, enumLabels = [] }: NamedColumn): boolean {
+/** POSTGRES_NAMED are the types that show an oid as the name of what has it. */
+const POSTGRES_NAMED =
+  /^reg(class|collation|config|database|dictionary|namespace|oper|operator|proc|procedure|role|type)$/;
+
+/**
+ * postgresEqual compares a column by its type's own =, and one whose = misses the value by its text. It names the
+ * schema of each name in the condition where another login's could be taken for it, and only there, for who reads it.
+ */
+function postgresEqual(engine: Engine, name: string, column: NamedColumn, value: string): string {
+  const literal = sqlLiteral(engine, value, column);
+  const { dataType = "", equalSchema } = column;
+  // A built-in type is shown with its schema where the login's search_path finds another of its name first.
+  const type = dataType.replace(/^pg_catalog\./, "");
+  const equal = (schema: string) =>
+    equalSchema ? `OPERATOR(${bareIdent(engine, schema)}.=)` : "=";
+  const cast = (to: string) => (equalSchema ? `::pg_catalog.${to}` : `::${to}`);
+  // An oid is compared with text that is a number, and the name shown is its type's own.
+  if (POSTGRES_NAMED.test(type)) {
+    return `${name} ${equal("pg_catalog")} ${literal}${cast(type)}`;
+  }
+  return postgresFinds({ ...column, dataType: type })
+    ? `${name} ${equal(equalSchema ?? "")} ${literal}`
+    : `${name}${cast("text")} ${equal("pg_catalog")} ${sqlLiteral(engine, value)}`;
+}
+
+/** postgresFinds reports a column whose = finds the value shown. */
+function postgresFinds({ dataType = "", category, enumLabels = [] }: NamedColumn): boolean {
   switch (category) {
     case TypeCategory.ENUM:
       return enumLabels.length > 0;
@@ -347,7 +374,8 @@ function oracleEqual(
 ): string | undefined {
   const [, declared = "", inside] = /^([^(]*)(?:\((.*)\))?/.exec(column.dataType ?? "") ?? [];
   const type = declared.toUpperCase();
-  const compared = (expr: string, text: string) => `DBMS_LOB.COMPARE(${expr}, ${text}) = 0`;
+  // A package is looked for in the login's current schema before it is in the public synonyms.
+  const compared = (expr: string, text: string) => `SYS.DBMS_LOB.COMPARE(${expr}, ${text}) = 0`;
   switch (type) {
     case "CLOB":
     case "XMLTYPE":
@@ -375,10 +403,10 @@ function oracleEqual(
       return cut.length === 1
         ? compared(name, `HEXTORAW('${digits}')`)
         : [
-            `DBMS_LOB.GETLENGTH(${name}) = ${digits.length / 2}`,
+            `SYS.DBMS_LOB.GETLENGTH(${name}) = ${digits.length / 2}`,
             ...cut.map(
               (piece, i) =>
-                `DBMS_LOB.SUBSTR(${name}, ${ORACLE_RAW}, ${i * ORACLE_RAW + 1}) = HEXTORAW('${piece}')`,
+                `SYS.DBMS_LOB.SUBSTR(${name}, ${ORACLE_RAW}, ${i * ORACLE_RAW + 1}) = HEXTORAW('${piece}')`,
             ),
           ].join(" AND ");
     }

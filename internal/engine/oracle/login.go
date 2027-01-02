@@ -40,7 +40,7 @@ func loginScript(login engine.Login, schemas []string, version string) (string, 
 		owners[i] = engine.Literal(schema)
 	}
 	b.WriteString("BEGIN\n")
-	b.WriteString("  FOR o IN (SELECT owner, object_name FROM all_objects WHERE owner IN (" + strings.Join(owners, ", ") + ") AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW') AND object_name NOT LIKE 'BIN$%') LOOP\n")
+	b.WriteString("  FOR o IN (SELECT owner, object_name FROM sys.all_objects WHERE owner IN (" + strings.Join(owners, ", ") + ") AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW') AND object_name NOT LIKE 'BIN$%') LOOP\n")
 	b.WriteString(`    EXECUTE IMMEDIATE 'GRANT READ ON "' || o.owner || '"."' || o.object_name || '" TO ` + strings.ReplaceAll(user, "'", "''") + "';\n")
 	b.WriteString("  END LOOP;\n")
 	b.WriteString("END;\n/\n")

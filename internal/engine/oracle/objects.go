@@ -32,7 +32,7 @@ func (*DB) AltersViews()      {}
 func (*DB) AltersTriggers()   {}
 func (*DB) DisablesTriggers() {}
 
-const viewDDLSQL = `SELECT DBMS_METADATA.GET_DDL('VIEW', :1, :2) FROM dual`
+const viewDDLSQL = `SELECT SYS.DBMS_METADATA.GET_DDL('VIEW', :1, :2) FROM sys.dual`
 
 // objects are the Alterer's hooks for comments, a view's query, and triggers. Each DDL statement commits, so a
 // trigger is dropped by a block that finds none no refusal, and Apply again after a refused CREATE goes on.
@@ -180,7 +180,7 @@ func (d *DB) namedColumns(ctx context.Context, schema, name string) ([]string, e
 }
 
 const queryOrderSQL = `
-SELECT column_name FROM all_tab_cols WHERE owner = :1 AND table_name = :2 AND (hidden_column = 'NO' OR user_generated = 'YES')
+SELECT column_name FROM sys.all_tab_cols WHERE owner = :1 AND table_name = :2 AND (hidden_column = 'NO' OR user_generated = 'YES')
 ORDER BY internal_column_id`
 
 // queryOrder are the names of a view's columns in the order its query gives them, where columns has the invisible last.
@@ -285,7 +285,7 @@ END;`, true
 // triggerErrors reads what the compiler says of a trigger.
 func triggerErrors(owner, trigger string) string {
 	return `SELECT LISTAGG('line ' || line || ': ' || text, '; ') WITHIN GROUP (ORDER BY sequence) INTO errors
-  FROM all_errors WHERE owner = ` + engine.Literal(owner) + ` AND name = ` + engine.Literal(trigger) + ` AND type = 'TRIGGER';`
+  FROM sys.all_errors WHERE owner = ` + engine.Literal(owner) + ` AND name = ` + engine.Literal(trigger) + ` AND type = 'TRIGGER';`
 }
 
 // dropTrigger drops a trigger, and finds no refusal in one that is not there.
@@ -417,8 +417,8 @@ const sequenceSQL = `
 SELECT TO_CHAR(s.min_value), TO_CHAR(s.max_value), TO_CHAR(s.increment_by), s.cycle_flag, TO_CHAR(s.cache_size),
        TO_CHAR(s.last_number),
        CASE WHEN i.column_name IS NOT NULL THEN i.owner || '.' || i.table_name || '.' || i.column_name END
-FROM all_sequences s
-LEFT JOIN all_tab_identity_cols i ON i.owner = s.sequence_owner AND i.sequence_name = s.sequence_name
+FROM sys.all_sequences s
+LEFT JOIN sys.all_tab_identity_cols i ON i.owner = s.sequence_owner AND i.sequence_name = s.sequence_name
 WHERE s.sequence_owner = :1 AND s.sequence_name = :2`
 
 func (d *DB) Sequence(ctx context.Context, schema, name string) (*dbselectv1.SequenceDetails, error) {

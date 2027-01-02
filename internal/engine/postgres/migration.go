@@ -190,7 +190,7 @@ func (d *DB) plannedType(table, column, dataType string) string {
 	case bare(was.GetDataType()) == "boolean" && to == "number", from == "number" && bare(dataType) == "boolean":
 		value += "::integer"
 	default:
-		value += "::text"
+		value += "::pg_catalog.text"
 	}
 	return dataType + " USING " + value + "::" + dataType
 }

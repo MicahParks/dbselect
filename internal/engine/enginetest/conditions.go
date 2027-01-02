@@ -32,12 +32,14 @@ type Shown struct {
 	Category   string   `json:"category"`
 	EnumLabels []string `json:"enumLabels,omitempty"`
 	Comment    string   `json:"comment,omitempty"`
-	Value      string   `json:"value"`
-	Condition  *string  `json:"condition"`
+	// EqualSchema is where the page names the schema of the = it writes.
+	EqualSchema string  `json:"equalSchema,omitempty"`
+	Value       string  `json:"value"`
+	Condition   *string `json:"condition"`
 }
 
 func (s Shown) compare(other Shown) int {
-	return cmp.Or(cmp.Compare(s.Engine, other.Engine), cmp.Compare(s.Column, other.Column), cmp.Compare(s.DataType, other.DataType), cmp.Compare(s.Category, other.Category), cmp.Compare(s.Value, other.Value))
+	return cmp.Or(cmp.Compare(s.Engine, other.Engine), cmp.Compare(s.Column, other.Column), cmp.Compare(s.DataType, other.DataType), cmp.Compare(s.Category, other.Category), cmp.Compare(s.Value, other.Value), cmp.Compare(s.EqualSchema, other.EqualSchema))
 }
 
 // Sought is a column's type, a value of it, and another, both as SQL.
@@ -178,13 +180,14 @@ func shownWhere(t *testing.T, db engine.DB, schema, name, where string, limit ui
 
 func shownIn(db engine.DB, column *dbselectv1.ColumnDetails, value string) Shown {
 	return Shown{
-		Engine:     strings.TrimPrefix(db.Info().Engine.String(), "ENGINE_"),
-		Column:     column.GetName(),
-		DataType:   column.GetDataType(),
-		Category:   strings.TrimPrefix(column.GetCategory().String(), "TYPE_CATEGORY_"),
-		EnumLabels: column.GetEnumLabels(),
-		Comment:    column.GetComment(),
-		Value:      value,
+		Engine:      strings.TrimPrefix(db.Info().Engine.String(), "ENGINE_"),
+		Column:      column.GetName(),
+		DataType:    column.GetDataType(),
+		Category:    strings.TrimPrefix(column.GetCategory().String(), "TYPE_CATEGORY_"),
+		EnumLabels:  column.GetEnumLabels(),
+		Comment:     column.GetComment(),
+		EqualSchema: column.GetEqualSchema(),
+		Value:       value,
 	}
 }
 

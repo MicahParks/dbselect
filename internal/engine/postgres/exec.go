@@ -6,7 +6,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -386,31 +385,26 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 	fe.SendDescribe(&pgproto3.Describe{ObjectType: 'P'})
 	fe.SendExecute(&pgproto3.Execute{MaxRows: uint32(limit) + 1})
 	fe.SendClose(&pgproto3.Close{ObjectType: 'P'})
-	fe.SendSync(&pgproto3.Sync{})
-	if err := fe.Flush(); err != nil {
-		hangUp(pc)
+	return d.readSent(ctx, pc, index, limit, limit, start, fail, send)
+}
+
+// readSent reads a statement whose messages pc's frontend holds, and sends its rows up to shown. One capped at limit, 0
+// for none, was sent to stop a row past it, and its rows past shown are counted.
+func (d *DB) readSent(ctx context.Context, pc *pgconn.PgConn, index uint32, limit, shown int, start time.Time, fail func(error) error, send engine.Send) error {
+	pc.Frontend().SendSync(&pgproto3.Sync{})
+	r, err := flushed(ctx, pc)
+	if err != nil {
 		return fail(err)
 	}
-
-	// A context that ends stops the statement on the server by a cancel request, as it does a ResultReader's, and
-	// the replies are still read to their end: the connection is left ready or closed, never mid-statement.
-	stop := canceler{conn: pc, hangUpAfter: 2 * cancelFor}
-	interrupt := sync.OnceFunc(func() { stop.HandleCancel(ctx) })
-	unwatch := context.AfterFunc(ctx, interrupt)
-	interrupted := false
-	defer func() {
-		if !unwatch() || interrupted {
-			interrupt()
-			stop.HandleUnwatchAfterCancel()
-		}
-	}()
+	defer r.close()
 
 	var batch []*dbselectv1.Row
 	size := 0
 	var total uint64
 	var tag pgconn.CommandTag
 	var refused, sendErr error
-	capped := false
+	// described is set once the statement's own replies begin, and told once they have ended.
+	capped, described, told := false, false, false
 	// deliver sends an event unless one before it could not be sent: the statement is then stopped, and the rest
 	// of its replies read and dropped.
 	deliver := func(event *dbselectv1.ExecuteQueryResponse) {
@@ -418,8 +412,7 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 			return
 		}
 		if sendErr = send(event); sendErr != nil {
-			interrupted = true
-			interrupt()
+			r.interrupt()
 		}
 	}
 	flush := func() {
@@ -431,9 +424,8 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 		}
 	}
 	for ready := false; !ready; {
-		msg, err := pc.ReceiveMessage(context.Background())
+		msg, err := r.next()
 		if err != nil {
-			hangUp(pc)
 			if sendErr != nil {
 				return sendErr
 			}
@@ -441,29 +433,30 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 		}
 		switch msg := msg.(type) {
 		case *pgproto3.RowDescription:
-			fds := make([]pgconn.FieldDescription, len(msg.Fields))
-			for i, f := range msg.Fields {
-				fds[i] = pgconn.FieldDescription{Name: string(f.Name), DataTypeOID: f.DataTypeOID, TypeModifier: f.TypeModifier}
-			}
-			columns, err := d.columnsBeside(ctx, fds)
+			described = true
+			columns, err := d.columnsBeside(ctx, fieldsOf(msg))
 			if err != nil {
 				if refused == nil {
 					refused = err
 				}
-				interrupted = true
-				interrupt()
+				r.interrupt()
 				continue
 			}
 			deliver(dbselectv1.ExecuteQueryResponse_builder{
 				Columns: dbselectv1.ResultColumns_builder{Index: proto.Uint32(index), Columns: columns}.Build(),
 			}.Build())
+		case *pgproto3.NoData:
+			described = true
 		case *pgproto3.DataRow:
-			if total == uint64(limit) {
+			if !described || told {
+				continue
+			}
+			if limit > 0 && total == uint64(limit) {
 				capped = true
 				continue
 			}
 			total++
-			if sendErr != nil || refused != nil {
+			if sendErr != nil || refused != nil || total > uint64(shown) {
 				continue
 			}
 			row := engine.RowOf(msg.Values)
@@ -472,7 +465,11 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 				flush()
 			}
 		case *pgproto3.CommandComplete:
-			tag = pgconn.NewCommandTag(string(msg.CommandTag))
+			if described && !told {
+				tag, told = pgconn.NewCommandTag(string(msg.CommandTag)), true
+			}
+		case *pgproto3.PortalSuspended:
+			told = described
 		case *pgproto3.ErrorResponse:
 			if refused == nil {
 				refused = pgconn.ErrorResponseToPgError(msg)
@@ -491,7 +488,7 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 	done := dbselectv1.StatementDone_builder{
 		Index:          proto.Uint32(index),
 		RowCount:       proto.Uint64(total),
-		Truncated:      proto.Bool(capped),
+		Truncated:      proto.Bool(capped || total > uint64(shown)),
 		DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
 	}
 	if capped {

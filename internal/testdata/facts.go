@@ -305,7 +305,7 @@ func (l *look) count(ctx context.Context, t *tableFacts) (rows uint64, estimated
 	if t.data.Rows > countedRows {
 		return uint64(t.data.Rows), true, nil
 	}
-	sql := "SELECT COUNT(*) FROM " + l.from(t)
+	sql := "SELECT " + l.d.Func("COUNT") + "(*) FROM " + l.from(t)
 	rows, err = ask(l, sql, func() (n uint64, err error) {
 		err = l.read(ctx, sql, []engine.DataColumn{{}}, func(values [][]byte) (err error) {
 			n, err = strconv.ParseUint(string(values[0]), 10, 64)
@@ -322,7 +322,7 @@ func (l *look) count(ctx context.Context, t *tableFacts) (rows uint64, estimated
 // highest is the greatest number a column holds, at places after the point.
 func (l *look) highest(ctx context.Context, t *tableFacts, column string, places int) (int64, error) {
 	c := t.data.Columns[t.column(column)]
-	sql := "SELECT " + render(c.Read, "MAX("+l.d.Quote(column)+")") + " FROM " + l.from(t)
+	sql := "SELECT " + render(c.Read, l.d.Func("MAX")+"("+l.d.Quote(column)+")") + " FROM " + l.from(t)
 	text, err := ask(l, sql, func() (out string, err error) {
 		err = l.read(ctx, sql, []engine.DataColumn{c}, func(values [][]byte) error {
 			out = string(values[0])
@@ -371,11 +371,11 @@ func (l *look) keys(ctx context.Context, t *tableFacts, columns []string, most i
 		for i := range columns {
 			numbered[i] = l.d.Quote(columns[i])
 		}
-		every := "n % " + strconv.FormatUint(step, 10) + " = 0"
+		every := "n " + l.d.Op("", "%") + " " + strconv.FormatUint(step, 10) + " " + l.d.Op("", "=") + " 0"
 		if l.e == dbselectv1.Engine_ENGINE_ORACLE {
 			every = "MOD(n, " + strconv.FormatUint(step, 10) + ") = 0"
 		}
-		sql = "SELECT " + strings.Join(selected, ", ") + " FROM (SELECT " + strings.Join(numbered, ", ") + ", ROW_NUMBER() OVER (ORDER BY " +
+		sql = "SELECT " + strings.Join(selected, ", ") + " FROM (SELECT " + strings.Join(numbered, ", ") + ", " + l.d.Func("ROW_NUMBER") + "() OVER (ORDER BY " +
 			strings.Join(order, ", ") + ") AS n FROM " + l.from(t) + " WHERE " + strings.Join(filled, " AND ") + ") q WHERE " + every + " ORDER BY n"
 	}
 	out, err := ask(l, sql+"\x00"+strconv.Itoa(most), func() ([][][]byte, error) {

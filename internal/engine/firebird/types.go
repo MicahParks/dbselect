@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
 // resultTypes are the driver's names for a result column's type, as Firebird's SQL names them.
@@ -164,7 +166,26 @@ func (d *DB) typed(ctx context.Context, _, name string) (engine.Dialect, error) 
 	if err != nil {
 		return engine.Dialect{}, err
 	}
-	return typedFor(columns), nil
+	return d.typedFor(ctx, columns)
+}
+
+// ownHexSQL finds a function of the database's own that Firebird runs in place of the built-in one of its name.
+const ownHexSQL = `SELECT TRIM(RDB$FUNCTION_NAME) FROM RDB$FUNCTIONS
+WHERE RDB$FUNCTION_NAME IN ('HEX_DECODE', 'HEX_ENCODE') AND RDB$PACKAGE_NAME IS NULL AND COALESCE(RDB$SYSTEM_FLAG, 0) = 0`
+
+// typedFor refuses a dialect that would call another login's function: no statement can name the built-in one alone.
+func (d *DB) typedFor(ctx context.Context, columns []declaredColumn) (engine.Dialect, error) {
+	out := typedFor(columns)
+	if !slices.ContainsFunc(columns, func(c declaredColumn) bool { return hexText(c.declared) != "" }) {
+		return out, nil
+	}
+	return out, sqldb.Each(ctx, d.db, ownHexSQL, nil, func(rows *sql.Rows) error {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		return fmt.Errorf("the database has a function of its own named %s, which Firebird would run in place of its built-in one to read or write a column of bytes: rename it, or use a query tab", name)
+	})
 }
 
 func typedFor(columns []declaredColumn) engine.Dialect {

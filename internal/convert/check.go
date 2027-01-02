@@ -768,7 +768,7 @@ func (p *Plan) twice(ctx context.Context, reader engine.DataReader, t *Table, ou
 			part := d.Quote(name)
 			known = append(known, part+" IS NOT NULL")
 			if c.from.column.Type.Kind == engine.KindText && c.holds.Kind == engine.KindText {
-				part, spaced = "RTRIM("+part+")", true
+				part, spaced = d.Func("RTRIM")+"("+part+")", true
 			}
 			if c.from.column.Order != nil {
 				part = c.from.column.Order(part)
@@ -782,8 +782,8 @@ func (p *Plan) twice(ctx context.Context, reader engine.DataReader, t *Table, ou
 		if own := t.where(); own != "" {
 			where = own + " AND " + strings.Join(known, " AND ")
 		}
-		rows, err := count(ctx, reader, "SELECT COUNT(*) FROM (SELECT COUNT(*) AS n FROM "+d.Quote(p.Source.Schema, t.Source)+where+
-			" GROUP BY "+strings.Join(parts, ", ")+" HAVING COUNT(*) > 1) d")
+		rows, err := count(ctx, reader, "SELECT "+d.Func("COUNT")+"(*) FROM (SELECT "+d.Func("COUNT")+"(*) AS n FROM "+d.Quote(p.Source.Schema, t.Source)+where+
+			" GROUP BY "+strings.Join(parts, ", ")+" HAVING "+d.Func("COUNT")+"(*) "+d.Op("", ">")+" 1) d")
 		if err != nil {
 			return fmt.Errorf("failed to look for keys alike: %w", err)
 		}
@@ -817,12 +817,12 @@ func (p *Plan) orphans(ctx context.Context, reader engine.DataReader, t *Table, 
 			if c.folded && c.from.column.Order != nil {
 				a, b = c.from.column.Order(a), c.from.column.Order(b)
 			}
-			joined = append(joined, b+" = "+a)
+			joined = append(joined, b+" "+d.Op(c.from.column.By.Schema, "=")+" "+a)
 		}
 		if !asks {
 			continue
 		}
-		rows, err := count(ctx, reader, "SELECT COUNT(*) FROM "+d.Quote(p.Source.Schema, t.Source)+" c WHERE "+strings.Join(known, " AND ")+
+		rows, err := count(ctx, reader, "SELECT "+d.Func("COUNT")+"(*) FROM "+d.Quote(p.Source.Schema, t.Source)+" c WHERE "+strings.Join(known, " AND ")+
 			" AND NOT EXISTS (SELECT 1 FROM "+d.Quote(p.Source.Schema, to.Source)+" p WHERE "+strings.Join(joined, " AND ")+")")
 		if err != nil {
 			return fmt.Errorf("failed to look for rows that reference none: %w", err)

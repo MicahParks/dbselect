@@ -65,12 +65,12 @@ func (d *DB) typesOn(ctx context.Context, pc *pgconn.PgConn, oids []uint32) (map
 	for i, oid := range missing {
 		list[i] = strconv.FormatUint(uint64(oid), 10)
 	}
-	read := pc.ExecParams(ctx, typesSQL, [][]byte{[]byte("{" + strings.Join(list, ",") + "}")}, nil, nil, nil).Read()
-	if read.Err != nil {
-		return nil, fmt.Errorf("failed to look up column types: %w", read.Err)
+	rows, err := d.askRaw(ctx, pc, typesSQL, []byte("{"+strings.Join(list, ",")+"}"))
+	if err != nil {
+		return nil, fmt.Errorf("failed to look up column types: %w", err)
 	}
-	found := make(map[uint32]typeInfo, len(read.Rows))
-	for _, row := range read.Rows {
+	found := make(map[uint32]typeInfo, len(rows))
+	for _, row := range rows {
 		oid, err := strconv.ParseUint(string(row[0]), 10, 32)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read a column type: %w", err)

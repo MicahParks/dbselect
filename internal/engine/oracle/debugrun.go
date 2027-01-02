@@ -62,8 +62,8 @@ DECLARE
   n BINARY_INTEGER;
   serial NUMBER := 0;
 BEGIN
-  DBMS_OUTPUT.ENABLE(NULL);
-  DBMS_APPLICATION_INFO.SET_ACTION(%s);
+  SYS.DBMS_OUTPUT.ENABLE(NULL);
+  SYS.DBMS_APPLICATION_INFO.SET_ACTION(%s);
   BEGIN
     EXECUTE IMMEDIATE 'BEGIN :1 := SYS.DBMS_DEBUG_JDWP.CURRENT_SESSION_SERIAL; END;' USING OUT serial;
   EXCEPTION WHEN OTHERS THEN
@@ -80,7 +80,7 @@ END;`
 DECLARE
   n BINARY_INTEGER;
 BEGIN
-  DBMS_APPLICATION_INFO.SET_ACTION(%s);
+  SYS.DBMS_APPLICATION_INFO.SET_ACTION(%s);
   SYS.DBMS_DEBUG.ATTACH_SESSION(:1);
   n := SYS.DBMS_DEBUG.SET_TIMEOUT(10);
 END;`
@@ -183,8 +183,8 @@ BEGIN
       r := r || REPLACE(REPLACE(TO_CLOB(c(i)), CHR(27), CHR(27) || '0'), CHR(30), CHR(27) || '1') || CHR(30);
     END LOOP;
   END IF;
-  OPEN dbselect_rows FOR SELECT r FROM dual;
-  DBMS_SQL.RETURN_RESULT(dbselect_rows);
+  OPEN dbselect_rows FOR SELECT r FROM sys.dual;
+  SYS.DBMS_SQL.RETURN_RESULT(dbselect_rows);
 END;`
 )
 
@@ -342,7 +342,7 @@ func (r *debugRun) pair(ctx context.Context) error {
 	r.self.PID, _ = strconv.ParseInt(parts[1], 10, 64)
 	r.self.Serial, _ = strconv.ParseInt(parts[2], 10, 64)
 	var instance string
-	if err := r.debugger.Conn().QueryRowContext(ctx, "SELECT SYS_CONTEXT('USERENV', 'INSTANCE') FROM dual").Scan(&instance); err != nil {
+	if err := r.debugger.Conn().QueryRowContext(ctx, "SELECT SYS_CONTEXT('USERENV', 'INSTANCE') FROM sys.dual").Scan(&instance); err != nil {
 		return err
 	}
 	if instance != parts[3] {
@@ -996,7 +996,7 @@ func (r *debugRun) setBreakpoint(id string, u *debugUnit, line int) (status stri
 
 // waitingSQL is who holds the lock a session waits for.
 const waitingSQL = `
-SELECT b.sid, b.username, b.program FROM v$session s JOIN v$session b ON b.sid = s.blocking_session
+SELECT b.sid, b.username, b.program FROM sys.v_$session s JOIN sys.v_$session b ON b.sid = s.blocking_session
 WHERE s.sid = :1 AND s.blocking_session_status = 'VALID' AND s.blocking_instance = USERENV('INSTANCE')`
 
 // hidden reports the refusal of a login that may not read V$SESSION or V$LOCK.
@@ -1029,15 +1029,15 @@ func (r *debugRun) Waiting(ctx context.Context) (string, error) {
 // of a transaction stands for the rows it changed.
 const locksSQL = `
 SELECT l.type, l.lmode, o.owner, o.object_name,
-       (SELECT COUNT(*) FROM v$lock w WHERE w.type = l.type AND w.id1 = l.id1 AND w.id2 = l.id2 AND w.request > 0)
-FROM v$lock l LEFT JOIN all_objects o ON l.type = 'TM' AND o.object_id = l.id1
+       (SELECT COUNT(*) FROM sys.v_$lock w WHERE w.type = l.type AND w.id1 = l.id1 AND w.id2 = l.id2 AND w.request > 0)
+FROM sys.v_$lock l LEFT JOIN sys.all_objects o ON l.type = 'TM' AND o.object_id = l.id1
 WHERE l.sid = :1 AND l.type IN ('TM', 'TX', 'UL') AND l.lmode > 0
 ORDER BY l.type, o.owner, o.object_name`
 
 // pinnedSQL counts the sessions that wait for the code a session runs: those that compile it, and behind them those
 // that call it.
 const pinnedSQL = `
-SELECT COUNT(CASE WHEN LEVEL > 1 AND event LIKE 'library cache%' THEN 1 END) FROM v$session
+SELECT COUNT(CASE WHEN LEVEL > 1 AND event LIKE 'library cache%' THEN 1 END) FROM sys.v_$session
 START WITH sid = :1 CONNECT BY NOCYCLE PRIOR sid = blocking_session`
 
 var lockModes = map[int][2]string{

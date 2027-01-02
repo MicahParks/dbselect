@@ -40,7 +40,7 @@ var hexBytes = map[string]engine.Bytes{
 	},
 	"BLOB": {
 		Decode: decodeHex,
-		Hex:    func(expr string) string { return "LOWER(RAWTOHEX(DBMS_LOB.SUBSTR(" + expr + ", 2000, 1)))" },
+		Hex:    func(expr string) string { return "LOWER(RAWTOHEX(SYS.DBMS_LOB.SUBSTR(" + expr + ", 2000, 1)))" },
 	},
 }
 

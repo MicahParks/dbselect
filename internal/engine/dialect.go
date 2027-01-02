@@ -30,12 +30,20 @@ type Dialect struct {
 	TableOptions func(options string) (string, error)
 	// Clauses is Comparison.Clauses. Nil writes none.
 	Clauses func(clause, beyond string) (string, bool)
+	// Builtin is the schema of the engine's own operators and functions, where one that another login made can match a
+	// bare name better: PostgreSQL's pg_catalog. Each is then written with its schema (Op, Func). Empty writes them bare.
+	Builtin string
+	// BareOperators is an engine with a Builtin where no login can make an operator, so that it has none to tell apart.
+	BareOperators bool
 	// Param renders a statement's nth parameter, counting from 1.
 	Param func(n int) string
 	// Text renders an expression as text, to match it against a pattern.
 	Text func(expr string) string
 	// Like is the pattern operator that ignores case.
 	Like string
+	// Matches renders text matching a pattern's parameter in any case, escape its escape character. Nil is Like and an
+	// ESCAPE clause.
+	Matches func(text, param, escape string) string
 	// Pattern renders a pattern's parameter, for an engine whose Like ignores case only once both sides are
 	// folded: the parameter itself where nil.
 	Pattern func(param string) string
@@ -139,7 +147,7 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 		return d.Param(len(args))
 	}
 	for _, f := range filters {
-		col := d.Quote(f.GetColumn())
+		col, by := d.Quote(f.GetColumn()), d.loose[f.GetColumn()].By.Schema
 		var refused error
 		value := func(v string) string {
 			text, err := d.find(f.GetColumn(), v)
@@ -159,24 +167,28 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 			if d.Pattern != nil {
 				param = d.Pattern(param)
 			}
-			conds = append(conds, text+" "+d.Like+" "+param+escape)
+			if d.Matches != nil {
+				conds = append(conds, d.Matches(text, param, d.escape()))
+			} else {
+				conds = append(conds, text+" "+d.Like+" "+param+escape)
+			}
 		case f.HasEquals():
 			conds = append(conds, d.equal(f.GetColumn(), col, []string{value(f.GetEquals())}, []string{f.GetEquals()}))
 		case f.HasNumberRange():
 			r := f.GetNumberRange()
 			if r.GetMin() != "" {
-				conds = append(conds, col+" >= "+value(r.GetMin()))
+				conds = append(conds, col+" "+d.Op(by, ">=")+" "+value(r.GetMin()))
 			}
 			if r.GetMax() != "" {
-				conds = append(conds, col+" <= "+value(r.GetMax()))
+				conds = append(conds, col+" "+d.Op(by, "<=")+" "+value(r.GetMax()))
 			}
 		case f.HasDateRange():
 			r := f.GetDateRange()
 			if r.GetFrom() != "" {
-				conds = append(conds, col+" >= "+d.onDay(f.GetColumn(), d.Day(next(r.GetFrom()))))
+				conds = append(conds, col+" "+d.Op(by, ">=")+" "+d.onDay(f.GetColumn(), d.Day(next(r.GetFrom()))))
 			}
 			if r.GetTo() != "" {
-				conds = append(conds, col+" < "+d.onDay(f.GetColumn(), d.NextDay(next(r.GetTo()))))
+				conds = append(conds, col+" "+d.Op(by, "<")+" "+d.onDay(f.GetColumn(), d.NextDay(next(r.GetTo()))))
 			}
 		case f.HasIn():
 			set := f.GetIn()
@@ -505,7 +517,7 @@ func (d Dialect) keyMatch(st *Statement, pk []string, key *dbselectv1.RowKey) (s
 		}
 		text := []string{key.GetCells()[i].GetText()}
 		conds[i] = d.equal(col, d.Quote(col), []string{param}, text)
-		shown[i] = d.equal(col, d.Quote(col), []string{value}, text)
+		shown[i] = d.Bare().equal(col, d.Quote(col), []string{value}, text)
 	}
 	return strings.Join(conds, " AND "), strings.Join(shown, " AND "), nil
 }

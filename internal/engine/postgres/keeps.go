@@ -20,7 +20,8 @@ import (
 // are made of other types.
 const keepsSQL = `
 SELECT a.attname, t.typcategory = 'N', t.typtype = 'd' OR t.typcategory IN ('A', 'C', 'R'), a.atttypid::text || ' ' || a.atttypmod::text,
-       CASE WHEN t.typtype = 'd' THEN pg_catalog.format_type(t.typbasetype, t.typtypmod) ELSE pg_catalog.format_type(a.atttypid, a.atttypmod) END
+       CASE WHEN t.typtype = 'd' THEN pg_catalog.format_type(t.typbasetype, t.typtypmod) ELSE pg_catalog.format_type(a.atttypid, a.atttypmod) END,
+       %s
 FROM pg_catalog.pg_attribute a
 JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -39,12 +40,40 @@ WITH RECURSIVE held (id, mod) AS (
   UNION
   SELECT p.id, p.mod FROM held h JOIN pg_catalog.pg_type t ON t.oid = h.id CROSS JOIN LATERAL (%[1]s) p (kind, id, mod, place)
 )
-SELECT h.id::text || ' ' || h.mod::text, pg_catalog.format_type(h.id, h.mod), t.typdelim::text, COALESCE(p.kind, ''), COALESCE(p.parts, '{}')
+SELECT h.id::text || ' ' || h.mod::text, pg_catalog.format_type(h.id, h.mod), t.typdelim::text, COALESCE(p.kind, ''), COALESCE(p.parts, '{}'),
+       %[2]s
 FROM held h
 JOIN pg_catalog.pg_type t ON t.oid = h.id
 LEFT JOIN LATERAL (
-  SELECT min(p.kind), array_agg(p.id::text || ' ' || p.mod::text ORDER BY p.place) FROM (%[1]s) p (kind, id, mod, place)
+  SELECT pg_catalog.min(p.kind), pg_catalog.array_agg(p.id::text || ' ' || p.mod::text ORDER BY p.place) FROM (%[1]s) p (kind, id, mod, place)
 ) p (kind, parts) ON true`
+
+// comparedSQL is engine.Compared of the type t: the schema of its operators, for one that is not PostgreSQL's own and
+// that none of PostgreSQL's operators takes, and its name.
+const comparedSQL = operatorsSQL + `,
+       CASE WHEN t.typarray = 0 THEN '' ELSE (SELECT pg_catalog.format('%I.%I', n.nspname, t.typname) FROM pg_catalog.pg_namespace n WHERE n.oid = t.typnamespace) END`
+
+// operatorsSQL is the schema of the type t's operators, empty for PostgreSQL's own: that of its default operator class,
+// which a superuser makes, else of the operator its own owner made.
+const operatorsSQL = `CASE WHEN t.typtype <> 'b' OR t.typcategory = 'A' OR t.typnamespace = 'pg_catalog'::regnamespace THEN '' ELSE COALESCE(
+         (SELECT n.nspname FROM pg_catalog.pg_opclass c
+          JOIN pg_catalog.pg_am m ON m.oid = c.opcmethod
+          JOIN pg_catalog.pg_amop a ON a.amopfamily = c.opcfamily AND a.amoplefttype = c.opcintype AND a.amoprighttype = c.opcintype
+          JOIN pg_catalog.pg_operator o ON o.oid = a.amopopr
+          JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace
+          WHERE c.opcintype = t.oid AND c.opcdefault AND (m.amname = 'btree' AND a.amopstrategy = 3 OR m.amname = 'hash' AND a.amopstrategy = 1)
+          ORDER BY m.amname LIMIT 1),
+         (SELECT n.nspname FROM pg_catalog.pg_operator o JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace
+          WHERE o.oprname = '=' AND o.oprleft = t.oid AND o.oprright = t.oid AND o.oprowner = t.typowner
+          ORDER BY o.oprnamespace <> t.typnamespace LIMIT 1), '') END`
+
+// compared is comparedSQL, which CockroachDB needs none of.
+func (d *DB) compared() string {
+	if d.cockroach {
+		return "'', ''"
+	}
+	return comparedSQL
+}
 
 // The types within the type t of modifier h.mod. An int2vector is no array by its text.
 const (
@@ -73,6 +102,8 @@ type heldType struct {
 	parts     []*heldType
 	// within is a type that another holds.
 	within bool
+	// by is what its values are compared by.
+	by engine.Compared
 	// money is how zero is written, for the type money.
 	money string
 }
@@ -84,7 +115,7 @@ func (d *DB) heldColumns(ctx context.Context, schema, name string) (map[string]h
 	failed := func(err error) (map[string]heldColumn, error) {
 		return nil, fmt.Errorf("failed to read the table's columns: %w", err)
 	}
-	rows, err := d.pool.Query(ctx, keepsSQL, schema, name)
+	rows, err := d.pool.Query(ctx, fmt.Sprintf(keepsSQL, d.compared()), schema, name)
 	if err != nil {
 		return failed(err)
 	}
@@ -93,8 +124,9 @@ func (d *DB) heldColumns(ctx context.Context, schema, name string) (map[string]h
 	var c heldColumn
 	var holds bool
 	var id, declared string
-	_, err = pgx.ForEachRow(rows, []any{&c.name, &c.number, &holds, &id, &declared}, func() error {
-		c.held = &heldType{declared: declared}
+	var by engine.Compared
+	_, err = pgx.ForEachRow(rows, []any{&c.name, &c.number, &holds, &id, &declared, &by.Schema, &by.Type}, func() error {
+		c.held = &heldType{declared: declared, by: by}
 		out[c.name] = c
 		deep, money = deep || holds, money || declared == "money"
 		if holds {
@@ -132,6 +164,7 @@ func (d *DB) heldColumns(ctx context.Context, schema, name string) (map[string]h
 type heldRow struct {
 	declared, delimiter, kind string
 	parts                     []string
+	by                        engine.Compared
 }
 
 func (d *DB) heldTypes(ctx context.Context, schema, name string) (map[string]heldRow, error) {
@@ -139,14 +172,14 @@ func (d *DB) heldTypes(ctx context.Context, schema, name string) (map[string]hel
 	if !d.cockroach {
 		within += heldRangesSQL
 	}
-	rows, err := d.pool.Query(ctx, fmt.Sprintf(heldTypesSQL, within), schema, name)
+	rows, err := d.pool.Query(ctx, fmt.Sprintf(heldTypesSQL, within, d.compared()), schema, name)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]heldRow{}
 	var id string
 	var r heldRow
-	_, err = pgx.ForEachRow(rows, []any{&id, &r.declared, &r.delimiter, &r.kind, &r.parts}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &r.declared, &r.delimiter, &r.kind, &r.parts, &r.by.Schema, &r.by.Type}, func() error {
 		out[id] = r
 		r.parts = nil
 		return nil
@@ -161,7 +194,7 @@ func heldTree(types map[string]heldRow, id string, depth int) *heldType {
 		base.within = depth > 0
 		return base
 	}
-	t := &heldType{declared: r.declared, kind: r.kind, within: depth > 0}
+	t := &heldType{declared: r.declared, kind: r.kind, within: depth > 0, by: r.by}
 	if r.delimiter != "" {
 		t.delimiter = r.delimiter[0]
 	}
@@ -401,13 +434,11 @@ func (c heldColumn) refuse() func(value []byte) error {
 	}
 }
 
-// spanPast reports the first of spans of which its type's fields keep less, asked of the server as conn.
-func spanPast(ctx context.Context, conn interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}, spans []span) (string, error) {
+// spanPast reports the first of spans of which its type's fields keep less.
+func (d *DB) spanPast(ctx context.Context, spans []span) (string, error) {
 	for _, s := range spans {
 		var kept bool
-		if err := conn.QueryRow(ctx, "SELECT $1::text::interval::"+s.declared+" = $1::text::interval", s.text).Scan(&kept); err != nil {
+		if err := d.pool.QueryRow(ctx, "SELECT $1::text::interval::"+s.declared+" = $1::text::interval", s.text).Scan(&kept); err != nil {
 			return "", err
 		}
 		if !kept {
@@ -430,7 +461,7 @@ func (d *DB) keepsWhole(ctx context.Context, columns map[string]heldColumn, c en
 				var refused *pgconn.PgError
 				var err error
 				// Text that is no interval is the change's own to be refused for.
-				if lost.why, err = spanPast(ctx, d.pool, lost.spans); err != nil && !errors.As(err, &refused) {
+				if lost.why, err = d.spanPast(ctx, lost.spans); err != nil && !errors.As(err, &refused) {
 					return err
 				}
 			}

@@ -30,36 +30,36 @@ var (
 
 // showsBodiesSQL is not zero for a login that ALL_OBJECTS lists every schema's package bodies to: one missing there is
 // one the package does not have.
-const showsBodiesSQL = `SELECT COUNT(*) FROM session_privs WHERE privilege = 'DEBUG ANY PROCEDURE'`
+const showsBodiesSQL = `SELECT COUNT(*) FROM sys.session_privs WHERE privilege = 'DEBUG ANY PROCEDURE'`
 
 // Each is a schema's, or the named objects' where %s is a condition on their names.
 const (
 	routineObjectsSQL = `
-SELECT object_name, object_type FROM all_objects
+SELECT object_name, object_type FROM sys.all_objects
 WHERE owner = :1 AND object_type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'PACKAGE BODY')%s
 ORDER BY object_name, object_type`
 
 	// A standalone routine's row has no procedure_name, and a package's own neither.
 	subprogramsSQL = `
-SELECT object_name, procedure_name, subprogram_id, pipelined, aggregate FROM all_procedures
+SELECT object_name, procedure_name, subprogram_id, pipelined, aggregate FROM sys.all_procedures
 WHERE owner = :1 AND object_type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE')%s
 ORDER BY object_name, subprogram_id`
 
 	routineArgumentsSQL = `
 SELECT package_name, object_name, subprogram_id, position, argument_name, data_type, in_out, defaulted,
        type_owner, type_name, type_subname, type_object_type
-FROM all_arguments
+FROM sys.all_arguments
 WHERE owner = :1 AND data_level = 0%s
 ORDER BY package_name, object_name, subprogram_id, position`
 
 	// One row an object, for the driver fetches rows 25 at a time.
 	sourcesSQL = `
-SELECT name, type, JSON_ARRAYAGG(text ORDER BY line NULL ON NULL RETURNING CLOB) FROM all_source
+SELECT name, type, JSON_ARRAYAGG(text ORDER BY line NULL ON NULL RETURNING CLOB) FROM sys.all_source
 WHERE owner = :1 AND type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'PACKAGE BODY')%s
 GROUP BY name, type`
 
 	compileErrorsSQL = `
-SELECT name, type, line, position, text, attribute FROM all_errors
+SELECT name, type, line, position, text, attribute FROM sys.all_errors
 WHERE owner = :1 AND type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'PACKAGE BODY')%s
 ORDER BY name, type, sequence`
 )
@@ -539,7 +539,7 @@ const (
 	// outputColumn begins the names of the columns of what a call hands back.
 	outputColumn = "DBSELECT$OUTPUT"
 
-	printing = "BEGIN DBMS_OUTPUT.ENABLE(NULL); END;"
+	printing = "BEGIN SYS.DBMS_OUTPUT.ENABLE(NULL); END;"
 	// mostPrinted is the most lines read of what a routine printed.
 	mostPrinted = 10000
 	// printedSQL returns the lines a routine printed, each ended by a line feed and its own written \n.
@@ -551,12 +551,12 @@ DECLARE
   dbselect_rows SYS_REFCURSOR;
 BEGIN
   FOR i IN 1 .. :1 LOOP
-    DBMS_OUTPUT.GET_LINE(dbselect_line, dbselect_status);
+    SYS.DBMS_OUTPUT.GET_LINE(dbselect_line, dbselect_status);
     EXIT WHEN dbselect_status <> 0;
     dbselect_lines := dbselect_lines || REPLACE(REPLACE(TO_CLOB(dbselect_line), '\', '\\'), CHR(10), '\n') || CHR(10);
   END LOOP;
-  OPEN dbselect_rows FOR SELECT dbselect_lines FROM dual;
-  DBMS_SQL.RETURN_RESULT(dbselect_rows);
+  OPEN dbselect_rows FOR SELECT dbselect_lines FROM sys.dual;
+  SYS.DBMS_SQL.RETURN_RESULT(dbselect_rows);
 END;`
 )
 
@@ -830,7 +830,7 @@ func (b *block) hand(variable, name string, kind plsqlType) []routineOutput {
 	switch {
 	case kind.declare == cursorType:
 		// A routine may leave its cursor unopened.
-		b.after = append(b.after, "IF "+variable+"%ISOPEN THEN DBMS_SQL.RETURN_RESULT("+variable+"); END IF")
+		b.after = append(b.after, "IF "+variable+"%ISOPEN THEN SYS.DBMS_SQL.RETURN_RESULT("+variable+"); END IF")
 		return nil
 	case kind.unshown != "":
 	case kind.declare == "BOOLEAN":
@@ -854,7 +854,7 @@ func (b *block) text(call string) string {
 		for i, c := range b.columns {
 			columns[i] = c + " AS " + quote(outputColumn+strconv.Itoa(i+1))
 		}
-		statements = append(statements, "OPEN "+rows+" FOR SELECT "+strings.Join(columns, ", ")+" FROM dual", "DBMS_SQL.RETURN_RESULT("+rows+")")
+		statements = append(statements, "OPEN "+rows+" FOR SELECT "+strings.Join(columns, ", ")+" FROM sys.dual", "SYS.DBMS_SQL.RETURN_RESULT("+rows+")")
 	}
 	var text strings.Builder
 	if len(b.declared) > 0 {

@@ -53,7 +53,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	if err != nil {
 		return nil, nil, err
 	}
-	page := dialect.Page(p, key, count)
+	page := d.dialect().Page(p, key, count)
 	sql := "SELECT " + selected + " FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
 	result, _, err := d.readAll(ctx, pc, sql, args)
 	if err != nil {
@@ -97,7 +97,7 @@ func (d *DB) count(ctx context.Context, pc *pgconn.PgConn, rel, where string, ar
 }
 
 func (d *DB) countExact(ctx context.Context, pc *pgconn.PgConn, rel, where string, args [][]byte) (uint64, error) {
-	result, _, err := d.readAll(ctx, pc, "SELECT count(*) FROM "+rel+where, args)
+	result, _, err := d.readAll(ctx, pc, "SELECT "+d.dialect().Func("count")+"(*) FROM "+rel+where, args)
 	if err != nil {
 		return 0, err
 	}
@@ -132,8 +132,9 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 		return nil, false, fmt.Errorf("failed to acquire connection: %w", err)
 	}
 	defer conn.Release()
-	sql := fmt.Sprintf("SELECT %s::text, count(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
-		ident(column), ident(schema, name), limit+1)
+	dialect := d.dialect()
+	sql := fmt.Sprintf("SELECT %s, %s(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
+		dialect.Text(ident(column)), dialect.Func("count"), ident(schema, name), limit+1)
 	result, _, err := d.readAll(ctx, conn.Conn().PgConn(), sql, nil)
 	if err != nil {
 		return nil, false, err

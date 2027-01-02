@@ -210,7 +210,7 @@ func TestBackslashStringsUnasked(t *testing.T) {
 						t.Errorf("who confirms %s is not told of one, err = %v", what, err)
 					}
 					var left int
-					if err := db.pool.QueryRow(ctx, `SELECT count(*) FROM unasked`).Scan(&left); err != nil || left != 1 {
+					if err := db.pool.QueryRow(ctx, `SELECT count(*) FROM public.unasked`).Scan(&left); err != nil || left != 1 {
 						t.Errorf("%d rows are left to who confirms %s, want 1, err = %v", left, what, err)
 					}
 					_ = console.Execute(ctx, engine.ExecParams{SQL: "ROLLBACK; " + on, MaxRows: 1}, func(*dbselectv1.ExecuteQueryResponse) error { return nil })

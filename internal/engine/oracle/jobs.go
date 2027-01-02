@@ -30,9 +30,9 @@ func secondsOf(interval string) string {
 // ALL_, those the login may reach. None is of a pack Oracle licenses apart.
 var (
 	jobClockSQL = "SELECT " + clocked("SYSTIMESTAMP") + `, USER,
-       (SELECT COUNT(*) FROM session_privs WHERE privilege = 'CREATE ANY JOB'),
-       (SELECT MAX(value) FROM all_scheduler_global_attribute WHERE attribute_name = 'SCHEDULER_DISABLED')
-FROM dual`
+       (SELECT COUNT(*) FROM sys.session_privs WHERE privilege = 'CREATE ANY JOB'),
+       (SELECT MAX(value) FROM sys.all_scheduler_global_attribute WHERE attribute_name = 'SCHEDULER_DISABLED')
+FROM sys.dual`
 
 	jobsSQL = `
 SELECT j.owner, j.job_name, j.job_type, j.job_action, j.program_owner, j.program_name, p.program_type, p.program_action,
@@ -43,7 +43,7 @@ SELECT j.owner, j.job_name, j.job_type, j.job_action, j.program_owner, j.program
 FROM %[1]s_scheduler_jobs j
 LEFT JOIN %[1]s_scheduler_programs p ON p.owner = j.program_owner AND p.program_name = j.program_name
 LEFT JOIN %[1]s_scheduler_schedules s ON s.owner = j.schedule_owner AND s.schedule_name = j.schedule_name
-LEFT JOIN (SELECT DISTINCT table_schema, table_name FROM all_tab_privs WHERE privilege = 'ALTER') g ON g.table_schema = j.owner AND g.table_name = j.job_name
+LEFT JOIN (SELECT DISTINCT table_schema, table_name FROM sys.all_tab_privs WHERE privilege = 'ALTER') g ON g.table_schema = j.owner AND g.table_name = j.job_name
 WHERE j.job_subname IS NULL
 ORDER BY j.owner, j.job_name`
 
@@ -100,7 +100,7 @@ func (d *DB) Jobs(ctx context.Context) (engine.Jobs, error) {
 		return engine.Jobs{}, fmt.Errorf("failed to read the scheduler's state: %w", err)
 	}
 	var processes sql.NullString
-	err := d.db.QueryRowContext(ctx, "SELECT value FROM v$parameter WHERE name = 'job_queue_processes'").Scan(&processes)
+	err := d.db.QueryRowContext(ctx, "SELECT value FROM sys.v_$parameter WHERE name = 'job_queue_processes'").Scan(&processes)
 	var refused *network.OracleError
 	if err != nil && !errors.As(err, &refused) {
 		return engine.Jobs{}, fmt.Errorf("failed to read job_queue_processes: %w", err)
@@ -151,7 +151,7 @@ func jobScheduler(disabled bool, processes sql.NullString) *dbselectv1.JobSchedu
 	case disabled:
 		s.SetState(dbselectv1.JobSchedulerState_JOB_SCHEDULER_STATE_STOPPED)
 		s.SetReason("Oracle's scheduler is disabled, by its attribute SCHEDULER_DISABLED, so no job below runs.")
-		s.SetRemedy("BEGIN DBMS_SCHEDULER.SET_SCHEDULER_ATTRIBUTE('SCHEDULER_DISABLED', 'FALSE'); END;")
+		s.SetRemedy("BEGIN SYS.DBMS_SCHEDULER.SET_SCHEDULER_ATTRIBUTE('SCHEDULER_DISABLED', 'FALSE'); END;")
 	case processes.String == "0":
 		s.SetState(dbselectv1.JobSchedulerState_JOB_SCHEDULER_STATE_STOPPED)
 		s.SetReason("The parameter job_queue_processes is 0, so Oracle starts no job below.")
@@ -317,12 +317,12 @@ func (d *DB) SetJobEnabled(ctx context.Context, job *dbselectv1.ServerJobKey, en
 	if enabled {
 		call = "ENABLE"
 	}
-	_, err := d.db.ExecContext(ctx, "BEGIN DBMS_SCHEDULER."+call+"(:1); END;", quote(job.GetSchema(), job.GetName()))
+	_, err := d.db.ExecContext(ctx, "BEGIN SYS.DBMS_SCHEDULER."+call+"(:1); END;", quote(job.GetSchema(), job.GetName()))
 	return "", err
 }
 
 // RunJob has the scheduler run the job in a session of its own, not this one, which would wait for its end.
 func (d *DB) RunJob(ctx context.Context, job *dbselectv1.ServerJobKey) (string, error) {
-	_, err := d.db.ExecContext(ctx, "BEGIN DBMS_SCHEDULER.RUN_JOB(:1, use_current_session => FALSE); END;", quote(job.GetSchema(), job.GetName()))
+	_, err := d.db.ExecContext(ctx, "BEGIN SYS.DBMS_SCHEDULER.RUN_JOB(:1, use_current_session => FALSE); END;", quote(job.GetSchema(), job.GetName()))
 	return "", err
 }

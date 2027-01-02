@@ -129,9 +129,12 @@ type planned struct {
 	collation string
 }
 
-// planOnly plans a query, and runs nothing: planning may run the functions it can work out beforehand, which a
-// read-only transaction keeps from writing.
-func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, query string) (*planned, error) {
+// planOnly plans a query of q's, and runs nothing: planning may run the functions it can work out beforehand, which a
+// read-only transaction keeps from writing. One that could run another login's is refused here, where every plan begins.
+func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, q engine.PlannedQuery, query string) (*planned, error) {
+	if err := d.othersCode(ctx, conn, q, query); err != nil {
+		return nil, err
+	}
 	if d.mariadb() {
 		// A list of a thousand values is planned as a table joined, which hides what the column is compared with.
 		_, _ = conn.ExecContext(ctx, "SET SESSION in_predicate_conversion_threshold = 0")
@@ -752,7 +755,7 @@ func (d *MySQL) PlanScans(ctx context.Context, q engine.PlannedQuery) ([]engine.
 				return err
 			}
 		}
-		p, err := d.planOnly(ctx, conn, query)
+		p, err := d.planOnly(ctx, conn, q, query)
 		if err != nil {
 			return err
 		}

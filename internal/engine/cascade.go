@@ -22,8 +22,19 @@ type ForeignKey struct {
 	Table      string
 	Columns    []string
 	Referenced []string
+	// Operators are the schemas of the operators by which each column equals the one it references, none where all are
+	// the engine's own.
+	Operators []string
 	// OnDelete is the key's action: "no action", "restrict", "cascade", "set null", or "set default".
 	OnDelete string
+}
+
+// Operator is the schema of the operator by which its column at i equals the one it references.
+func (fk ForeignKey) Operator(i int) string {
+	if i < len(fk.Operators) {
+		return fk.Operators[i]
+	}
+	return ""
 }
 
 // Cascader is what an engine gives the cascade walk.
@@ -283,13 +294,13 @@ func (w *Cascade) predicate(n *cascadeNode, target string) (string, []*dbselectv
 		// against the temporary table materialized and indexed: 6.9 s and 53 ms to preview a chain of 10,000
 		// (2026-11-23).
 		if fks := keys[t]; len(fks) == 1 && len(fks[0].Columns) == 1 {
-			parts = append(parts, target+"."+q(fks[0].Columns[0])+" IN (SELECT p."+q(fks[0].Referenced[0])+" FROM "+t.from+" p)")
+			parts = append(parts, w.c.Dialect.Within(target+"."+q(fks[0].Columns[0]), fks[0].Operator(0), "SELECT p."+q(fks[0].Referenced[0])+" FROM "+t.from+" p"))
 			continue
 		}
 		parts = append(parts, "EXISTS (SELECT 1 FROM "+t.from+" p WHERE "+w.anyOf(keys[t], "p", target)+")")
 	}
 	if len(parts) == 0 {
-		return "1 = 0", nil
+		return "1 " + w.c.Dialect.Op("", "=") + " 0", nil
 	}
 	return strings.Join(parts, " OR "), args
 }
@@ -331,7 +342,7 @@ func (w *Cascade) unmistaken(ctx context.Context, n *cascadeNode) error {
 		}
 		var args []*dbselectv1.Cell
 		where := w.keyed(n, "c", k, &args)
-		rows, err := w.conn.Count(ctx, "SELECT COUNT(*) FROM "+rel+" c WHERE "+where, args)
+		rows, err := w.conn.Count(ctx, "SELECT "+w.c.Dialect.Func("COUNT")+"(*) FROM "+rel+" c WHERE "+where, args)
 		if err != nil {
 			return err
 		}
@@ -382,16 +393,16 @@ func (w *Cascade) list(alias string, columns []string) string {
 func (w *Cascade) anyOf(keys []ForeignKey, parent, child string) string {
 	var any []string
 	for _, fk := range keys {
-		any = append(any, "("+w.equal(parent, child, fk.Referenced, fk.Columns)+")")
+		any = append(any, "("+w.equal(parent, child, fk.Referenced, fk.Columns, fk.Operators)+")")
 	}
 	return strings.Join(any, " OR ")
 }
 
-// equal is l's columns of left equal to r's of right.
-func (w *Cascade) equal(left, right string, l, r []string) string {
+// equal is l's columns of left equal to r's of right, by the operators of schemas.
+func (w *Cascade) equal(left, right string, l, r, schemas []string) string {
 	eq := make([]string, len(l))
 	for i := range l {
-		eq[i] = left + "." + w.c.Dialect.Quote(l[i]) + " = " + right + "." + w.c.Dialect.Quote(r[i])
+		eq[i] = left + "." + w.c.Dialect.Quote(l[i]) + " " + w.c.Dialect.Op(ForeignKey{Operators: schemas}.Operator(i), "=") + " " + right + "." + w.c.Dialect.Quote(r[i])
 	}
 	return strings.Join(eq, " AND ")
 }
@@ -411,7 +422,7 @@ func (w *Cascade) rebuild(ctx context.Context, n *cascadeNode) (bool, error) {
 	where, args := w.predicate(n, "c")
 	from := "FROM " + rel + " c WHERE " + where
 	if len(n.needed) == 0 {
-		rows, err := w.conn.Count(ctx, "SELECT COUNT(*) "+from, args)
+		rows, err := w.conn.Count(ctx, "SELECT "+w.c.Dialect.Func("COUNT")+"(*) "+from, args)
 		if err != nil || rows <= n.rows {
 			return false, err
 		}
@@ -715,7 +726,7 @@ func (w *Cascade) deleteRanked(ctx context.Context, n *cascadeNode, rel string, 
 		reached.from + " s WHERE " + w.anyOf(self, "s", "c") + ")"}
 	for _, fk := range self {
 		steps = append(steps, fmt.Sprintf("SELECT %s, r.%s + 1 FROM dbselect_ranked r JOIN %s c ON %s WHERE r.%s < %d",
-			columns("c"), depthColumn, rel, w.equal("c", "r", fk.Columns, fk.Referenced), depthColumn, n.rows))
+			columns("c"), depthColumn, rel, w.equal("c", "r", fk.Columns, fk.Referenced, fk.Operators), depthColumn, n.rows))
 	}
 	list := columns("")
 	rank := "INSERT INTO " + ranks.into + " WITH RECURSIVE dbselect_ranked (" + list + ", " + depthColumn + ") AS (" +
@@ -745,7 +756,7 @@ func (w *Cascade) deleteRanked(ctx context.Context, n *cascadeNode, rel string, 
 	var deleted int64
 	for depth := int64(deepest); depth >= 0; depth-- {
 		gone, err := w.conn.Exec(ctx, fmt.Sprintf("DELETE c FROM %s c JOIN %s l ON %s WHERE l.%s = %d",
-			rel, ranks.from, w.equal("c", "l", identity, identity), depthColumn, depth), nil)
+			rel, ranks.from, w.equal("c", "l", identity, identity, nil), depthColumn, depth), nil)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -762,7 +773,7 @@ const cycleRows = 5
 func (w *Cascade) cycle(ctx context.Context, n *cascadeNode, rel string, self []ForeignKey, where string, args []*dbselectv1.Cell,
 	ranks *temp, identity []string) error {
 	rows, err := w.conn.Texts(ctx, "SELECT "+w.list("c", identity)+" FROM "+rel+" c WHERE ("+where+") AND NOT EXISTS (SELECT 1 FROM "+
-		ranks.from+" l WHERE "+w.equal("l", "c", identity, identity)+") ORDER BY "+w.list("c", identity), args, cycleRows+1)
+		ranks.from+" l WHERE "+w.equal("l", "c", identity, identity, nil)+") ORDER BY "+w.list("c", identity), args, cycleRows+1)
 	if err == nil && len(rows) == 0 {
 		rows, err = w.conn.Texts(ctx, "SELECT "+w.list("l", identity)+" FROM "+ranks.from+fmt.Sprintf(" l WHERE l.%s >= %d ORDER BY ", depthColumn, n.rows)+w.list("l", identity), nil, cycleRows+1)
 	}

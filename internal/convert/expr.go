@@ -683,21 +683,21 @@ func (w *writer) condition(e *expr) string {
 		for i, v := range e.args[1:] {
 			values[i] = w.value(v, c)
 		}
-		return w.value(e.args[0], nil) + " IN (" + strings.Join(values, ", ") + ")"
+		return w.e.Spelled.OneOf(w.value(e.args[0], nil), engine.Compared{}, values, nil)
 	case opBetween:
 		c := w.typeOf(e.args[0])
 		w.compares(e.args[0], ">=", e.args[1])
 		w.compares(e.args[0], "<=", e.args[2])
-		return w.value(e.args[0], nil) + " BETWEEN " + w.value(e.args[1], c) + " AND " + w.value(e.args[2], c)
+		return w.e.Spelled.Between(w.value(e.args[0], nil), w.value(e.args[1], c), w.value(e.args[2], c))
 	case opInfix:
 		if slices.Contains([]string{"=", "<>", "<", "<=", ">", ">="}, e.text) {
 			w.compares(e.args[0], e.text, e.args[1])
 			left, right := w.typeOf(e.args[0]), w.typeOf(e.args[1])
-			return w.value(e.args[0], right) + " " + e.text + " " + w.value(e.args[1], left)
+			return w.value(e.args[0], right) + " " + w.e.Spelled.Op("", e.text) + " " + w.value(e.args[1], left)
 		}
 	case opColumn:
 		if c := w.typeOf(e); c != nil && c.from.t.Kind == engine.KindBool {
-			return w.value(e, nil) + " = " + w.truth(true, c)
+			return w.value(e, nil) + " " + w.e.Spelled.Op("", "=") + " " + w.truth(true, c)
 		}
 	}
 	return w.fail("it has no translation")
@@ -794,7 +794,7 @@ func (w *writer) length(e *expr) string {
 	case e.text == "len" && w.target == dbselectv1.Engine_ENGINE_ORACLE:
 		return w.fail("it counts no space at the end")
 	case e.text == "len":
-		of = "RTRIM(" + of + ")"
+		of = w.e.Spelled.Func("RTRIM") + "(" + of + ")"
 	}
 	return "(" + strings.ReplaceAll(w.e.Length, "%s", of) + ")"
 }
@@ -864,7 +864,7 @@ func (w *writer) value(e *expr, c *Column) string {
 		}
 		return c.literal(w, e)
 	case opNegative:
-		return "-(" + w.value(e.args[0], nil) + ")"
+		return w.e.Spelled.Op("", "-") + "(" + w.value(e.args[0], nil) + ")"
 	case opLength:
 		return w.length(e)
 	case opCall:
@@ -879,7 +879,15 @@ func (w *writer) value(e *expr, c *Column) string {
 			}
 			args[i] = w.value(a, beside)
 		}
-		return e.text + "(" + strings.Join(args, ", ") + ")"
+		switch e.text {
+		case "COALESCE", "NULLIF":
+			// NULLIF compares by the operator =, which none of its own names.
+			if e.text == "NULLIF" && w.e.Spelled.Builtin != "" && len(args) == 2 {
+				return "CASE WHEN " + args[0] + " " + w.e.Spelled.Op("", "=") + " " + args[1] + " THEN NULL ELSE " + args[0] + " END"
+			}
+			return e.text + "(" + strings.Join(args, ", ") + ")"
+		}
+		return w.e.Spelled.Func(e.text) + "(" + strings.Join(args, ", ") + ")"
 	case opInfix:
 		symbol := e.text
 		switch symbol {
@@ -897,7 +905,7 @@ func (w *writer) value(e *expr, c *Column) string {
 		if t := w.typeOf(e); t != nil && t.from.t.Kind != engine.KindNumber && t.from.t.Kind != engine.KindFloat && e.text != "||" {
 			return w.fail("it reckons with a date")
 		}
-		return "(" + w.value(e.args[0], nil) + " " + symbol + " " + w.value(e.args[1], nil) + ")"
+		return "(" + w.value(e.args[0], nil) + " " + w.e.Spelled.Op("", symbol) + " " + w.value(e.args[1], nil) + ")"
 	}
 	return w.fail("it has no translation")
 }

@@ -53,7 +53,7 @@ func (e edge) goes() bool { return e.kind != "n" }
 const (
 	addressesSQL = `
 SELECT DISTINCT d.classid::pg_catalog.regclass::text, d.objid, d.objsubid, d.refclassid::pg_catalog.regclass::text, d.refobjid, d.refobjsubid, d.deptype::text
-FROM unnest($1::text::text[], $2::text::oid[], $3::text::int[]) a(class, oid, sub)
+FROM ROWS FROM (pg_catalog.unnest($1::text::text[]), pg_catalog.unnest($2::text::oid[]), pg_catalog.unnest($3::text::int[])) a(class, oid, sub)
 JOIN pg_catalog.pg_depend d ON `
 	dependentsSQL   = addressesSQL + `d.refclassid = ('pg_catalog.' || a.class)::pg_catalog.regclass AND d.refobjid = a.oid AND (a.sub = 0 OR d.refobjsubid = a.sub)`
 	dependenciesSQL = addressesSQL + `d.classid = ('pg_catalog.' || a.class)::pg_catalog.regclass AND d.objid = a.oid AND (a.sub = 0 OR d.objsubid = a.sub)`
@@ -99,7 +99,7 @@ type described struct {
 // left out, and so is a NOT NULL constraint, which PostgreSQL keeps as one from 18 on.
 const describeSQL = `
 SELECT a.class, a.oid, a.sub, o.word, o.schema, o.tbl, o.name, o.id, o.source, o.onto, o.col
-FROM unnest($1::text::text[], $2::text::oid[], $3::text::int[]) a(class, oid, sub)
+FROM ROWS FROM (pg_catalog.unnest($1::text::text[]), pg_catalog.unnest($2::text::oid[]), pg_catalog.unnest($3::text::int[])) a(class, oid, sub)
 CROSS JOIN LATERAL (
   SELECT CASE WHEN a.sub > 0 AND c.relkind NOT IN ('v', 'm') THEN CASE WHEN att.attgenerated <> '' THEN 'generated' ELSE 'column' END ELSE c.relkind::text END,
          n.nspname::text, CASE WHEN c.relkind IN ('i', 'I') THEN ic.relname::text WHEN a.sub > 0 AND c.relkind NOT IN ('v', 'm') THEN c.relname::text ELSE '' END,
@@ -435,7 +435,7 @@ const keysRetypedSQL = `
 WITH t AS (SELECT pg_catalog.to_regtype($3)::oid AS oid)
 SELECT con.conname
 FROM pg_catalog.pg_constraint con CROSS JOIN t
-CROSS JOIN LATERAL unnest(con.conkey, con.confkey) k(mine, theirs)
+CROSS JOIN LATERAL ROWS FROM (pg_catalog.unnest(con.conkey), pg_catalog.unnest(con.confkey)) k(mine, theirs)
 JOIN pg_catalog.pg_attribute f ON f.attrelid = con.conrelid AND f.attnum = k.mine
 JOIN pg_catalog.pg_attribute p ON p.attrelid = con.confrelid AND p.attnum = k.theirs
 CROSS JOIN LATERAL (SELECT CASE WHEN con.conrelid = $1 AND k.mine = $2 THEN t.oid ELSE f.atttypid END AS fk,

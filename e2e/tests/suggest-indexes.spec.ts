@@ -32,6 +32,17 @@ async function plan(page: Page, statement: string) {
   await missing(page).getByRole("button", { name: "Suggest indexes" }).click();
 }
 
+async function reportOn(page: Page, database: string) {
+  const url = new URL(databaseURL);
+  url.pathname = `/${database}`;
+  await page.goto("/connect/new");
+  await page.getByRole("tab", { name: "URL" }).click();
+  await page.getByLabel("Connection URL").fill(url.href);
+  await connectOnce(page);
+  await indexReport(page);
+  await page.getByRole("button", { name: "Run report" }).click();
+}
+
 test("suggests an index from a query's plan, runs nothing, and saves it as an untested candidate", async ({
   page,
 }) => {
@@ -189,14 +200,7 @@ test("plans the queries the server found slow, one or the slowest together", asy
       planted.replaceAll("SRC.", ""),
       ...Array.from({ length: 30 }, (_, i) => `${slow}${i}`),
     );
-    const url = new URL(databaseURL);
-    url.pathname = `/${name}`;
-    await page.goto("/connect/new");
-    await page.getByRole("tab", { name: "URL" }).click();
-    await page.getByLabel("Connection URL").fill(url.href);
-    await connectOnce(page);
-    await indexReport(page);
-    await page.getByRole("button", { name: "Run report" }).click();
+    await reportOn(page, name);
     const filter = page.getByRole("searchbox", { name: "Filter the findings" });
     await filter.fill(slow);
     const row = page.getByRole("table", { name: "Slowest queries" }).getByRole("row").nth(1);
@@ -228,5 +232,37 @@ test("plans the queries the server found slow, one or the slowest together", asy
     }
   } finally {
     await postgres(`DROP DATABASE ${name} WITH (FORCE)`);
+  }
+});
+
+test("plans no query of another login's that could run its code, and says whose", async ({
+  page,
+}) => {
+  const name = `e2e_other_${randomBytes(4).toString("hex")}`;
+  await postgres(`CREATE DATABASE ${name}`, `CREATE ROLE ${name}`);
+  try {
+    const query = "SELECT count(id) FROM orders WHERE customer_id = tells()";
+    await postgresIn(
+      name,
+      "CREATE EXTENSION pg_stat_statements",
+      planted.replaceAll("SRC.", ""),
+      `CREATE FUNCTION tells() RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT 7'; ALTER FUNCTION tells() OWNER TO ${name}; GRANT SELECT ON orders TO ${name}`,
+      `SET ROLE ${name}`,
+      query,
+    );
+    await reportOn(page, name);
+    await page.getByRole("searchbox", { name: "Filter the findings" }).fill(query);
+    const row = page.getByRole("table", { name: "Slowest queries" }).getByRole("row").nth(1);
+    await row.getByRole("button", { name: "Suggest indexes" }).click();
+    const section = missing(page);
+    await expect(section).toContainText(
+      "1 query was not planned, since that could run another login's code with your rights.",
+    );
+    await section.getByRole("button", { name: /passed over, and why$/ }).click();
+    await expect(section).toContainText(
+      `code of the login ${name} with your rights, by the function public.tells()`,
+    );
+  } finally {
+    await postgres(`DROP DATABASE ${name} WITH (FORCE)`, `DROP ROLE ${name}`);
   }
 });

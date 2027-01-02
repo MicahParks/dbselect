@@ -246,6 +246,8 @@ type ConvertExpressions struct {
 	Length string
 	// Concat is ||, or empty where the engine has a function instead.
 	Concat string
+	// Spelled writes each operator and function of an expression (Dialect.Op, Dialect.Func).
+	Spelled Dialect
 	// Text writes text as a literal, and Bytes bytes.
 	Text  func(text string) string
 	Bytes func(value []byte) string

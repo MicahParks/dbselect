@@ -103,9 +103,9 @@ func groupable(c columnInfo) string {
 	name, _, _ := strings.Cut(c.declared, "(")
 	switch name {
 	case "CLOB", "NCLOB":
-		return "DBMS_LOB.SUBSTR(" + column + ", 4000, 1)"
+		return "SYS.DBMS_LOB.SUBSTR(" + column + ", 4000, 1)"
 	case "BLOB":
-		return "DBMS_LOB.SUBSTR(" + column + ", 2000, 1)"
+		return "SYS.DBMS_LOB.SUBSTR(" + column + ", 2000, 1)"
 	case "JSON":
 		return "JSON_SERIALIZE(" + column + " RETURNING VARCHAR2(4000) TRUNCATE)"
 	case "XMLTYPE":

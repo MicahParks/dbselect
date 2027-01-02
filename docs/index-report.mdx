@@ -134,6 +134,8 @@ Planning writes nothing and has a time limit of 10 seconds a query. **Cancel** s
 
 A database may work out a part of the query to plan the rest, which takes as long as that part does. It can call a function whose result is the same for every row. MySQL and MariaDB can also run a subquery in the `FROM` that gives a single row.
 
+Another login's query isn't planned if that could call a function owned by neither you nor an administrator, and the reason names it.
+
 | Database    | What it plans                                                                                     | What makes a suggestion better                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | PostgreSQL® | The query as `pg_stat_statements` keeps it, with `$1` for each value                              | The HypoPG extension in the database, which plans the query as if the index were there                     |

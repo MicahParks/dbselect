@@ -30,11 +30,11 @@ const (
 // reset time, which is then NULL, and starts the background writer's again: the later of the two is when the counters
 // began.
 const reportServerSQL = `
-SELECT now(), pg_catalog.current_setting('server_version_num')::int4, pg_catalog.pg_is_in_recovery(),
-       GREATEST(pg_catalog.pg_stat_get_db_stat_reset_time((SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())),
+SELECT pg_catalog.now(), pg_catalog.current_setting('server_version_num')::int4, pg_catalog.pg_is_in_recovery(),
+       GREATEST(pg_catalog.pg_stat_get_db_stat_reset_time((SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database())),
                 pg_catalog.pg_stat_get_bgwriter_stat_reset_time()),
        pg_catalog.current_setting('track_counts') = 'on',
-       (SELECT count(*) FROM pg_catalog.pg_stat_replication r
+       (SELECT pg_catalog.count(*) FROM pg_catalog.pg_stat_replication r
         WHERE COALESCE(r.state, '') <> 'backup' AND COALESCE(r.application_name, '') NOT IN ('pg_receivewal', 'pg_basebackup')
           AND NOT EXISTS (SELECT FROM pg_catalog.pg_replication_slots s WHERE s.active_pid = r.pid AND s.slot_type = 'logical')),
        pg_catalog.date_part('epoch', pg_catalog.pg_postmaster_start_time())::text`
@@ -49,7 +49,7 @@ FROM pg_catalog.pg_locks l
 JOIN pg_catalog.pg_class c ON c.oid = l.relation
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE l.locktype = 'relation' AND l.mode = 'AccessExclusiveLock' AND l.pid <> pg_catalog.pg_backend_pid()
-  AND l.database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
+  AND l.database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database())
   AND c.relkind IN ('r', 'p', 'm')
 ORDER BY 2`
 
@@ -76,8 +76,8 @@ SELECT n.nspname, c.relname, c.oid::int8, c.relkind = 'p', COALESCE(held.live, 0
        COALESCE(held.pages, 0)::int8 * pg_catalog.current_setting('block_size')::int8
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-LEFT JOIN (SELECT w.root, sum(p.relpages::int8) AS pages,
-                  sum(CASE WHEN pg_catalog.pg_stat_get_live_tuples(p.oid) > 0 THEN pg_catalog.pg_stat_get_live_tuples(p.oid)
+LEFT JOIN (SELECT w.root, pg_catalog.sum(p.relpages::int8) AS pages,
+                  pg_catalog.sum(CASE WHEN pg_catalog.pg_stat_get_live_tuples(p.oid) > 0 THEN pg_catalog.pg_stat_get_live_tuples(p.oid)
                            ELSE GREATEST(p.reltuples, 0)::int8 END) AS live
            FROM whole w JOIN pg_catalog.pg_class p ON p.oid = w.part GROUP BY w.root) held ON held.root = c.oid
 WHERE n.nspname = ANY ($1) AND c.relkind IN ('r', 'p', 'm')
@@ -91,22 +91,22 @@ SELECT i.indexrelid::int8, n.nspname, t.relname, c.relname, am.amname, i.indnkey
        i.indisclustered, i.indisreplident AND t.relreplident = 'i', c.relkind = 'I', h.inhparent IS NOT NULL,
        COALESCE(con.contype::text, ''), COALESCE(con.conname, ''), COALESCE(f.conname, ''), COALESCE(p.pid, 0)::int8,
        c.relpages::int8 * pg_catalog.current_setting('block_size')::int8,
-       ARRAY(SELECT COALESCE(a.attname, '') FROM unnest(i.indkey) WITH ORDINALITY k(attnum, ord)
+       ARRAY(SELECT COALESCE(a.attname, '') FROM pg_catalog.unnest(i.indkey) WITH ORDINALITY k(attnum, ord)
              LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum AND k.attnum <> 0 ORDER BY k.ord),
        i.indoption::int2[]::int4[],
        ARRAY(SELECT CASE WHEN k.coll = 0 OR k.coll = a.attcollation THEN '' ELSE pg_catalog.quote_ident(co.collname) END
-             FROM unnest(i.indcollation, i.indkey) WITH ORDINALITY k(coll, attnum, ord)
+             FROM ROWS FROM (pg_catalog.unnest(i.indcollation), pg_catalog.unnest(i.indkey)) WITH ORDINALITY k(coll, attnum, ord)
              LEFT JOIN pg_catalog.pg_collation co ON co.oid = k.coll
              LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum AND k.attnum <> 0
              WHERE k.ord <= i.indnkeyatts ORDER BY k.ord),
        ARRAY(SELECT CASE WHEN o.opcdefault THEN '' ELSE o.opcname::text END || COALESCE(ia.attoptions::text, '')
-             FROM unnest(i.indclass) WITH ORDINALITY k(opc, ord)
+             FROM pg_catalog.unnest(i.indclass) WITH ORDINALITY k(opc, ord)
              JOIN pg_catalog.pg_opclass o ON o.oid = k.opc
              LEFT JOIN pg_catalog.pg_attribute ia ON ia.attrelid = i.indexrelid AND ia.attnum = k.ord ORDER BY k.ord),
        i.indrelid = ANY ($2::int8[]::oid[]) AND (i.indexprs IS NOT NULL OR i.indpred IS NOT NULL),
        CASE WHEN i.indexprs IS NULL OR i.indrelid = ANY ($2::int8[]::oid[]) THEN '{}'
             ELSE ARRAY(SELECT CASE WHEN i.indkey[k - 1] = 0 THEN pg_catalog.pg_get_indexdef(i.indexrelid, k, true) ELSE '' END
-                       FROM generate_series(1, i.indnkeyatts) k ORDER BY k) END,
+                       FROM pg_catalog.generate_series(1, i.indnkeyatts) k ORDER BY k) END,
        CASE WHEN i.indpred IS NULL OR i.indrelid = ANY ($2::int8[]::oid[]) THEN '' ELSE pg_catalog.pg_get_expr(i.indpred, i.indrelid) END,
        %s
 FROM pg_catalog.pg_index i
@@ -116,15 +116,15 @@ JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
 JOIN pg_catalog.pg_am am ON am.oid = c.relam
 LEFT JOIN pg_catalog.pg_inherits h ON h.inhrelid = i.indexrelid
 LEFT JOIN pg_catalog.pg_constraint con ON con.conindid = i.indexrelid AND con.contype IN ('p', 'u', 'x')
-LEFT JOIN (SELECT conindid, min(conname) AS conname FROM pg_catalog.pg_constraint WHERE contype = 'f' GROUP BY conindid) f ON f.conindid = i.indexrelid
+LEFT JOIN (SELECT conindid, pg_catalog.min(conname) AS conname FROM pg_catalog.pg_constraint WHERE contype = 'f' GROUP BY conindid) f ON f.conindid = i.indexrelid
 LEFT JOIN pg_catalog.pg_stat_progress_create_index p ON p.index_relid = i.indexrelid
 WHERE n.nspname = ANY ($1)
 ORDER BY n.nspname, t.relname, c.relname`
 
 // indexUseSQL counts what read each index. %s is the time of the last read, 16's.
 var indexUseSQL = fmt.Sprintf(wholeSQL, "'{i,I}'") + `
-SELECT w.root::int8, sum(pg_catalog.pg_stat_get_numscans(w.part))::int8, sum(c.relpages::int8)::int8 * pg_catalog.current_setting('block_size')::int8,
-       max(%s)
+SELECT w.root::int8, pg_catalog.sum(pg_catalog.pg_stat_get_numscans(w.part))::int8, pg_catalog.sum(c.relpages::int8)::int8 * pg_catalog.current_setting('block_size')::int8,
+       pg_catalog.max(%s)
 FROM whole w
 JOIN pg_catalog.pg_class c ON c.oid = w.part
 GROUP BY w.root`
@@ -133,10 +133,10 @@ GROUP BY w.root`
 // an update that moved no indexed value within a page reaches none.
 var tableUseSQL = fmt.Sprintf(wholeSQL, "'{r,p,m}'") + `
 SELECT w.root::int8,
-       sum(pg_catalog.pg_stat_get_numscans(w.part)
-           + COALESCE((SELECT sum(pg_catalog.pg_stat_get_numscans(i.indexrelid)) FROM pg_catalog.pg_index i WHERE i.indrelid = w.part), 0))::int8,
-       sum(pg_catalog.pg_stat_get_tuples_deleted(w.part))::int8,
-       sum(pg_catalog.pg_stat_get_tuples_inserted(w.part) + pg_catalog.pg_stat_get_tuples_updated(w.part)
+       pg_catalog.sum(pg_catalog.pg_stat_get_numscans(w.part)
+           + COALESCE((SELECT pg_catalog.sum(pg_catalog.pg_stat_get_numscans(i.indexrelid)) FROM pg_catalog.pg_index i WHERE i.indrelid = w.part), 0))::int8,
+       pg_catalog.sum(pg_catalog.pg_stat_get_tuples_deleted(w.part))::int8,
+       pg_catalog.sum(pg_catalog.pg_stat_get_tuples_inserted(w.part) + pg_catalog.pg_stat_get_tuples_updated(w.part)
            - pg_catalog.pg_stat_get_tuples_hot_updated(w.part))::int8
 FROM whole w
 GROUP BY w.root`
@@ -144,7 +144,7 @@ GROUP BY w.root`
 // reportKeysSQL is a schema's foreign keys, a partition's copy of its parent's left out.
 const reportKeysSQL = `
 SELECT con.conname, n.nspname, c.relname,
-       ARRAY(SELECT a.attname FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
+       ARRAY(SELECT a.attname FROM pg_catalog.unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum ORDER BY k.ord),
        rn.nspname, r.relname
 FROM pg_catalog.pg_constraint con
@@ -173,7 +173,7 @@ WHERE i.indexrelid = ANY ($1::int8[]::oid[]) AND NOT i.indrelid = ANY ($2::int8[
 // whatever the login's search path.
 func (d *DB) briefly(ctx context.Context, read func(pgx.Tx) error) error {
 	return pgx.BeginTxFunc(ctx, d.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', '1s', true), set_config('statement_timeout', '10s', true), set_config('search_path', '', true)"); err != nil {
+		if _, err := tx.Exec(ctx, "SELECT pg_catalog.set_config('lock_timeout', '1s', true), pg_catalog.set_config('statement_timeout', '10s', true), pg_catalog.set_config('search_path', '', true)"); err != nil {
 			return err
 		}
 		return read(tx)
@@ -535,15 +535,15 @@ LEFT JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace`
 // extension's schema. A statement another login ran has no id for a login that may not read it.
 const countersSQL = `
 SELECT COALESCE(s.queryid, 0), s.userid::int8, COALESCE(pg_catalog.pg_get_userbyid(s.userid), ''),
-       sum(s.calls)::int8, sum(s.rows)::int8, sum(s.total_exec_time)::float8, max(s.max_exec_time)::float8
+       pg_catalog.sum(s.calls)::int8, pg_catalog.sum(s.rows)::int8, pg_catalog.sum(s.total_exec_time)::float8, pg_catalog.max(s.max_exec_time)::float8
 FROM %s.pg_stat_statements(false) s
-WHERE s.dbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
+WHERE s.dbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database())
 GROUP BY 1, 2, 3`
 
 const textsSQL = `
 SELECT s.queryid, s.userid::int8, s.query
 FROM %s.pg_stat_statements(true) s
-WHERE s.dbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database()) AND s.queryid = ANY ($1)`
+WHERE s.dbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database()) AND s.queryid = ANY ($1)`
 
 func (d *PostgreSQL) QueryCounters(ctx context.Context, _ bool) (*engine.QueryCounters, error) {
 	out := &engine.QueryCounters{Source: "pg_stat_statements"}
@@ -576,7 +576,7 @@ func (d *PostgreSQL) QueryCounters(ctx context.Context, _ bool) (*engine.QueryCo
 	err = d.briefly(ctx, func(tx pgx.Tx) error {
 		var since *time.Time
 		var dropped int64
-		err := tx.QueryRow(ctx, "SELECT now(), stats_reset, dealloc FROM "+ident(schema)+".pg_stat_statements_info").Scan(&out.ReadTime, &since, &dropped)
+		err := tx.QueryRow(ctx, "SELECT pg_catalog.now(), stats_reset, dealloc FROM "+ident(schema)+".pg_stat_statements_info").Scan(&out.ReadTime, &since, &dropped)
 		if err != nil {
 			return err
 		}

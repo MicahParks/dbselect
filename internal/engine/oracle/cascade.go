@@ -12,10 +12,10 @@ import (
 // referencingSQL lists the foreign keys that point at a table, a row per column.
 const referencingSQL = `
 SELECT c.constraint_name, c.owner, c.table_name, cc.column_name, rc.column_name, c.delete_rule
-FROM all_constraints c
-JOIN all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
-JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-JOIN all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = cc.position
+FROM sys.all_constraints c
+JOIN sys.all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
+JOIN sys.all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+JOIN sys.all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = cc.position
 WHERE c.constraint_type = 'R' AND r.owner = :1 AND r.table_name = :2
 ORDER BY c.owner, c.table_name, c.constraint_name, cc.position`
 
@@ -24,7 +24,7 @@ const columnTypesSQL = `
 SELECT column_name, data_type,
        data_type || '(' || data_length || ',' || data_precision || ',' || data_scale || ',' || char_used || ') ' || collation,
        NVL(collation, ' ')
-FROM all_tab_cols WHERE owner = :1 AND table_name = :2`
+FROM sys.all_tab_cols WHERE owner = :1 AND table_name = :2`
 
 // loopSQL runs a closure's statement a depth in one block, from 0 until a depth inserts no row: its text, the depth
 // its parameter, through EXECUTE IMMEDIATE, since static PL/SQL sees no private temporary table.

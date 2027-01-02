@@ -33,8 +33,8 @@ func TestPlannable(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			q := engine.PlannedQuery{QueryStatistic: dbselectv1.QueryStatistic_builder{Query: new(tt.sql), Calls: new(tt.calls), Rows: new(tt.rows)}.Build()}
-			if sql, known := plannable(q); sql != tt.want || known != tt.known {
-				t.Errorf("planned as %q, %v, want %q, %v", sql, known, tt.want, tt.known)
+			if got := plannableOf(q); got.sql != tt.want || got.known != tt.known {
+				t.Errorf("planned as %q, %v, want %q, %v", got.sql, got.known, tt.want, tt.known)
 			}
 		})
 	}

@@ -113,6 +113,14 @@ func (r *relation) side(f engine.DataColumn) string {
 	return name
 }
 
+// compared is what side is compared by.
+func compared(f engine.DataColumn) engine.Compared {
+	if baseType(f) == moneyType {
+		return engine.Compared{}
+	}
+	return f.By
+}
+
 // unkeyed reports a table with a row whose key is NULL, or which may have one.
 func (r *relation) unkeyed(ctx context.Context) bool {
 	reader, done, err := r.source.reader(ctx)
@@ -171,8 +179,17 @@ func fileRelation(ctx context.Context, s *source, t filedb.Table, schema, label 
 // place is the column of a file's row number, past the last of its own.
 func (r *relation) place() int { return len(r.columns) }
 
-// condition is one a server is asked to read by. bind names the parameter of a value.
-type condition func(bind func(v any) string) string
+// condition is one a server is asked to read by.
+type condition func(s spelling) string
+
+// spelling is how a condition is written: bind names the parameter of a value.
+type spelling struct {
+	engine.Dialect
+	bind func(v any) string
+}
+
+// op is a comparison of f as side has it.
+func (s spelling) op(f engine.DataColumn, sign string) string { return s.Op(compared(f).Schema, sign) }
 
 // query is one read of a relation.
 type query struct {
@@ -215,19 +232,20 @@ func (r *relation) statement(q query, shown bool) (st engine.DataStatement, fiel
 		st.Args = append(st.Args, v)
 		return r.dialect.Param(len(st.Args))
 	}
+	s := spelling{r.dialect.Dialect, bind}
 	if shown {
-		bind = r.shownArgument
+		s = spelling{r.dialect.Bare(), r.shownArgument}
 	}
 	var where []string
 	for _, c := range q.where {
-		where = append(where, c(bind))
+		where = append(where, c(s))
 	}
 	for i, c := range q.on {
 		if shown {
 			where = append(where, r.dialect.Quote(r.columns[c].name)+" IN (…)")
 			continue
 		}
-		where = append(where, r.in(c, q.keys[i])(bind))
+		where = append(where, r.in(c, q.keys[i])(s))
 	}
 	st.SQL = "SELECT " + strings.Join(selected, ", ") + " FROM " + r.dialect.Quote(r.schema, r.name)
 	if len(where) > 0 {
@@ -390,17 +408,31 @@ func asked(m moment) bool {
 // in is a condition that one of a column's keys is its value, each written as keyText has it.
 func (r *relation) in(column int, keys []string) condition {
 	c := &r.columns[column]
-	return func(bind func(any) string) string {
+	return func(s spelling) string {
 		out := make([]string, len(keys))
 		for i, key := range keys {
-			out[i] = r.keyExpression(c, key, bind)
+			out[i] = r.keyExpression(c, key, s.bind)
 		}
-		name := r.side(r.fields[c.of])
+		f := r.fields[c.of]
+		name, by := r.side(f), compared(f)
 		if len(out) == 1 {
-			return name + " = " + out[0]
+			return name + " " + s.Op(by.Schema, "=") + " " + out[0]
 		}
-		return name + " IN (" + strings.Join(out, ", ") + ")"
+		if c.class == classNumber {
+			by.Type = wholeType(keys)
+		}
+		return s.OneOf(name, by, out, nil)
 	}
+}
+
+// wholeType is a type of PostgreSQL's that holds every one of numbers, which the column's own may not.
+func wholeType(numbers []string) string {
+	for _, n := range numbers {
+		if _, err := strconv.ParseInt(n, 10, 64); err != nil {
+			return "pg_catalog.numeric"
+		}
+	}
+	return "pg_catalog.int8"
 }
 
 func (r *relation) keyExpression(c *column, key string, bind func(any) string) string {
@@ -449,7 +481,7 @@ func (r *relation) filter(column int, op comparison, v value) (sent condition, w
 	name := r.side(f)
 	switch op {
 	case notNull:
-		return func(func(any) string) string { return name + " IS NOT NULL" }, ""
+		return func(spelling) string { return name + " IS NOT NULL" }, ""
 	case isNull:
 		if f.Alone || f.Type.EmptyNull && f.Type.Kind == engine.KindBytes {
 			// A driver may hand over an empty one as NULL.
@@ -460,7 +492,7 @@ func (r *relation) filter(column int, op comparison, v value) (sent condition, w
 			// MySQL has a meaning of its own for IS NULL on a date: its zero date.
 			return nil, ""
 		}
-		return func(func(any) string) string { return name + " IS NULL" }, ""
+		return func(spelling) string { return name + " IS NULL" }, ""
 	case equal:
 		if key, none, ok := r.keyText(column, v); ok && !none {
 			return r.in(column, []string{key}), ""
@@ -483,7 +515,7 @@ func (r *relation) filter(column int, op comparison, v value) (sent condition, w
 		if !ok || !known {
 			return nil, ""
 		}
-		return func(func(any) string) string { return name + " " + sign + " " + digits }, ""
+		return func(s spelling) string { return name + " " + s.op(f, sign) + " " + digits }, ""
 	case classFloat:
 		if v.kind == text {
 			var ok bool
@@ -491,7 +523,7 @@ func (r *relation) filter(column int, op comparison, v value) (sent condition, w
 				return nil, ""
 			}
 		}
-		if sent = floatFilter(name, op, v, f.Type.Bits); sent != nil {
+		if sent = r.floatFilter(op, v, f); sent != nil {
 			wider = "a little"
 		}
 		return sent, wider
@@ -503,7 +535,7 @@ func (r *relation) filter(column int, op comparison, v value) (sent condition, w
 		if wider = strconv.Itoa(int(slack/time.Minute)) + " minutes"; f.Type.Kind == engine.KindDate {
 			wider = "a day"
 		}
-		return momentFilter(name, op, m, f), wider
+		return r.momentFilter(op, m, f), wider
 	}
 	return nil, ""
 }
@@ -517,7 +549,7 @@ func (r *relation) ranged(column int) bool {
 var signs = map[comparison]string{less: "<", lessOrEqual: "<=", greater: ">", greaterOrEqual: ">="}
 
 // floatFilter asks for a little more than the range: a server reads the digits of a bound as its own float.
-func floatFilter(name string, op comparison, v value, bits int) condition {
+func (r *relation) floatFilter(op comparison, v value, column engine.DataColumn) condition {
 	f := v.float()
 	if v.kind == integer {
 		f = float64(v.n)
@@ -526,7 +558,7 @@ func floatFilter(name string, op comparison, v value, bits int) condition {
 		return nil
 	}
 	wider := math.Abs(f)*1e-9 + 1e-20
-	if bits == 32 {
+	if column.Type.Bits == 32 {
 		wider = math.Abs(f)*1e-5 + 1e-20
 	}
 	places := 25
@@ -534,26 +566,26 @@ func floatFilter(name string, op comparison, v value, bits int) condition {
 		places = 10
 	}
 	bound := func(f float64) string { return strconv.FormatFloat(f, 'f', places, 64) }
-	least, most := name+" >= "+bound(f-wider), name+" <= "+bound(f+wider)
-	return between(op, least, most)
-}
-
-func between(op comparison, least, most string) condition {
-	sql := ""
-	switch op {
-	case equal:
-		sql = least + " AND " + most
-	case less, lessOrEqual:
-		sql = most
-	case greater, greaterOrEqual:
-		sql = least
-	default:
+	name := r.side(column)
+	if op > greaterOrEqual {
 		return nil
 	}
-	return func(func(any) string) string { return sql }
+	return func(s spelling) string {
+		return between(op, name+" "+s.op(column, ">=")+" "+bound(f-wider), name+" "+s.op(column, "<=")+" "+bound(f+wider))
+	}
 }
 
-func momentFilter(name string, op comparison, m moment, f engine.DataColumn) condition {
+func between(op comparison, least, most string) string {
+	switch op {
+	case less, lessOrEqual:
+		return most
+	case greater, greaterOrEqual:
+		return least
+	}
+	return least + " AND " + most
+}
+
+func (r *relation) momentFilter(op comparison, m moment, f engine.DataColumn) condition {
 	bound := func(by time.Duration) string {
 		if f.Type.Kind == engine.KindDate {
 			return string(m.add(by * time.Duration(24*time.Hour/slack)).appendDate(nil))
@@ -567,13 +599,14 @@ func momentFilter(name string, op comparison, m moment, f engine.DataColumn) con
 		return out
 	}
 	least, most := bound(-slack), bound(slack)
-	return func(bind func(any) string) string {
+	name := r.side(f)
+	return func(s spelling) string {
 		var sql []string
 		if op == equal || op == greater || op == greaterOrEqual {
-			sql = append(sql, name+" >= "+matched(f, bind(least)))
+			sql = append(sql, name+" "+s.op(f, ">=")+" "+matched(f, s.bind(least)))
 		}
 		if op == equal || op == less || op == lessOrEqual {
-			sql = append(sql, name+" <= "+matched(f, bind(most)))
+			sql = append(sql, name+" "+s.op(f, "<=")+" "+matched(f, s.bind(most)))
 		}
 		return strings.Join(sql, " AND ")
 	}

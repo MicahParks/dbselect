@@ -13,7 +13,7 @@ import (
 
 const databasesSQL = `
 SELECT d.datname, pg_catalog.pg_get_userbyid(d.datdba),
-       coalesce(CASE WHEN $1::bool AND pg_catalog.has_database_privilege(d.oid, 'CONNECT') THEN pg_catalog.pg_database_size(d.oid) END, 0),
+       COALESCE(CASE WHEN $1::bool AND pg_catalog.has_database_privilege(d.oid, 'CONNECT') THEN pg_catalog.pg_database_size(d.oid) END, 0),
        d.datname = pg_catalog.current_database(), d.datallowconn
 FROM pg_catalog.pg_database d
 WHERE NOT d.datistemplate

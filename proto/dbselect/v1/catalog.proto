@@ -209,6 +209,9 @@ message ColumnDetails {
   string beyond = 14;
   // invisible is a column that a SELECT * leaves out, where the engine has a compare write it: Oracle's.
   bool invisible = 15;
+  // equal_schema is the schema whose = compares the column's values, where a bare = may be another or none: PostgreSQL
+  // finds an operator along search_path by its sign and the types it takes, of whichever login made it.
+  string equal_schema = 16;
 }
 
 message Constraint {

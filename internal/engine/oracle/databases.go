@@ -18,7 +18,7 @@ const root = "CDB$ROOT"
 // databasesSQL lists the pluggable databases, which a common user sees from the root. From a PDB V$PDBS has its
 // own row alone, and to a login without it nothing.
 const databasesSQL = `
-SELECT name, open_mode, NVL(total_size, 0) FROM v$pdbs WHERE name <> 'PDB$SEED' ORDER BY name`
+SELECT name, open_mode, NVL(total_size, 0) FROM sys.v_$pdbs WHERE name <> 'PDB$SEED' ORDER BY name`
 
 // Databases are the pluggable databases the login sees, and the one it is in.
 func (d *DB) Databases(ctx context.Context) ([]*dbselectv1.Database, error) {

@@ -16,15 +16,15 @@ import (
 // The catalog is every schema with an object the login can see, and its own. A schema Oracle maintains is the
 // system's. %s is a condition on an owner column that leaves the system's out, or none.
 const (
-	maintained = `%s NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')`
+	maintained = `%s NOT IN (SELECT username FROM sys.all_users WHERE oracle_maintained = 'Y')`
 
 	// Joined to the owners rather than asked of each user, which reads the objects many times over.
 	schemasSQL = `
 SELECT u.username, u.oracle_maintained
-FROM all_users u
-JOIN (SELECT USER AS owner FROM dual
+FROM sys.all_users u
+JOIN (SELECT USER AS owner FROM sys.dual
       UNION
-      SELECT o.owner FROM all_objects o
+      SELECT o.owner FROM sys.all_objects o
       WHERE o.object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'SEQUENCE', 'PROCEDURE', 'FUNCTION', 'PACKAGE')) o ON o.owner = u.username
 ORDER BY u.username`
 
@@ -32,33 +32,33 @@ ORDER BY u.username`
 	// one in the recycle bin, or a materialized view's container.
 	relationsSQL = `
 SELECT t.owner, t.table_name, 'TABLE', NVL(t.num_rows, -1), NVL(c.comments, ' ')
-FROM all_tables t
-LEFT JOIN all_tab_comments c ON c.owner = t.owner AND c.table_name = t.table_name
+FROM sys.all_tables t
+LEFT JOIN sys.all_tab_comments c ON c.owner = t.owner AND c.table_name = t.table_name
 WHERE t.nested = 'NO' AND t.secondary = 'N' AND t.dropped = 'NO' AND (t.iot_type IS NULL OR t.iot_type = 'IOT')
-  AND NOT EXISTS (SELECT 1 FROM all_mviews m WHERE m.owner = t.owner AND m.mview_name = t.table_name)%[1]s
+  AND NOT EXISTS (SELECT 1 FROM sys.all_mviews m WHERE m.owner = t.owner AND m.mview_name = t.table_name)%[1]s
 UNION ALL
 SELECT v.owner, v.view_name, 'VIEW', -1, NVL(c.comments, ' ')
-FROM all_views v
-LEFT JOIN all_tab_comments c ON c.owner = v.owner AND c.table_name = v.view_name
+FROM sys.all_views v
+LEFT JOIN sys.all_tab_comments c ON c.owner = v.owner AND c.table_name = v.view_name
 WHERE 1 = 1%[2]s
 UNION ALL
 SELECT m.owner, m.mview_name, 'MATERIALIZED VIEW', NVL(t.num_rows, -1), NVL(c.comments, ' ')
-FROM all_mviews m
-LEFT JOIN all_tables t ON t.owner = m.owner AND t.table_name = m.mview_name
-LEFT JOIN all_mview_comments c ON c.owner = m.owner AND c.mview_name = m.mview_name
+FROM sys.all_mviews m
+LEFT JOIN sys.all_tables t ON t.owner = m.owner AND t.table_name = m.mview_name
+LEFT JOIN sys.all_mview_comments c ON c.owner = m.owner AND c.mview_name = m.mview_name
 WHERE 1 = 1%[3]s
 ORDER BY 1, 2`
 
 	sequencesSQL = `
-SELECT sequence_owner, sequence_name FROM all_sequences WHERE 1 = 1%s ORDER BY 1, 2`
+SELECT sequence_owner, sequence_name FROM sys.all_sequences WHERE 1 = 1%s ORDER BY 1, 2`
 
 	columnNamesSQL = `
-SELECT owner, table_name, column_name, hidden_column FROM all_tab_cols WHERE (hidden_column = 'NO' OR user_generated = 'YES')%s
+SELECT owner, table_name, column_name, hidden_column FROM sys.all_tab_cols WHERE (hidden_column = 'NO' OR user_generated = 'YES')%s
 ORDER BY owner, table_name, column_id NULLS LAST, internal_column_id`
 
 	// A standalone procedure or function.
 	routinesSQL = `
-SELECT owner, object_name, object_type FROM all_objects
+SELECT owner, object_name, object_type FROM sys.all_objects
 WHERE object_type IN ('PROCEDURE', 'FUNCTION')%s
 ORDER BY 1, 2`
 
@@ -66,7 +66,7 @@ ORDER BY 1, 2`
 	packagesSQL = `
 SELECT owner, object_name, MAX(CASE WHEN object_type = 'PACKAGE BODY' THEN 1 ELSE 0 END),
        MIN(CASE WHEN status = 'VALID' THEN 1 ELSE 0 END)
-FROM all_objects
+FROM sys.all_objects
 WHERE object_type IN ('PACKAGE', 'PACKAGE BODY')%s
 GROUP BY owner, object_name
 HAVING MAX(CASE WHEN object_type = 'PACKAGE' THEN 1 ELSE 0 END) = 1
@@ -74,14 +74,14 @@ ORDER BY 1, 2`
 
 	// The routines of a package's spec, an overload each by its subprogram ID.
 	packageRoutinesSQL = `
-SELECT owner, object_name, procedure_name, subprogram_id FROM all_procedures
+SELECT owner, object_name, procedure_name, subprogram_id FROM sys.all_procedures
 WHERE object_type = 'PACKAGE' AND procedure_name IS NOT NULL%s
 ORDER BY owner, object_name, subprogram_id`
 
 	// The arguments of every routine, in order: position 0 is a function's return. A standalone routine has no
 	// package; a packaged one is told from its overloads by its subprogram ID.
 	argumentsSQL = `
-SELECT owner, NVL(package_name, ' '), object_name, subprogram_id, position, argument_name, data_type FROM all_arguments
+SELECT owner, NVL(package_name, ' '), object_name, subprogram_id, position, argument_name, data_type FROM sys.all_arguments
 WHERE data_level = 0%s
 ORDER BY owner, package_name, object_name, subprogram_id, position`
 )

@@ -190,8 +190,8 @@ func cockroachEstimate(result *dbselectv1.ResultSet) float64 {
 // cockroachActivitySQL is SHOW CLUSTER SESSIONS, with the transaction each session has open, which it leaves out.
 const cockroachActivitySQL = `
 SELECT session_id, user_name, application_name, client_address,
-       CASE WHEN status = 'IDLE' AND kv_txn IS NOT NULL THEN 'idle in transaction' ELSE lower(status) END,
-       COALESCE(active_queries, ''), session_start, active_query_start, now()
+       CASE WHEN status = 'IDLE' AND kv_txn IS NOT NULL THEN 'idle in transaction' ELSE pg_catalog.lower(status) END,
+       COALESCE(active_queries, ''), session_start, active_query_start, pg_catalog.now()
 FROM crdb_internal.cluster_sessions
 WHERE application_name NOT LIKE '$ internal%'
 ORDER BY session_start`
@@ -619,5 +619,9 @@ func (d *DB) begin(ctx context.Context, conn *pgxpool.Conn) (pgx.Tx, error) {
 			}
 		}
 	}
-	return conn.Begin(ctx)
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return askingTx{tx, d}, nil
 }

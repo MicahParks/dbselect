@@ -18,7 +18,7 @@ func typedJSON() *engine.DataColumn {
 		Type: engine.DataType{Kind: engine.KindJSON, Own: "JSON"}, Alone: true,
 		Read: func(expr string) string {
 			plain, extended := "JSON_SERIALIZE("+expr+" RETURNING CLOB)", "JSON_SERIALIZE("+expr+" RETURNING CLOB EXTENDED)"
-			return "CASE WHEN DBMS_LOB.COMPARE(" + plain + ", " + extended + ") <> 0 AND NOT REGEXP_LIKE(" + plain + `, '"\$[A-Za-z]+":')` +
+			return "CASE WHEN SYS.DBMS_LOB.COMPARE(" + plain + ", " + extended + ") <> 0 AND NOT REGEXP_LIKE(" + plain + `, '"\$[A-Za-z]+":')` +
 				" THEN TO_CLOB(' ' || " + extended + ") ELSE TO_CLOB(" + plain + ") END"
 		},
 		// Oracle takes JSON(v EXTENDED) and JSON(v) of one statement for the same, but not where the text differs.

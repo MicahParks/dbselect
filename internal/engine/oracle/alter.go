@@ -71,7 +71,7 @@ func withState(clause, beyond string) (string, bool) {
 
 // A column as MODIFY finds it. An identity's default is its sequence, which MODIFY keeps.
 const columnSQL = `SELECT nullable, CASE WHEN identity_column = 'YES' THEN 'NO' ELSE default_on_null END, %s, data_default
-FROM all_tab_cols WHERE owner = :1 AND table_name = :2 AND column_name = :3`
+FROM sys.all_tab_cols WHERE owner = :1 AND table_name = :2 AND column_name = :3`
 
 // alteredColumn is a column as MODIFY finds it. onNull is its DEFAULT ON NULL clause, up to the value, or empty.
 type alteredColumn struct {
@@ -109,8 +109,8 @@ func (d *DB) alteredColumn(ctx context.Context, schema, table, name string) (alt
 	return c, nil
 }
 
-const keyedSQL = `SELECT COUNT(*) FROM all_constraints c
-JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+const keyedSQL = `SELECT COUNT(*) FROM sys.all_constraints c
+JOIN sys.all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
 WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_type = 'P' AND cc.column_name = :3`
 
 // ofPrimaryKey reports a column of its table's primary key.

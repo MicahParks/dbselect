@@ -54,7 +54,7 @@ SELECT ` + routineIDSQL + `, p.proname, p.prokind::text, p.proretset,
                           'default', pg_catalog.pg_get_function_arg_default(p.oid, a.n::int),
                           'labels', CASE WHEN t.typtype = 'e' THEN ARRAY(SELECT e.enumlabel::text FROM pg_catalog.pg_enum e WHERE e.enumtypid = t.oid ORDER BY e.enumsortorder) END
                         ) ORDER BY a.n)
-                 FROM unnest(COALESCE(p.proallargtypes, p.proargtypes::oid[])) WITH ORDINALITY a(type, n)
+                 FROM pg_catalog.unnest(COALESCE(p.proallargtypes, p.proargtypes::oid[])) WITH ORDINALITY a(type, n)
                  JOIN pg_catalog.pg_type t ON t.oid = a.type), '[]')::text
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -181,9 +181,9 @@ func argumentOf(a routineArgument) *dbselectv1.RoutineArgument {
 func castOf(a *dbselectv1.RoutineArgument) string {
 	switch a.GetDataType() {
 	case "anyelement", "anynonarray", "anyenum", "anycompatible", "anycompatiblenonarray", `"any"`:
-		return "text"
+		return "pg_catalog.text"
 	case "anyarray", "anycompatiblearray":
-		return "text[]"
+		return "pg_catalog.text[]"
 	}
 	return a.GetDataType()
 }
@@ -233,6 +233,44 @@ func callOf(r *dbselectv1.RoutineDetails, args []engine.CallArgument) (string, [
 	return "SELECT * FROM " + call, values, nil
 }
 
+// rivalSQL is another routine of the name that a call with $3 arguments, or a procedure's with any, may reach in place of
+// the one whose id is $2, and that another login made who is no superuser.
+const rivalSQL = `
+SELECT ` + routineIDSQL + `, o.rolname
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
+WHERE n.nspname = $1 AND NOT o.rolsuper AND o.rolname <> CURRENT_USER AND ` + routineIDSQL + ` <> $2
+  AND (p.proname, p.pronamespace) = (SELECT p.proname, p.pronamespace FROM pg_catalog.pg_proc p WHERE p.pronamespace = n.oid AND ` + routineIDSQL + ` = $2)
+  AND p.proowner <> (SELECT p.proowner FROM pg_catalog.pg_proc p WHERE p.pronamespace = n.oid AND ` + routineIDSQL + ` = $2)
+  AND (p.prokind = 'p' OR $3::int4 >= p.pronargs - p.pronargdefaults AND ($3::int4 <= p.pronargs OR p.provariadic <> 0))
+LIMIT 1`
+
+// unrivaled refuses a call that PostgreSQL may give to another login's routine. One that gives each argument a value of
+// its own type reaches no other.
+func (d *DB) unrivaled(ctx context.Context, r *dbselectv1.RoutineDetails, args []engine.CallArgument) error {
+	given, sure := 0, true
+	for _, a := range args {
+		out := a.GetMode() == dbselectv1.ArgumentMode_ARGUMENT_MODE_OUT
+		if !out && a.Value != nil {
+			given++
+		}
+		sure = sure && !out && a.Value != nil && castOf(a.RoutineArgument) == a.GetDataType()
+	}
+	if sure {
+		return nil
+	}
+	var rival, owner string
+	err := d.pool.QueryRow(ctx, rivalSQL, r.GetSchema(), r.GetId(), given).Scan(&rival, &owner)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("failed to look for another routine of the name: %w", err)
+	}
+	return fmt.Errorf("%s has another %s, which %s made, and PostgreSQL may run that one for this call: give every argument a value, or call it in a query tab", r.GetSchema(), rival, owner)
+}
+
 // returnsValue is an argument that hands a value back.
 func returnsValue(a engine.CallArgument) bool {
 	return a.GetMode() == dbselectv1.ArgumentMode_ARGUMENT_MODE_OUT || a.GetMode() == dbselectv1.ArgumentMode_ARGUMENT_MODE_INOUT
@@ -252,6 +290,9 @@ func (d *PostgreSQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send 
 	}
 	sql, values, err := callOf(c.Routine, args)
 	if err != nil {
+		return err
+	}
+	if err := d.unrivaled(ctx, c.Routine, args); err != nil {
 		return err
 	}
 	send, failedToSend := send.Failed()
@@ -495,8 +536,8 @@ SELECT pg_catalog.pg_get_userbyid(p.proowner), pg_catalog.pg_get_userbyid(p.proo
                           'option', a.is_grantable) ORDER BY a.grantee)
                  FROM pg_catalog.aclexplode(p.proacl) a
                  WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner), '[]')::text,
-       (SELECT count(*) FROM pg_catalog.pg_seclabel s WHERE s.classoid = 'pg_catalog.pg_proc'::regclass AND s.objoid = p.oid)
-         + (SELECT count(*) FROM pg_catalog.pg_depend d WHERE d.classid = 'pg_catalog.pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'x')
+       (SELECT pg_catalog.count(*) FROM pg_catalog.pg_seclabel s WHERE s.classoid = 'pg_catalog.pg_proc'::regclass AND s.objoid = p.oid)
+         + (SELECT pg_catalog.count(*) FROM pg_catalog.pg_depend d WHERE d.classid = 'pg_catalog.pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'x')
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = $1 AND ` + routineIDSQL + ` = $2`

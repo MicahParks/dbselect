@@ -45,7 +45,7 @@ func young(err error) bool {
 }
 
 const deferrableSQL = `
-SELECT table_name, constraint_name FROM all_constraints
+SELECT table_name, constraint_name FROM sys.all_constraints
 WHERE owner = :1 AND constraint_type = 'R' AND deferrable = 'DEFERRABLE'`
 
 func (d *DB) FillRules(ctx context.Context, schema string) (engine.FillRules, error) {

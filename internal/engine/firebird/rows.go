@@ -30,7 +30,13 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		selected[i] = quote(c.name)
 	}
 	rel := quote(p.Schema, p.Name)
-	where, params, err := typedFor(columns).Predicate(p.Filters, p.Where)
+	types := typedFor(columns)
+	if len(p.Filters) > 0 {
+		if types, err = d.typedFor(ctx, columns); err != nil {
+			return nil, nil, err
+		}
+	}
+	where, params, err := types.Predicate(p.Filters, p.Where)
 	if err != nil {
 		return nil, nil, err
 	}

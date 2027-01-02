@@ -31,68 +31,68 @@ const reportWait = 30 * time.Second
 const (
 	reportTablesSQL = `
 SELECT t.owner, t.table_name, NVL(t.num_rows, -1), CASE t.partitioned WHEN 'YES' THEN 1 ELSE 0 END
-FROM all_tables t
+FROM sys.all_tables t
 WHERE t.owner IN (%s) AND t.nested = 'NO' AND t.secondary = 'N' AND t.dropped = 'NO' AND (t.iot_type IS NULL OR t.iot_type = 'IOT')
-  AND NOT EXISTS (SELECT 1 FROM all_mviews m WHERE m.owner = t.owner AND m.mview_name = t.table_name)`
+  AND NOT EXISTS (SELECT 1 FROM sys.all_mviews m WHERE m.owner = t.owner AND m.mview_name = t.table_name)`
 
 	// reportIndexesSQL is each index with a row per part. A descending part is an expression, the column's quoted name.
 	reportIndexesSQL = `
 SELECT i.table_owner, i.table_name, i.index_name, i.owner, i.index_type, i.uniqueness, i.status, i.visibility, i.partitioned, i.indexing,
        ic.column_name, ic.descend, ic.column_position
-FROM all_indexes i
-JOIN all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
+FROM sys.all_indexes i
+JOIN sys.all_ind_columns ic ON ic.index_owner = i.owner AND ic.index_name = i.index_name
 WHERE i.table_owner IN (%s) AND i.index_type NOT IN ('LOB', 'CLUSTER')
 ORDER BY i.table_owner, i.table_name, i.index_name, i.owner, ic.column_position`
 
 	reportExpressionsSQL = `
 SELECT e.table_owner, e.table_name, e.index_name, e.column_position, e.column_expression
-FROM all_ind_expressions e
+FROM sys.all_ind_expressions e
 WHERE e.table_owner IN (%s) AND e.index_owner = e.table_owner`
 
 	reportLocalSQL = `
-SELECT p.owner, p.index_name, p.locality FROM all_part_indexes p WHERE p.owner IN (%s)`
+SELECT p.owner, p.index_name, p.locality FROM sys.all_part_indexes p WHERE p.owner IN (%s)`
 
 	reportMadeSQL = `
 SELECT o.owner, o.object_name, o.object_id, FROM_TZ(CAST(o.created AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZH:TZM'))
-FROM all_objects o
+FROM sys.all_objects o
 WHERE o.owner IN (%s) AND o.object_type = 'INDEX'`
 
 	// reportOwnersSQL is the index that holds each primary and unique key, which may be neither unique nor of its name.
 	reportOwnersSQL = `
 SELECT c.owner, c.table_name, c.index_name, c.constraint_name, c.constraint_type
-FROM all_constraints c
+FROM sys.all_constraints c
 WHERE c.owner IN (%s) AND c.constraint_type IN ('P', 'U') AND c.index_name IS NOT NULL`
 
 	// reportKeysSQL has no name for a parent the login may not see.
 	reportKeysSQL = `
 SELECT c.owner, c.table_name, c.constraint_name, cc.column_name, c.r_owner, rc.table_name
-FROM all_constraints c
-JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-LEFT JOIN all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
+FROM sys.all_constraints c
+JOIN sys.all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+LEFT JOIN sys.all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
 WHERE c.owner IN (%s) AND c.constraint_type = 'R' AND c.table_name NOT LIKE 'BIN$%%'
 ORDER BY c.owner, c.table_name, c.constraint_name, cc.position`
 
 	reportSizesSQL = `
 SELECT s.owner, s.segment_name, SUM(s.bytes)
-FROM dba_segments s
+FROM sys.dba_segments s
 WHERE s.owner IN (%s) AND s.segment_type NOT LIKE 'LOB%%'
 GROUP BY s.owner, s.segment_name`
 
 	// sinceSQL is the last time index use can have begun: as the database was made, as a pluggable one was, or as an
 	// upgrade ran, since only 12.2 and later keep it.
 	sinceSQL = `
-SELECT FROM_TZ(CAST(GREATEST(d.created, NVL((SELECT MAX(p.creation_time) FROM v$pdbs p WHERE p.con_id = SYS_CONTEXT('USERENV', 'CON_ID')), d.created),
-                NVL((SELECT CAST(MAX(h.action_time) AS DATE) FROM dba_registry_history h WHERE h.action = 'UPGRADE'), d.created)) AS TIMESTAMP),
+SELECT FROM_TZ(CAST(GREATEST(d.created, NVL((SELECT MAX(p.creation_time) FROM sys.v_$pdbs p WHERE p.con_id = SYS_CONTEXT('USERENV', 'CON_ID')), d.created),
+                NVL((SELECT CAST(MAX(h.action_time) AS DATE) FROM sys.dba_registry_history h WHERE h.action = 'UPGRADE'), d.created)) AS TIMESTAMP),
               TO_CHAR(SYSTIMESTAMP, 'TZH:TZM')),
        d.database_role, TO_CHAR(d.dbid),
-       (SELECT COUNT(*) FROM v$archive_dest_status a WHERE a.status = 'VALID' AND a.database_mode LIKE 'OPEN_READ-ONLY%%'),
-       NVL((SELECT MIN(u.index_stats_enabled) FROM v$index_usage_info u), 0),
-       NVL((SELECT MIN(u.index_stats_collection_type) FROM v$index_usage_info u), 0)
-FROM v$database d`
+       (SELECT COUNT(*) FROM sys.v_$archive_dest_status a WHERE a.status = 'VALID' AND a.database_mode LIKE 'OPEN_READ-ONLY%%'),
+       NVL((SELECT MIN(u.index_stats_enabled) FROM sys.v_$index_usage_info u), 0),
+       NVL((SELECT MIN(u.index_stats_collection_type) FROM sys.v_$index_usage_info u), 0)
+FROM sys.v_$database d`
 
 	indexUseSQL = `
 SELECT u.object_id, u.total_access_count, FROM_TZ(CAST(u.last_used AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZH:TZM'))
-FROM dba_index_usage u
+FROM sys.dba_index_usage u
 WHERE u.owner IN (%s)`
 )
 
@@ -140,7 +140,7 @@ func (d *DB) IndexFacts(ctx context.Context, schemas []string, step func(dbselec
 }
 
 func (d *DB) reportCatalog(ctx context.Context, conn *sql.Conn, schemas []string, f *engine.IndexFacts, step func(dbselectv1.IndexReportStep)) error {
-	if err := conn.QueryRowContext(ctx, "SELECT SYSTIMESTAMP FROM dual").Scan(&f.ReadTime); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT SYSTIMESTAMP FROM sys.dual").Scan(&f.ReadTime); err != nil {
 		return fmt.Errorf("failed to read the server's time: %w", err)
 	}
 	if err := d.eachBriefly(ctx, conn, reportTablesSQL, schemas, func(rows *sql.Rows) error {
@@ -356,7 +356,7 @@ func (d *DB) refused(ctx context.Context, q sqldb.Queryer, step dbselectv1.Index
 	// ORA-00942 is a view the login may not see, ORA-01031 and 26ai's ORA-41900 a missing privilege.
 	if errors.As(err, &denied) && slices.Contains([]int{942, 1031, 41900}, denied.ErrCode) {
 		var user string
-		if sqldb.Each(ctx, q, "SELECT USER FROM dual", nil, func(rows *sql.Rows) error { return rows.Scan(&user) }) != nil {
+		if sqldb.Each(ctx, q, "SELECT USER FROM sys.dual", nil, func(rows *sql.Rows) error { return rows.Scan(&user) }) != nil {
 			return gap
 		}
 		gap.SetMessage("This login does not have SELECT_CATALOG_ROLE.")
@@ -368,9 +368,9 @@ func (d *DB) refused(ctx context.Context, q sqldb.Queryer, step dbselectv1.Index
 // indexTransforms ask DBMS_METADATA for an index as it stands, its tablespace included, without its storage's sizes.
 const indexTransforms = `
 BEGIN
-  DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'DEFAULT');
-  DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'STORAGE', FALSE);
-  DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', FALSE);
+  SYS.DBMS_METADATA.SET_TRANSFORM_PARAM(SYS.DBMS_METADATA.SESSION_TRANSFORM, 'DEFAULT');
+  SYS.DBMS_METADATA.SET_TRANSFORM_PARAM(SYS.DBMS_METADATA.SESSION_TRANSFORM, 'STORAGE', FALSE);
+  SYS.DBMS_METADATA.SET_TRANSFORM_PARAM(SYS.DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', FALSE);
 END;`
 
 // DefineIndexes asks for each index's DDL on one session, since asking for the transforms is the slowest part of it.
@@ -402,7 +402,7 @@ func definition(ctx context.Context, conn *sql.Conn, x *engine.IndexFact) (strin
 	ctx, cancel := context.WithTimeout(ctx, reportWait)
 	defer cancel()
 	var text sql.NullString
-	err := conn.QueryRowContext(ctx, "SELECT DBMS_METADATA.GET_DDL('INDEX', :1, :2) FROM dual", x.Name, x.Schema).Scan(&text)
+	err := conn.QueryRowContext(ctx, "SELECT SYS.DBMS_METADATA.GET_DDL('INDEX', :1, :2) FROM sys.dual", x.Name, x.Schema).Scan(&text)
 	return strings.TrimSpace(text.String), err
 }
 
@@ -450,17 +450,17 @@ const (
 	statementsSQL = `
 SELECT s.sql_id, MIN(q.username), SUM(s.executions), SUM(s.rows_processed), SUM(s.elapsed_time) / 1000,
        FROM_TZ(CAST(MAX(s.last_active_time) AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZH:TZM'))
-FROM v$sqlstats s
-LEFT JOIN (SELECT sql_id, MIN(parsing_schema_name) AS username FROM v$sql GROUP BY sql_id) q ON q.sql_id = s.sql_id
-WHERE NOT EXISTS (SELECT 1 FROM all_users u WHERE u.username = q.username AND u.oracle_maintained = 'Y')
+FROM sys.v_$sqlstats s
+LEFT JOIN (SELECT sql_id, MIN(parsing_schema_name) AS username FROM sys.v_$sql GROUP BY sql_id) q ON q.sql_id = s.sql_id
+WHERE NOT EXISTS (SELECT 1 FROM sys.all_users u WHERE u.username = q.username AND u.oracle_maintained = 'Y')
 GROUP BY s.sql_id`
 	statementTextsSQL = `
-SELECT s.sql_id, s.sql_fulltext FROM v$sqlstats s WHERE s.sql_id IN (%s)`
+SELECT s.sql_id, s.sql_fulltext FROM sys.v_$sqlstats s WHERE s.sql_id IN (%s)`
 )
 
 func (d *DB) QueryCounters(ctx context.Context, _ bool) (*engine.QueryCounters, error) {
 	out := &engine.QueryCounters{Source: "V$SQLSTATS"}
-	err := d.db.QueryRowContext(ctx, "SELECT SYSTIMESTAMP FROM dual").Scan(&out.ReadTime)
+	err := d.db.QueryRowContext(ctx, "SELECT SYSTIMESTAMP FROM sys.dual").Scan(&out.ReadTime)
 	if err == nil {
 		err = d.eachBriefly(ctx, d.db, statementsSQL, nil, func(rows *sql.Rows) error {
 			var q engine.QueryCounter

@@ -106,7 +106,7 @@ func (d *reading) describe(p *plan, keys bool) *Read {
 		for _, f := range p.later {
 			if sign := signs[f.op]; sign != "" && !d.byPlace(r) && r.ranged(f.column) {
 				name := r.dialect.Quote(r.columns[f.column].name)
-				q.where = append(q.where, func(func(any) string) string { return name + " " + sign + " …" })
+				q.where = append(q.where, func(spelling) string { return name + " " + sign + " …" })
 			}
 		}
 		st, _, _ := r.statement(q, true)

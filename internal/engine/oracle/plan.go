@@ -32,7 +32,7 @@ const (
 	planTableSQL = `
 SELECT id, NVL(parent_id, -1), operation, options, object_owner, object_name, object_alias, cardinality, cost, bytes,
        access_predicates, filter_predicates, partition_start, partition_stop
-FROM plan_table WHERE statement_id = :1 ORDER BY id`
+FROM sys.plan_table$ WHERE statement_id = :1 ORDER BY id`
 
 	// The last run's counters, which STATISTICS_LEVEL = ALL keeps per operation. Elapsed time is microseconds;
 	// it, the buffer gets, and the disk reads and writes take in the operation's children. Memory is a work area's
@@ -42,13 +42,13 @@ SELECT id, NVL(parent_id, -1), operation, options, object_owner, object_name, ob
        access_predicates, filter_predicates, partition_start, partition_stop,
        last_starts, last_output_rows, last_elapsed_time, last_cr_buffer_gets, last_cu_buffer_gets, last_disk_reads,
        last_disk_writes, last_memory_used, last_execution
-FROM v$sql_plan_statistics_all WHERE sql_id = :1 AND child_number = :2 ORDER BY id`
+FROM sys.v_$sql_plan_statistics_all WHERE sql_id = :1 AND child_number = :2 ORDER BY id`
 
-	cursorSQL         = `SELECT prev_sql_id, prev_child_number FROM v$session WHERE sid = SYS_CONTEXT('USERENV', 'SID')`
-	parametersSQL     = `SELECT name, value FROM v$parameter WHERE name IN ('statistics_level', 'db_block_size')`
-	displaySQL        = `SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE', :1, 'TYPICAL'))`
-	displayCursorSQL  = `SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(:1, :2, 'ALLSTATS LAST'))`
-	explainStatement  = "EXPLAIN PLAN SET STATEMENT_ID = '%s' FOR "
+	cursorSQL         = `SELECT prev_sql_id, prev_child_number FROM sys.v_$session WHERE sid = SYS_CONTEXT('USERENV', 'SID')`
+	parametersSQL     = `SELECT name, value FROM sys.v_$parameter WHERE name IN ('statistics_level', 'db_block_size')`
+	displaySQL        = `SELECT plan_table_output FROM TABLE(SYS.DBMS_XPLAN.DISPLAY('SYS.PLAN_TABLE$', :1, 'TYPICAL'))`
+	displayCursorSQL  = `SELECT plan_table_output FROM TABLE(SYS.DBMS_XPLAN.DISPLAY_CURSOR(:1, :2, 'ALLSTATS LAST'))`
+	explainStatement  = "EXPLAIN PLAN SET STATEMENT_ID = '%s' INTO sys.plan_table$ FOR "
 	setStatisticsTo   = "ALTER SESSION SET STATISTICS_LEVEL = "
 	allStatisticsKept = setStatisticsTo + "ALL"
 )

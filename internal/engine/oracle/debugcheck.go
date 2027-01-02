@@ -27,24 +27,24 @@ const (
 
 	// debugUsesSQL is what the units use but Oracle's own, a synonym as what it stands for too.
 	debugUsesSQL = `
-SELECT name, type, referenced_owner, referenced_name, referenced_type FROM all_dependencies
+SELECT name, type, referenced_owner, referenced_name, referenced_type FROM sys.all_dependencies
 WHERE owner = :1 AND name IN (%s)
   AND referenced_type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'TYPE', 'TABLE', 'VIEW', 'SYNONYM')
-  AND referenced_owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y' AND username <> 'PUBLIC')`
+  AND referenced_owner NOT IN (SELECT username FROM sys.all_users WHERE oracle_maintained = 'Y' AND username <> 'PUBLIC')`
 
 	debugTriggersSQL = `
-SELECT table_name, owner, trigger_name, triggering_event FROM all_triggers
+SELECT table_name, owner, trigger_name, triggering_event FROM sys.all_triggers
 WHERE table_owner = :1 AND table_name IN (%s) AND status = 'ENABLED' AND base_object_type IN ('TABLE', 'VIEW')`
 
 	debugSynonymsSQL = `
-SELECT synonym_name, table_owner, table_name FROM all_synonyms
+SELECT synonym_name, table_owner, table_name FROM sys.all_synonyms
 WHERE owner = :1 AND synonym_name IN (%s) AND db_link IS NULL`
 
 	// namedSQL are the objects of those names but Oracle's own.
 	namedSQL = `
-SELECT object_name, object_type, 'x' FROM all_objects
+SELECT object_name, object_type, 'x' FROM sys.all_objects
 WHERE owner = :1 AND object_name IN (%s) AND object_type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'TYPE', 'TABLE', 'VIEW')
-  AND owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')`
+  AND owner NOT IN (SELECT username FROM sys.all_users WHERE oracle_maintained = 'Y')`
 
 	// namesOnly is what a check by names cannot say.
 	namesOnly = "These are what the source names. A foreign key's cascade, a view, and a default may reach others."
@@ -124,7 +124,7 @@ func (d *DB) CheckDebug(ctx context.Context, call *dbselectv1.DebugCall) (*dbsel
 		})
 	}
 	var there int
-	if err := d.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM all_objects WHERE owner = 'SYS' AND object_name = 'DBMS_DEBUG' AND object_type = 'PACKAGE'").Scan(&there); err != nil {
+	if err := d.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sys.all_objects WHERE owner = 'SYS' AND object_name = 'DBMS_DEBUG' AND object_type = 'PACKAGE'").Scan(&there); err != nil {
 		return nil, err
 	}
 	if there == 0 {
@@ -227,7 +227,7 @@ func undebugged(statement string) string {
 	return ""
 }
 
-const preparedSQL = `SELECT name, type, plsql_ccflags FROM all_plsql_object_settings WHERE owner = :1 AND plsql_ccflags LIKE '%` + preparedFlag + `:%'`
+const preparedSQL = `SELECT name, type, plsql_ccflags FROM sys.all_plsql_object_settings WHERE owner = :1 AND plsql_ccflags LIKE '%` + preparedFlag + `:%'`
 
 // stillPrepared are the units compiled for debugging and not put back, of the schemas units are in.
 func (g *debugging) stillPrepared(ctx context.Context, units []*debugUnit) ([]*dbselectv1.DebugUnit, error) {

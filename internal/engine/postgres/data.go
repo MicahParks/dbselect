@@ -118,6 +118,11 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 		}
 		out := dataColumn(declared, len(c.GetEnumLabels()) > 0)
 		out.Base = base[c.GetName()]
+		column := held[c.GetName()].held
+		out.By = column.by
+		if column.typed() {
+			out.Match = func(expr string) string { return expr + "::" + column.declared }
+		}
 		switch out.Type.Kind {
 		case engine.KindText, engine.KindJSON, engine.KindOwn:
 			out.Refuse = held[c.GetName()].refuse()
@@ -144,7 +149,7 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 	return t, nil
 }
 
-func bytewise(expr string) string { return expr + `::text COLLATE "C"` }
+func bytewise(expr string) string { return expr + `::pg_catalog.text COLLATE pg_catalog."C"` }
 
 // modifier is a type's length or precision, wherever its name holds it: timestamp(3) with time zone.
 var modifier = regexp.MustCompile(`\(([^)]*)\)`)
@@ -211,6 +216,7 @@ func (d *PostgreSQL) Referencing(ctx context.Context, schema, name string) ([]en
 
 // dataConn is a transaction on a connection of its own.
 type dataConn struct {
+	d    *DB
 	conn *pgx.Conn
 	// reader is one that goes on past a read that was stopped, in the same snapshot.
 	reader bool
@@ -222,9 +228,14 @@ func (d *PostgreSQL) dataConn(ctx context.Context, setup ...string) (*dataConn, 
 	if err != nil {
 		return nil, err
 	}
-	c := &dataConn{conn: conn}
+	c := &dataConn{d: d.DB, conn: conn}
 	for _, statement := range setup {
-		if _, err := conn.PgConn().Exec(ctx, statement).ReadAll(); err != nil {
+		if statement == dataSession {
+			_, err = d.askRaw(ctx, conn.PgConn(), statement)
+		} else {
+			_, err = conn.PgConn().Exec(ctx, statement).ReadAll()
+		}
+		if err != nil {
 			c.Close()
 			return nil, err
 		}
@@ -363,12 +374,12 @@ func (c *dataConn) Close() {
 // moveSequenceSQL moves the sequence behind a column, an identity's or a serial's, to the column's greatest value
 // where it is behind it, and names the value it hands out next. setval outlives a rollback, which leaves a gap.
 const moveSequenceSQL = `
-SELECT pg_catalog.setval(s.seq, m.v) + q.seqincrement
-FROM (SELECT pg_catalog.pg_get_serial_sequence(%s, %s)::regclass AS seq) s
-CROSS JOIN (SELECT max(%s)::bigint AS v FROM %s) m
-JOIN pg_catalog.pg_sequence q ON q.seqrelid = s.seq
-WHERE q.seqincrement > 0 AND m.v BETWEEN q.seqstart AND q.seqmax
-  AND m.v > COALESCE(pg_catalog.pg_sequence_last_value(s.seq), q.seqstart - 1)`
+SELECT pg_catalog.setval(s.seq, m.v) OPERATOR(pg_catalog.+) q.seqincrement
+FROM (SELECT pg_catalog.pg_get_serial_sequence(%s, %s)::pg_catalog.regclass AS seq) s
+CROSS JOIN (SELECT pg_catalog.max(%s)::bigint AS v FROM %s) m
+JOIN pg_catalog.pg_sequence q ON q.seqrelid OPERATOR(pg_catalog.=) s.seq
+WHERE q.seqincrement OPERATOR(pg_catalog.>) 0 AND m.v OPERATOR(pg_catalog.>=) q.seqstart AND m.v OPERATOR(pg_catalog.<=) q.seqmax
+  AND m.v OPERATOR(pg_catalog.>) COALESCE(pg_catalog.pg_sequence_last_value(s.seq), q.seqstart OPERATOR(pg_catalog.-) 1)`
 
 // MoveSequences moves them before the commit, so no other session is handed a number the sync wrote.
 func (d *PostgreSQL) MoveSequences(ctx context.Context, w engine.DataWriter, schema, name string, columns []string) ([]engine.MovedSequence, error) {
@@ -433,12 +444,12 @@ func (d *PostgreSQL) EditTx(ctx context.Context) (engine.EditTx, error) {
 		return nil, err
 	}
 	e := &editConn{dataConn: c}
-	rows := c.conn.PgConn().ExecParams(ctx, ownSettingsSQL, nil, nil, nil, nil).Read()
-	if rows.Err != nil {
+	rows, err := d.askRaw(ctx, c.conn.PgConn(), ownSettingsSQL)
+	if err != nil {
 		c.Close()
-		return nil, fmt.Errorf("failed to read the session's settings: %w", rows.Err)
+		return nil, fmt.Errorf("failed to read the session's settings: %w", err)
 	}
-	for _, row := range rows.Rows {
+	for _, row := range rows {
 		e.names, e.own = append(e.names, string(row[0])), append(e.own, string(row[1]))
 	}
 	if err := e.ForData(ctx); err != nil {
@@ -449,13 +460,14 @@ func (d *PostgreSQL) EditTx(ctx context.Context) (engine.EditTx, error) {
 }
 
 func (e *editConn) ForData(ctx context.Context) error {
-	_, err := e.conn.PgConn().Exec(ctx, dataSession).ReadAll()
+	_, err := e.d.askRaw(ctx, e.conn.PgConn(), dataSession)
 	return err
 }
 
 func (e *editConn) ForEdit(ctx context.Context) error {
-	_, err := e.conn.Exec(ctx, setSettingsSQL, pgx.QueryExecModeExec, e.names, e.own)
-	return err
+	rows, err := e.d.ask(ctx, e.conn, nil, setSettingsSQL, []any{e.names, e.own})
+	rows.Close()
+	return errOr(err, rows.Err())
 }
 
 func (e *editConn) InsertRow(ctx context.Context, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
@@ -464,9 +476,10 @@ func (e *editConn) InsertRow(ctx context.Context, _ string, st engine.Statement,
 
 // lastNumberSQL is empty for a column whose sequence is not its own, as one that several tables count by.
 const lastNumberSQL = `
-SELECT COALESCE(pg_catalog.pg_sequence_last_value(q.seqrelid), q.seqstart - q.seqincrement)::text, q.seqincrement::text
+SELECT COALESCE(pg_catalog.pg_sequence_last_value(q.seqrelid), q.seqstart OPERATOR(pg_catalog.-) q.seqincrement)::pg_catalog.text,
+       q.seqincrement::pg_catalog.text
 FROM pg_catalog.pg_sequence q
-WHERE q.seqrelid = pg_catalog.pg_get_serial_sequence($1, $2)::regclass`
+WHERE q.seqrelid OPERATOR(pg_catalog.=) pg_catalog.pg_get_serial_sequence($1, $2)::pg_catalog.regclass`
 
 func (*PostgreSQL) LastNumber(schema, table, column string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
 	row, err := read(engine.DataStatement{SQL: lastNumberSQL, Args: []any{ident(schema, table), column}}, 2)

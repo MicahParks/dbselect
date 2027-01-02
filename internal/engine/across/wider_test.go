@@ -40,7 +40,7 @@ func TestWider(t *testing.T) {
 			sent, wider := r.filter(tt.column, tt.op, tt.value)
 			sql := ""
 			if sent != nil {
-				sql = sent(func(v any) string { return v.(string) })
+				sql = sent(spelling{Dialect: r.dialect.Dialect, bind: func(v any) string { return v.(string) }})
 			}
 			if sql != tt.sent || wider != tt.wider {
 				t.Errorf("it is sent %q, wider by %q", sql, wider)

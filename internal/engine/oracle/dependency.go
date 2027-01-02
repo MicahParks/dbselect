@@ -29,33 +29,33 @@ var _ engine.DependencyReader = (*DB)(nil)
 // one object, or of the named objects of one owner, where %s is their names: an unselective one can fill TEMP.
 const (
 	dbaSQL = `
-SELECT 1 FROM dba_dependencies WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_objects WHERE 1 = 0
-UNION ALL SELECT 1 FROM dba_source WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_views WHERE 1 = 0
-UNION ALL SELECT 1 FROM dba_mviews WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_mview_logs WHERE 1 = 0
-UNION ALL SELECT 1 FROM dba_constraints WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_cons_columns WHERE 1 = 0
-UNION ALL SELECT 1 FROM dba_synonyms WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_triggers WHERE 1 = 0
-UNION ALL SELECT 1 FROM dba_indexes WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_ind_columns WHERE 1 = 0
-UNION ALL SELECT 1 FROM dba_tab_cols WHERE 1 = 0 UNION ALL SELECT 1 FROM dba_users WHERE 1 = 0`
+SELECT 1 FROM sys.dba_dependencies WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_objects WHERE 1 = 0
+UNION ALL SELECT 1 FROM sys.dba_source WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_views WHERE 1 = 0
+UNION ALL SELECT 1 FROM sys.dba_mviews WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_mview_logs WHERE 1 = 0
+UNION ALL SELECT 1 FROM sys.dba_constraints WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_cons_columns WHERE 1 = 0
+UNION ALL SELECT 1 FROM sys.dba_synonyms WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_triggers WHERE 1 = 0
+UNION ALL SELECT 1 FROM sys.dba_indexes WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_ind_columns WHERE 1 = 0
+UNION ALL SELECT 1 FROM sys.dba_tab_cols WHERE 1 = 0 UNION ALL SELECT 1 FROM sys.dba_users WHERE 1 = 0`
 
 	usersSQL = `
-SELECT owner, name, type FROM all_dependencies
+SELECT owner, name, type FROM sys.all_dependencies
 WHERE referenced_owner = :1 AND referenced_name = :2 AND referenced_link_name IS NULL`
 
-	synonymsOfSQL = `SELECT owner, synonym_name FROM all_synonyms WHERE table_owner = :1 AND table_name = :2 AND db_link IS NULL`
+	synonymsOfSQL = `SELECT owner, synonym_name FROM sys.all_synonyms WHERE table_owner = :1 AND table_name = :2 AND db_link IS NULL`
 
 	usesSQL = `
-SELECT name, type, referenced_owner, referenced_name, referenced_type FROM all_dependencies
+SELECT name, type, referenced_owner, referenced_name, referenced_type FROM sys.all_dependencies
 WHERE referenced_link_name IS NULL AND referenced_type <> 'NON-EXISTENT' AND owner = :1 AND name IN (%s)`
 
 	// A table that is dropped takes the record of what used it into the recycle bin. Made again, it has none until
 	// each of its users is compiled, and those are invalid until then: so theirs are read by their text.
 	invalidSQL = `
-SELECT owner, object_name, object_type FROM all_objects
-WHERE status = 'INVALID' AND owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')
+SELECT owner, object_name, object_type FROM sys.all_objects
+WHERE status = 'INVALID' AND owner NOT IN (SELECT username FROM sys.all_users WHERE oracle_maintained = 'Y')
   AND object_type IN ('VIEW', 'MATERIALIZED VIEW', 'FUNCTION', 'PROCEDURE', 'PACKAGE', 'PACKAGE BODY', 'TRIGGER', 'TYPE', 'TYPE BODY')`
 
 	objectsSQL = `
-SELECT object_name, object_type, status FROM all_objects
+SELECT object_name, object_type, status FROM sys.all_objects
 WHERE subobject_name IS NULL AND owner = :1 AND object_name IN (%s)`
 
 	// The text of what holds a name, or any text where none is asked for, and of what is wrapped, whose first line
@@ -64,52 +64,52 @@ WHERE subobject_name IS NULL AND owner = :1 AND object_name IN (%s)`
 SELECT name, type,
        CASE WHEN :1 IS NULL OR MAX(CASE WHEN INSTR(UPPER(text), UPPER(:2)) > 0 OR line = 1 AND INSTR(UPPER(text), 'WRAPPED') > 0 THEN 1 ELSE 0 END) = 1
             THEN JSON_ARRAYAGG(text ORDER BY line NULL ON NULL RETURNING CLOB) END
-FROM all_source WHERE owner = :3 AND name IN (%s)
+FROM sys.all_source WHERE owner = :3 AND name IN (%s)
 GROUP BY name, type`
 
 	// text_vc is a text's first 4,000 bytes; a longer one is read whole, from its LONG.
 	viewTextsSQL = `
 SELECT view_name, CASE WHEN LENGTH(text_vc) = text_length THEN 1 ELSE 0 END,
        CASE WHEN :1 IS NULL OR INSTR(UPPER(text_vc), UPPER(:2)) > 0 THEN text_vc END
-FROM all_views WHERE owner = :3 AND view_name IN (%s)`
+FROM sys.all_views WHERE owner = :3 AND view_name IN (%s)`
 
 	// 18c refuses a LONG read from DBA_VIEWS alone (ORA-01009), so the name comes with it.
-	longViewTextsSQL = `SELECT view_name, text FROM all_views WHERE owner = :1 AND view_name IN (%s)`
+	longViewTextsSQL = `SELECT view_name, text FROM sys.all_views WHERE owner = :1 AND view_name IN (%s)`
 
-	mviewTextsSQL = `SELECT mview_name, query FROM all_mviews WHERE owner = :1 AND mview_name IN (%s)`
-	mviewLogsSQL  = `SELECT log_table FROM all_mview_logs WHERE log_owner = :1 AND master = :2`
+	mviewTextsSQL = `SELECT mview_name, query FROM sys.all_mviews WHERE owner = :1 AND mview_name IN (%s)`
+	mviewLogsSQL  = `SELECT log_table FROM sys.all_mview_logs WHERE log_owner = :1 AND master = :2`
 
 	foreignKeysSQL = `
 SELECT c.owner, c.table_name, c.constraint_name, r.constraint_name, cc.column_name, rc.column_name, c.delete_rule
-FROM all_constraints c
-JOIN all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
-JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-JOIN all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = cc.position
+FROM sys.all_constraints c
+JOIN sys.all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
+JOIN sys.all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+JOIN sys.all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = cc.position
 WHERE c.constraint_type = 'R' AND r.owner = :1 AND r.table_name = :2
 ORDER BY c.owner, c.table_name, c.constraint_name, cc.position`
 
-	triggerTablesSQL = `SELECT trigger_name, table_owner, table_name FROM all_triggers WHERE owner = :1 AND trigger_name IN (%s)`
-	indexTablesSQL   = `SELECT index_name, table_owner, table_name FROM all_indexes WHERE owner = :1 AND index_name IN (%s)`
-	triggerOwnerSQL  = `SELECT owner FROM all_triggers WHERE table_owner = :1 AND table_name = :2 AND trigger_name = :3`
+	triggerTablesSQL = `SELECT trigger_name, table_owner, table_name FROM sys.all_triggers WHERE owner = :1 AND trigger_name IN (%s)`
+	indexTablesSQL   = `SELECT index_name, table_owner, table_name FROM sys.all_indexes WHERE owner = :1 AND index_name IN (%s)`
+	triggerOwnerSQL  = `SELECT owner FROM sys.all_triggers WHERE table_owner = :1 AND table_name = :2 AND trigger_name = :3`
 
 	// The catalog shows an index on a generated column by the column's expression.
-	indexColumnsSQL = `SELECT index_name, column_name FROM all_ind_columns WHERE table_owner = :1 AND table_name = :2`
+	indexColumnsSQL = `SELECT index_name, column_name FROM sys.all_ind_columns WHERE table_owner = :1 AND table_name = :2`
 
 	keysOfIndexSQL = `
-SELECT constraint_name FROM all_constraints
+SELECT constraint_name FROM sys.all_constraints
 WHERE owner = :1 AND table_name = :2 AND index_name = :3 AND constraint_type IN ('P', 'U')`
 
 	typedColumnsSQL = `
-SELECT owner, table_name, column_name FROM all_tab_cols
+SELECT owner, table_name, column_name FROM sys.all_tab_cols
 WHERE data_type_owner = :1 AND data_type = :2 AND (hidden_column = 'NO' OR user_generated = 'YES')`
 
 	// A default is a LONG, which no condition takes, so DBMS_XMLGEN reads them as text. Oracle records no use of one.
 	defaultsSQL = `
 SELECT owner, table_name, column_name, generated, text
-FROM XMLTABLE('/ROWSET/ROW' PASSING DBMS_XMLGEN.GETXMLTYPE(q'[
-       SELECT owner, table_name, column_name, virtual_column, data_default FROM all_tab_cols
+FROM XMLTABLE('/ROWSET/ROW' PASSING SYS.DBMS_XMLGEN.GETXMLTYPE(q'[
+       SELECT owner, table_name, column_name, virtual_column, data_default FROM sys.all_tab_cols
        WHERE default_length IS NOT NULL AND (hidden_column = 'NO' OR user_generated = 'YES') AND table_name NOT LIKE 'BIN$%'
-         AND owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')]')
+         AND owner NOT IN (SELECT username FROM sys.all_users WHERE oracle_maintained = 'Y')]')
      COLUMNS owner VARCHAR2(128) PATH 'OWNER', table_name VARCHAR2(128) PATH 'TABLE_NAME',
              column_name VARCHAR2(128) PATH 'COLUMN_NAME', generated VARCHAR2(3) PATH 'VIRTUAL_COLUMN',
              text VARCHAR2(4000) PATH 'substring(DATA_DEFAULT, 1, 1000)')
@@ -117,23 +117,23 @@ WHERE INSTR(UPPER(text), UPPER(:1)) > 0`
 
 	// The triggers on a table, and the indexes on it that may call a function, by their own owners.
 	callersOnSQL = `
-SELECT owner, trigger_name, 'TRIGGER' FROM all_triggers WHERE table_owner = :1 AND table_name = :2
+SELECT owner, trigger_name, 'TRIGGER' FROM sys.all_triggers WHERE table_owner = :1 AND table_name = :2
 UNION ALL
-SELECT owner, index_name, 'INDEX' FROM all_indexes
+SELECT owner, index_name, 'INDEX' FROM sys.all_indexes
 WHERE table_owner = :3 AND table_name = :4 AND index_type LIKE 'FUNCTION-BASED%'`
 
-	synonymTargetsSQL = `SELECT synonym_name, table_owner, table_name, db_link FROM all_synonyms WHERE owner = :1 AND synonym_name IN (%s)`
+	synonymTargetsSQL = `SELECT synonym_name, table_owner, table_name, db_link FROM sys.all_synonyms WHERE owner = :1 AND synonym_name IN (%s)`
 
-	accountsSQL = `SELECT username, oracle_maintained FROM all_users`
+	accountsSQL = `SELECT username, oracle_maintained FROM sys.all_users`
 
 	// A package that declares a routine has a body.
 	hiddenBodiesSQL = `
-SELECT COUNT(*) FROM all_objects p
+SELECT COUNT(*) FROM sys.all_objects p
 WHERE p.object_type = 'PACKAGE' AND p.owner <> USER
-  AND p.owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')
-  AND EXISTS (SELECT 1 FROM all_procedures r WHERE r.owner = p.owner AND r.object_name = p.object_name
+  AND p.owner NOT IN (SELECT username FROM sys.all_users WHERE oracle_maintained = 'Y')
+  AND EXISTS (SELECT 1 FROM sys.all_procedures r WHERE r.owner = p.owner AND r.object_name = p.object_name
               AND r.object_type = 'PACKAGE' AND r.procedure_name IS NOT NULL)
-  AND NOT EXISTS (SELECT 1 FROM all_objects b WHERE b.owner = p.owner AND b.object_name = p.object_name
+  AND NOT EXISTS (SELECT 1 FROM sys.all_objects b WHERE b.owner = p.owner AND b.object_name = p.object_name
                   AND b.object_type = 'PACKAGE BODY')`
 )
 
@@ -196,7 +196,7 @@ func (d *DB) dictionary(ctx context.Context) (dictionary, error) {
 
 func (d dictionary) sql(query string) string {
 	if d.dba {
-		return strings.ReplaceAll(query, " all_", " dba_")
+		return strings.ReplaceAll(query, "sys.all_", "sys.dba_")
 	}
 	return query
 }

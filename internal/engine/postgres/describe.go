@@ -34,7 +34,21 @@ func (d *DB) answer(ctx context.Context, pc *pgconn.PgConn, index uint32, cmd *s
 		for _, arg := range q.args {
 			bound.Args = append(bound.Args, typedText{oid: pgtype.TextOID, text: []byte(arg)})
 		}
-		if err := d.runStatement(ctx, pc, index, bound, engine.ExecParams{MaxRows: p.MaxRows, CountAll: p.CountAll}, j.Part(i == len(queries)-1, q.optional)); err != nil {
+		shown := engine.ExecParams{MaxRows: p.MaxRows, CountAll: p.CountAll}
+		part := j.Part(i == len(queries)-1, q.optional)
+		if d.cockroach {
+			if err := d.runStatement(ctx, pc, index, bound, shown, part); err != nil {
+				return err
+			}
+			continue
+		}
+		args, limit, stop := argsOf(bound), shown.StopAt(q.sql), uint32(0)
+		if limit > 0 {
+			stop = uint32(limit) + 1
+		}
+		start := time.Now()
+		sendAsked(pc.Frontend(), q.sql, args.types, args.values, stop)
+		if err := d.readSent(ctx, pc, index, limit, int(p.MaxRows), start, failer(ctx, index, part), part); err != nil {
 			return err
 		}
 	}

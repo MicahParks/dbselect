@@ -180,7 +180,7 @@ func (s *script) late(ctx context.Context, l *link) error {
 			if c.data.Match != nil {
 				text = c.data.Match(text)
 			}
-			wheres = append(wheres, s.d.Quote(c.Name)+" = "+text)
+			wheres = append(wheres, s.d.Quote(c.Name)+" "+s.d.Op(c.data.By.Schema, "=")+" "+text)
 		}
 		s.statements("UPDATE " + l.from.plan.look.from(l.from.facts) + " SET " + strings.Join(sets, ", ") + " WHERE " + strings.Join(wheres, " AND "))
 		return ctx.Err()

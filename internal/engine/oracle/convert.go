@@ -136,12 +136,12 @@ func (*DB) Folded(context.Context, string) (map[[2]string]bool, error) { return 
 
 const (
 	convertSQL = `
-SELECT value FROM nls_database_parameters WHERE parameter = 'NLS_CHARACTERSET'`
+SELECT value FROM sys.nls_database_parameters WHERE parameter = 'NLS_CHARACTERSET'`
 	takenSQL = `
 SELECT object_name, CASE WHEN object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW') THEN 1 ELSE 0 END
-FROM all_objects WHERE owner = :1 AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'INDEX', 'SEQUENCE', 'SYNONYM', 'PROCEDURE', 'FUNCTION', 'PACKAGE', 'TYPE')
+FROM sys.all_objects WHERE owner = :1 AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'INDEX', 'SEQUENCE', 'SYNONYM', 'PROCEDURE', 'FUNCTION', 'PACKAGE', 'TYPE')
 UNION ALL
-SELECT constraint_name, 0 FROM all_constraints WHERE owner = :2`
+SELECT constraint_name, 0 FROM sys.all_constraints WHERE owner = :2`
 )
 
 func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget, error) {
@@ -292,16 +292,16 @@ func typeFor(t engine.ColumnType, key bool, major int, unicode bool) string {
 
 const remainsSQL = `
 SELECT LOWER(s.type), s.name, NVL(t.table_name, ' '), s.line, s.text
-FROM all_source s
-LEFT JOIN all_triggers t ON s.type = 'TRIGGER' AND t.owner = s.owner AND t.trigger_name = s.name
+FROM sys.all_source s
+LEFT JOIN sys.all_triggers t ON s.type = 'TRIGGER' AND t.owner = s.owner AND t.trigger_name = s.name
 WHERE s.owner = :1 AND s.type IN ('PROCEDURE', 'FUNCTION', 'PACKAGE', 'PACKAGE BODY', 'TYPE', 'TYPE BODY', 'TRIGGER')
 ORDER BY 1, 2, 4`
 
 const (
-	viewsSQL              = `SELECT 'view', view_name, text FROM all_views WHERE owner = :1 ORDER BY 2`
-	mviewsSQL             = `SELECT 'materialized view', mview_name, query FROM all_mviews WHERE owner = :1 ORDER BY 2`
-	remainingSequencesSQL = `SELECT 'sequence', sequence_name, ' ' FROM all_sequences WHERE sequence_owner = :1 AND sequence_name NOT LIKE 'ISEQ$$\_%' ESCAPE '\' ORDER BY 2`
-	synonymsSQL           = `SELECT 'synonym', synonym_name, table_owner || '.' || table_name FROM all_synonyms WHERE owner = :1 ORDER BY 2`
+	viewsSQL              = `SELECT 'view', view_name, text FROM sys.all_views WHERE owner = :1 ORDER BY 2`
+	mviewsSQL             = `SELECT 'materialized view', mview_name, query FROM sys.all_mviews WHERE owner = :1 ORDER BY 2`
+	remainingSequencesSQL = `SELECT 'sequence', sequence_name, ' ' FROM sys.all_sequences WHERE sequence_owner = :1 AND sequence_name NOT LIKE 'ISEQ$$\_%' ESCAPE '\' ORDER BY 2`
+	synonymsSQL           = `SELECT 'synonym', synonym_name, table_owner || '.' || table_name FROM sys.all_synonyms WHERE owner = :1 ORDER BY 2`
 )
 
 func (d *DB) Remains(ctx context.Context, schema string) ([]engine.Remainder, error) {

@@ -18,7 +18,7 @@ import (
 // cronSQL is what of pg_cron this database has and this login may read. Its settings show only to a superuser or a
 // member of pg_read_all_settings, and to ask for one without being either is an error.
 const cronSQL = `
-SELECT current_database(), current_user::text, pg_catalog.pg_is_in_recovery(), reads,
+SELECT pg_catalog.current_database(), current_user::text, pg_catalog.pg_is_in_recovery(), reads,
        CASE WHEN reads THEN pg_catalog.current_setting('cron.database_name', true) END,
        CASE WHEN reads THEN COALESCE(pg_catalog.current_setting('cron.launch_active_jobs', true), 'on') END,
        CASE WHEN reads THEN COALESCE(pg_catalog.current_setting('cron.log_run', true), 'on') END,
@@ -40,9 +40,9 @@ LEFT JOIN (
 const cronRunColumns = `r.runid, COALESCE(r.status, ''), COALESCE(r.return_message, ''), r.start_time, r.start_time AT TIME ZONE $1, r.end_time`
 
 const cronJobsSQL = `
-SELECT now(), now() AT TIME ZONE $1, j.jobid, COALESCE(j.jobname::text, ''), j.schedule, j.command, j.database, j.username, j.active, ` + cronRunColumns + `
+SELECT pg_catalog.now(), pg_catalog.now() AT TIME ZONE $1, j.jobid, COALESCE(j.jobname::text, ''), j.schedule, j.command, j.database, j.username, j.active, ` + cronRunColumns + `
 FROM cron.job j
-LEFT JOIN (SELECT jobid, max(runid) AS runid FROM cron.job_run_details GROUP BY jobid) newest ON newest.jobid = j.jobid
+LEFT JOIN (SELECT jobid, pg_catalog.max(runid) AS runid FROM cron.job_run_details GROUP BY jobid) newest ON newest.jobid = j.jobid
 LEFT JOIN cron.job_run_details r ON r.runid = newest.runid
 ORDER BY j.jobid`
 
@@ -284,6 +284,7 @@ func (d *PostgreSQL) SetJobEnabled(ctx context.Context, job *dbselectv1.ServerJo
 	if err != nil {
 		return "", engine.ErrJobNotFound
 	}
-	_, err = d.pool.Exec(ctx, "SELECT cron.alter_job(job_id => $1, active => $2)", id, enabled)
-	return "", err
+	rows, err := d.pool.Query(ctx, "SELECT cron.alter_job(job_id => $1, active => $2)", id, enabled)
+	rows.Close()
+	return "", errOr(err, rows.Err())
 }

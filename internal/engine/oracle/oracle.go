@@ -53,7 +53,7 @@ var dialect = engine.Dialect{
 	InsertRows: func(rows [][]string) string {
 		selects := make([]string, len(rows))
 		for i, params := range rows {
-			selects[i] = "SELECT " + strings.Join(params, ", ") + " FROM dual"
+			selects[i] = "SELECT " + strings.Join(params, ", ") + " FROM sys.dual"
 		}
 		return strings.Join(selects, " UNION ALL ")
 	},
@@ -320,12 +320,12 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 
 // infoSQL describes the session.
 const infoSQL = `
-SELECT (SELECT version_full FROM product_component_version FETCH FIRST 1 ROWS ONLY),
+SELECT (SELECT version_full FROM sys.product_component_version FETCH FIRST 1 ROWS ONLY),
        SYS_CONTEXT('USERENV', 'CON_NAME'), SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'), USER,
        SYS_CONTEXT('USERENV', 'DB_DOMAIN'), SYS_CONTEXT('USERENV', 'DB_NAME'),
-       (SELECT value FROM nls_session_parameters WHERE parameter = 'NLS_COMP'),
-       (SELECT value FROM nls_session_parameters WHERE parameter = 'NLS_SORT')
-FROM dual`
+       (SELECT value FROM sys.nls_session_parameters WHERE parameter = 'NLS_COMP'),
+       (SELECT value FROM sys.nls_session_parameters WHERE parameter = 'NLS_SORT')
+FROM sys.dual`
 
 // release names a version as Oracle markets it: 23.26 and later are 26ai.
 func release(full string) string {
@@ -604,7 +604,7 @@ func (k kerberosAuth) Authenticate(server, service string) ([]byte, error) {
 // alone.
 func transaction(ctx context.Context, conn *sql.Conn) (dbselectv1.TransactionState, error) {
 	var id sql.NullString
-	if err := conn.QueryRowContext(ctx, "SELECT DBMS_TRANSACTION.LOCAL_TRANSACTION_ID FROM dual").Scan(&id); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT SYS.DBMS_TRANSACTION.LOCAL_TRANSACTION_ID FROM sys.dual").Scan(&id); err != nil {
 		return dbselectv1.TransactionState_TRANSACTION_STATE_NONE, err
 	}
 	if id.Valid && id.String != "" {
@@ -632,7 +632,7 @@ func (d *DB) CallConsole(ctx context.Context) (engine.Console, error) {
 }
 
 const firstColumnSQL = `
-SELECT column_name FROM all_tab_cols
+SELECT column_name FROM sys.all_tab_cols
 WHERE owner = :1 AND table_name = :2 AND (hidden_column = 'NO' OR user_generated = 'YES') AND virtual_column = 'NO'
 ORDER BY column_id NULLS LAST, internal_column_id
 FETCH FIRST 1 ROWS ONLY`

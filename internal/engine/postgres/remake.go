@@ -352,7 +352,7 @@ func (d *PostgreSQL) PlanRemake(ctx context.Context, views []*dbselectv1.Blockin
 		return nil, err
 	}
 	var login, path string
-	if err := d.pool.QueryRow(ctx, "SELECT CURRENT_USER::text, pg_catalog.current_setting('search_path')").Scan(&login, &path); err != nil {
+	if err := d.pool.Pool.QueryRow(ctx, "SELECT CURRENT_USER::pg_catalog.text, pg_catalog.current_setting('search_path')").Scan(&login, &path); err != nil {
 		return nil, err
 	}
 	remake := &engine.Remake{Applier: remaking{db: d, views: views, before: states}}
@@ -582,7 +582,7 @@ func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, 
 			return 0, err
 		}
 	}
-	if err := outside.QueryRow(ctx, aclsSQL, oids).Scan(&dropped); err != nil {
+	if err := r.db.askOn(ctx, outside, aclsSQL, oids).Scan(&dropped); err != nil {
 		return 0, fmt.Errorf("failed to read the views' grants: %w", err)
 	}
 	if dropped != acls {

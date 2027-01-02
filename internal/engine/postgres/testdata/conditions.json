@@ -309,6 +309,32 @@
   },
   {
     "engine": "POSTGRESQL",
+    "column": "a",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{1,2}",
+    "condition": "\"a\" OPERATOR(pg_catalog.=) '{1,2}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "b",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "t",
+    "condition": "\"b\" = 't'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "b",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "equalSchema": "pg_catalog",
+    "value": "t",
+    "condition": "\"b\" OPERATOR(pg_catalog.=) 't'"
+  },
+  {
+    "engine": "POSTGRESQL",
     "column": "c",
     "dataType": "\"Conditioned Mood\"",
     "category": "ENUM",
@@ -355,9 +381,27 @@
     "engine": "POSTGRESQL",
     "column": "c",
     "dataType": "\"char\"",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"c\"::pg_catalog.text OPERATOR(pg_catalog.=) 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"char\"",
     "category": "TEXT",
     "value": "a",
     "condition": "\"c\" = 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"char\"",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'a'"
   },
   {
     "engine": "POSTGRESQL",
@@ -370,10 +414,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "aclitem[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{=r/dbselect}",
+    "condition": "\"c\"::pg_catalog.text OPERATOR(pg_catalog.=) '{=r/dbselect}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "bigint",
     "category": "NUMBER",
     "value": "9223372036854775807",
     "condition": "\"c\" = '9223372036854775807'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "9223372036854775807",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '9223372036854775807'"
   },
   {
     "engine": "POSTGRESQL",
@@ -418,6 +480,15 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "bytea",
+    "category": "BINARY",
+    "equalSchema": "pg_catalog",
+    "value": "\\x00ff",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) E'\\\\x00ff'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "character varying(20)",
     "category": "TEXT",
     "value": "",
@@ -426,10 +497,37 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "character varying(20)",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) ''"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "character(5)",
     "category": "TEXT",
     "value": "ab   ",
     "condition": "\"c\" = 'ab   '"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "character(5)",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "ab   ",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'ab   '"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "character(5)",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "c1   ",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'c1   '"
   },
   {
     "engine": "POSTGRESQL",
@@ -446,6 +544,22 @@
     "category": "OTHER",
     "value": "<(0,0),1>",
     "condition": "\"c\"::text = '<(0,0),1>'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "citext",
+    "category": "TEXT",
+    "value": "It's",
+    "condition": "\"c\" = 'It''s'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "citext[]",
+    "category": "ARRAY",
+    "value": "{a}",
+    "condition": "\"c\" = '{a}'"
   },
   {
     "engine": "POSTGRESQL",
@@ -474,10 +588,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "conditioned_number",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1.50",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '1.50'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "conditioned_number[]",
     "category": "ARRAY",
     "value": "{1.50}",
     "condition": "\"c\"::text = '{1.50}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "conditioned_number[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{1.50}",
+    "condition": "\"c\"::pg_catalog.text OPERATOR(pg_catalog.=) '{1.50}'"
   },
   {
     "engine": "POSTGRESQL",
@@ -500,8 +632,34 @@
     "column": "c",
     "dataType": "double precision",
     "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "-Infinity",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '-Infinity'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "double precision",
+    "category": "NUMBER",
     "value": "0.1",
     "condition": "\"c\" = '0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "0.1",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "hstore",
+    "category": "OTHER",
+    "value": "\"a\"=>\"1\", \"b c\"=>NULL",
+    "condition": "\"c\" = '\"a\"=>\"1\", \"b c\"=>NULL'"
   },
   {
     "engine": "POSTGRESQL",
@@ -522,6 +680,15 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "int2vector",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "1 2",
+    "condition": "\"c\"::pg_catalog.text OPERATOR(pg_catalog.=) '1 2'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "int4range",
     "category": "OTHER",
     "value": "[1,5)",
@@ -538,10 +705,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "-5",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '-5'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "integer[]",
     "category": "ARRAY",
     "value": "[0:1][1:2]={{1,2},{3,4}}",
     "condition": "\"c\" = '[0:1][1:2]={{1,2},{3,4}}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "[0:1][1:2]={{1,2},{3,4}}",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '[0:1][1:2]={{1,2},{3,4}}'"
   },
   {
     "engine": "POSTGRESQL",
@@ -554,10 +739,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{1,2}",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '{1,2}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "interval",
     "category": "OTHER",
     "value": "1 year -2 days +03:04:05.6",
     "condition": "\"c\" = '1 year -2 days +03:04:05.6'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "interval",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "1 year -2 days +03:04:05.6",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '1 year -2 days +03:04:05.6'"
   },
   {
     "engine": "POSTGRESQL",
@@ -626,6 +829,14 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "ltree",
+    "category": "OTHER",
+    "value": "a.b",
+    "condition": "\"c\" = 'a.b'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "macaddr",
     "category": "OTHER",
     "value": "08:00:2b:01:02:03",
@@ -658,10 +869,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "name",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "numeric",
     "category": "NUMBER",
     "value": "1.50",
     "condition": "\"c\" = '1.50'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "numeric",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1.50",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '1.50'"
   },
   {
     "engine": "POSTGRESQL",
@@ -674,10 +903,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "numeric",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "NaN",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'NaN'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "numeric(10,2)[]",
     "category": "ARRAY",
     "value": "{1.50}",
     "condition": "\"c\" = '{1.50}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "numeric(10,2)[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{1.50}",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '{1.50}'"
   },
   {
     "engine": "POSTGRESQL",
@@ -698,10 +945,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "oid",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "oidvector",
     "category": "ARRAY",
     "value": "1 2",
     "condition": "\"c\"::text = '1 2'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "oidvector",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "1 2",
+    "condition": "\"c\"::pg_catalog.text OPERATOR(pg_catalog.=) '1 2'"
   },
   {
     "engine": "POSTGRESQL",
@@ -764,8 +1029,26 @@
     "column": "c",
     "dataType": "real",
     "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "0.1",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
     "value": "NaN",
     "condition": "\"c\" = 'NaN'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "NaN",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'NaN'"
   },
   {
     "engine": "POSTGRESQL",
@@ -786,6 +1069,15 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "regclass",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "pg_class",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'pg_class'::pg_catalog.regclass"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "regproc[]",
     "category": "ARRAY",
     "value": "{}",
@@ -794,10 +1086,28 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "regproc[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{}",
+    "condition": "\"c\"::pg_catalog.text OPERATOR(pg_catalog.=) '{}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "regtype",
     "category": "NUMBER",
     "value": "integer",
     "condition": "\"c\" = 'integer'::regtype"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "regtype",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "integer",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'integer'::pg_catalog.regtype"
   },
   {
     "engine": "POSTGRESQL",
@@ -812,8 +1122,26 @@
     "column": "c",
     "dataType": "text",
     "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "C:\\temp\\it's",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) E'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
     "value": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's",
     "condition": "\"c\" = 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s'"
   },
   {
     "engine": "POSTGRESQL",
@@ -822,6 +1150,15 @@
     "category": "ARRAY",
     "value": "{\"a,b\",NULL,\"\\\"c\\\\\"}",
     "condition": "\"c\" = E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "text[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{\"a,b\",NULL,\"\\\"c\\\\\"}",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}'"
   },
   {
     "engine": "POSTGRESQL",
@@ -846,6 +1183,15 @@
     "category": "DATETIME",
     "value": "10:30:00.5",
     "condition": "\"c\" = '10:30:00.5'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "time without time zone",
+    "category": "DATETIME",
+    "equalSchema": "pg_catalog",
+    "value": "10:30:00.5",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '10:30:00.5'"
   },
   {
     "engine": "POSTGRESQL",
@@ -906,9 +1252,523 @@
   {
     "engine": "POSTGRESQL",
     "column": "c",
+    "dataType": "xid",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "7",
+    "condition": "\"c\" OPERATOR(pg_catalog.=) '7'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
     "dataType": "xml",
     "category": "OTHER",
     "value": "<a>it's</a>",
     "condition": "\"c\"::text = '<a>it''s</a>'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ch",
+    "dataType": "\"char\"",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"ch\"::pg_catalog.text OPERATOR(pg_catalog.=) 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ch",
+    "dataType": "\"char\"",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"ch\" OPERATOR(pg_catalog.=) 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ch",
+    "dataType": "pg_catalog.\"char\"",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"ch\"::pg_catalog.text OPERATOR(pg_catalog.=) 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ch",
+    "dataType": "pg_catalog.\"char\"",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "a",
+    "condition": "\"ch\" OPERATOR(pg_catalog.=) 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ci",
+    "dataType": "ext.citext",
+    "category": "TEXT",
+    "equalSchema": "ext",
+    "value": "C1",
+    "condition": "\"ci\" OPERATOR(ext.=) 'C1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "co",
+    "dataType": "surface.code",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "k1",
+    "condition": "\"co\" OPERATOR(pg_catalog.=) 'k1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "d",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-01",
+    "condition": "\"d\" = '2026-01-01'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "d",
+    "dataType": "pg_catalog.date",
+    "category": "DATETIME",
+    "equalSchema": "pg_catalog",
+    "value": "2026-01-01",
+    "condition": "\"d\" OPERATOR(pg_catalog.=) '2026-01-01'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "e",
+    "dataType": "surface.mood",
+    "category": "ENUM",
+    "enumLabels": [
+      "happy",
+      "sad"
+    ],
+    "equalSchema": "pg_catalog",
+    "value": "happy",
+    "condition": "\"e\" OPERATOR(pg_catalog.=) 'happy'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "f",
+    "dataType": "real",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"f\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "fa",
+    "dataType": "surface.folded_again",
+    "category": "TEXT",
+    "equalSchema": "ext",
+    "value": "G1",
+    "condition": "\"fa\" OPERATOR(ext.=) 'G1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "fo",
+    "dataType": "surface.folded",
+    "category": "TEXT",
+    "equalSchema": "ext",
+    "value": "F1",
+    "condition": "\"fo\" OPERATOR(ext.=) 'F1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "g",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"g\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "h",
+    "dataType": "ext.hstore",
+    "category": "OTHER",
+    "equalSchema": "ext",
+    "value": "\"a\"=>\"1\"",
+    "condition": "\"h\" OPERATOR(ext.=) '\"a\"=>\"1\"'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "id",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"id\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ip",
+    "dataType": "inet",
+    "category": "OTHER",
+    "value": "10.0.0.1",
+    "condition": "\"ip\" = '10.0.0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ip",
+    "dataType": "inet",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "10.0.0.1",
+    "condition": "\"ip\" OPERATOR(pg_catalog.=) '10.0.0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "iv",
+    "dataType": "interval day to minute",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "1 day",
+    "condition": "\"iv\"::pg_catalog.text OPERATOR(pg_catalog.=) '1 day'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "j",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "{\"a\":1}",
+    "condition": "\"j\"::text = '{\"a\":1}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "j",
+    "dataType": "json",
+    "category": "JSON",
+    "equalSchema": "pg_catalog",
+    "value": "{\"a\":1}",
+    "condition": "\"j\"::pg_catalog.text OPERATOR(pg_catalog.=) '{\"a\":1}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "j",
+    "dataType": "pg_catalog.json",
+    "category": "JSON",
+    "equalSchema": "pg_catalog",
+    "value": "{\"a\":1}",
+    "condition": "\"j\"::pg_catalog.text OPERATOR(pg_catalog.=) '{\"a\":1}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "jb",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "{\"a\": 1}",
+    "condition": "\"jb\" = '{\"a\": 1}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "jb",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "equalSchema": "pg_catalog",
+    "value": "{\"a\": 1}",
+    "condition": "\"jb\" OPERATOR(pg_catalog.=) '{\"a\": 1}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "l",
+    "dataType": "ext.ltree",
+    "category": "OTHER",
+    "equalSchema": "ext",
+    "value": "a.b",
+    "condition": "\"l\" OPERATOR(ext.=) 'a.b'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "m",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "$1.00",
+    "condition": "\"m\" = '$1.00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "m",
+    "dataType": "pg_catalog.money",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "$1.00",
+    "condition": "\"m\" OPERATOR(pg_catalog.=) '$1.00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "made",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"made\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "n",
+    "dataType": "numeric(12,4)",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1.0000",
+    "condition": "\"n\" OPERATOR(pg_catalog.=) '1.0000'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "na",
+    "dataType": "name",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "n1",
+    "condition": "\"na\" OPERATOR(pg_catalog.=) 'n1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "na",
+    "dataType": "pg_catalog.name",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "n1",
+    "condition": "\"na\" OPERATOR(pg_catalog.=) 'n1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "o",
+    "dataType": "oid",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"o\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "o",
+    "dataType": "pg_catalog.oid",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "1",
+    "condition": "\"o\" OPERATOR(pg_catalog.=) '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "p",
+    "dataType": "point",
+    "category": "OTHER",
+    "value": "(1,2)",
+    "condition": "\"p\"::text = '(1,2)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "p",
+    "dataType": "point",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "(1,2)",
+    "condition": "\"p\"::pg_catalog.text OPERATOR(pg_catalog.=) '(1,2)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "r",
+    "dataType": "int4range",
+    "category": "OTHER",
+    "value": "[1,5)",
+    "condition": "\"r\" = '[1,5)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "r",
+    "dataType": "int4range",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "[1,5)",
+    "condition": "\"r\" OPERATOR(pg_catalog.=) '[1,5)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "raw",
+    "dataType": "bytea",
+    "category": "BINARY",
+    "equalSchema": "pg_catalog",
+    "value": "\\x01",
+    "condition": "\"raw\" OPERATOR(pg_catalog.=) E'\\\\x01'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "rc",
+    "dataType": "pg_catalog.regclass",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "pg_class",
+    "condition": "\"rc\" OPERATOR(pg_catalog.=) 'pg_class'::pg_catalog.regclass"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "rc",
+    "dataType": "regclass",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "pg_class",
+    "condition": "\"rc\" OPERATOR(pg_catalog.=) 'pg_class'::pg_catalog.regclass"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "sp",
+    "dataType": "surface.spot",
+    "category": "OTHER",
+    "value": "(1,1)",
+    "condition": "\"sp\"::text = '(1,1)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "sp",
+    "dataType": "surface.spot",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "(1,1)",
+    "condition": "\"sp\"::pg_catalog.text OPERATOR(pg_catalog.=) '(1,1)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "t",
+    "dataType": "pg_catalog.text",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "t1",
+    "condition": "\"t\" OPERATOR(pg_catalog.=) 't1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "t",
+    "dataType": "text",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "t1",
+    "condition": "\"t\" OPERATOR(pg_catalog.=) 't1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "tags",
+    "dataType": "pg_catalog.text[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{x}",
+    "condition": "\"tags\" OPERATOR(pg_catalog.=) '{x}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "tags",
+    "dataType": "text[]",
+    "category": "ARRAY",
+    "equalSchema": "pg_catalog",
+    "value": "{x}",
+    "condition": "\"tags\" OPERATOR(pg_catalog.=) '{x}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "tm",
+    "dataType": "time without time zone",
+    "category": "DATETIME",
+    "equalSchema": "pg_catalog",
+    "value": "10:00:00",
+    "condition": "\"tm\" OPERATOR(pg_catalog.=) '10:00:00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ts",
+    "dataType": "timestamp without time zone",
+    "category": "DATETIME",
+    "value": "2026-01-01 10:00:00",
+    "condition": "\"ts\" = '2026-01-01 10:00:00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ts",
+    "dataType": "timestamp without time zone",
+    "category": "DATETIME",
+    "equalSchema": "pg_catalog",
+    "value": "2026-01-01 10:00:00",
+    "condition": "\"ts\" OPERATOR(pg_catalog.=) '2026-01-01 10:00:00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ty",
+    "dataType": "pg_catalog.regtype",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "integer",
+    "condition": "\"ty\" OPERATOR(pg_catalog.=) 'integer'::pg_catalog.regtype"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "ty",
+    "dataType": "regtype",
+    "category": "NUMBER",
+    "equalSchema": "pg_catalog",
+    "value": "integer",
+    "condition": "\"ty\" OPERATOR(pg_catalog.=) 'integer'::pg_catalog.regtype"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "tz",
+    "dataType": "timestamp with time zone",
+    "category": "DATETIME",
+    "value": "2026-01-01 10:00:00+00",
+    "condition": "\"tz\" = '2026-01-01 10:00:00+00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "tz",
+    "dataType": "timestamp with time zone",
+    "category": "DATETIME",
+    "equalSchema": "pg_catalog",
+    "value": "2026-01-01 10:00:00+00",
+    "condition": "\"tz\" OPERATOR(pg_catalog.=) '2026-01-01 10:00:00+00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "u",
+    "dataType": "uuid",
+    "category": "UUID",
+    "value": "00000000-0000-0000-0000-000000000001",
+    "condition": "\"u\" = '00000000-0000-0000-0000-000000000001'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "u",
+    "dataType": "uuid",
+    "category": "UUID",
+    "equalSchema": "pg_catalog",
+    "value": "00000000-0000-0000-0000-000000000001",
+    "condition": "\"u\" OPERATOR(pg_catalog.=) '00000000-0000-0000-0000-000000000001'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "v",
+    "dataType": "character varying(20)",
+    "category": "TEXT",
+    "equalSchema": "pg_catalog",
+    "value": "v1",
+    "condition": "\"v\" OPERATOR(pg_catalog.=) 'v1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "x",
+    "dataType": "xml",
+    "category": "OTHER",
+    "value": "<a/>",
+    "condition": "\"x\"::text = '<a/>'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "x",
+    "dataType": "xml",
+    "category": "OTHER",
+    "equalSchema": "pg_catalog",
+    "value": "<a/>",
+    "condition": "\"x\"::pg_catalog.text OPERATOR(pg_catalog.=) '<a/>'"
   }
 ]

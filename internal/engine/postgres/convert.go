@@ -186,8 +186,8 @@ func (d *PostgreSQL) Convert(ctx context.Context, schema string) (*engine.Conver
 			return known, err
 		},
 		Expressions: engine.ConvertExpressions{
-			Now: "CURRENT_TIMESTAMP", UTC: "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')", Today: "CURRENT_DATE", UUID: "gen_random_uuid()",
-			True: "true", False: "false", Length: "char_length(%s)", Concat: "||",
+			Now: "CURRENT_TIMESTAMP", UTC: "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')", Today: "CURRENT_DATE", UUID: "pg_catalog.gen_random_uuid()",
+			True: "true", False: "false", Length: "pg_catalog.char_length(%s)", Concat: "||", Spelled: dialect,
 			Text:  engine.Literal,
 			Bytes: func(value []byte) string { return `'\x` + hex.EncodeToString(value) + "'" },
 		},

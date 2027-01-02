@@ -1222,7 +1222,7 @@ func (s *syncer) reach(ctx context.Context, w *work, ops []*op, keys []engine.Fo
 		}
 		eq := make([]string, len(at.fk.Columns))
 		for i, c := range at.fk.Columns {
-			eq[i] = fmt.Sprintf("c%d.%s = c%d.%s", at.depth-1, q(at.fk.Referenced[i]), at.depth, q(c))
+			eq[i] = fmt.Sprintf("c%d.%s %s c%d.%s", at.depth-1, q(at.fk.Referenced[i]), s.d.Op(at.fk.Operator(i), "="), at.depth, q(c))
 		}
 		return fmt.Sprintf("EXISTS (SELECT 1 FROM %s c%d WHERE %s AND (%s))", from, at.depth-1, strings.Join(eq, " AND "), where(at.outer, st))
 	}
@@ -1234,7 +1234,7 @@ func (s *syncer) reach(ctx context.Context, w *work, ops []*op, keys []engine.Fo
 		at := steps[0]
 		steps = steps[1:]
 		st := &statement{d: s.d}
-		count, err := st.done(fmt.Sprintf("SELECT COUNT(*) FROM %s c%d WHERE %s", q(at.fk.Schema, at.fk.Table), at.depth, where(at, st)))
+		count, err := st.done(fmt.Sprintf("SELECT %s(*) FROM %s c%d WHERE %s", s.d.Func("COUNT"), q(at.fk.Schema, at.fk.Table), at.depth, where(at, st)))
 		if err != nil {
 			return err
 		}
@@ -1388,15 +1388,15 @@ func (st *statement) whereOf(w *work, alias string, keys [][][]byte) string {
 			values[i] = st.matched(columns[0], key[0])
 		}
 		if len(values) == 1 {
-			return names[0] + " = " + values[0]
+			return names[0] + " " + st.d.Op(columns[0].By.Schema, "=") + " " + values[0]
 		}
-		return names[0] + " IN (" + st.list(values, ", ") + ")"
+		return st.d.OneOf(names[0], columns[0].By, values, st.list)
 	}
 	rows := make([]string, len(keys))
 	for i, key := range keys {
 		eq := make([]string, len(key))
 		for n, v := range key {
-			eq[n] = names[n] + " = " + st.matched(columns[n], v)
+			eq[n] = names[n] + " " + st.d.Op(columns[n].By.Schema, "=") + " " + st.matched(columns[n], v)
 		}
 		rows[i] = strings.Join(eq, " AND ")
 	}

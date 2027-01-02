@@ -15,11 +15,13 @@ import (
 // referencingSQL lists the foreign keys that point at a relation.
 const referencingSQL = `
 SELECT con.conname, n.nspname, c.relname,
-       ARRAY(SELECT a.attname FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
+       ARRAY(SELECT a.attname FROM pg_catalog.unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum ORDER BY k.ord),
-       ARRAY(SELECT a.attname FROM unnest(con.confkey) WITH ORDINALITY k(attnum, ord)
+       ARRAY(SELECT a.attname FROM pg_catalog.unnest(con.confkey) WITH ORDINALITY k(attnum, ord)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum ORDER BY k.ord),
-       con.confdeltype::text
+       con.confdeltype::text,
+       ARRAY(SELECT CASE WHEN n.nspname = 'pg_catalog' THEN '' ELSE n.nspname END FROM pg_catalog.unnest(con.conpfeqop) WITH ORDINALITY k(op, ord)
+             JOIN pg_catalog.pg_operator o ON o.oid = k.op JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace ORDER BY k.ord)
 FROM pg_catalog.pg_constraint con
 JOIN pg_catalog.pg_class c ON c.oid = con.conrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -38,13 +40,14 @@ var deleteActions = map[string]string{
 
 // cascader walks on the transaction's own connection: CockroachDB's catalog, read from another, waits for the
 // temporary tables the transaction made. columns are those of the table whose rows are named.
-func cascader(tx pgx.Tx, columns map[string]heldColumn) engine.Cascader {
+func (d *DB) cascader(tx pgx.Tx, columns map[string]heldColumn) engine.Cascader {
 	return engine.Cascader{
-		Dialect: dialect.WithLoose(looseOf(columns)),
+		Dialect: d.dialect().WithLoose(looseOf(columns)),
 		Temp: func(t engine.TempTable) string {
 			return "CREATE TEMP TABLE " + t.Name + " AS SELECT " + t.Select + " FROM " + t.Rel + " c WHERE false"
 		},
-		TempName: func(name string) string { return name },
+		// Another's table of the name, in a schema the login's path has before the temporary ones, is not it.
+		TempName: func(name string) string { return "pg_temp." + name },
 		DropTemp: func(name string) string { return "DROP TABLE IF EXISTS " + name },
 		Referencing: func(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
 			return referencingKeys(ctx, tx, schema, name)
@@ -74,7 +77,7 @@ func (d *DB) PreviewDelete(ctx context.Context, schema, name string, keys []*dbs
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	walk, err := cascader(tx, columns).Walk(ctx, cascadeConn{conn.Conn().PgConn()}, schema, name, key, keys)
+	walk, err := d.cascader(tx, columns).Walk(ctx, cascadeConn{conn.Conn().PgConn()}, schema, name, key, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +110,7 @@ func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Cha
 	}
 	defer tx.Rollback(ctx)
 	pc := conn.Conn().PgConn()
-	walk, err := cascader(tx, columns).Walk(ctx, cascadeConn{pc}, schema, name, key, c.Deletes)
+	walk, err := d.cascader(tx, columns).Walk(ctx, cascadeConn{pc}, schema, name, key, c.Deletes)
 	if err != nil {
 		return 0, nil, nil, err
 	}
@@ -125,6 +128,7 @@ func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Cha
 	return total + uint64(len(rest)), append(log, engine.Displays(rest)...), walk.Dependents(), nil
 }
 
+// queryer is asking or askingTx.
 type queryer interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
@@ -176,7 +180,7 @@ func referencingKeys(ctx context.Context, tx queryer, schema, name string) ([]en
 	for rows.Next() {
 		var fk engine.ForeignKey
 		var action string
-		if err := rows.Scan(&fk.Name, &fk.Schema, &fk.Table, &fk.Columns, &fk.Referenced, &action); err != nil {
+		if err := rows.Scan(&fk.Name, &fk.Schema, &fk.Table, &fk.Columns, &fk.Referenced, &action, &fk.Operators); err != nil {
 			return nil, err
 		}
 		fk.OnDelete = deleteActions[action]

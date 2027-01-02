@@ -195,7 +195,7 @@ func (t *table) where(st *engine.DataStatement, values [][]byte) (string, error)
 		if err != nil {
 			return "", err
 		}
-		conds[i] = t.d.Quote(c.Name) + " = " + param
+		conds[i] = t.d.Quote(c.Name) + " " + t.d.Op(c.By.Schema, "=") + " " + param
 	}
 	return strings.Join(conds, " AND "), nil
 }
@@ -275,10 +275,10 @@ func (t *table) reached(ctx context.Context, tx reader, where string, args []any
 		}
 		on := make([]string, len(fk.Columns))
 		for i := range fk.Columns {
-			on[i] = "dbselect_t." + t.d.Quote(fk.Referenced[i]) + " = dbselect_c." + t.d.Quote(fk.Columns[i])
+			on[i] = "dbselect_t." + t.d.Quote(fk.Referenced[i]) + " " + t.d.Op(fk.Operator(i), "=") + " dbselect_c." + t.d.Quote(fk.Columns[i])
 		}
 		st := engine.DataStatement{
-			SQL: "SELECT COUNT(*) FROM " + t.d.Quote(fk.Schema, fk.Table) + " dbselect_c" + t.d.LockHint + " WHERE EXISTS (SELECT 1 FROM " + t.rel +
+			SQL: "SELECT " + t.d.Func("COUNT") + "(*) FROM " + t.d.Quote(fk.Schema, fk.Table) + " dbselect_c" + t.d.LockHint + " WHERE EXISTS (SELECT 1 FROM " + t.rel +
 				" dbselect_t WHERE " + strings.Join(on, " AND ") + " AND " + where + ")",
 			Args: args,
 		}

@@ -488,7 +488,7 @@ func (t *Table) readBack(ctx context.Context, w engine.FillWriter) error {
 		name := t.plan.look.d.Quote(c.Name)
 		sql := "SELECT " + render(c.data.Read, name) + " FROM " + t.plan.look.from(t.facts)
 		if t.Held > 0 {
-			sql += " WHERE " + name + " > " + string(c.number(nil, c.top))
+			sql += " WHERE " + name + " " + t.plan.look.d.Op(c.data.By.Schema, ">") + " " + string(c.number(nil, c.top))
 		}
 		sql += " ORDER BY " + name
 		if t.Rows > mostKept {
@@ -574,7 +574,7 @@ func (l *link) set(ctx context.Context, w engine.FillWriter, progress func(rows 
 	}
 	err := l.each(func(set, key []*Column, values, where [][]byte) error {
 		var args []any
-		equals := func(c *Column, v []byte, with func(string) string) (string, error) {
+		equals := func(c *Column, sign string, v []byte, with func(string) string) (string, error) {
 			var arg any = string(v)
 			switch {
 			case c.data.Arg != nil:
@@ -586,12 +586,12 @@ func (l *link) set(ctx context.Context, w engine.FillWriter, progress func(rows 
 				arg = v
 			}
 			args = append(args, arg)
-			return d.Quote(c.Name) + " = " + render(with, d.Param(len(args))), nil
+			return d.Quote(c.Name) + " " + sign + " " + render(with, d.Param(len(args))), nil
 		}
 		sets, wheres := make([]string, len(set)), make([]string, len(key))
 		for i, c := range set {
 			var err error
-			if sets[i], err = equals(c, values[i], c.data.Write); err != nil {
+			if sets[i], err = equals(c, "=", values[i], c.data.Write); err != nil {
 				return err
 			}
 		}
@@ -601,7 +601,7 @@ func (l *link) set(ctx context.Context, w engine.FillWriter, progress func(rows 
 				with = c.data.Write
 			}
 			var err error
-			if wheres[i], err = equals(c, where[i], with); err != nil {
+			if wheres[i], err = equals(c, d.Op(c.data.By.Schema, "="), where[i], with); err != nil {
 				return err
 			}
 		}

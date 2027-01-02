@@ -55,10 +55,10 @@ func works(work dbselectv1.TableWork, lock, reason string) *dbselectv1.ChangeImp
 const impactSQL = `
 SELECT c.oid, c.relkind::text, pg_catalog.current_setting('server_version_num')::int, pg_catalog.current_setting('TimeZone'),
        CASE WHEN c.relkind = 'p'
-            THEN (SELECT COALESCE(sum(pg_catalog.pg_relation_size(t.relid)), 0)::bigint FROM pg_catalog.pg_partition_tree(c.oid) t WHERE t.isleaf)
+            THEN (SELECT COALESCE(pg_catalog.sum(pg_catalog.pg_relation_size(t.relid)), 0)::bigint FROM pg_catalog.pg_partition_tree(c.oid) t WHERE t.isleaf)
             ELSE pg_catalog.pg_relation_size(c.oid) END,
        CASE WHEN c.relkind = 'p'
-            THEN (SELECT COALESCE(sum(GREATEST(pg_catalog.pg_stat_get_live_tuples(t.relid), 0)), 0)::float8 FROM pg_catalog.pg_partition_tree(c.oid) t WHERE t.isleaf)
+            THEN (SELECT COALESCE(pg_catalog.sum(GREATEST(pg_catalog.pg_stat_get_live_tuples(t.relid), 0)), 0)::float8 FROM pg_catalog.pg_partition_tree(c.oid) t WHERE t.isleaf)
             ELSE ` + estimateSQL + ` END
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -485,14 +485,14 @@ func (a assessing) typeOf(ctx context.Context, text string, from uint32) (*impac
 	t := impactType{oid: described.Fields[0].DataTypeOID, mod: described.Fields[0].TypeModifier}
 	if list := described.Fields[1].DataTypeOID; list != t.oid {
 		var element uint32
-		if err := conn.QueryRow(ctx, "SELECT oid FROM pg_catalog.pg_type WHERE typarray = $1", list).Scan(&element); err != nil {
+		if err := a.d.askOn(ctx, conn.Conn(), "SELECT oid FROM pg_catalog.pg_type WHERE typarray = $1", list).Scan(&element); err != nil {
 			return nil, fmt.Errorf("failed to read the type: %w", err)
 		}
 		if element != t.oid {
 			t.oid, t.mod = element, -1
 		}
 	}
-	err = conn.QueryRow(ctx, impactTypeSQL, t.oid, from).Scan(&t.kind, &t.collation, &t.base, &t.baseMod, &t.constrained, &t.layered, &t.binary, &t.array, &t.fromArray, &t.composite)
+	err = a.d.askOn(ctx, conn.Conn(), impactTypeSQL, t.oid, from).Scan(&t.kind, &t.collation, &t.base, &t.baseMod, &t.constrained, &t.layered, &t.binary, &t.array, &t.fromArray, &t.composite)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the type: %w", err)
 	}

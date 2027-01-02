@@ -130,6 +130,29 @@ func TestExpressions(t *testing.T) {
 	}
 }
 
+// TestExpressionsSpelled writes a check for an engine where another login may make an operator or a function of any name.
+func TestExpressionsSpelled(t *testing.T) {
+	of := engine.DataType{Kind: engine.KindNumber, Scale: 4}
+	n := &Column{Source: "n", Target: "n", holds: engine.ColumnType{Kind: engine.KindNumber}, to: engine.DataColumn{Type: of}, values: datacompare.ValuesOf(of, of)}
+	n.from = carried{t: n.holds, column: n.to}
+	quote := func(parts ...string) string { return strings.Join(parts, ".") }
+	w := &writer{quote: quote, column: func(string) *Column { return n }, e: engine.ConvertExpressions{Text: engine.Literal, Spelled: engine.Dialect{Quote: quote, Builtin: "sys"}}}
+	for name, tt := range map[string]struct{ text, want string }{
+		"a comparison": {text: "n + 1 >= 0", want: "(n OPERATOR(sys.+) 1) OPERATOR(sys.>=) 0"},
+		"a range":      {text: "n BETWEEN 1 AND 2", want: "(n OPERATOR(sys.>=) 1 AND n OPERATOR(sys.<=) 2)"},
+		"a list":       {text: "n IN (1, 2)", want: "(n OPERATOR(sys.=) 1 OR n OPERATOR(sys.=) 2)"},
+		"a function":   {text: "abs(n) = 1", want: "sys.ABS(n) OPERATOR(sys.=) 1"},
+		"SQL's own":    {text: "COALESCE(n, 1) = 1", want: "COALESCE(n, 1) OPERATOR(sys.=) 1"},
+		"NULLIF":       {text: "NULLIF(n, 1) > 0", want: "CASE WHEN n OPERATOR(sys.=) 1 THEN NULL ELSE n END OPERATOR(sys.>) 0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := w.condition(parse(tt.text, []string{"n"}, false)); got != tt.want || w.failed != "" {
+				t.Errorf("%s\nis  %s\nnot %s %s", tt.text, got, tt.want, w.failed)
+			}
+		})
+	}
+}
+
 func TestCascades(t *testing.T) {
 	c := cascades{}
 	for i, tt := range []struct {

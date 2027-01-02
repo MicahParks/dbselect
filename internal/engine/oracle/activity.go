@@ -20,19 +20,19 @@ import (
 // since the session's state changed, which for an active one is its call's start. BLOCKING_SESSION is a SID of
 // BLOCKING_INSTANCE, and V$SESSION lists this instance's sessions alone, so another instance's is left out.
 const activitySQL = `
-SELECT s.sid, s.serial#, NVL((SELECT c.name FROM v$containers c WHERE c.con_id = s.con_id), SYS_CONTEXT('USERENV', 'CON_NAME')),
+SELECT s.sid, s.serial#, NVL((SELECT c.name FROM sys.v_$containers c WHERE c.con_id = s.con_id), SYS_CONTEXT('USERENV', 'CON_NAME')),
        s.username, s.program, s.machine, s.type, s.status, s.event, s.wait_class,
-       (SELECT q.sql_text FROM v$sql q WHERE q.sql_id = s.sql_id AND q.child_number = s.sql_child_number),
+       (SELECT q.sql_text FROM sys.v_$sql q WHERE q.sql_id = s.sql_id AND q.child_number = s.sql_child_number),
        FROM_TZ(CAST(s.logon_time AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZH:TZM')), s.last_call_et, CASE WHEN s.taddr IS NOT NULL THEN 1 ELSE 0 END,
        CASE WHEN s.blocking_session_status = 'VALID' AND s.blocking_instance = USERENV('INSTANCE') THEN s.blocking_session ELSE 0 END
-FROM v$session s
+FROM sys.v_$session s
 ORDER BY s.sid`
 
 // ownSQL is the login's own session, for a login without V$SESSION: the one the pool asked on.
 const ownSQL = `
 SELECT TO_NUMBER(SYS_CONTEXT('USERENV', 'SID')), SYS_CONTEXT('USERENV', 'CON_NAME'), USER,
        SYS_CONTEXT('USERENV', 'HOST')
-FROM dual`
+FROM sys.dual`
 
 // Activity lists the server's sessions. A login without V$SESSION sees only its own.
 func (d *DB) Activity(ctx context.Context) (engine.Activity, error) {

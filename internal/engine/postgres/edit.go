@@ -25,13 +25,13 @@ FROM (
     AND (i.indisprimary OR (
       i.indisunique AND i.indisvalid AND i.indpred IS NULL AND i.indexprs IS NULL
       AND NOT EXISTS (
-        SELECT FROM unnest(i.indkey::int2[]) WITH ORDINALITY u(attnum, ord)
+        SELECT FROM pg_catalog.unnest(i.indkey::int2[]) WITH ORDINALITY u(attnum, ord)
         JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = u.attnum
         WHERE u.ord <= i.indnkeyatts AND NOT a.attnotnull)))
   ORDER BY i.indisprimary DESC, i.indnkeyatts, ic.relname
   LIMIT 1
 ) k
-JOIN unnest(k.indkey::int2[]) WITH ORDINALITY u(attnum, ord) ON u.ord <= k.indnkeyatts
+JOIN pg_catalog.unnest(k.indkey::int2[]) WITH ORDINALITY u(attnum, ord) ON u.ord <= k.indnkeyatts
 JOIN pg_catalog.pg_attribute a ON a.attrelid = k.indrelid AND a.attnum = u.attnum
 ORDER BY u.ord`
 
@@ -78,7 +78,7 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 			numbers = append(numbers, column.name)
 		}
 	}
-	return dialect.WithNumbers(numbers).WithLoose(looseOf(columns)).Changes(ident(schema, name), key, c)
+	return d.dialect().WithNumbers(numbers).WithLoose(looseOf(columns)).Changes(ident(schema, name), key, c)
 }
 
 func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
