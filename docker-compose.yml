@@ -176,8 +176,9 @@ services:
       retries: 30
   mysql: &mysql
     image: mysql:8.4
-    # Lets the unprivileged test user create triggers while the binary log is on, as it is by default.
-    command: ["--log-bin-trust-function-creators=1"]
+    # The first lets the unprivileged test user create triggers while the binary log is on, as it is by default. The
+    # second leaves the kernel's asynchronous I/O contexts, which all servers of the machine share, to those that need them.
+    command: ["--log-bin-trust-function-creators=1", "--innodb-use-native-aio=0"]
     environment:
       MYSQL_ROOT_PASSWORD: dbselect
       MYSQL_DATABASE: dbselect
@@ -192,7 +193,7 @@ services:
       retries: 60
   mariadb: &mariadb
     image: mariadb:11.8
-    command: ["--event-scheduler=ON"]
+    command: ["--event-scheduler=ON", "--innodb-use-native-aio=0"]
     environment:
       MARIADB_ROOT_PASSWORD: dbselect
       MARIADB_DATABASE: dbselect
