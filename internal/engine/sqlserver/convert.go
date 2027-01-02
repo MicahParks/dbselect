@@ -206,6 +206,10 @@ SELECT name, CASE WHEN type IN ('U', 'V') THEN 1 ELSE 0 END FROM sys.objects WHE
 )
 
 func (d *DB) Folded(ctx context.Context, schema string) (map[[2]string]bool, error) {
+	return again(func() (map[[2]string]bool, error) { return d.folded(ctx, schema) })
+}
+
+func (d *DB) folded(ctx context.Context, schema string) (map[[2]string]bool, error) {
 	out := map[[2]string]bool{}
 	err := d.each(ctx, foldedSQL, []any{schema}, func(rows *sql.Rows) error {
 		var at [2]string
@@ -217,9 +221,13 @@ func (d *DB) Folded(ctx context.Context, schema string) (map[[2]string]bool, err
 }
 
 func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget, error) {
+	return again(func() (*engine.ConvertTarget, error) { return d.convertTarget(ctx, schema) })
+}
+
+func (d *DB) convertTarget(ctx context.Context, schema string) (*engine.ConvertTarget, error) {
 	var collation string
 	var codePage int
-	if err := d.db.QueryRowContext(ctx, convertSQL).Scan(&collation, &codePage); err != nil {
+	if err := d.row(ctx, convertSQL).Scan(&collation, &codePage); err != nil {
 		return nil, fmt.Errorf("failed to read the database's collation: %w", err)
 	}
 	byCase := strings.Contains(collation, "_CS") || strings.Contains(collation, "_BIN")
@@ -244,7 +252,7 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 		Expressions: engine.ConvertExpressions{
 			Now: "SYSDATETIMEOFFSET()", UTC: "SYSUTCDATETIME()", Today: "CONVERT(date, SYSDATETIME())", UUID: "NEWID()",
 			True: "1", False: "0", Length: "LEN(CONVERT(NVARCHAR(MAX), %s) + N'.') - 1", Concat: "+",
-			Text:  wholeLiteral,
+			Text:  keptLiteral,
 			Bytes: func(value []byte) string { return "0x" + hex.EncodeToString(value) },
 		},
 	}
@@ -388,6 +396,10 @@ SELECT 'synonym', name, '', base_object_name FROM sys.synonyms WHERE schema_id =
 ORDER BY 1, 3, 2`
 
 func (d *DB) Remains(ctx context.Context, schema string) ([]engine.Remainder, error) {
+	return again(func() ([]engine.Remainder, error) { return d.remains(ctx, schema) })
+}
+
+func (d *DB) remains(ctx context.Context, schema string) ([]engine.Remainder, error) {
 	var out []engine.Remainder
 	err := d.each(ctx, remainsSQL, []any{schema}, func(rows *sql.Rows) error {
 		var r engine.Remainder

@@ -70,9 +70,11 @@ func (*DB) MigrationWords() engine.MigrationWords {
 		Refuses: func(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
 			return append(refuses(plan, changes), engine.Held(plan, changes, engine.Holding{Generated: true, Indexed: true})...)
 		},
+		NotKept: notKept,
 		NotCompared: []string{
 			"a default's name", "the database's collation", "a table's compression and filegroup, and how long its history is kept", "an index's fill factor and compression, and whether it is disabled",
 			"whether a foreign key's or a check's rows were ever checked", "the ANSI_NULLS and QUOTED_IDENTIFIER a view, a trigger, or a routine was made with, both ON here",
+			"whether a trigger is set as the first or the last to run",
 		},
 	}
 }
@@ -81,14 +83,6 @@ func (*DB) MigrationWords() engine.MigrationWords {
 // for some, or are a variable's.
 var commands = regexp.MustCompile(`(?im)\n[ \t]*(?::|!!|(?:GO|EXIT|QUIT|RESET|ED|LIST)\b)|\$\(`)
 
-// dropped is a line break that SQL Server leaves out of a literal, with the backslash before it.
-var dropped = regexp.MustCompile(`\\(\r?\n)`)
-
-// wholeLiteral is a Unicode string literal of text, each such break written so that it stays.
-func wholeLiteral(text string) string {
-	return "N" + dropped.ReplaceAllString(engine.Literal(text), `\\$1$1`)
-}
-
 // batch is a statement as a batch of a file. One with a line of a client's own is run from its text, each line after
 // the first beginning with what ends the literal of the line before it.
 func batch(sql string) string {
@@ -96,7 +90,7 @@ func batch(sql string) string {
 	if !commands.MatchString(sql) {
 		return sql
 	}
-	return "EXEC (" + strings.NewReplacer("\n", "\n' + N'", "$(", "$' + N'(").Replace(wholeLiteral(sql)) + ");"
+	return "EXEC (" + strings.NewReplacer("\n", "\n' + N'", "$(", "$' + N'(").Replace(nLiteral(sql)) + ");"
 }
 
 var (

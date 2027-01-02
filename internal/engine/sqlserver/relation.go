@@ -123,11 +123,15 @@ var constraintKinds = map[string]dbselectv1.ConstraintKind{
 }
 
 func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.RelationDetails, error) {
+	return again(func() (*dbselectv1.RelationDetails, error) { return d.relation(ctx, schema, name) })
+}
+
+func (d *DB) relation(ctx context.Context, schema, name string) (*dbselectv1.RelationDetails, error) {
 	var id int64
 	var objectType, comment, definition string
 	var dataSize, totalSize, estimate int64
 	var temporal int
-	err := d.db.QueryRowContext(ctx, relationSQL, quote(schema, name)).Scan(&id, &objectType, &comment, &dataSize, &totalSize, &estimate, &definition, &temporal)
+	err := d.row(ctx, relationSQL, quote(schema, name)).Scan(&id, &objectType, &comment, &dataSize, &totalSize, &estimate, &definition, &temporal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
@@ -369,6 +373,10 @@ func keyBeyond(kind dbselectv1.ConstraintKind, index *dbselectv1.Index, descendi
 
 // rowKey is the columns an edit finds a row by, or none.
 func (d *DB) rowKey(ctx context.Context, schema, name string) ([]string, error) {
+	return again(func() ([]string, error) { return d.readRowKey(ctx, schema, name) })
+}
+
+func (d *DB) readRowKey(ctx context.Context, schema, name string) ([]string, error) {
 	var columns []string
 	err := d.each(ctx, rowKeySQL, []any{quote(schema, name)}, func(rows *sql.Rows) error {
 		var column string

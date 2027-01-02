@@ -18,7 +18,7 @@ FROM (SELECT OBJECT_ID(@p1) AS id) o`
 func (d *DB) hidden(ctx context.Context, schema, name string) (why, unsure string, err error) {
 	var filtered, seen bool
 	var masked string
-	if err := d.db.QueryRowContext(ctx, filteredSQL, quote(schema, name)).Scan(&filtered, &masked, &seen); err != nil {
+	if err := d.row(ctx, filteredSQL, quote(schema, name)).Scan(&filtered, &masked, &seen); err != nil {
 		return "", "", fmt.Errorf("failed to read the table's security policies: %w", err)
 	}
 	switch {

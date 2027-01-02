@@ -38,7 +38,7 @@ const moduleSQL = `SELECT m.uses_ansi_nulls, m.uses_quoted_identifier FROM sys.s
 func (d *DB) module(ctx context.Context, schema, name string) (module, error) {
 	nulls, identifiers := true, true
 	if d.plan == nil {
-		err := d.db.QueryRowContext(ctx, moduleSQL, quote(schema, name)).Scan(&nulls, &identifiers)
+		err := d.row(ctx, moduleSQL, quote(schema, name)).Scan(&nulls, &identifiers)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return module{}, fmt.Errorf("failed to read what %s was made under: %w", name, err)
 		}
@@ -76,6 +76,10 @@ func triggerName(definition string) string {
 
 // trigger reads what the trigger was has, where there is one, for the one of the definition's name that takes its place.
 func (d *DB) trigger(ctx context.Context, schema, table, was, name string) (module, error) {
+	return again(func() (module, error) { return d.readTrigger(ctx, schema, table, was, name) })
+}
+
+func (d *DB) readTrigger(ctx context.Context, schema, table, was, name string) (module, error) {
 	if d.plan != nil || name == "" {
 		return module{}, nil
 	}
@@ -117,6 +121,10 @@ ORDER BY p.name`
 // properties are the statements that give a table's or a view's index, trigger, or constraint the extended properties it
 // has, was by name, again under the name it has now. SQL Server Management Studio shows one as its description.
 func (d *DB) properties(ctx context.Context, schema, table, kind, was, name string) ([]string, error) {
+	return again(func() ([]string, error) { return d.readProperties(ctx, schema, table, kind, was, name) })
+}
+
+func (d *DB) readProperties(ctx context.Context, schema, table, kind, was, name string) ([]string, error) {
 	if d.plan != nil {
 		return nil, nil
 	}

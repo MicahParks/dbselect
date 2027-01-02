@@ -30,10 +30,10 @@ func (d *DB) settled(ctx context.Context, schema, table string, changes []*dbsel
 		return d.plan.Relation(table).GetIndexes(), nil
 	}
 	var object sql.NullInt64
-	if err := d.db.QueryRowContext(ctx, "SELECT OBJECT_ID(@p1)", quote(schema, table)).Scan(&object); err != nil {
+	if err := d.row(ctx, "SELECT OBJECT_ID(@p1)", quote(schema, table)).Scan(&object); err != nil {
 		return nil, fmt.Errorf("failed to look up the table: %w", err)
 	}
-	placed, err := placedIndexes(ctx, d.db, object.Int64)
+	placed, err := d.placedIndexes(ctx, object.Int64)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the indexes' settings: %w", err)
 	}
@@ -51,7 +51,7 @@ func (d *DB) settle(ctx context.Context, indexes []*dbselectv1.Index, object int
 	if !slices.ContainsFunc(indexes, func(i *dbselectv1.Index) bool { return i.GetMethod() == "clustered" || i.GetMethod() == "nonclustered" }) {
 		return nil
 	}
-	placed, err := placedIndexes(ctx, d.db, object)
+	placed, err := d.placedIndexes(ctx, object)
 	if err != nil {
 		return fmt.Errorf("failed to read the indexes' settings: %w", err)
 	}

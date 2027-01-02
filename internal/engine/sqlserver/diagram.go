@@ -32,6 +32,10 @@ var _ engine.SchemaDiagrammer = (*DB)(nil)
 
 // SchemaDiagram reads a schema's tables and foreign keys from the catalog views.
 func (d *DB) SchemaDiagram(ctx context.Context, schema string) (*dbselectv1.SchemaDiagram, error) {
+	return again(func() (*dbselectv1.SchemaDiagram, error) { return d.diagram(ctx, schema) })
+}
+
+func (d *DB) diagram(ctx context.Context, schema string) (*dbselectv1.SchemaDiagram, error) {
 	columns, err := sqldb.DiagramColumns(ctx, d.db, diagramColumnsSQL, schema)
 	if err != nil {
 		return nil, err

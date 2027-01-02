@@ -73,7 +73,7 @@ func (d *DB) agent(ctx context.Context) (agent, error) {
 	var a agent
 	var edition, sessions int
 	var sysadmin, seesSessions bool
-	err := d.db.QueryRowContext(ctx, agentSQL).Scan(&edition, &a.zone, &a.clock, &a.utc, &a.login, &sysadmin, &seesSessions, &sessions)
+	err := d.row(ctx, agentSQL).Scan(&edition, &a.zone, &a.clock, &a.utc, &a.login, &sysadmin, &seesSessions, &sessions)
 	if err != nil {
 		return agent{}, fmt.Errorf("failed to read SQL Server Agent's state: %w", err)
 	}
@@ -85,7 +85,7 @@ func (d *DB) agent(ctx context.Context) (agent, error) {
 	// A managed instance's Agent always runs.
 	a.runs = edition == 8 || sessions > 0
 	a.unseen = !a.runs && !seesSessions
-	err = d.db.QueryRowContext(ctx, agentRolesSQL).Scan(&a.lists, &a.seesAll, &a.operates)
+	err = d.row(ctx, agentRolesSQL).Scan(&a.lists, &a.seesAll, &a.operates)
 	// 916 is a login msdb does not let in.
 	var refused mssql.Error
 	if err != nil && (!errors.As(err, &refused) || refused.Number != 916) {
@@ -119,7 +119,7 @@ func (a agent) scheduler() *dbselectv1.JobScheduler {
 		s.SetHidden("This login may see no job: it is in none of msdb's roles SQLAgentUserRole, SQLAgentReaderRole, and SQLAgentOperatorRole.")
 	}
 	login := quote(a.login)
-	s.SetGrant("USE msdb;\nIF USER_ID(N" + engine.Literal(a.login) + ") IS NULL CREATE USER " + login + " FOR LOGIN " + login +
+	s.SetGrant("USE msdb;\nIF USER_ID(" + nLiteral(a.login) + ") IS NULL CREATE USER " + login + " FOR LOGIN " + login +
 		";\nALTER ROLE SQLAgentReaderRole ADD MEMBER " + login + ";")
 	return s
 }
@@ -447,6 +447,10 @@ func (r record) id(name string) string {
 
 // recordSets reads every result of a batch.
 func (d *DB) recordSets(ctx context.Context, query string, args ...any) ([][]record, error) {
+	return again(func() ([][]record, error) { return d.readRecordSets(ctx, query, args) })
+}
+
+func (d *DB) readRecordSets(ctx context.Context, query string, args []any) ([][]record, error) {
 	rows, err := d.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

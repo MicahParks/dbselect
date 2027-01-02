@@ -114,6 +114,30 @@ func testMigration(t *testing.T, name, url string) {
 					"ALTER INDEX v_off ON {schema}.v DISABLE",
 				},
 			},
+			"what has a description": {
+				Old: []string{
+					"CREATE TABLE {schema}.t (id int NOT NULL CONSTRAINT t_pk PRIMARY KEY, a int, b int, n varchar(5) DEFAULT 'x', CONSTRAINT t_c CHECK (a > 0))",
+					"CREATE INDEX t_a ON {schema}.t (a)", "CREATE INDEX t_same ON {schema}.t (b)",
+					"CREATE TRIGGER {schema}.trg ON {schema}.t AFTER INSERT AS SET NOCOUNT ON",
+					"EXEC sp_settriggerorder '{schema}.trg', 'First', 'INSERT'",
+					"CREATE VIEW {schema}.v WITH SCHEMABINDING AS SELECT id, a FROM {schema}.t WHERE a > 1",
+					"CREATE UNIQUE CLUSTERED INDEX v_id ON {schema}.v (id)",
+					"EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', '{schema}', 'TABLE', 't', 'INDEX', 't_same'",
+					"EXEC sp_addextendedproperty 'MS_Description', 'lost', 'SCHEMA', '{schema}', 'TABLE', 't', 'INDEX', 't_a'",
+				},
+				New: []string{
+					"CREATE TABLE {schema}.t (id int NOT NULL CONSTRAINT t_pk PRIMARY KEY, a int, b int, n varchar(9) DEFAULT 'x', CONSTRAINT t_c CHECK (a > 1))",
+					"CREATE INDEX t_a ON {schema}.t (a, b)", "CREATE INDEX t_same ON {schema}.t (b)",
+					"CREATE TRIGGER {schema}.trg ON {schema}.t AFTER UPDATE AS SET NOCOUNT ON",
+					"CREATE VIEW {schema}.v WITH SCHEMABINDING AS SELECT id, a FROM {schema}.t WHERE a > 2",
+					"CREATE UNIQUE CLUSTERED INDEX v_id ON {schema}.v (id)",
+				},
+				Says: []string{
+					"up: These are made again, without the extended properties they had, such as a description: the constraint t_c of t, the default n of t, the index t_a of t, the index v_id of v, the trigger trg of t.",
+					"up: A trigger made again is no longer set as the first or the last to run: the trigger trg of t.",
+					"up: whether a trigger is set as the first or the last to run",
+				},
+			},
 			"sequences, triggers, and routines": {
 				Old: []string{
 					"CREATE TABLE {schema}.t (id int, a int)", "CREATE SEQUENCE {schema}.s AS int START WITH 1 INCREMENT BY 2",

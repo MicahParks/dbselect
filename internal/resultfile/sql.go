@@ -40,7 +40,7 @@ func sqlText(o *out, engine dbselectv1.Engine, text string) {
 			text = strings.ReplaceAll(text, `\`, `\\`)
 		}
 	case dbselectv1.Engine_ENGINE_SQLSERVER:
-		sqlServerText(o, text)
+		o.str(sqlServerText(text))
 		return
 	}
 	o.str("'")

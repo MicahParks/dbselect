@@ -171,7 +171,7 @@ func (d *DB) variant(ctx context.Context, rel string, types map[string]columnTyp
 	var precision, length, codePage int
 	var collation string
 	query := "SELECT " + fmt.Sprintf(ownTypeSQL+",\n       "+ownSizeSQL, quote(column)) + " FROM " + rel + where
-	err = d.db.QueryRowContext(ctx, query, sqldb.TextArgs(params)...).Scan(&k.name, &k.scale, &precision, &length, &collation, &codePage)
+	err = d.row(ctx, query, sqldb.TextArgs(params)...).Scan(&k.name, &k.scale, &precision, &length, &collation, &codePage)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return "", nil, nil

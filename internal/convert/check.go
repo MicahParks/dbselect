@@ -296,6 +296,9 @@ func (c *Column) words(p *Plan, v []byte) Issue {
 }
 
 func (c *Column) json(v []byte) Issue {
+	if top := bytes.TrimLeft(v, " \t\r\n"); c.limits.rooted && !bytes.HasPrefix(top, []byte("{")) && !bytes.HasPrefix(top, []byte("[")) {
+		return IssueUnreadable
+	}
 	if c.limits.depth > 0 && nested(v) > c.limits.depth {
 		return IssueRange
 	}

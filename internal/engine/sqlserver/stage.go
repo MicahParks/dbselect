@@ -44,12 +44,9 @@ type stage struct {
 	names   []string
 	made    string
 	move    string
-	// judge finds the first row whose text a code page lacks a character of, where only the server knows. It is empty
-	// where there is no such column.
-	judge string
-	bulk  *mssql.Bulk
-	rows  int
-	bytes int
+	bulk    *mssql.Bulk
+	rows    int
+	bytes   int
 }
 
 type stagedColumn struct {
@@ -90,7 +87,6 @@ func newStage(conn *sql.Conn, d engine.Dialect, rel string, names []string, type
 	}
 	s := &stage{conn: conn, names: []string{stageOrder}}
 	made := []string{stageOrder + " INT NOT NULL"}
-	var lacking, which []string
 	for i, name := range names {
 		t := types[name]
 		as := stagedAs(t)
@@ -106,11 +102,6 @@ func newStage(conn *sql.Conn, d engine.Dialect, rel string, names []string, type
 		}
 		staged := "c" + strconv.Itoa(i+1)
 		made = append(made, staged+" "+as+" NULL")
-		if t.unknownPage() {
-			lacks := "CONVERT(NVARCHAR(MAX), CONVERT(VARCHAR(MAX), " + staged + " COLLATE " + t.collation + ")) COLLATE Latin1_General_100_BIN2 <> " +
-				staged + " COLLATE Latin1_General_100_BIN2"
-			lacking, which = append(lacking, lacks), append(which, "WHEN "+lacks+" THEN "+strconv.Itoa(i))
-		}
 		s.columns, s.names = append(s.columns, c), append(s.names, staged)
 	}
 	s.made = "CREATE TABLE " + stageTable + " (" + strings.Join(made, ", ") + ")"
@@ -119,10 +110,6 @@ func newStage(conn *sql.Conn, d engine.Dialect, rel string, names []string, type
 		return "SELECT " + strings.Join(rows[0], ", ") + " FROM " + stageTable + " ORDER BY " + stageOrder
 	}
 	s.move = d.InsertSQL(rel, names, 1)
-	if len(lacking) > 0 {
-		s.judge = "SELECT TOP (1) " + stageOrder + ", CASE " + strings.Join(which, " ") + " END FROM " + stageTable +
-			" WHERE " + strings.Join(lacking, " OR ") + " ORDER BY " + stageOrder
-	}
 	return s
 }
 
@@ -214,17 +201,6 @@ func (s *stage) flush(ctx context.Context) error {
 	if err := s.conn.Raw(func(any) error { return s.done() }); err != nil {
 		return err
 	}
-	if s.judge != "" {
-		var row uint64
-		var column int
-		switch err := s.conn.QueryRowContext(ctx, s.judge).Scan(&row, &column); err {
-		case sql.ErrNoRows:
-		case nil:
-			return &engine.RowError{Row: row, Err: fmt.Errorf("%s: its code page lacks a character of the text", s.columns[column].name)}
-		default:
-			return err
-		}
-	}
 	// A TRUNCATE would hold up who reads tempdb's partitions or names until the transaction ends.
 	for _, statement := range []string{s.move, "DELETE FROM " + stageTable + " WITH (TABLOCK)"} {
 		if _, err := s.conn.ExecContext(ctx, statement); err != nil {
@@ -244,7 +220,7 @@ func (s *stage) drop(ctx context.Context) error {
 type importStage struct{ *stage }
 
 func (s importStage) Takes(rows int, refused bool) bool {
-	return s.judge != "" || !refused && rows >= stageFrom
+	return !refused && rows >= stageFrom
 }
 
 func (s importStage) Insert(ctx context.Context, rows []*dbselectv1.Row) error {

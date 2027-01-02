@@ -48,6 +48,7 @@ var dialect = engine.Dialect{
 		return "CAST(" + expr + " AS NVARCHAR(MAX)) COLLATE Latin1_General_100_CI_AS"
 	},
 	Like:        "LIKE",
+	Literal:     nLiteral,
 	Day:         func(param string) string { return "CAST(" + param + " AS DATE)" },
 	NextDay:     func(param string) string { return "DATEADD(day, 1, CAST(" + param + " AS DATE))" },
 	EmptyInsert: "DEFAULT VALUES",
@@ -298,7 +299,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 
 	var version, major, current, schema, user string
 	var edition int
-	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &major, &current, &schema, &user, &edition); err != nil {
+	if err := d.row(ctx, infoSQL).Scan(&version, &major, &current, &schema, &user, &edition); err != nil {
 		d.Close()
 		return nil, err
 	}

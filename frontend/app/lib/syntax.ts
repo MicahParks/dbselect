@@ -178,27 +178,11 @@ export function sqlLiteral(engine: Engine, value: string | null, column: TypedCo
     if (type === "datetime" || type === "smalldatetime") {
       text = text.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(\.\d{3})?)$/, "$1T$2");
     }
+    // A backslash that ends a line is left out with the line break after it, but for a carriage return alone: each is
+    // written twice, and the second left out.
+    text = text.replace(/\\(?:(\r?\n)|\r)/g, "\\$&$1");
   } else if (engine === Engine.ORACLE && type.endsWith(" time zone")) {
     prefix = "TIMESTAMP ";
   }
-  text = `${prefix}'${text.replaceAll("'", "''")}'`;
-  return engine === Engine.SQLSERVER ? unbroken(text) : text;
-}
-
-/** SQLSERVER_JOINED is the longest text that SQL Server joins without one of its parts being NVARCHAR(MAX). */
-const SQLSERVER_JOINED = 4000;
-
-/** unbroken cuts a literal of SQL Server's after each backslash that ends a line, which leaves the line break out. */
-function unbroken(literal: string): string {
-  const [first = "", ...rest] = literal.split(/(?<=\\)(?=\r?\n)/);
-  if (rest.length === 0) {
-    return literal;
-  }
-  const whole = literal.slice(2, -1).replaceAll("''", "'").length > SQLSERVER_JOINED;
-  return [
-    whole ? `CONVERT(NVARCHAR(MAX), ${first}')` : `${first}'`,
-    ...rest.map((part) => `N'${part}`),
-  ]
-    .map((part, i) => (i === 0 || i === rest.length ? part : `${part}'`))
-    .join(" + ");
+  return `${prefix}'${text.replaceAll("'", "''")}'`;
 }

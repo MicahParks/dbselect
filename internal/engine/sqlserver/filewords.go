@@ -4,7 +4,7 @@ import "github.com/MicahParks/dbselect/internal/engine"
 
 // FileWords is SQL Server's.
 func (*DB) FileWords() engine.FileWords {
-	return engine.FileWords{Engine: "SQL Server", Types: fileTypes, Literal: nLiteral, Bits: true, Identity: "identity", Folds: true}
+	return engine.FileWords{Engine: "SQL Server", Types: fileTypes, Literal: keptLiteral, Bits: true, Identity: "identity", Folds: true}
 }
 
 var fileTypes = func() map[string]engine.FileType {

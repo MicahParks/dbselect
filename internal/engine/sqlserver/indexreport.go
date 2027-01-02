@@ -160,14 +160,22 @@ func in(query string, values []string) (string, []any) {
 	return strings.Replace(query, "%s", strings.Join(names, ", "), 1), args
 }
 
-// briefly runs one read of the report's: no shared lock taken, and a second's wait at most for one it must have.
+// briefly runs one read of the report's, again after a deadlock: no shared lock taken, and a second's wait at most for one
+// it must have.
 func (d *DB) briefly(ctx context.Context, read func(context.Context, *sql.Conn) error) error {
+	_, err := again(func() (struct{}, error) { return struct{}{}, d.onceBriefly(ctx, read) })
+	return err
+}
+
+func (d *DB) onceBriefly(ctx context.Context, read func(context.Context, *sql.Conn) error) error {
 	return sqldb.Briefly(ctx, d.db, []string{"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; SET LOCK_TIMEOUT 1000; SET DEADLOCK_PRIORITY LOW"}, read)
 }
 
 func (d *DB) eachBriefly(ctx context.Context, query string, values []string, fn func(*sql.Rows) error) error {
 	query, args := in(query, values)
-	return d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error { return sqldb.Each(ctx, conn, query, args, fn) })
+	return eachAgain(fn, func(fn func(*sql.Rows) error) error {
+		return d.onceBriefly(ctx, func(ctx context.Context, conn *sql.Conn) error { return sqldb.Each(ctx, conn, query, args, fn) })
+	})
 }
 
 func (d *DB) IndexFacts(ctx context.Context, schemas []string, step func(dbselectv1.IndexReportStep)) (*engine.IndexFacts, error) {
@@ -473,7 +481,7 @@ func (d *DB) refused(ctx context.Context, step dbselectv1.IndexReportStep, err e
 	}
 	var login, user string
 	var major, edition int
-	if d.db.QueryRowContext(ctx, "SELECT SUSER_SNAME(), USER_NAME(), CAST(SERVERPROPERTY('ProductMajorVersion') AS INT), CAST(SERVERPROPERTY('EngineEdition') AS INT)").
+	if d.row(ctx, "SELECT SUSER_SNAME(), USER_NAME(), CAST(SERVERPROPERTY('ProductMajorVersion') AS INT), CAST(SERVERPROPERTY('EngineEdition') AS INT)").
 		Scan(&login, &user, &major, &edition) != nil {
 		return gap
 	}
@@ -567,7 +575,7 @@ func define(ctx context.Context, conn *sql.Conn, x *engine.IndexFact, placed []*
 		}
 		text = text && strings.HasSuffix(kind.String, "char")
 		b += fmt.Sprintf("\nEXEC sys.sp_addextendedproperty @name = %s, @value = %s, @level0type = N'SCHEMA', @level0name = %s, @level1type = N'TABLE', @level1name = %s, @level2type = N'INDEX', @level2name = %s;",
-			national(name.String), national(value.String), national(x.Schema), national(x.Table), national(x.Name))
+			nLiteral(name.String), nLiteral(value.String), nLiteral(x.Schema), nLiteral(x.Table), nLiteral(x.Name))
 		return nil
 	})
 	if err != nil || !text {
@@ -575,8 +583,6 @@ func define(ctx context.Context, conn *sql.Conn, x *engine.IndexFact, placed []*
 	}
 	return b, nil
 }
-
-func national(s string) string { return "N'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 func (d *DB) IndexSpelling() engine.IndexSpelling {
 	return engine.IndexSpelling{

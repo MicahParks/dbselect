@@ -92,7 +92,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			return "U", "", nil
 		}
 		var objectType, definition string
-		err := d.db.QueryRowContext(ctx, "SELECT RTRIM(type), COALESCE(OBJECT_DEFINITION(object_id), '') FROM sys.objects WHERE object_id = OBJECT_ID(@p1)", rel).Scan(&objectType, &definition)
+		err := d.row(ctx, "SELECT RTRIM(type), COALESCE(OBJECT_DEFINITION(object_id), '') FROM sys.objects WHERE object_id = OBJECT_ID(@p1)", rel).Scan(&objectType, &definition)
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", "", fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 		}
@@ -189,7 +189,7 @@ WHERE s.object_id = OBJECT_ID(@p1)`
 func (d *DB) Sequence(ctx context.Context, schema, name string) (*dbselectv1.SequenceDetails, error) {
 	var dataType, start, increment, minValue, maxValue, cache, last string
 	var cached, cycle bool
-	err := d.db.QueryRowContext(ctx, sequenceSQL, quote(schema, name)).Scan(&dataType, &start, &increment, &minValue, &maxValue, &cached, &cache, &cycle, &last)
+	err := d.row(ctx, sequenceSQL, quote(schema, name)).Scan(&dataType, &start, &increment, &minValue, &maxValue, &cached, &cache, &cycle, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrSequenceNotFound, schema, name)
 	}

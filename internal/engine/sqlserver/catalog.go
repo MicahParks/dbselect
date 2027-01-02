@@ -9,7 +9,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
-	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
 // The catalog is the connected database's schemas. sys, INFORMATION_SCHEMA, guest, and the fixed roles' db_
@@ -177,9 +176,4 @@ func (d *DB) catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		return nil, fmt.Errorf("failed to list routines: %w", err)
 	}
 	return schemas, nil
-}
-
-// each runs a catalog query on the pool.
-func (d *DB) each(ctx context.Context, query string, args []any, fn func(rows *sql.Rows) error) error {
-	return sqldb.Each(ctx, d.db, query, args, fn)
 }

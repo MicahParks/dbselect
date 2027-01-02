@@ -16,6 +16,8 @@ type limits struct {
 	// one that refuses half of a pair of surrogates.
 	depth int
 	pairs bool
+	// rooted is a KindJSON that holds an object or an array alone.
+	rooted bool
 	// most is the exponent a KindJSON's numbers are below, 0 for no such limit, and digits how many it keeps of one.
 	most, digits int
 }
@@ -33,7 +35,7 @@ func (p *Plan) limit(c *Column) {
 		case dbselectv1.Engine_ENGINE_MYSQL:
 			c.limits = limits{depth: 100, pairs: true, most: 309}
 		case dbselectv1.Engine_ENGINE_SQLSERVER:
-			c.limits = limits{depth: 128, pairs: true}
+			c.limits = limits{depth: 128, pairs: true, rooted: true}
 		case dbselectv1.Engine_ENGINE_ORACLE:
 			c.limits = limits{depth: 1024, most: 126, digits: 38}
 		}

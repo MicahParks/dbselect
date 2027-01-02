@@ -21,6 +21,10 @@ FROM sys.databases d
 ORDER BY d.name`
 
 func (d *DB) Databases(ctx context.Context) ([]*dbselectv1.Database, error) {
+	return again(func() ([]*dbselectv1.Database, error) { return d.databases(ctx) })
+}
+
+func (d *DB) databases(ctx context.Context) ([]*dbselectv1.Database, error) {
 	rows, err := d.db.QueryContext(ctx, databasesSQL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list databases: %w", err)

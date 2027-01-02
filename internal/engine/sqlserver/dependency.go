@@ -317,7 +317,7 @@ func (d *DB) Dependencies(ctx context.Context, q engine.DependencyQuery) (*dbsel
 	}
 	rel := quote(q.Object.GetSchema(), name)
 	var o dependencyObject
-	err := d.db.QueryRowContext(ctx, dependencyObjectSQL, rel, isType).Scan(&o.id, &o.objectType, &o.schema, &o.name, &o.folds, &o.defined, &o.own, &o.assemblies)
+	err := d.row(ctx, dependencyObjectSQL, rel, isType).Scan(&o.id, &o.objectType, &o.schema, &o.name, &o.folds, &o.defined, &o.own, &o.assemblies)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", missing, q.Object.GetSchema(), name)
 	}
@@ -382,7 +382,7 @@ func (d *DB) weigh(ctx context.Context, q engine.DependencyQuery, o dependencyOb
 		return c, nil
 	}
 	var was, is struct{ id, length, precision, scale int }
-	err := d.db.QueryRowContext(ctx, retypeSQL, o.id, q.Column, "DECLARE @c "+q.Change.DataType+"; SELECT @c AS c").
+	err := d.row(ctx, retypeSQL, o.id, q.Column, "DECLARE @c "+q.Change.DataType+"; SELECT @c AS c").
 		Scan(&was.id, &was.length, &was.precision, &was.scale, &is.id, &is.length, &is.precision, &is.scale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, fmt.Errorf("%w: column %s of %s.%s", engine.ErrRelationNotFound, q.Column, o.schema, o.name)
@@ -1031,7 +1031,7 @@ func (k *fkey) dependency(id int64) *dbselectv1.Dependency {
 // keyUsers are the foreign keys that need a key or a unique index: SQL Server ties each to the one it found.
 func (d *DB) keyUsers(ctx context.Context, q engine.DependencyQuery, o dependencyObject, level *dbselectv1.DependencyLevel) error {
 	var index int64
-	err := d.db.QueryRowContext(ctx, "SELECT index_id FROM sys.indexes WHERE object_id = @p1 AND name = @p2", o.id, q.Object.GetName()).Scan(&index)
+	err := d.row(ctx, "SELECT index_id FROM sys.indexes WHERE object_id = @p1 AND name = @p2", o.id, q.Object.GetName()).Scan(&index)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: %s on %s.%s", engine.ErrRelationNotFound, q.Object.GetName(), o.schema, o.name)
 	}

@@ -834,10 +834,10 @@
         "text": "1"
       },
       {
-        "text": "a\\\r\nb\\\nc"
+        "text": "a\\\r\nb\\\nc\\\rd"
       }
     ],
-    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\\' + N'\r\nb\\' + N'\nc');\n"
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\\\\\r\n\r\nb\\\\\n\nc\\\\\rd');\n"
   },
   {
     "engine": "SQLSERVER",
@@ -2731,10 +2731,10 @@
         "text": "1"
       },
       {
-        "text": "a\\\r\nb\\\nc"
+        "text": "a\\\r\nb\\\nc\\\rd"
       }
     ],
-    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\\' + N'\r\nb\\' + N'\nc');\n"
+    "insert": "INSERT INTO copied_to ([id], [c]) VALUES (N'1', N'a\\\\\r\n\r\nb\\\\\n\nc\\\\\rd');\n"
   },
   {
     "engine": "SQLSERVER",

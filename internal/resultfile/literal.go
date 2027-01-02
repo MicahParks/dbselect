@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"google.golang.org/protobuf/proto"
 
@@ -221,33 +220,4 @@ func textPieces(text string, n int, size func(rune) int) []string {
 		held += more
 	}
 	return append(out, text[from:])
-}
-
-// continued is what SQL Server's literals leave out: a backslash and the line break after it.
-var continued = regexp.MustCompile(`\\\r?\n`)
-
-// sqlServerChars is the longest text that SQL Server joins without one of its parts being NVARCHAR(MAX).
-const sqlServerChars = 4000
-
-func sqlServerText(o *out, text string) {
-	breaks := continued.FindAllStringIndex(text, -1)
-	whole := len(breaks) > 0 && len(utf16.Encode([]rune(text))) > sqlServerChars
-	if whole {
-		o.str("CONVERT(NVARCHAR(MAX), ")
-	}
-	from := 0
-	for i := range len(breaks) + 1 {
-		to := len(text)
-		if i < len(breaks) {
-			to = breaks[i][0] + 1
-		}
-		if i > 0 {
-			o.str(" + ")
-		}
-		o.str("N'" + strings.ReplaceAll(text[from:to], "'", "''") + "'")
-		if i == 0 && whole {
-			o.str(")")
-		}
-		from = to
-	}
 }

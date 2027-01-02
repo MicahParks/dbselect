@@ -101,7 +101,7 @@ func (d *DB) alteredColumn(ctx context.Context, rel, name string) (*alteredColum
 	var typeSchema, typeOf, xmlSchema, xmlCollection string
 	var maxLength, precision, scale int
 	var userDefined, document bool
-	err := d.db.QueryRowContext(ctx, columnSQL, rel, name).Scan(&typeSchema, &typeOf, &userDefined, &maxLength, &precision, &scale, &c.nullable, &c.sparse,
+	err := d.row(ctx, columnSQL, rel, name).Scan(&typeSchema, &typeOf, &userDefined, &maxLength, &precision, &scale, &c.nullable, &c.sparse,
 		&c.collation, &c.mask, &xmlSchema, &xmlCollection, &document, &c.defaultName, &c.defaultGenerated, &c.defaultValue)
 	if err != nil {
 		return nil, err
@@ -184,8 +184,9 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			if redefault && !c.HasDefaultValue() && current.defaultValue == "" {
 				return nil, fmt.Errorf("the default of %s is set again after its new type, and this login may not read it: it needs VIEW DEFINITION on the table", column)
 			}
-			if redefault && current.defaultName != "" {
-				stmts = append(stmts, d.dropDefault(rel, c.GetName(), current.defaultName))
+			was := current.defaultName
+			if redefault && was != "" {
+				stmts = append(stmts, d.dropDefault(rel, c.GetName(), was))
 			}
 			if retype {
 				if c.HasDataType() {
@@ -210,7 +211,7 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 				if current.defaultValue == "" {
 					current.defaultName = ""
 				} else {
-					again, err := d.properties(ctx, schema, name, "CONSTRAINT", current.defaultName, current.defaultName)
+					again, err := d.properties(ctx, schema, name, "CONSTRAINT", was, current.defaultName)
 					if err != nil {
 						return nil, err
 					}
@@ -266,9 +267,4 @@ func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]eng
 
 func (d *DB) PlanDrop(schema, name string) ([]engine.Statement, error) {
 	return []engine.Statement{engine.DropTable(quote(schema, name))}, nil
-}
-
-// nLiteral is a Unicode string literal.
-func nLiteral(s string) string {
-	return wholeLiteral(s)
 }

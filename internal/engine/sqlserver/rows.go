@@ -60,7 +60,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		order = " ORDER BY (SELECT NULL)"
 	}
 	rest := " FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
-	result, err := d.readRows(ctx, types, rest, args)
+	result, err := again(func() (*dbselectv1.ResultSet, error) { return d.readRows(ctx, types, rest, args) })
 	if err != nil {
 		return nil, nil, err
 	}
@@ -77,7 +77,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold uint64) (*dbselectv1.RowCount, error) {
 	if where == "" {
 		var estimate *int64
-		if err := d.db.QueryRowContext(ctx, estimateSQL, rel).Scan(&estimate); err == nil && estimate != nil && *estimate > int64(threshold) {
+		if err := d.row(ctx, estimateSQL, rel).Scan(&estimate); err == nil && estimate != nil && *estimate > int64(threshold) {
 			return dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(*estimate)), Exact: proto.Bool(false)}.Build(), nil
 		}
 	}
@@ -90,7 +90,7 @@ func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold
 
 // columnTypes are the types of rel's columns, by name.
 func (d *DB) columnTypes(ctx context.Context, rel string) (map[string]columnType, error) {
-	return readColumnTypes(ctx, d.db, rel)
+	return again(func() (map[string]columnType, error) { return readColumnTypes(ctx, d.db, rel) })
 }
 
 func readColumnTypes(ctx context.Context, q sqldb.Queryer, rel string) (map[string]columnType, error) {
@@ -122,7 +122,7 @@ func typeJSON(types map[string]columnType, result *dbselectv1.ResultSet) {
 
 func (d *DB) countExact(ctx context.Context, rel, where string, args []any) (uint64, error) {
 	var n int64
-	err := d.db.QueryRowContext(ctx, "SELECT COUNT_BIG(*) FROM "+rel+where, args...).Scan(&n)
+	err := d.row(ctx, "SELECT COUNT_BIG(*) FROM "+rel+where, args...).Scan(&n)
 	return uint64(n), err
 }
 
@@ -154,7 +154,7 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	}
 	query := fmt.Sprintf("SELECT TOP (%d) v, n FROM (SELECT %s AS v, COUNT_BIG(*) AS n FROM %s GROUP BY %s) d ORDER BY n DESC, v",
 		limit+1, value, quote(schema, name), value)
-	result, err := d.ReadAll(ctx, d.db, query)
+	result, err := again(func() (*dbselectv1.ResultSet, error) { return d.ReadAll(ctx, d.db, query) })
 	if err != nil {
 		return nil, false, err
 	}

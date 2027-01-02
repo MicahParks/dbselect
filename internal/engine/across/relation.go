@@ -272,8 +272,7 @@ func (r *relation) shownArgument(v any) string {
 	switch v := v.(type) {
 	case string:
 		if sqlserver {
-			// Without the N its characters are those of the database's own code page.
-			return "N" + engine.Literal(v)
+			return engine.NationalLiteral(v)
 		}
 		return engine.Literal(v)
 	case []byte:

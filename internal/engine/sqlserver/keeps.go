@@ -17,8 +17,12 @@ FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
 // keeps are what a table's columns lose of a value that SQL Server takes without a word: decimals, digits of a second,
 // a date's time of day, and a time's offset.
 func (d *DB) keeps(ctx context.Context, schema, name string) (map[string]sqldb.Column, error) {
+	return again(func() (map[string]sqldb.Column, error) { return d.readKeeps(ctx, schema, name) })
+}
+
+func (d *DB) readKeeps(ctx context.Context, schema, name string) (map[string]sqldb.Column, error) {
 	out := map[string]sqldb.Column{}
-	err := sqldb.Each(ctx, d.db, keepsSQL, []any{quote(schema, name)}, func(rows *sql.Rows) error {
+	err := d.each(ctx, keepsSQL, []any{quote(schema, name)}, func(rows *sql.Rows) error {
 		var column string
 		var k keeper
 		var length, precision int

@@ -14,7 +14,7 @@ import (
 )
 
 // The collations, each with its number and its code page, and how each code page reads every byte and pair of bytes, as
-// SQL Server answers it. Go's own tables of these pages read some bytes otherwise.
+// SQL Server answers it. Go's own tables of these pages read some bytes otherwise, and have letters SQL Server's lack.
 var (
 	//go:embed collations.txt.gz
 	collationsPacked []byte
@@ -22,7 +22,11 @@ var (
 	codePagesPacked []byte
 )
 
-const codePageUTF8 = 65001
+const (
+	codePageUTF8 = 65001
+	// noLetter is a pair of bytes that is no letter.
+	noLetter = uint16(utf8.RuneError)
+)
 
 type collation struct {
 	name string
@@ -87,11 +91,53 @@ var codePages = sync.OnceValue(func() map[int]*codePage {
 			pairs := new([256]uint16)
 			read(pairs)
 			page.pairs[begin[i]] = pairs
+			// SQL Server answers a question mark for a pair that is no letter, and in Japanese the middle dot, whose own
+			// pair is 81 45. Taken for what is stored, it would be written back in the pair's place.
+			for second, u := range pairs {
+				if u == '?' || number == 932 && u == '・' && (begin[i] != 0x81 || second != 0x45) {
+					pairs[second] = noLetter
+				}
+			}
 		}
 		out[number] = page
 	}
 	return out
 })
+
+// Letters are all that a VARCHAR of a code page can hold, each with the bytes it takes there. It is nil for a code page
+// that is not known, and for UTF-8, which holds every letter.
+func Letters(page int) map[rune]int {
+	letters, ok := codePageLetters()[page]
+	if !ok {
+		return nil
+	}
+	return letters()
+}
+
+var codePageLetters = sync.OnceValue(func() map[int]func() map[rune]int {
+	out := map[int]func() map[rune]int{}
+	for number, page := range codePages() {
+		out[number] = sync.OnceValue(page.letters)
+	}
+	return out
+})
+
+func (p *codePage) letters() map[rune]int {
+	out := map[rune]int{}
+	for _, second := range p.pairs {
+		for _, u := range second {
+			if u != noLetter {
+				out[rune(u)] = 2
+			}
+		}
+	}
+	for _, u := range p.single {
+		if u != 0xFFFF {
+			out[rune(u)] = 1
+		}
+	}
+	return out
+}
 
 // appendRune adds a letter as the code page has it, or a question mark.
 func (p *codePage) appendRune(out []byte, r rune) []byte {
@@ -144,13 +190,11 @@ func appendText(out, b []byte, of int32) ([]byte, error) {
 			continue
 		}
 		if i+1 == len(b) {
-			// Half a letter at the end reads as nothing.
+			out = utf8.AppendRune(out, utf8.RuneError)
 			break
 		}
 		out = utf8.AppendRune(out, rune(page.pairs[b[i]][b[i+1]]))
-		if b[i+1] != 0 {
-			i++
-		}
+		i++
 	}
 	return out, nil
 }

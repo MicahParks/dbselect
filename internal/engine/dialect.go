@@ -50,6 +50,9 @@ type Dialect struct {
 	// Value renders a parameter bound for column, compared with it, set into it, or inserted into it by an edit or
 	// an import, for an engine that converts no text to the column's type: the parameter itself where nil.
 	Value func(column, param string) string
+	// Literal renders text in the statement shown to the customer, for an engine whose strings are written otherwise
+	// than Literal writes them.
+	Literal func(text string) string
 	// Day renders a parameter holding a date as that day; NextDay, as the day after it.
 	Day     func(param string) string
 	NextDay func(param string) string
@@ -574,6 +577,8 @@ func (d Dialect) shown(column string, c *dbselectv1.Cell) string {
 		return "NULL"
 	case d.numbers[column] && Numeral(c.GetText()):
 		return c.GetText()
+	case d.Literal != nil:
+		return d.Literal(c.GetText())
 	}
 	return Literal(c.GetText())
 }

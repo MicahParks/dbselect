@@ -25,7 +25,7 @@ func TestMadeAgain(t *testing.T) {
 		}
 		et.Exec(t, db,
 			"CREATE TABLE again_p (id INT PRIMARY KEY)",
-			"CREATE TABLE again_t (id INT NOT NULL, p INT CONSTRAINT again_d DEFAULT 1, note VARCHAR(20), CONSTRAINT again_pk PRIMARY KEY (id), "+
+			"CREATE TABLE again_t (id INT NOT NULL, p INT CONSTRAINT again_d DEFAULT 1, note VARCHAR(20), made INT DEFAULT 1, CONSTRAINT again_pk PRIMARY KEY (id), "+
 				"CONSTRAINT again_c CHECK (p > 0), CONSTRAINT again_f FOREIGN KEY (p) REFERENCES again_p (id))",
 			"CREATE INDEX again_x ON again_t (note)",
 			under(`CREATE VIEW again_was AS SELECT id, "text" AS said FROM dbo.again_t WHERE note <> NULL`),
@@ -39,6 +39,9 @@ func TestMadeAgain(t *testing.T) {
 			"EXEC sp_settriggerorder 'again_first', 'Last', 'DELETE'",
 			described("TRIGGER", "again_first"), described("INDEX", "again_x"), described("CONSTRAINT", "again_pk"), described("CONSTRAINT", "again_c"),
 			described("CONSTRAINT", "again_f"), described("CONSTRAINT", "again_d"),
+			// Its default has a name that the server made up.
+			"DECLARE @made SYSNAME = (SELECT name FROM sys.default_constraints WHERE parent_object_id = OBJECT_ID('again_t') AND name <> 'again_d'); "+
+				"EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', 'dbo', 'TABLE', 'again_t', 'CONSTRAINT', @made",
 			"CREATE VIEW again_i WITH SCHEMABINDING AS SELECT id, note FROM dbo.again_t",
 			"CREATE UNIQUE CLUSTERED INDEX again_ix ON again_i (id)",
 			"EXEC sp_addextendedproperty 'MS_Description', 'kept', 'SCHEMA', 'dbo', 'VIEW', 'again_i', 'INDEX', 'again_ix'",
@@ -114,6 +117,7 @@ func TestMadeAgain(t *testing.T) {
 		const primary, check, foreign = dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK, dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
 		change("again_t", gone("again_pk", primary), gone("again_c", check), gone("again_f", foreign), dbselectv1.TableChange_builder{DropIndex: new("again_x")}.Build(),
 			dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: new("p"), DefaultValue: new("2")}.Build()}.Build(),
+			dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: new("made"), DataType: new("bigint")}.Build()}.Build(),
 			key("again_pk", primary, func(c *dbselectv1.ConstraintSpec) { c.SetColumns([]string{"id"}) }),
 			key("again_c", check, func(c *dbselectv1.ConstraintSpec) { c.SetCheck("p > 1") }),
 			key("again_f", foreign, func(c *dbselectv1.ConstraintSpec) {
@@ -126,6 +130,6 @@ func TestMadeAgain(t *testing.T) {
 			dbselectv1.TableChange_builder{AddIndex: dbselectv1.IndexSpec_builder{Name: new("again_x"), Columns: []string{"note", "id"}}.Build()}.Build())
 		expect("what is described", "SELECT STRING_AGG(name, ', ') WITHIN GROUP (ORDER BY name) FROM (SELECT o.name FROM sys.extended_properties p JOIN sys.objects o ON o.object_id = p.major_id "+
 			"WHERE p.class = 1 AND o.parent_object_id = OBJECT_ID('again_t') AND p.value = 'kept' UNION ALL SELECT i.name FROM sys.extended_properties p "+
-			"JOIN sys.indexes i ON i.object_id = p.major_id AND i.index_id = p.minor_id WHERE p.class = 7 AND p.major_id = OBJECT_ID('again_t')) x", "again_c, again_d, again_f, again_first, again_pk, again_x")
+			"JOIN sys.indexes i ON i.object_id = p.major_id AND i.index_id = p.minor_id WHERE p.class = 7 AND p.major_id = OBJECT_ID('again_t')) x", "again_c, again_d, again_f, again_first, again_pk, again_x, DF_again_t_made")
 	})
 }

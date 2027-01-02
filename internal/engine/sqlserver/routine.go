@@ -104,6 +104,10 @@ func (d *DB) Routine(ctx context.Context, schema, id string) (*dbselectv1.Routin
 }
 
 func (d *DB) readRoutines(ctx context.Context, schema, name string) ([]*dbselectv1.RoutineDetails, error) {
+	return again(func() ([]*dbselectv1.RoutineDetails, error) { return d.routines(ctx, schema, name) })
+}
+
+func (d *DB) routines(ctx context.Context, schema, name string) ([]*dbselectv1.RoutineDetails, error) {
 	args := []any{schema, name}
 	var out []*dbselectv1.RoutineDetails
 	byName := map[string]*dbselectv1.RoutineDetails{}
@@ -657,7 +661,7 @@ func (d *DB) PlanRoutine(ctx context.Context, routine *dbselectv1.RoutineDetails
 		schema = routine.GetSchema()
 	}
 	var ansiNulls, quotedIdentifier, same bool
-	err = d.db.QueryRowContext(ctx, settingsSQL, quote(routine.GetSchema(), routine.GetName()), quote(schema, p.Name.Text)).Scan(&ansiNulls, &quotedIdentifier, &same)
+	err = d.row(ctx, settingsSQL, quote(routine.GetSchema(), routine.GetName()), quote(schema, p.Name.Text)).Scan(&ansiNulls, &quotedIdentifier, &same)
 	if errors.Is(err, sql.ErrNoRows) {
 		return plan, fmt.Errorf("%w: %s.%s", engine.ErrRoutineNotFound, routine.GetSchema(), routine.GetName())
 	}

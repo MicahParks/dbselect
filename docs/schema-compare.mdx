@@ -132,7 +132,7 @@ Each file names:
 - on the down, the rows and values it doesn't bring back
 - what the database may refuse, such as a column that takes no NULL added to a table with rows
 - what the schema itself stands in the way of, such as an index on a column that gets a new type on SQL Server
-- what it doesn't keep, such as the grants on a view it has to make again
+- what it doesn't keep, such as the grants on a view it has to make again, or the description of an index on SQL Server
 - each difference [left to you](#changes-dbselect-leaves-to-you), with both sides' text
 - each difference you left unchecked
 - what a compare doesn't look at
@@ -212,13 +212,13 @@ Schema compare covers what a table's **Structure** tab [can change](/docs/schema
 
 What the target lacks is made. Schema compare leaves out grants, owners, and the other types you make yourself. It doesn't look at these either, so two schemas can differ in them and show no difference:
 
-| Database   | Not compared                                                                                                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL | Whether a table is unlogged, a column's storage and compression, and the fill factor of a key's index                      |
-| MySQL      | A view's definer, and an index's comment and visibility                                                                    |
-| MariaDB    | As MySQL                                                                                                                   |
-| SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, and how long a history is kept |
-| Oracle     | How a table is partitioned, an index's visibility and compression, and the number an identity column starts at             |
+| Database   | Not compared                                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | Whether a table is unlogged, a column's storage and compression, and the fill factor of a key's index                                                                                                                     |
+| MySQL      | A view's definer, and an index's comment and visibility                                                                                                                                                                   |
+| MariaDB    | As MySQL                                                                                                                                                                                                                  |
+| SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, how long a history is kept, the description of an index, a constraint, or a trigger, and whether a trigger runs first or last |
+| Oracle     | How a table is partitioned, an index's visibility and compression, and the number an identity column starts at                                                                                                            |
 
 A change that makes an index again on SQL Server or Oracle keeps the target's own compression, tablespace or filegroup, and the rest.
 

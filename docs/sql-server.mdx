@@ -175,7 +175,7 @@ SQL Server turns some text into another value without an error. An edit or an im
 - anything but `0`, `1`, `true`, or `false` for a `bit`
 - a decimal comma in a `money` column, where SQL Server would read `1,5` as `15`
 - text longer than a UUID for a `uniqueidentifier`
-- a character that a `varchar`, `char`, or `text` column's code page lacks, which would be stored as `?` or a similar letter. For a Traditional Chinese code page, an import checks this and an edit doesn't.
+- a character that a `varchar`, `char`, or `text` column's code page lacks, which would be stored as `?` or a similar letter
 - text that ends in blanks past the length of a `varchar` or `nvarchar` column, which SQL Server would cut
 
 A `json` column keeps a number too large for JavaScript whole through an edit. Its filters, distinct values, and imports work as a text column's do.

@@ -94,21 +94,25 @@ type assessing struct {
 // Assess judges by rules TestImpact measures: the lock each change held, the pages it read, and the log it wrote. It
 // measures them on Developer edition, which does what Enterprise does, and holds on Standard and Express.
 func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (*dbselectv1.TableImpact, error) {
+	return again(func() (*dbselectv1.TableImpact, error) { return d.assess(ctx, schema, name, changes) })
+}
+
+func (d *DB) assess(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (*dbselectv1.TableImpact, error) {
 	a := assessing{d: d, schema: schema, name: name, rel: quote(schema, name), columns: map[string]impactColumn{}, indexes: map[string]int{}}
 	var id int
 	var size, rows int64
 	var inMemory, temporal, parts, compressed int
-	err := d.db.QueryRowContext(ctx, impactSQL, a.rel).Scan(&id, &a.kind, &a.engineEdition, &a.edition, &a.major, &a.collation, &inMemory, &temporal)
+	err := d.row(ctx, impactSQL, a.rel).Scan(&id, &a.kind, &a.engineEdition, &a.edition, &a.major, &a.collation, &inMemory, &temporal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the table: %w", err)
 	}
-	if err := d.db.QueryRowContext(ctx, impactPagesSQL, id).Scan(&size); err != nil {
+	if err := d.row(ctx, impactPagesSQL, id).Scan(&size); err != nil {
 		return nil, fmt.Errorf("failed to read the table's size: %w", err)
 	}
-	if err := d.db.QueryRowContext(ctx, impactRowsSQL, id).Scan(&rows, &parts, &compressed); err != nil {
+	if err := d.row(ctx, impactRowsSQL, id).Scan(&rows, &parts, &compressed); err != nil {
 		return nil, fmt.Errorf("failed to read the table's rows: %w", err)
 	}
 	err = d.each(ctx, impactColumnsSQL, []any{id}, func(rows *sql.Rows) error {

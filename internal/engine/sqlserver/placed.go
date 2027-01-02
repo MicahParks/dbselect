@@ -78,6 +78,10 @@ type placedIndex struct {
 	compression []string
 }
 
+func (d *DB) placedIndexes(ctx context.Context, object int64) ([]*placedIndex, error) {
+	return again(func() ([]*placedIndex, error) { return placedIndexes(ctx, d.db, object) })
+}
+
 func placedIndexes(ctx context.Context, q sqldb.Queryer, object int64) ([]*placedIndex, error) {
 	var out []*placedIndex
 	byID := map[int64]*placedIndex{}

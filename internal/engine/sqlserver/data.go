@@ -53,21 +53,20 @@ var dataDialect = engine.DataDialect{
 	},
 }
 
-// misread is what no literal of a script can hold: a line break after a backslash, which SQL Server drops with it,
-// and what sqlcmd and Management Studio take for their own within one, a line of GO or of a command and a
-// variable's $(.
-var misread = regexp.MustCompile(`(?i)\\\r?\n|\n[ \t]*(?:GO\b|:|!!)|\$\(`)
+// misread is what no literal of a script can hold, since sqlcmd and Management Studio take it for their own within one: a
+// line of GO or of a command, and a variable's $(.
+var misread = regexp.MustCompile(`(?i)\n[ \t]*(?:GO\b|:|!!)|\$\(`)
 
 // text writes a literal, with a mark for each character that would be misread and what puts it back.
 func text(value string) string {
 	at := misread.FindAllStringIndex(value, -1)
 	if at == nil {
-		return "N" + engine.Literal(value)
+		return nLiteral(value)
 	}
-	signs := engine.Marks(value, "\u240A", "\u240D", "\u2982")
-	marks := []struct{ of, sign, by string }{{"\n", signs[0], "NCHAR(10)"}, {"\r", signs[1], "NCHAR(13)"}, {"$(", signs[2], "N'$'"}}
+	signs := engine.Marks(value, "\u240A", "\u2982")
+	marks := []struct{ of, sign, by string }{{"\n", signs[0], "NCHAR(10)"}, {"$(", signs[1], "N'$'"}}
 	var b strings.Builder
-	used := [3]bool{}
+	used := [2]bool{}
 	start := 0
 	for _, m := range at {
 		b.WriteString(value[start:m[0]])
@@ -83,7 +82,7 @@ func text(value string) string {
 	}
 	b.WriteString(value[start:])
 	// A replacement is cut at 4,000 characters unless its text may be longer, and finds a mark by its code alone.
-	out := "CONVERT(NVARCHAR(MAX), N" + engine.Literal(b.String()) + ") COLLATE Latin1_General_BIN2"
+	out := "CONVERT(NVARCHAR(MAX), " + nLiteral(b.String()) + ") COLLATE Latin1_General_BIN2"
 	for i, mark := range marks {
 		if used[i] {
 			out = "REPLACE(" + out + ", N'" + mark.sign + "', " + mark.by + ")"
@@ -105,6 +104,10 @@ FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.user_type_id
 WHERE c.object_id = OBJECT_ID(@p1)`
 
 func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
+	return again(func() (engine.DataTable, error) { return d.dataTable(ctx, schema, name) })
+}
+
+func (d *DB) dataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
 	r, err := d.Relation(ctx, schema, name)
 	if err != nil {
 		return engine.DataTable{}, err
@@ -248,7 +251,7 @@ func (d *DB) bytewise(expr string) string {
 }
 
 func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-	return d.cascader(d.db).Referencing(ctx, schema, name)
+	return again(func() ([]engine.ForeignKey, error) { return d.cascader(d.db).Referencing(ctx, schema, name) })
 }
 
 const isolationSQL = `SELECT snapshot_isolation_state, is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID()`
@@ -259,7 +262,7 @@ const isolationSQL = `SELECT snapshot_isolation_state, is_read_committed_snapsho
 func (d *DB) DataReader(ctx context.Context, beside bool) (engine.DataReader, error) {
 	var snapshot int
 	var versions bool
-	if err := d.db.QueryRowContext(ctx, isolationSQL).Scan(&snapshot, &versions); err != nil {
+	if err := d.row(ctx, isolationSQL).Scan(&snapshot, &versions); err != nil {
 		return nil, fmt.Errorf("failed to read the database's isolation: %w", err)
 	}
 	level, moves := "SNAPSHOT", ""

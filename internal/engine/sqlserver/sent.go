@@ -77,7 +77,8 @@ func sentNumber(text string) (string, error) {
 	if !written.MatchString(text) {
 		return "", errors.New("it has no digit, and SQL Server may make it 0")
 	}
-	return text, nil
+	// SQL Server reads a number past any blanks, but not past 4,000 of them.
+	return strings.Trim(text, " "), nil
 }
 
 func sentMoney(text string) (string, error) {
