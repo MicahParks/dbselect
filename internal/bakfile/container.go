@@ -11,7 +11,8 @@ import (
 	"sync"
 
 	"github.com/klauspost/compress/zstd"
-	"golang.org/x/sync/errgroup"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // A compressed or an encrypted backup is a container of its own: a header, then for each backup set a chain of blocks,
@@ -152,7 +153,7 @@ type hint struct {
 // file is read through once, and the first bytes of every block are unpacked on the way for the pages they begin.
 func readChain(ctx context.Context, f *mediaFile, c *container, from, until int64) (*chain, []hint, error) {
 	out := &chain{file: f, container: c}
-	group, ctx := errgroup.WithContext(ctx)
+	group, ctx := crash.WithContext(ctx)
 	group.SetLimit(runtime.GOMAXPROCS(0))
 	var hinted [][]hint
 	var logical int64

@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // spacing is about how many bytes of a table's rows are between two of the places kept of it, to begin with, and
@@ -79,24 +81,22 @@ func (p *pass) run() error {
 			p.mu.Unlock()
 			return nil
 		case itemComment:
-			p.mu.Lock()
-			p.comments(string(p.decode(it.text)))
-			p.mu.Unlock()
+			p.locked(func() { p.comments(string(p.decode(it.text))) })
 		case itemCommand:
-			p.mu.Lock()
-			p.settle(nil)
-			p.note(ClientCommand, it.line, "", it.text)
-			if p.reader.state.database != "" && !p.cluster && p.facts.Database == "" {
-				p.facts.Database = p.reader.state.database
-			}
-			p.mu.Unlock()
+			p.locked(func() {
+				p.settle(nil)
+				p.note(ClientCommand, it.line, "", it.text)
+				if p.reader.state.database != "" && !p.cluster && p.facts.Database == "" {
+					p.facts.Database = p.reader.state.database
+				}
+			})
 		case itemStatement:
-			p.mu.Lock()
-			err := p.statement(p.decode(it.text), it, &p.reader.state)
-			if e := p.reader.state.encoding; e != "" {
-				p.facts.Encoding = encodingName(p.sql, e)
-			}
-			p.mu.Unlock()
+			p.locked(func() {
+				err = p.statement(p.decode(it.text), it, &p.reader.state)
+				if e := p.reader.state.encoding; e != "" {
+					p.facts.Encoding = encodingName(p.sql, e)
+				}
+			})
 			if err != nil {
 				return err
 			}
@@ -127,14 +127,13 @@ func (p *pass) snapshot() *state {
 
 // rows reads the rows of a COPY or an INSERT, for how many there are and where.
 func (p *pass) rows(it item) error {
-	b := p.body
-	p.mu.Lock()
-	p.statements++
-	t := p.only
-	if t == nil {
-		t = p.table(it.name, &p.reader.state)
-	}
-	p.mu.Unlock()
+	b, t := p.body, p.only
+	p.locked(func() {
+		p.statements++
+		if t == nil {
+			t = p.table(it.name, &p.reader.state)
+		}
+	})
 	if b.unreadable {
 		p.mu.Lock()
 		p.note(Statement, it.line, "the rows of a COPY in another layout", nil)
@@ -166,11 +165,12 @@ func (p *pass) rows(it item) error {
 		for _, name := range names {
 			t.Columns = append(t.Columns, Column{Name: valid([]byte(name))})
 		}
-		p.mu.Lock()
-		t.Database, t.Schema, t.Name = p.place(it.name, &p.reader.state)
-		p.facts.DataOnly = len(p.tables) == 0 || p.facts.DataOnly
-		err := p.addTable(t)
-		p.mu.Unlock()
+		var err error
+		p.locked(func() {
+			t.Database, t.Schema, t.Name = p.place(it.name, &p.reader.state)
+			p.facts.DataOnly = len(p.tables) == 0 || p.facts.DataOnly
+			err = p.addTable(t)
+		})
 		if err != nil {
 			return err
 		}
@@ -427,7 +427,10 @@ func (d *Dump) index(t *Table) {
 	t.indexing = true
 	d.readers++
 	d.reads.Go(func() {
-		err := d.entry(d.ctx, t)
+		err := func() (err error) {
+			defer crash.Reported(&err)
+			return d.entry(d.ctx, t)
+		}()
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		d.readers--

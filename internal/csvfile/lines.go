@@ -5,6 +5,8 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // linesBlock is how much of a file one count of its lines is of.
@@ -57,7 +59,7 @@ func (f *File) countLines(ctx context.Context, last int64) error {
 	counts := make([]int64, last-have)
 	errs := make([]error, f.options.Workers)
 	var next atomic.Int64
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	for w := range errs {
 		wg.Go(func() {
 			var raw []byte

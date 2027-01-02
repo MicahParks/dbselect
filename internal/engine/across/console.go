@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -171,7 +172,7 @@ type sender struct {
 // every sends the statement's progress so often, until the returned func is called.
 func (s *sender) every(d time.Duration) (stop func()) {
 	ended, done := make(chan struct{}), make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(done)
 		ticks, watch := time.NewTicker(d), time.NewTicker(watchEvery)
 		defer ticks.Stop()
@@ -190,7 +191,7 @@ func (s *sender) every(d time.Duration) (stop func()) {
 				s.mu.Unlock()
 			}
 		}
-	}()
+	})
 	return func() {
 		close(ended)
 		<-done

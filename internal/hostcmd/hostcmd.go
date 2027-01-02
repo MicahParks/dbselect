@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 const (
@@ -154,10 +156,10 @@ func (c *Cmd) Start() error {
 		_ = w.Close()
 		return err
 	}
-	go func() {
+	crash.Go(func() {
 		_, _ = w.Write(c.env)
 		_ = w.Close()
-	}()
+	})
 	return nil
 }
 

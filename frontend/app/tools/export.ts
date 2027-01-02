@@ -8,6 +8,7 @@ import {
   type GetRowsRequestSchema,
   type ParquetLosses,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type { Extension } from "~/lib/desktop";
 import { engineText, takesInserts } from "~/lib/engine";
 import { utf16Index } from "~/lib/text";
 import { requested, type Parameters } from "~/workspace/parameters";
@@ -54,7 +55,7 @@ export function shownText(statement: Statement): string | undefined {
 export interface FileFormat {
   id: string;
   label: string;
-  extension: string;
+  extension: Extension;
   format: ExportFormat;
 }
 

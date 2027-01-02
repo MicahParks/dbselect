@@ -6,6 +6,13 @@ import (
 	"testing"
 )
 
+// oldStrings are PostgreSQL's with standard_conforming_strings off; ansiQuotes, MySQL's with that sql_mode.
+var oldStrings, ansiQuotes = func() (Syntax, Syntax) {
+	old, ansi := PostgreSQL, MySQL
+	old.BackslashEscapes, ansi.StringQuotes = true, false
+	return old, ansi
+}()
+
 func TestPlaceholders(t *testing.T) {
 	for name, tt := range map[string]struct {
 		sql    string
@@ -98,9 +105,14 @@ func TestPlaceholders(t *testing.T) {
 		"a table named for one":     {"CREATE TABLE t AS SELECT :a AS function", PostgreSQL, []string{"a"}},
 		"altering a table":          {"ALTER TABLE t ADD CHECK (a > :a)", PostgreSQL, []string{"a"}},
 		"not Firebird's":            {"EXECUTE p(:a)", PostgreSQL, []string{"a"}},
-		"an open string":            {"SELECT 'a :b", PostgreSQL, nil},
-		"an open comment":           {"SELECT 1 /* :b", PostgreSQL, nil},
-		"unbalanced":                {"SELECT 1)) + :a", PostgreSQL, []string{"a"}},
+		"a backslash in a name, PostgreSQL's old strings": {
+			`SELECT 1 AS "a\", 'it\'s :b', :c AS "d\"`, oldStrings, []string{"c"},
+		},
+		"a backslash in a name, MySQL's ANSI_QUOTES": {"SELECT 1 AS \"a\\\", :b, '\\' :c', :d", ansiQuotes, []string{"b", "d"}},
+		"a backslash in ClickHouse's name":           {`SELECT 1 AS "a\" :b", 2 AS ` + "`c\\` :d`" + `, :e`, ClickHouse, []string{"e"}},
+		"an open string":                             {"SELECT 'a :b", PostgreSQL, nil},
+		"an open comment":                            {"SELECT 1 /* :b", PostgreSQL, nil},
+		"unbalanced":                                 {"SELECT 1)) + :a", PostgreSQL, []string{"a"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got []string
@@ -141,13 +153,18 @@ func TestPlaceholderAfter(t *testing.T) {
 }
 
 func TestOwnParameter(t *testing.T) {
-	for name, tt := range map[string]struct{ sql, want string }{
-		"none":     {"SELECT :a, '$1', $$ $2 $$, a$3, E'\\'$4' -- $5", ""},
-		"one":      {"SELECT :a, $12::int", "$12"},
-		"in a tag": {"SELECT $a$ $1 $a$, $2", "$2"},
+	for name, tt := range map[string]struct {
+		sql    string
+		syntax Syntax
+		want   string
+	}{
+		"none":                 {"SELECT :a, '$1', $$ $2 $$, a$3, E'\\'$4' -- $5", PostgreSQL, ""},
+		"one":                  {"SELECT :a, $12::int", PostgreSQL, "$12"},
+		"in a tag":             {"SELECT $a$ $1 $a$, $2", PostgreSQL, "$2"},
+		"a backslash in names": {`SELECT 1 AS "a\", '\' $1', $2 AS "b\"`, oldStrings, "$2"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := OwnParameter(tt.sql, PostgreSQL); got != tt.want {
+			if got := OwnParameter(tt.sql, tt.syntax); got != tt.want {
 				t.Errorf("OwnParameter(%q) = %q, want %q", tt.sql, got, tt.want)
 			}
 		})

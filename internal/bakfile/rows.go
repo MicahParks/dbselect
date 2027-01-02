@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sort"
 	"sync"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 const (
@@ -295,7 +297,7 @@ type Rows struct {
 	ended  bool
 
 	ahead, width int
-	waiting      sync.WaitGroup
+	waiting      crash.WaitGroup
 }
 
 // Scan reads the table's rows from one on, the first being 0, in an order that is the same every time.

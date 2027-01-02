@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -202,22 +203,15 @@ func (d *DB) Catalog(ctx context.Context, _ bool) ([]*dbselectv1.Schema, error) 
 		names = append(names, page.TableNames...)
 	}
 	relations := make([]*dbselectv1.Relation, len(names))
-	errs := make([]error, len(names))
-	work := make(chan int)
-	var wg sync.WaitGroup
-	for range min(describers, len(names)) {
-		wg.Go(func() {
-			for i := range work {
-				relations[i], errs[i] = d.listed(ctx, names[i])
-			}
+	g, gctx := crash.WithContext(ctx)
+	g.SetLimit(describers)
+	for i, name := range names {
+		g.Go(func() (err error) {
+			relations[i], err = d.listed(gctx, name)
+			return err
 		})
 	}
-	for i := range names {
-		work <- i
-	}
-	close(work)
-	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 	return []*dbselectv1.Schema{dbselectv1.Schema_builder{

@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -76,7 +77,7 @@ func (r *Run) Do(ctx context.Context) error {
 		return err
 	}
 
-	var running sync.WaitGroup
+	var running crash.WaitGroup
 	waiting := make([]int, len(r.Targets))
 	for i := range waiting {
 		waiting[i] = i
@@ -111,7 +112,14 @@ func (r *Run) Do(ctx context.Context) error {
 }
 
 // target runs the statement on one database and returns its last event, its connection closed.
-func (r *Run) target(ctx context.Context, i int, send func(int, *dbselectv1.RunOnManyResponse) error) *dbselectv1.RunOnManyResponse {
+func (r *Run) target(ctx context.Context, i int, send func(int, *dbselectv1.RunOnManyResponse) error) (last *dbselectv1.RunOnManyResponse) {
+	var crashed error
+	defer func() {
+		if crashed != nil {
+			last = failed(dbselectv1.TargetFailure_TARGET_FAILURE_REFUSED, message(crashed.Error()))
+		}
+	}()
+	defer crash.Reported(&crashed)
 	t := r.Targets[i]
 	opening := dbselectv1.TargetOpening_builder{SecretAsked: &t.AsksSecret}.Build()
 	if err := send(i, dbselectv1.RunOnManyResponse_builder{Opening: opening}.Build()); err != nil {

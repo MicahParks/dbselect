@@ -807,7 +807,9 @@ func parse(text string) (*chain, error) {
 			if len(c.members) == 0 {
 				return nil, p.fail("expected a method")
 			}
-			m = c.members[len(c.members)-1]
+			if m = c.members[len(c.members)-1]; m.call {
+				return nil, p.fail("expected a method, or the statement to end")
+			}
 			c.members = c.members[:len(c.members)-1]
 		case ';', 0:
 			if err := p.end(); err != nil {

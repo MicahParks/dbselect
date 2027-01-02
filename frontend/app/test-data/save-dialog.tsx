@@ -59,7 +59,7 @@ export function SaveDialog({
         </p>
         <SavePath
           named={`${fileNameOf(`${schema} test data`, "test data")}.sql`}
-          extension="sql"
+          extension=".sql"
           value={file.path}
           onChange={(change) => setFile((now) => ({ ...now, ...change }))}
         />

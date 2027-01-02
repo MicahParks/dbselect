@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -510,7 +511,7 @@ func (r *debugRun) Resume(ctx context.Context, step dbselectv1.DebugStep) (engin
 	starting := !r.started
 	if starting {
 		r.started = true
-		go r.run()
+		crash.Go(r.run)
 		if _, ok, err := r.next(ctx, synchronize, r.called); err != nil || !ok {
 			return r.ended(ctx, err)
 		}
@@ -752,7 +753,15 @@ func (r *debugRun) printed() error {
 // run makes the customer's call in the target, and sends what it hands back.
 func (r *debugRun) run() {
 	defer close(r.sent)
-	err := r.target.Run(r.callCtx, r.call.RoutineCall, false, r.call.Send, func(ctx context.Context, run *sqldb.RoutineRun) (string, error) {
+	var err error
+	defer func() {
+		if !over(r.called) {
+			r.callErr = err
+			close(r.called)
+		}
+	}()
+	defer crash.Reported(&err)
+	err = r.target.Run(r.callCtx, r.call.RoutineCall, false, r.call.Send, func(ctx context.Context, run *sqldb.RoutineRun) (string, error) {
 		outputs, tag, err := r.make(ctx, run)
 		r.callErr = err
 		close(r.called)
@@ -762,10 +771,6 @@ func (r *debugRun) run() {
 		}
 		return tag, run.Send.Outputs(outputs)
 	})
-	if !over(r.called) {
-		r.callErr = err
-		close(r.called)
-	}
 }
 
 func (r *debugRun) make(ctx context.Context, run *sqldb.RoutineRun) ([]*dbselectv1.RoutineOutput, string, error) {
@@ -831,10 +836,11 @@ func (r *debugRun) hold(ctx context.Context) error {
 		return err
 	}
 	r.held = make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(r.held)
+		defer crash.Reported(&r.heldErr)
 		_, r.heldErr = r.target.Conn().ExecContext(r.callCtx, holdSQL, goora.Out{Dest: &r.became, Size: 200})
-	}()
+	})
 	if _, ok, err := r.next(ctx, synchronize, r.held); err != nil || !ok {
 		return errors.Join(err, r.unheld(ok))
 	}
@@ -1177,7 +1183,7 @@ func (r *debugRun) Stop(ctx context.Context) string {
 		done = r.held
 	}
 	stopped := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(stopped)
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -1187,7 +1193,7 @@ func (r *debugRun) Stop(ctx context.Context) string {
 		if !over(done) {
 			_ = r.release(ctx, flagAbort, done)
 		}
-	}()
+	})
 	waits := time.NewTicker(time.Second)
 	defer waits.Stop()
 	for ticks := 0; !over(done) && ctx.Err() == nil && ticks < stopTicks; ticks++ {
@@ -1211,12 +1217,12 @@ func (r *debugRun) Stop(ctx context.Context) string {
 		close(r.drained)
 	}
 	closed := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(closed)
 		<-done
 		<-stopped
 		r.closeAll()
-	}()
+	})
 	if left == "" {
 		select {
 		case <-closed:

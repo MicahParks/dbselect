@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -297,12 +298,12 @@ func (p *Plan) readers(ctx context.Context, beside bool) (source, target engine.
 		err    error
 	}
 	other := make(chan opened, 1)
-	go func() {
+	crash.Go(func() {
 		var o opened
 		defer func() { other <- o }()
-		defer caught(&o.err)
+		defer crash.Caught(&o.err)
 		o.reader, o.err = p.Target.DB.DataReader(ctx, beside)
-	}()
+	})
 	source, err = p.Source.DB.DataReader(ctx, beside)
 	o := <-other
 	if err != nil || o.err != nil {
@@ -312,7 +313,7 @@ func (p *Plan) readers(ctx context.Context, beside bool) (source, target engine.
 		if o.err == nil {
 			o.reader.Close()
 		}
-		return nil, nil, rethrown(errors.Join(err, o.err))
+		return nil, nil, crash.Rethrown(errors.Join(err, o.err))
 	}
 	return source, o.reader, nil
 }

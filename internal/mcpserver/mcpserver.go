@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"runtime/debug"
 	"strings"
 	"time"
 
@@ -20,6 +19,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/license"
@@ -150,12 +150,13 @@ func (s *Server) recovered(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (result mcp.Result, err error) {
 		defer func() {
 			if r := recover(); r != nil {
+				p := crash.Of(r)
 				s.l.ErrorContext(ctx, "MCP call panicked",
 					"method", method,
-					"panic", fmt.Sprint(r),
-					"stack", string(debug.Stack()),
+					"panic", fmt.Sprint(p.Value),
+					"stack", string(p.Stack),
 				)
-				s.reporter.Recovered(r, method)
+				s.reporter.Recovered(p, method)
 				result, err = nil, errors.New("internal error")
 			}
 		}()

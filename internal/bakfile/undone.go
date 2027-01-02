@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"sync"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // Under accelerated recovery a rollback leaves the rows a transaction wrote as they are, and readers go by a list of the
@@ -241,7 +241,7 @@ func (d *Database) holds(ctx context.Context, units []*allocUnit, left map[uint6
 	if len(left) == 0 {
 		return false, nil
 	}
-	group, within := errgroup.WithContext(ctx)
+	group, within := crash.WithContext(ctx)
 	group.SetLimit(runtime.GOMAXPROCS(0))
 	look := func(unit uint64, pages []pageID) {
 		group.Go(func() error {

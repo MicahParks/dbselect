@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"sync"
 	"sync/atomic"
 	"unicode/utf8"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/progress"
 )
 
@@ -74,7 +74,7 @@ func (f *File) parallel(ctx context.Context, fn func(ctx context.Context, worker
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	var next atomic.Int64
-	var wg sync.WaitGroup
+	wg := crash.WaitGroup{Stop: func() { stop(nil) }}
 	count, done := len(f.segments)-1, progress.Of(ctx)
 	for w := range min(f.options.Workers, count) {
 		wg.Go(func() {
@@ -123,7 +123,7 @@ type blockRow struct {
 type Rows struct {
 	f     *File
 	stop  context.CancelFunc
-	wg    sync.WaitGroup
+	wg    crash.WaitGroup
 	ready []chan *block
 	free  chan *block
 	at    int
@@ -182,6 +182,7 @@ func (f *File) scan(ctx context.Context, segments []mark, from int64) *Rows {
 }
 
 func (b *block) load(f *File, from, to mark) {
+	defer crash.Caught(&b.err)
 	// The last row handed over left the buffer a slice of the block's fields.
 	b.buffer.fields, b.fields, b.rows = nil, b.fields[:0], b.rows[:0]
 	if b.foreign != nil {
@@ -236,7 +237,7 @@ func (r *Rows) Next(ctx context.Context) bool {
 			}
 			r.at++
 			r.row = 0
-			if r.err = r.block.err; r.err != nil {
+			if r.err = crash.Rethrown(r.block.err); r.err != nil {
 				return false
 			}
 			r.cur.b = &r.block.buffer

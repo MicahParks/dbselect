@@ -144,7 +144,7 @@ SET NOCOUNT ON;
 DECLARE @history INT = (SELECT history_table_id FROM sys.tables WHERE object_id = @p1);
 
 SELECT i.object_id, SCHEMA_NAME(o.schema_id), o.name, i.name, i.type, LOWER(i.type_desc), i.is_unique, i.is_primary_key, i.is_unique_constraint,
-       COALESCE(i.filter_definition, ''), COALESCE(COL_NAME(ic.object_id, ic.column_id), ''), COALESCE(ic.is_included_column, 0), COALESCE(ic.key_ordinal, 0)
+       COALESCE(i.filter_definition, ''), COALESCE(COL_NAME(ic.object_id, ic.column_id), ''), COALESCE(ic.is_included_column, 0), COALESCE(ic.key_ordinal, 0), COALESCE(ic.is_descending_key, 0)
 FROM sys.indexes i
 JOIN sys.objects o ON o.object_id = i.object_id
 LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
@@ -828,9 +828,9 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 	err := d.batch(ctx, partsSQL, []any{o.id, change.column}, func(rows *sql.Rows) error {
 		next := &tableIndex{}
 		var column string
-		var included bool
+		var included, descending bool
 		var ordinal int
-		if err := rows.Scan(&next.id, &next.schema, &next.table, &next.name, &next.indexType, &next.method, &next.unique, &next.primary, &next.constraint, &next.filter, &column, &included, &ordinal); err != nil {
+		if err := rows.Scan(&next.id, &next.schema, &next.table, &next.name, &next.indexType, &next.method, &next.unique, &next.primary, &next.constraint, &next.filter, &column, &included, &ordinal, &descending); err != nil {
 			return err
 		}
 		if index == nil || index.id != next.id || index.name != next.name {
@@ -840,7 +840,7 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 		switch {
 		case column == "":
 		case ordinal > 0:
-			index.keys = append(index.keys, column)
+			index.keys, index.descending = append(index.keys, column), append(index.descending, descending)
 		case included:
 			index.included = append(index.included, column)
 		default:
@@ -933,6 +933,8 @@ type tableIndex struct {
 	method, filter              string
 	unique, primary, constraint bool
 	keys, included, others      []string
+	// descending says it of each of keys.
+	descending []bool
 }
 
 func (i *tableIndex) kind() dbselectv1.DependencyKind {
@@ -943,11 +945,18 @@ func (i *tableIndex) kind() dbselectv1.DependencyKind {
 }
 
 func (i *tableIndex) definition() string {
+	parts := make([]string, len(i.keys))
+	for n, column := range i.keys {
+		if parts[n] = quote(column); i.descending[n] {
+			parts[n] += " DESC"
+		}
+	}
+	keys := strings.Join(parts, ", ")
 	switch {
 	case i.primary:
-		return "PRIMARY KEY (" + dialect.Columns(i.keys) + ")"
+		return "PRIMARY KEY (" + keys + ")"
 	case i.constraint:
-		return "UNIQUE (" + dialect.Columns(i.keys) + ")"
+		return "UNIQUE (" + keys + ")"
 	}
 	definition := "CREATE "
 	if i.unique {
@@ -956,7 +965,7 @@ func (i *tableIndex) definition() string {
 	definition += strings.ToUpper(i.method) + " INDEX " + quote(i.name) + " ON " + quote(i.schema, i.table)
 	switch {
 	case len(i.keys) > 0:
-		definition += " (" + dialect.Columns(i.keys) + ")"
+		definition += " (" + keys + ")"
 		if len(i.included) > 0 {
 			definition += " INCLUDE (" + dialect.Columns(i.included) + ")"
 		}

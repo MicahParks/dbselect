@@ -14,6 +14,7 @@ import (
 
 	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -43,10 +44,10 @@ func (s *Server) approved(ctx context.Context, req *mcp.CallToolRequest, u use, 
 	}
 	done := make(chan struct{})
 	told := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(told)
 		s.tellProgress(ctx, req, done)
-	}()
+	})
 	granted, err := s.approvals.Ask(ctx, ask)
 	close(done)
 	<-told
@@ -82,13 +83,13 @@ var errStopped = errors.New("the person at dbSelect stopped this as it ran. What
 // stoppable is ctx, ended with errStopped once stopped is closed.
 func stoppable(ctx context.Context, stopped <-chan struct{}) (context.Context, func()) {
 	ctx, cancel := context.WithCancelCause(ctx)
-	go func() {
+	crash.Go(func() {
 		select {
 		case <-stopped:
 			cancel(errStopped)
 		case <-ctx.Done():
 		}
-	}()
+	})
 	return ctx, func() { cancel(nil) }
 }
 

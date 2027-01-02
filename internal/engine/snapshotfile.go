@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/snapshot"
 )
@@ -121,7 +121,7 @@ func TakeSnapshot(ctx context.Context, db Snapshotter, schema string, taken time
 	if err != nil {
 		return nil, err
 	}
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.SetLimit(readers)
 	for _, r := range read.Relations {
 		if !r.GetDefinitionDeferred() {

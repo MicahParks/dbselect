@@ -13,6 +13,7 @@ import (
 	"github.com/sijms/go-ora/v3/configurations"
 	"github.com/sijms/go-ora/v3/network"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -127,7 +128,7 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 	returned, over := context.WithCancel(context.Background())
 	canceled := false
 	done := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(done)
 		select {
 		case <-returned.Done():
@@ -150,7 +151,7 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 		}
 		c.severed.Store(true)
 		_ = c.line.Close()
-	}()
+	})
 	return func(err error) error {
 		over()
 		<-done

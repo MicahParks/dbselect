@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -33,7 +34,7 @@ func (d *DB) Cancel(queryID string) bool {
 	killed := d.killNow(comment(queryID))
 	r.Cancel()
 	if !killed {
-		go d.killLate(comment(queryID))
+		crash.Go(func() { d.killLate(comment(queryID)) })
 	}
 	return true
 }

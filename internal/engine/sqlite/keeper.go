@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // keeper ends the open transactions of a server's sqlite3 when the network to it dies without closing the connection,
@@ -61,7 +63,7 @@ func (k *keeper) hold(s *shell, open bool) {
 	}
 	if !k.running {
 		k.running = true
-		go k.run()
+		crash.Go(k.run)
 		return
 	}
 	select {

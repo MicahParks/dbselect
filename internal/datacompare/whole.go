@@ -8,8 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -51,10 +50,9 @@ func (p *Plan) CompareWhole(ctx context.Context, table int, progress func(source
 	var sums [2]sum
 	var lock sync.Mutex
 	var read [2]uint64
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	for n, reader := range []engine.DataReader{source, target} {
 		g.Go(func() (err error) {
-			defer caught(&err)
 			fromSource := n == 0
 			side, name := p.Target, "target"
 			if fromSource {
@@ -83,7 +81,7 @@ func (p *Plan) CompareWhole(ctx context.Context, table int, progress func(source
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, rethrown(err)
+		return nil, err
 	}
 	out.Source, out.Target, out.Same = sums[0].rows, sums[1].rows, sums[0] == sums[1]
 	return out, nil

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"runtime"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // errLetGo ends the unpacking of a part whose read has ended.
@@ -135,8 +137,9 @@ func (a *ahead) more() {
 		}
 		p.pieces = make(chan []byte, heldPieces)
 		stop := a.stop
-		go func() {
+		crash.Go(func() {
 			defer close(p.pieces)
+			defer crash.Reported(&p.err)
 			p.err = p.unpack(func(text []byte) error {
 				select {
 				case p.pieces <- text:
@@ -145,7 +148,7 @@ func (a *ahead) more() {
 					return errLetGo
 				}
 			})
-		}()
+		})
 	}
 }
 

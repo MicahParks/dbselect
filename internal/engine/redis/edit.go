@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,13 +16,36 @@ import (
 )
 
 // guard is a key's state a planned command needs before the commit, which Apply checks under WATCH: a planned
-// Statement's SQL holds its guards, a line each, the word and then the key.
+// Statement's SQL holds its guards, a line each, the word and then the key as quote writes it, since a name may hold
+// any byte, a line's end among them.
 type guard string
 
 const (
 	mustExist guard = "exists"
 	mustBeNew guard = "absent"
 )
+
+func (g guard) on(key string) string {
+	return string(g) + " " + quote(key)
+}
+
+type guarded struct {
+	guard guard
+	key   string
+}
+
+// guardsOf reads a planned statement's guards.
+func guardsOf(st engine.Statement) ([]guarded, error) {
+	var out []guarded
+	for line := range strings.Lines(st.SQL) {
+		words, err := split(line)
+		if err != nil || len(words) != 2 {
+			return nil, fmt.Errorf("a planned command's guard cannot be read: %q", line)
+		}
+		out = append(out, guarded{guard: guard(words[0]), key: words[1]})
+	}
+	return out, nil
+}
 
 // creates are the verbs a plan makes a key with.
 var creates = []string{"SET", "HSET", "RPUSH", "SADD", "ZADD", "XADD", "JSON.SET"}
@@ -36,6 +60,9 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 		return nil, err
 	}
 	client := d.client(index)
+	if err := textual(ctx, client, c); err != nil {
+		return nil, err
+	}
 	stmts := []engine.Statement{statement("", "", "SELECT", strconv.Itoa(index))}
 	for _, k := range c.Deletes {
 		key, err := keyOf(k)
@@ -59,6 +86,33 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 		stmts = append(stmts, planned...)
 	}
 	return stmts, nil
+}
+
+// textual refuses a change to a key whose name is not text: its row shows \x and the name's hex, which a change would
+// take for the name of another key.
+func textual(ctx context.Context, c *goredis.Client, changes engine.Changes) error {
+	rows := slices.Clone(changes.Deletes)
+	for _, u := range changes.Updates {
+		rows = append(rows, u.GetKey())
+	}
+	for _, k := range rows {
+		shown, err := keyOf(k)
+		if err != nil {
+			return err
+		}
+		name, ok := bytesOf(shown)
+		if !ok {
+			continue
+		}
+		n, err := c.Exists(ctx, name).Result()
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return refused("the name of the key %s holds bytes that are not text: change it in the console", quote(name))
+		}
+	}
+	return nil
 }
 
 func keyOf(k *dbselectv1.RowKey) (string, error) {
@@ -165,10 +219,10 @@ func planUpdate(ctx context.Context, c *goredis.Client, u *dbselectv1.RowUpdate)
 		stmts[i] = statement("", "", cmd...)
 	}
 	if len(stmts) > 0 {
-		stmts[0].SQL = string(mustExist) + " " + key
+		stmts[0].SQL = mustExist.on(key)
 		if renamed != "" {
 			last := &stmts[len(stmts)-1]
-			last.SQL = strings.TrimPrefix(last.SQL+"\n"+string(mustBeNew)+" "+renamed, "\n")
+			last.SQL = strings.TrimPrefix(last.SQL+"\n"+mustBeNew.on(renamed), "\n")
 		}
 	}
 	return stmts, nil
@@ -219,7 +273,7 @@ func planInsert(n *dbselectv1.NewRow) ([]engine.Statement, error) {
 	for i, cmd := range cmds {
 		stmts[i] = statement("", "", cmd...)
 	}
-	stmts[0].SQL = string(mustBeNew) + " " + key
+	stmts[0].SQL = mustBeNew.on(key)
 	return stmts, nil
 }
 
@@ -364,15 +418,18 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 		return err
 	}
 	stmts = stmts[1:]
+	guards := make([][]guarded, len(stmts))
 	var watched []string
-	for _, st := range stmts {
-		for line := range strings.Lines(st.SQL) {
-			_, key, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
-			watched = append(watched, key)
+	for i, st := range stmts {
+		if guards[i], err = guardsOf(st); err != nil {
+			return err
+		}
+		for _, g := range guards[i] {
+			watched = append(watched, g.key)
 		}
 	}
 	err = d.client(index).Watch(ctx, func(tx *goredis.Tx) error {
-		if err := holds(ctx, tx, stmts, watched); err != nil {
+		if err := holds(ctx, tx, stmts, guards, watched); err != nil {
 			return err
 		}
 		return engine.Commit(ctx, func(ctx context.Context) error {
@@ -396,7 +453,7 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 }
 
 // holds checks each guard against the keys as the commands before it leave them.
-func holds(ctx context.Context, tx *goredis.Tx, stmts []engine.Statement, watched []string) error {
+func holds(ctx context.Context, tx *goredis.Tx, stmts []engine.Statement, guards [][]guarded, watched []string) error {
 	exists := map[string]bool{}
 	if len(watched) > 0 {
 		pipe := tx.Pipeline()
@@ -411,17 +468,16 @@ func holds(ctx context.Context, tx *goredis.Tx, stmts []engine.Statement, watche
 			exists[k] = cmds[i].Val() == 1
 		}
 	}
-	for _, st := range stmts {
-		for line := range strings.Lines(st.SQL) {
-			word, key, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
-			switch guard(word) {
+	for i, st := range stmts {
+		for _, g := range guards[i] {
+			switch g.guard {
 			case mustExist:
-				if !exists[key] {
-					return refused("%s found no key %s, so nothing was changed", st.Display, quote(key))
+				if !exists[g.key] {
+					return refused("%s found no key %s, so nothing was changed", st.Display, quote(g.key))
 				}
 			case mustBeNew:
-				if exists[key] {
-					return refused("%s: the key %s exists already, so nothing was changed", st.Display, quote(key))
+				if exists[g.key] {
+					return refused("%s: the key %s exists already, so nothing was changed", st.Display, quote(g.key))
 				}
 			}
 		}

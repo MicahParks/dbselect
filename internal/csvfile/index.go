@@ -6,8 +6,9 @@ import (
 	"errors"
 	"slices"
 	"sort"
-	"sync"
 	"sync/atomic"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // mark is where a row begins, at the byte off, its number, and the label of the row before it.
@@ -97,8 +98,33 @@ const wrongGuesses = 6
 // where that is exactly where the row before it ended: the result is that of one read from the start.
 func (f *File) build(ctx context.Context) {
 	defer close(f.indexed)
+	err := f.runs(ctx)
+	f.mu.Lock()
+	x := &f.index
+	x.done, x.err = err == nil, err
+	if f.content == nil {
+		x.end = f.end
+	}
+	if err == nil {
+		x.read = f.stat.Size()
+		if f.content != nil {
+			x.read = f.end
+		} else if odd := f.stat.Size() - f.end; odd > 0 && x.rows > 0 {
+			// Half a UTF-16 character ends the file.
+			x.unreadable++
+			x.problems.add(Problem{Row: x.rows - 1, Kind: Unreadable})
+		}
+		f.cut()
+	}
+	close(f.grown)
+	f.grown = make(chan struct{})
+	f.mu.Unlock()
+}
+
+// runs reads the whole file, from each wrong guess on again.
+func (f *File) runs(ctx context.Context) (err error) {
+	defer crash.Reported(&err)
 	pos, how, wrong, size := f.start, byQuotes, 0, f.options.piece
-	var err error
 	switch {
 	case f.content != nil:
 		if how = byFormat; f.content.Begin == nil {
@@ -142,26 +168,7 @@ func (f *File) build(ctx context.Context) {
 	if ctx.Err() != nil {
 		err = context.Cause(ctx)
 	}
-	f.mu.Lock()
-	x := &f.index
-	x.done, x.err = err == nil, err
-	if f.content == nil {
-		x.end = f.end
-	}
-	if err == nil {
-		x.read = f.stat.Size()
-		if f.content != nil {
-			x.read = f.end
-		} else if odd := f.stat.Size() - f.end; odd > 0 && x.rows > 0 {
-			// Half a UTF-16 character ends the file.
-			x.unreadable++
-			x.problems.add(Problem{Row: x.rows - 1, Kind: Unreadable})
-		}
-		f.cut()
-	}
-	close(f.grown)
-	f.grown = make(chan struct{})
-	f.mu.Unlock()
+	return err
 }
 
 // cut divides the file at its marks into the segments it is read in from then on.
@@ -206,7 +213,7 @@ func (f *File) run(ctx context.Context, pos int64, how guess, workers int) (int6
 	}
 	label := f.index.label
 	var taken atomic.Int64
-	var wg sync.WaitGroup
+	wg := crash.WaitGroup{Stop: stop}
 	defer wg.Wait()
 	defer stop()
 	for range int(min(int64(workers), count)) {

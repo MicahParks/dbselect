@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"golang.org/x/sync/errgroup"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/license"
 	"github.com/MicahParks/dbselect/internal/outfile"
@@ -50,7 +50,7 @@ func (s *Service) readSide(ctx context.Context, side *dbselectv1.SchemaSide) (sn
 
 // readSides reads both sides of a compare at once.
 func (s *Service) readSides(ctx context.Context, source, target *dbselectv1.SchemaSide) (from, to snapshotSide, err error) {
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		from, err = s.readSide(gctx, source)
 		return err

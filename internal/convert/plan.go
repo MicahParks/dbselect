@@ -11,9 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"golang.org/x/sync/errgroup"
-
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -207,7 +206,7 @@ func NewPlan(ctx context.Context, source Source, target Side, spec Spec) (*Plan,
 	var snapshot *engine.SchemaSnapshot
 	var folded map[[2]string]bool
 	var remains []engine.Remainder
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		snapshot, err = engine.ReadSchema(gctx, source.DB, source.Schema)
 		return err
@@ -303,7 +302,7 @@ func (p *Plan) choose(ctx context.Context, snapshot *engine.SchemaSnapshot, spec
 			p.Tables[i].Where = asked.Where
 		}
 	}
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.SetLimit(readers)
 	for _, t := range p.Tables {
 		g.Go(func() (err error) {

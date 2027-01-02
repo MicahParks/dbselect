@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
@@ -264,7 +264,7 @@ func AssessDependents(ctx context.Context, db DB, schema string, changes []*dbse
 			}
 		}
 	}
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.SetLimit(readers)
 	for _, c := range out {
 		q := DependencyQuery{

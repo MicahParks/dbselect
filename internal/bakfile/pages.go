@@ -10,7 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 const (
@@ -143,7 +143,7 @@ func (s *pageStore) add(ctx context.Context, p *part, spans []span) error {
 		s.segments = append(s.segments, seg)
 		s.copies.Add(seg.size / pageSize)
 		found := make([]runKeyed, seg.count)
-		group, ctx := errgroup.WithContext(ctx)
+		group, ctx := crash.WithContext(ctx)
 		group.SetLimit(runtime.GOMAXPROCS(0))
 		const share = 512
 		for from := int64(0); from < seg.count; from += share {
@@ -276,7 +276,9 @@ func (s *pageStore) extent(file uint16, extent uint32) (*cachedExtent, error) {
 	return held, held.err
 }
 
-func (s *pageStore) load(held *cachedExtent) error {
+func (s *pageStore) load(held *cachedExtent) (err error) {
+	// Whoever waits for the extent hears of it.
+	defer crash.Reported(&err)
 	place := held.place
 	seg := s.segments[place>>placeBits-1]
 	from := (place & (1<<placeBits - 1)) * extentSize

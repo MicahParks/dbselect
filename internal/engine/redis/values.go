@@ -234,6 +234,19 @@ func (r *renderer) text(v any) string {
 	return string(b)
 }
 
+// bytesOf are the bytes that text shows as s, where s is such.
+func bytesOf(s string) (string, bool) {
+	digits, ok := strings.CutPrefix(s, `\x`)
+	if !ok {
+		return "", false
+	}
+	b, err := hex.DecodeString(digits)
+	if err != nil || utf8.Valid(b) || hex.EncodeToString(b) != digits {
+		return "", false
+	}
+	return string(b), true
+}
+
 func (r *renderer) json(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)

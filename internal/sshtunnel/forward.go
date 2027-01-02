@@ -5,6 +5,8 @@ import (
 	"io"
 	"net"
 	"sync"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // Forward listens on a loopback port of its own and carries each connection made to it to addr from the SSH
@@ -32,7 +34,7 @@ func (h *Tunnel) Forward(ctx context.Context, addr string) (string, func(), erro
 		open[c] = struct{}{}
 		return true
 	}
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	wg.Go(func() {
 		for {
 			client, err := l.Accept()
@@ -101,14 +103,14 @@ func (h *Tunnel) claim() *Tunnel {
 // pipe copies each way between a and b until either ends, then closes both.
 func pipe(a, b net.Conn) {
 	done := make(chan struct{}, 2)
-	go func() {
+	crash.Go(func() {
+		defer func() { done <- struct{}{} }()
 		_, _ = io.Copy(a, b)
-		done <- struct{}{}
-	}()
-	go func() {
+	})
+	crash.Go(func() {
+		defer func() { done <- struct{}{} }()
 		_, _ = io.Copy(b, a)
-		done <- struct{}{}
-	}()
+	})
 	<-done
 	_ = a.Close()
 	_ = b.Close()

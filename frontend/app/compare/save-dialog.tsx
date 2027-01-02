@@ -6,7 +6,7 @@ import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 
-import { desktop } from "~/lib/desktop";
+import { desktop, type Extension } from "~/lib/desktop";
 import { own } from "~/lib/events";
 import { follow, running } from "~/tools/lifecycle";
 import { SavePath } from "~/tools/parts";
@@ -38,7 +38,7 @@ export function SaveDialog({
   label: string;
   /** named is what the file is offered as. */
   named: string;
-  extension: string;
+  extension: Extension;
   /** going names the run, told says how far it is by the rows written, and done what it wrote. */
   going: string;
   told: (rows: number) => string;

@@ -14,10 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
@@ -258,7 +258,7 @@ func (t *dumpTable) eachAtOnce(ctx context.Context, begin func() (eachReader, er
 	readers := t.readers()
 	spans, all, done := t.Spans(4*readers), t.Count(), progress.Of(ctx)
 	var next, n atomic.Int64
-	group, ctx := errgroup.WithContext(ctx)
+	group, ctx := crash.WithContext(ctx)
 	for range min(readers, len(spans)) {
 		reader, err := begin()
 		if err != nil {
@@ -580,7 +580,7 @@ func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.R
 		readers = t.readers()
 	}
 	size := &filedb.PageSize{}
-	group, ctx := errgroup.WithContext(ctx)
+	group, ctx := crash.WithContext(ctx)
 	for some := range slices.Chunk(places, (len(places)+readers-1)/readers) {
 		group.Go(func() error { return t.fetchSome(ctx, numbers, some, size, out) })
 	}

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -127,7 +127,7 @@ func match(ctx context.Context, own engine.WrittenSource, table string, other en
 	}
 
 	ctx, stop := context.WithCancel(ctx)
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	defer wg.Wait()
 	defer stop()
 	var streams [2]*matchStream
@@ -141,6 +141,7 @@ func match(ctx context.Context, own engine.WrittenSource, table string, other en
 		wg.Go(func() {
 			defer reader.Close()
 			defer close(s.rows)
+			defer crash.Caught(&s.err)
 			s.err = m.stream(ctx, reader.(engine.WrittenReader), side.table, side.where, columns[i], s.rows)
 		})
 	}
@@ -282,7 +283,7 @@ func (s *matchStream) next() error {
 		var ok bool
 		if s.batch, ok = <-s.rows; !ok {
 			s.at = nil
-			return s.err
+			return crash.Rethrown(s.err)
 		}
 	}
 	s.at, s.batch = &s.batch[0], s.batch[1:]

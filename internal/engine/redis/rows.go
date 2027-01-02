@@ -75,7 +75,13 @@ func matchOf(filters []*dbselectv1.ColumnFilter, where string) (match, error) {
 	return m, nil
 }
 
+// name keeps the keys a filter names, each also as the bytes its text may be shown for.
 func (m *match) name(keys []string) {
+	for _, shown := range slices.Clone(keys) {
+		if name, ok := bytesOf(shown); ok {
+			keys = append(slices.Clip(keys), name)
+		}
+	}
 	if m.named {
 		m.names = intersect(m.names, keys)
 	} else {

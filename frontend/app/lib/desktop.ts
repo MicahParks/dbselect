@@ -21,6 +21,9 @@ export type FileKind =
  */
 export type SaveKind = "dump" | "export" | "snapshot" | "migration";
 
+/** Extension is a saved file's, with the dot the shell asks for: without one its dialog shows every file. */
+export type Extension = `.${string}`;
+
 /** DesktopBridge is what the desktop shell's preload script adds to the page. A browser has none of it. */
 interface DesktopBridge {
   /** pickFile shows the OS file dialog for a kind of file and resolves to its path, or to null when dismissed. */

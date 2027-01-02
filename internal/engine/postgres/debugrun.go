@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
@@ -100,6 +101,7 @@ func (r *plRun) notice(n *pgconn.Notice) {
 // work runs the call on the target, whose connection is its alone until it is done.
 func (r *plRun) work() {
 	defer close(r.done)
+	defer crash.Reported(&r.err)
 	r.err = r.execute(context.Background())
 }
 
@@ -214,10 +216,12 @@ func (r *plRun) wait(ctx context.Context, ask func(context.Context) (plStopped, 
 		err error
 	}
 	answered := make(chan answer, 1)
-	go func() {
-		at, err := ask(askCtx)
-		answered <- answer{at, err}
-	}()
+	crash.Go(func() {
+		var a answer
+		defer func() { answered <- a }()
+		defer crash.Reported(&a.err)
+		a.at, a.err = ask(askCtx)
+	})
 	var lost <-chan time.Time
 	var failed error
 	for {
@@ -335,7 +339,7 @@ func (r *plRun) begin(ctx context.Context) (stopped bool, err error) {
 	if r.helper == "" {
 		r.s.armed[plPlace{r.entry.oid, plEntry}] = true
 	}
-	go r.work()
+	crash.Go(r.work)
 	if stopped, err = r.wait(ctx, r.s.attach); stopped {
 		r.calls = []plCall{{routine: r.at.routine, known: true, stops: true}}
 	}

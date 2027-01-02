@@ -13,6 +13,7 @@ import (
 	reportv1 "github.com/MicahParks/dbselect/gen/dbselect/report/v1"
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/secret"
@@ -127,21 +128,26 @@ func (c *conns) opened(ctx context.Context, cfg config.Config, entry config.Conn
 	c.mu.Lock()
 	o := c.open[k]
 	if o != nil && !reflect.DeepEqual(o.entry, entry) {
-		go o.close()
+		crash.Go(o.close)
 		o = nil
 	}
 	if o == nil {
 		o = &opened{entry: entry, dialed: make(chan struct{})}
 		c.open[k] = o
 		// The dial is every waiting call's, so it does not end with the one that began it.
-		go func() {
-			db, err := c.dial(context.WithoutCancel(ctx), cfg, entry, k.use)
-			if err != nil {
-				// Before its waiting calls hear of it, or their next one would find the failure still here.
-				c.forget(k, o)
-			}
-			o.set(db, err)
-		}()
+		crash.Go(func() {
+			var db engine.DB
+			var err error
+			defer func() {
+				if err != nil {
+					// Before its waiting calls hear of it, or their next one would find the failure still here.
+					c.forget(k, o)
+				}
+				o.set(db, err)
+			}()
+			defer crash.Reported(&err)
+			db, err = c.dial(context.WithoutCancel(ctx), cfg, entry, k.use)
+		})
 	}
 	o.used = time.Now()
 	c.mu.Unlock()

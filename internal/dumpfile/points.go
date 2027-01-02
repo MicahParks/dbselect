@@ -12,6 +12,8 @@ import (
 	"unsafe"
 
 	"github.com/klauspost/compress/zstd"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // A compressed stream is read from its start alone, unless what its reader held at a place is kept: then another
@@ -189,7 +191,7 @@ func (p *points) add(pt *point) {
 	p.list = append(p.list, pt)
 	m.take(pt.cost())
 	if len(pt.window) >= packedWindow {
-		go p.pack(pt)
+		crash.Go(func() { p.pack(pt) })
 	}
 	m.thin()
 }

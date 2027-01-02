@@ -147,7 +147,7 @@ func quote(arg string) string {
 		default:
 			if c >= ' ' && c < 0x7f {
 				b.WriteByte(c)
-			} else if r, size := utf8.DecodeRuneInString(arg[i:]); r != utf8.RuneError && size > 1 {
+			} else if _, size := utf8.DecodeRuneInString(arg[i:]); size > 1 {
 				b.WriteString(arg[i : i+size])
 				i += size - 1
 			} else {
@@ -179,7 +179,7 @@ func statement(g guard, key string, args ...string) engine.Statement {
 	}
 	sql := ""
 	if g != "" {
-		sql = string(g) + " " + key
+		sql = g.on(key)
 	}
 	return engine.Statement{SQL: sql, Args: cells, Display: text(args)}
 }

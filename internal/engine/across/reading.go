@@ -12,6 +12,7 @@ import (
 
 	zombiezen "zombiezen.com/go/sqlite"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
@@ -75,7 +76,7 @@ type reading struct {
 	unasked, most int64
 
 	// running are the reads beside the statement, which may outlive it while a server stops.
-	running sync.WaitGroup
+	running crash.WaitGroup
 
 	ctx    context.Context
 	failed error

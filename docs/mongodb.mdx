@@ -72,6 +72,10 @@ Arguments are Extended JSON, and also what `mongosh` accepts:
 - a regular expression, such as `/^a/i`
 - `ObjectId("…")`, `ISODate("…")`, `NumberLong(…)`, `NumberInt(…)`, `NumberDecimal("…")`, `UUID("…")`, `Timestamp({t, i})`, `BinData(…)`, `MinKey()`, and `MaxKey()`
 
+A method that updates, replaces, or deletes takes a filter first, as in `mongosh`. To change every document, write `{}`: `db.orders.deleteMany({})` empties the collection, and `db.orders.deleteMany()` is refused. An argument or an option that a method doesn't take is refused too, before anything runs.
+
+After an `aggregate([…])`, each `.sort`, `.skip`, `.limit`, and `.projection` adds its stage to the pipeline, in the order you write them.
+
 A statement ends at a semicolon, or at the end of a line once it's whole. A line that begins with a dot, such as `.sort({at: -1})`, continues the statement above. If the editor can't read a statement, it marks where it stopped.
 
 The editor completes a collection after `db.`, its methods, a find's `.sort` and the rest, and an operator after `$`. It completes a collection's fields where a key goes: from its validator's schema at first, then from its documents once you've read its rows or structure.

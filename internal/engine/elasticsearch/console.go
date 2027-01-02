@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -70,7 +71,7 @@ func (d *DB) execute(ctx context.Context, p engine.ExecParams, send engine.Send)
 	cancelled := stopped && qctx.Err() != nil
 	if cancelled && d.openSearch() && p.QueryID != "" {
 		if found, err := d.cancelTasks(context.Background(), p.QueryID); err == nil && !found {
-			go d.cancelLate(p.QueryID)
+			crash.Go(func() { d.cancelLate(p.QueryID) })
 		}
 	}
 	return send(engine.Finished(start, cancelled, len(stmts), dbselectv1.TransactionState_TRANSACTION_STATE_NONE))

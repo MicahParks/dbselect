@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // cancelArrives is how long a cancel request may take to reach the backend once the server has it.
@@ -27,7 +29,7 @@ func (c *canceler) HandleCancel(context.Context) {
 	ctx, stop := context.WithTimeout(context.Background(), cancelFor)
 	c.stop, c.done = stop, make(chan struct{})
 	_ = c.conn.Conn().SetDeadline(time.Now().Add(c.hangUpAfter))
-	go func() {
+	crash.Go(func() {
 		defer close(c.done)
 		for wait := cancelArrives; ctx.Err() == nil; wait *= 2 {
 			_ = c.conn.CancelRequest(ctx)
@@ -38,7 +40,7 @@ func (c *canceler) HandleCancel(context.Context) {
 			case <-time.After(wait - cancelArrives):
 			}
 		}
-	}()
+	})
 }
 
 func (c *canceler) HandleUnwatchAfterCancel() {

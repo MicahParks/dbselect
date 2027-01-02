@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 
 	zombiezen "zombiezen.com/go/sqlite"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
@@ -93,17 +93,17 @@ func (d *DB) prepare(ctx context.Context, sql string) (_ *statement, err error) 
 // together runs fn on each at once, and returns the first's error that has one.
 func together[T any](each []T, fn func(T) error) error {
 	errs := make([]error, len(each))
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	for i, one := range each {
 		wg.Go(func() {
-			defer caught(&errs[i])
+			defer crash.Caught(&errs[i])
 			errs[i] = fn(one)
 		})
 	}
 	wg.Wait()
 	for _, err := range errs {
 		if err != nil {
-			return rethrown(err)
+			return crash.Rethrown(err)
 		}
 	}
 	return nil
@@ -204,7 +204,7 @@ func (s *statement) close() {
 	if s.db != nil {
 		s.db.Close()
 	}
-	go func() {
+	crash.Go(func() {
 		if s.reading != nil {
 			s.reading.running.Wait()
 		}
@@ -214,7 +214,7 @@ func (s *statement) close() {
 		for _, release := range s.release {
 			release()
 		}
-	}()
+	})
 }
 
 // explained is a statement without the EXPLAIN it begins with.

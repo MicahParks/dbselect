@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -548,7 +549,10 @@ func call(ctx context.Context, run *sqldb.RoutineRun, r *dbselectv1.RoutineDetai
 	}
 	defer rows.Close()
 	sent := &messages{came: make(chan struct{}, 1)}
-	go sent.read(ctx, &queue)
+	crash.Go(func() {
+		defer stop()
+		sent.read(ctx, &queue)
+	})
 
 	var refused error
 	for more := true; more; {

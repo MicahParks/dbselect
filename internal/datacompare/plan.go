@@ -9,9 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -182,16 +181,15 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 		}
 	}
 	names := make([][]string, 2)
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	for i, side := range []Side{source, target} {
 		g.Go(func() (err error) {
-			defer caught(&err)
 			names[i], err = side.tables(gctx)
 			return err
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, rethrown(err)
+		return nil, err
 	}
 	pairs, err := pairTables(names[0], names[1], specs, only)
 	if err != nil {
@@ -199,11 +197,10 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 	}
 	p := &Plan{Source: source, Target: target, Tables: make([]*Table, len(pairs))}
 	oneEngine := source.DB.Info().Engine == target.DB.Info().Engine
-	g, gctx = errgroup.WithContext(ctx)
+	g, gctx = crash.WithContext(ctx)
 	g.SetLimit(planners)
 	for i, spec := range pairs {
 		g.Go(func() (err error) {
-			defer caught(&err)
 			var sides [2]*engine.DataTable
 			for n, side := range []Side{source, target} {
 				name := []string{spec.Source, spec.Target}[n]
@@ -259,7 +256,7 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, rethrown(err)
+		return nil, err
 	}
 	return p, nil
 }

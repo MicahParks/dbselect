@@ -279,10 +279,11 @@ func (dr Driver) open(ctx context.Context, p engine.Params, catalog string) (eng
 	}
 	if p.SSH != nil {
 		if d.tunnel, err = dr.Tunnels.Acquire(ctx, *p.SSH); err != nil {
+			d.Close()
 			return nil, err
 		}
 		if d.client, err = tunneled(cfg, d.tunnel); err != nil {
-			d.tunnel.Close()
+			d.Close()
 			return nil, err
 		}
 		cfg.HTTPClient = d.client

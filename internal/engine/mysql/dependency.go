@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
@@ -548,7 +548,7 @@ func (r *dependencyReader) relationUsers(ctx context.Context) error {
 	var keys []fkey
 	var views []viewText
 	var sources []written
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		if r.q.Object.GetKind() == kindView {
 			details, err = r.viewDetails(gctx, schema, name)

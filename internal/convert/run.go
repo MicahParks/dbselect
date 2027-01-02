@@ -9,6 +9,7 @@ import (
 	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -174,7 +175,9 @@ func (p *Plan) order() []int {
 }
 
 // make makes a table with its rows and all that is its own.
-func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *Made, progress func(stage Stage, rows uint64)) error {
+func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *Made, progress func(stage Stage, rows uint64)) (err error) {
+	// A table half made is dropped, whatever ended it.
+	defer crash.Reported(&err)
 	progress(StageCreate, 0)
 	if err := ctx.Err(); err != nil {
 		return context.Cause(ctx)
@@ -182,7 +185,7 @@ func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *
 	// Waited for whatever becomes of the run, so a table is known to be there or not.
 	sctx, stop := context.WithTimeout(context.WithoutCancel(ctx), settling)
 	defer stop()
-	_, err := p.Target.DB.ApplyDDL(sctx, t.Create[:1])
+	_, err = p.Target.DB.ApplyDDL(sctx, t.Create[:1])
 	if err != nil && t.bare.SQL != "" && !errors.Is(err, engine.ErrCommitUnheard) {
 		if _, again := p.Target.DB.ApplyDDL(sctx, []engine.Statement{t.bare}); again == nil {
 			for _, c := range t.copied() {
@@ -382,8 +385,11 @@ func (p *Plan) fill(ctx context.Context, reader engine.DataReader, t *Table, m *
 	changed := make([][issues]uint64, len(columns))
 	skipped := uint64(0)
 	st, read := p.selects(t, columns)
-	go func() {
+	crash.Go(func() {
 		defer close(batches)
+		var err error
+		defer func() { ended <- err }()
+		defer crash.Reported(&err)
 		b := &rows{}
 		send := func() error {
 			select {
@@ -394,7 +400,7 @@ func (p *Plan) fill(ctx context.Context, reader engine.DataReader, t *Table, m *
 			}
 		}
 		out, found := make([][]byte, len(columns)), make([]Issue, len(columns))
-		err := reader.ReadData(rctx, st, read, func(values [][]byte) error {
+		err = reader.ReadData(rctx, st, read, func(values [][]byte) error {
 			for i, c := range columns {
 				var keep bool
 				var err error
@@ -429,8 +435,7 @@ func (p *Plan) fill(ctx context.Context, reader engine.DataReader, t *Table, m *
 		if err == nil && len(b.values) > 0 {
 			err = send()
 		}
-		ended <- err
-	}()
+	})
 	var failed error
 	for b := range batches {
 		if failed != nil {

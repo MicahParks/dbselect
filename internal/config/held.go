@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // heldFor bounds how long a save waits for other processes' saves, and starts again because the file changed under it:
@@ -26,7 +28,11 @@ func (s *Store) hold() (release func()) {
 	}
 	path := throughLinks(s.path)
 	taken := make(chan *os.File, 1)
-	go func() { taken <- lockBeside(path) }()
+	crash.Go(func() {
+		var file *os.File
+		defer func() { taken <- file }()
+		file = lockBeside(path)
+	})
 	late := time.NewTimer(heldFor)
 	defer late.Stop()
 	select {
@@ -37,12 +43,12 @@ func (s *Store) hold() (release func()) {
 		return func() { _ = file.Close() }
 	case <-late.C:
 		s.waiting.Store(true)
-		go func() {
+		crash.Go(func() {
 			if file := <-taken; file != nil {
 				_ = file.Close()
 			}
 			s.waiting.Store(false)
-		}()
+		})
 		return none
 	}
 }

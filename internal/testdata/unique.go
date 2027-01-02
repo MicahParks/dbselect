@@ -2,6 +2,7 @@ package testdata
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -231,9 +232,20 @@ func (t *Table) product(ctx context.Context, key []string, columns []*Column, li
 	return nil
 }
 
+// held are the key's values in the table, as hashes, and none where it has more rows than are read. Of more than the
+// fill itself reads, the plan says so.
+func (t *Table) held(ctx context.Context, key []string) ([]uint64, error) {
+	there, read, err := t.plan.look.hashes(ctx, t.facts, key)
+	if err == nil && !read && t.Held > mostKept {
+		t.Notes = append(t.Notes, fmt.Sprintf("%s holds more than %s rows, so dbSelect does not look whether a new (%s) is there already. Where one is, the database refuses it and the fill ends.",
+			t.Name, grouped(mostKept), strings.Join(key, ", ")))
+	}
+	return there, err
+}
+
 // settle gives each row a number whose values the table does not hold. hash reads a row's by the keeper's numbers.
 func (t *Table) settle(ctx context.Context, k *keeper, key []string, size uint64, hash func(row uint64) (uint64, bool)) (*Problem, error) {
-	there, _, err := t.plan.look.hashes(ctx, t.facts, key)
+	there, err := t.held(ctx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +332,7 @@ func (t *Table) retry(ctx context.Context, key []string, columns []*Column) erro
 			}
 		}
 	}
-	there, _, err := t.plan.look.hashes(ctx, t.facts, key)
+	there, err := t.held(ctx, key)
 	if err != nil {
 		return err
 	}

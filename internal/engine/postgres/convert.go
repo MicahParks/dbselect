@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/text/encoding/charmap"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -359,10 +360,11 @@ func (c *dataConn) copyInto(ctx context.Context, schema, name string, columns []
 	copying, stop := context.WithCancel(ctx)
 	l.stop = stop
 	sql := "COPY " + ident(schema, name) + " (" + strings.Join(names, ", ") + ") FROM STDIN"
-	go func() {
+	crash.Go(func() {
 		defer close(l.ended)
+		defer crash.Reported(&l.err)
 		_, l.err = c.conn.PgConn().CopyFrom(copying, &chunks{of: l}, sql)
-	}()
+	})
 	return l
 }
 

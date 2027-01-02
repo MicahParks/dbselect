@@ -21,6 +21,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // State is how far a dump is read, and how it ends.
@@ -55,7 +57,7 @@ type Dump struct {
 	custom bool
 	ctx    context.Context
 	stop   context.CancelFunc
-	reads  sync.WaitGroup
+	reads  crash.WaitGroup
 	// done is how much of the file the read through it has read.
 	done atomic.Int64
 	// members are the files of a folder or a tar, whose list is the source or in it, and total their size.
@@ -312,9 +314,21 @@ func Open(path string) (*Dump, error) {
 	return d, nil
 }
 
+// locked runs f under the lock, which a panic of f lets go of.
+func (d *Dump) locked(f func()) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	f()
+}
+
 func (d *Dump) background(read func() error) {
 	d.readers++
-	d.reads.Go(func() { d.finish(read()) })
+	d.reads.Go(func() {
+		var err error
+		defer func() { d.finish(err) }()
+		defer crash.Reported(&err)
+		err = read()
+	})
 }
 
 // Close ends every read, and closes the file.

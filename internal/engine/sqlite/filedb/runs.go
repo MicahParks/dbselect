@@ -10,6 +10,7 @@ import (
 	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/progress"
 )
 
@@ -28,7 +29,7 @@ type answer struct {
 type runs struct {
 	ctx     context.Context
 	stop    context.CancelFunc
-	running sync.WaitGroup
+	running crash.WaitGroup
 	mu      sync.Mutex
 	all     []*reading
 }
@@ -82,6 +83,7 @@ func (r *runs) do(ctx context.Context, t Table, key string, read func(ctx contex
 		r.running.Go(func() {
 			defer stop()
 			defer close(one.done)
+			defer crash.Reported(&one.err)
 			one.answer, one.err = read(progress.With(running, one.share))
 		})
 	}

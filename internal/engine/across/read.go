@@ -4,13 +4,12 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
-	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
@@ -99,28 +98,6 @@ func (s *source) failed(ctx context.Context, label string, err error) error {
 		said = dbselectv1.QueryError_builder{Message: new(err.Error())}.Build()
 	}
 	return &Error{Label: label, Said: said, Err: err}
-}
-
-// crash is a panic of a goroutine that reads a source, which would end the program there. The statement's own goroutine
-// panics with it instead, where the request's recovery answers for it.
-type crash struct {
-	value any
-	stack []byte
-}
-
-func (c *crash) Error() string { return fmt.Sprintf("%v\n\n%s", c.value, c.stack) }
-
-func caught(err *error) {
-	if v := recover(); v != nil {
-		*err = &crash{value: v, stack: debug.Stack()}
-	}
-}
-
-func rethrown(err error) error {
-	if c := (*crash)(nil); errors.As(err, &c) {
-		panic(c)
-	}
-	return err
 }
 
 // read hands over the rows a query asks for, a batch at a time, each a new one. An error of emit's ends it, and is its
@@ -239,13 +216,13 @@ type stream struct {
 }
 
 // start begins a read, one of running's. tally is told of each batch as it arrives, and may end the read.
-func (r *relation) start(ctx context.Context, running *sync.WaitGroup, q query, tally func(*batch) error) *stream {
+func (r *relation) start(ctx context.Context, running *crash.WaitGroup, q query, tally func(*batch) error) *stream {
 	ctx, stop := context.WithCancel(ctx)
 	s := &stream{ctx: ctx, out: make(chan *batch, ahead), stop: stop, done: make(chan struct{}), room: make(chan struct{}, 1)}
 	running.Go(func() {
 		defer close(s.done)
 		defer close(s.out)
-		defer caught(&s.err)
+		defer crash.Caught(&s.err)
 		s.err = r.read(ctx, q, func(b *batch) error {
 			if err := tally(b); err != nil {
 				return err
@@ -285,16 +262,16 @@ func (s *stream) next() (*batch, error) {
 		return nil, s.ctx.Err()
 	}
 	<-s.done
-	return nil, rethrown(s.err)
+	return nil, crash.Rethrown(s.err)
 }
 
 // close stops the read, and waits for none of it: a server may take its time.
 func (s *stream) close() {
 	s.stop()
-	go func() {
+	crash.Go(func() {
 		for range s.out {
 		}
-	}()
+	})
 }
 
 // briefly is a table read too soon for a row to move under the read.

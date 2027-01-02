@@ -22,7 +22,7 @@ import { Capability, type DumpSwitch, type Engine } from "~/gen/dbselect/v1/conn
 import type { DatabaseTool } from "~/gen/dbselect/v1/database_tools_pb";
 import { engineText, partly } from "~/lib/engine";
 import { autofocus } from "~/lib/autofocus";
-import { desktop, type SaveKind } from "~/lib/desktop";
+import { desktop, type Extension, type SaveKind } from "~/lib/desktop";
 import { typed } from "~/lib/events";
 import { toolsQuery, TOOLS_SETTINGS } from "~/lib/tools";
 import { useWorkspace } from "~/workspace/context";
@@ -255,7 +255,7 @@ export function SavePath({
   kind?: SaveKind;
   /** named is the name the file is offered. */
   named: string;
-  extension: string;
+  extension: Extension;
   value: string;
   /** onChange takes the path, and chosen too where the save dialog gave it, which asked before replacing a file. */
   onChange: (change: { path: string; chosen?: string }) => void;

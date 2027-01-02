@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 	"sync"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // A backup copies the database's pages while it is written to, and with them the log from before it began to its end,
@@ -59,10 +61,11 @@ type consistency struct {
 func (t *Table) Doubt(ctx context.Context) (string, error) {
 	d := t.db
 	d.consistent.once.Do(func() {
-		go func() {
+		crash.Go(func() {
 			defer close(d.consistent.done)
+			defer crash.Reported(&d.consistent.err)
 			d.consistent.err = d.judge()
-		}()
+		})
 	})
 	select {
 	case <-ctx.Done():

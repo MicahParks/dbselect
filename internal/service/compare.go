@@ -5,9 +5,9 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect/v2"
-	"golang.org/x/sync/errgroup"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/session"
 )
@@ -42,7 +42,7 @@ func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSch
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
 	var from, to *engine.SchemaSnapshot
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		from, err = readCompared(gctx, source, req.GetLive().GetSchema())
 		return err

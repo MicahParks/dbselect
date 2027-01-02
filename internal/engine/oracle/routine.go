@@ -14,10 +14,10 @@ import (
 
 	"github.com/sijms/go-ora/v3/network"
 	oratypes "github.com/sijms/go-ora/v3/types"
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -160,7 +160,7 @@ func (d *DB) readRoutines(ctx context.Context, schema string, names []string) ([
 		args = append(args, name)
 		marks[i] = ":" + strconv.Itoa(i+2)
 	}
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	read := func(what, query, column string, fn func(rows *sql.Rows) error) {
 		named := ""
 		if len(names) > 0 {

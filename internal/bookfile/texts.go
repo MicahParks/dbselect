@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // Most is what a workbook may take in memory: the texts its cells share, and what the parts that say what it is unpack
@@ -50,19 +52,22 @@ const (
 func ReadTexts(read func(t *Texts) error) *Texts {
 	t := &Texts{wait: make(chan struct{})}
 	t.grown = sync.NewCond(t.mu.RLocker())
-	go func() {
+	crash.Go(func() {
 		defer close(t.wait)
-		err := read(t)
-		if err == nil {
-			err = t.flush()
-		}
+		err := func() (err error) {
+			defer crash.Reported(&err)
+			if err = read(t); err == nil {
+				err = t.flush()
+			}
+			return err
+		}()
 		t.mu.Lock()
 		t.err = err
 		// Under the lock, or one who found it false could begin to wait after the last call to go on.
 		t.done.Store(true)
 		t.mu.Unlock()
 		t.grown.Broadcast()
-	}()
+	})
 	return t
 }
 

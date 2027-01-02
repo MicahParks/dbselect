@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/debugger"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -237,7 +238,7 @@ func (m *Manager) Get(id string, used bool) (*Session, bool) {
 	}
 	if e.idle(m.now(), m.idle.Session()) {
 		delete(m.sessions, id)
-		go e.sess.close()
+		crash.Go(e.sess.close)
 		return nil, false
 	}
 	if used {

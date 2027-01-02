@@ -19,6 +19,7 @@ import (
 	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/hostcmd"
 )
 
@@ -172,7 +173,7 @@ func (l Locator) Find(ctx context.Context, name string) ([]Found, error) {
 		}
 	}
 	found := make([]Found, len(files))
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	for i, file := range files {
 		wg.Go(func() {
 			found[i] = Found{Name: name, Path: file.Path}

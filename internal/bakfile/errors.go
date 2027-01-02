@@ -11,6 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // DamageError is a backup that does not hold what it says it does.
@@ -38,7 +40,7 @@ func guard(err *error, what func() string) {
 	if r == nil {
 		return
 	}
-	if _, ok := r.(runtime.Error); !ok {
+	if _, ok := crash.Of(r).Value.(runtime.Error); !ok {
 		panic(r)
 	}
 	*err = damaged("%s holds a length or a place outside it", what())

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/progress"
 )
 
@@ -200,7 +201,7 @@ func (s *sorter) divide(ctx context.Context) ([]part, error) {
 	var mu sync.Mutex
 	var sample []bound
 	var next atomic.Int64
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	var failed error
 	for range f.options.Workers {
 		wg.Go(func() {
@@ -460,7 +461,7 @@ func (s *sorter) shares(ctx context.Context, batches []batch, fn func(ctx contex
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	var next atomic.Int64
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	for range min(s.f.options.Workers, count) {
 		wg.Go(func() {
 			var own []entry

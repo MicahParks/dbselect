@@ -9,8 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -411,7 +410,7 @@ func (t *Table) load(ctx context.Context, w engine.FillWriter, makers int, progr
 		return err
 	}
 	defer load.Stop()
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	type job struct {
 		from  uint64
 		count int

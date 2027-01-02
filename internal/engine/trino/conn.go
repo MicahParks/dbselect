@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/trinodb/trino-go-client/trino"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // interruptFor bounds the kill of a statement whose context ended.
@@ -144,7 +146,7 @@ func watch(ctx context.Context, kills *sql.DB) *watcher {
 	if ctx.Done() == nil {
 		return w
 	}
-	go func() {
+	crash.Go(func() {
 		select {
 		case <-w.ended:
 			if !w.interrupted.Load() {
@@ -167,7 +169,7 @@ func watch(ctx context.Context, kills *sql.DB) *watcher {
 		bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), interruptFor)
 		defer cancel()
 		_, _ = kills.ExecContext(bounded, "CALL system.runtime.kill_query(query_id => ?, message => 'Cancelled from dbSelect')", *id)
-	}()
+	})
 	return w
 }
 

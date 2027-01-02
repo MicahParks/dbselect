@@ -11,6 +11,7 @@ import {
 } from "~/gen/dbselect/v1/schema_document_pb";
 import { RelationKind, type Schema } from "~/gen/dbselect/v1/catalog_pb";
 import { DRAW_ALL, type Layout } from "~/diagram/layout";
+import type { Extension } from "~/lib/desktop";
 import { fileNameOf } from "~/lib/download";
 import { reducer, type Lifecycle } from "./lifecycle";
 import { nameOf, type Table } from "./model";
@@ -19,7 +20,7 @@ import { nameOf, type Table } from "./model";
 export interface DocumentFormat {
   id: string;
   label: string;
-  extension: string;
+  extension: Extension;
   format: SchemaDocumentFormat;
 }
 

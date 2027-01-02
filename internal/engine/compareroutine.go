@@ -8,9 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/sync/errgroup"
-
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // RoutineComparison is what a compare of routines must know of an engine beyond its RoutineReader.
@@ -59,7 +58,7 @@ func ReadCompared(ctx context.Context, db DB, schema string) (*dbselectv1.Schema
 	var listed *dbselectv1.Schema
 	var snapshot *SchemaSnapshot
 	var routines []*dbselectv1.RoutineDetails
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		listed, snapshot, err = ReadWhole(gctx, db, schema)
 		return err

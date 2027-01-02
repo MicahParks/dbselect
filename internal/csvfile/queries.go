@@ -8,6 +8,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/progress"
 )
 
@@ -83,6 +84,7 @@ func (f *File) find(ctx context.Context, q Query) (*query, error) {
 		qs.kept = append(qs.kept, found)
 		f.running.Go(func() {
 			defer close(found.done)
+			defer crash.Reported(&found.err)
 			if sorts {
 				found.sorted, found.err = f.sort(run, q)
 			} else {

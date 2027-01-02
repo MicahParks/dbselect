@@ -97,6 +97,7 @@ import { forgetTransactions, openCount, useTransactions } from "./consoles";
 import { debugs, disconnectSays, useDebugging } from "~/debug/store";
 import { forgetRuns } from "./forget";
 import { useChangedTableCount, useWorkspace } from "./context";
+import { leavingLabel } from "./leaving";
 import { useOpenCommands } from "./open-commands";
 import { compareHref, convertHref, tabHref, type CompareView, type SourceFormat } from "./store";
 
@@ -860,17 +861,14 @@ export function TopBar({
       <ConfirmDialog
         open={confirming}
         title="Disconnect"
-        confirmLabel={
-          unsaved
-            ? "Discard and disconnect"
-            : transactions > 0
-              ? "Roll back and disconnect"
-              : debugging > 0
-                ? "Stop and disconnect"
-                : filling
-                  ? "Stop the fill and disconnect"
-                  : "Stop the sync and disconnect"
-        }
+        confirmLabel={leavingLabel({
+          unsaved,
+          transactions,
+          debugging,
+          filling,
+          syncing,
+          converting,
+        })}
         busy={disconnect.isPending}
         onConfirm={() => disconnect.mutate()}
         onCancel={() => setConfirming(false)}

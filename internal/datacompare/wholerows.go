@@ -9,8 +9,7 @@ import (
 	"fmt"
 	"sync"
 
-	"golang.org/x/sync/errgroup"
-
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -187,13 +186,12 @@ func (t *Table) countRows(ctx context.Context, p *Plan, source, target engine.Da
 	// How many more of a row the source has than the target, below zero where the target has more.
 	counts := map[digest]int64{}
 	var read, held [2]uint64
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	for n, side := range []struct {
 		Side
 		reader engine.DataReader
 	}{{p.Source, source}, {p.Target, target}} {
 		g.Go(func() (err error) {
-			defer caught(&err)
 			fromSource, by := n == 0, int64(1)
 			if !fromSource {
 				by = -1
@@ -253,7 +251,7 @@ func (t *Table) countRows(ctx context.Context, p *Plan, source, target engine.Da
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return m, more, false, errors.Join(rethrown(err), ctx.Err())
+		return m, more, false, errors.Join(err, ctx.Err())
 	}
 	more = [2]map[digest]uint64{{}, {}}
 	over := uint64(0)

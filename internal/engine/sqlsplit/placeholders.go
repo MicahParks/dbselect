@@ -145,8 +145,11 @@ func Placeholders(sql string, syntax Syntax) []Placeholder {
 		case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
 			i = skipQuoted(r, i+1, '\'', true)
 			last, word = tokenValue, ""
-		case c == '\'' || c == '"':
+		case c == '\'':
 			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
+			last, word = tokenValue, ""
+		case c == '"':
+			i = skipQuoted(r, i, c, syntax.nameEscapes())
 			last, word = tokenValue, ""
 		case c == '`' && syntax.Backticks:
 			i = skipQuoted(r, i, c, syntax.EscapedNames)
@@ -413,8 +416,10 @@ func OwnParameter(sql string, syntax Syntax) string {
 			i = skipBlockComment(r, i, syntax.NestedComments)
 		case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'' && !identRune(at(r, i-1)):
 			i = skipQuoted(r, i+1, '\'', true)
-		case c == '\'' || c == '"':
+		case c == '\'':
 			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
+		case c == '"':
+			i = skipQuoted(r, i, c, syntax.nameEscapes())
 		case c == '$' && unicode.IsDigit(at(r, i+1)) && !identRune(at(r, i-1)):
 			end := i + 1
 			for unicode.IsDigit(at(r, end)) {

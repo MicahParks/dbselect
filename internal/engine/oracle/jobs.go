@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,7 +85,7 @@ func (c clock) time() *dbselectv1.ServerTime {
 func everyJob(read func(prefix string) error) (every bool, err error) {
 	err = read("dba")
 	var refused *network.OracleError
-	if errors.As(err, &refused) && (refused.ErrCode == 942 || refused.ErrCode == 1031) {
+	if errors.As(err, &refused) && slices.Contains([]int{942, 1031, 41900}, refused.ErrCode) {
 		return false, read("all")
 	}
 	return true, err

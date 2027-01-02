@@ -51,6 +51,8 @@ Some columns can't be filled as planned. Each is marked **can't fill**, with the
 - a unique column that holds fewer values than the rows you asked for
 - a foreign key with nothing to point at
 
+In a table that holds more than 10,000,000 rows, dbSelect doesn't look for the new rows' unique values among those already there. The plan notes it, and if one is there, the database refuses the fill.
+
 **Fill** stays off until none is left. A check that dbSelect can't read is marked **check not read**. The fill itself shows whether the rows pass it.
 
 ## Get the same rows again

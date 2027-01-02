@@ -11,10 +11,9 @@ import (
 	"sync"
 	"unicode"
 
-	"golang.org/x/sync/errgroup"
-
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/convert"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -82,7 +81,7 @@ func Read(ctx context.Context, db engine.Filler, schema string) (*Facts, error) 
 	}
 	f := &Facts{DB: db, Schema: schema, outside: map[[2]string]*tableFacts{}, seen: &seen{}}
 	var snapshot *engine.SchemaSnapshot
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		snapshot, err = engine.ReadSchema(gctx, db, schema)
 		return err
@@ -104,7 +103,7 @@ func Read(ctx context.Context, db engine.Filler, schema string) (*Facts, error) 
 			f.tables = append(f.tables, &tableFacts{schema: schema, name: r.GetName(), rel: r})
 		}
 	}
-	g, gctx = errgroup.WithContext(ctx)
+	g, gctx = crash.WithContext(ctx)
 	g.SetLimit(readers)
 	for _, t := range f.tables {
 		g.Go(func() error { return f.read(gctx, t, snapshot.Sequences) })

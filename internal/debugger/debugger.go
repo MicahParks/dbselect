@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -212,14 +213,14 @@ func (r *Runs) Run(ctx context.Context, id string, db engine.Debugger, call engi
 	defer giveUp()
 	alive, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
 	kept, watched := make(chan struct{}), make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(kept)
 		run.keepAlive(alive)
-	}()
-	go func() {
+	})
+	crash.Go(func() {
 		defer close(watched)
 		run.watch(alive)
-	}()
+	})
 
 	end := run.steer(ctx)
 
@@ -256,10 +257,12 @@ func answered[T any](over <-chan struct{}, do func() (T, error)) (T, error) {
 		err   error
 	}
 	back := make(chan result, 1)
-	go func() {
-		value, err := do()
-		back <- result{value, err}
-	}()
+	crash.Go(func() {
+		var r result
+		defer func() { back <- r }()
+		defer crash.Reported(&r.err)
+		r.value, r.err = do()
+	})
 	select {
 	case r := <-back:
 		return r.value, r.err
@@ -578,15 +581,17 @@ func (r *Run) keepAlive(ctx context.Context) {
 		}
 		if ping == nil {
 			ping = make(chan error, 1)
-			go func(back chan<- error) {
+			back := ping
+			crash.Go(func() {
 				pingCtx, cancel := context.WithTimeout(ctx, Abandoned/3)
 				defer cancel()
-				err := r.engine.KeepAlive(pingCtx)
-				if pingCtx.Err() != nil {
+				var err error
+				defer func() { back <- err }()
+				defer crash.Reported(&err)
+				if err = r.engine.KeepAlive(pingCtx); pingCtx.Err() != nil {
 					err = errors.Join(errLate, err)
 				}
-				back <- err
-			}(ping)
+			})
 		}
 		err := errLate
 		select {

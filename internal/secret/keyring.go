@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/zalando/go-keyring"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // service is what the keyring files a saved connection's secret under, aiService its AI login's, sshService its
@@ -116,10 +118,12 @@ func await[T any](ctx context.Context, f func() (T, error)) (T, error) {
 		err   error
 	}
 	done := make(chan outcome, 1)
-	go func() {
-		value, err := f()
-		done <- outcome{value, err}
-	}()
+	crash.Go(func() {
+		var o outcome
+		defer func() { done <- o }()
+		defer crash.Reported(&o.err)
+		o.value, o.err = f()
+	})
 	select {
 	case o := <-done:
 		return o.value, o.err

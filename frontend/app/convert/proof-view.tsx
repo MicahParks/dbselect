@@ -76,7 +76,7 @@ function ReportDialog({
         </p>
         <SavePath
           named={named}
-          extension="html"
+          extension=".html"
           value={file.path}
           onChange={(change) => setFile((now) => ({ ...now, ...change }))}
         />

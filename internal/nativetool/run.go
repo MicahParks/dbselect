@@ -16,6 +16,7 @@ import (
 	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/hostcmd"
 )
@@ -138,7 +139,12 @@ func Run(ctx context.Context, inv engine.Invocation, file *os.File, events func(
 	defer ticker.Stop()
 	var last uint64
 	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	crash.Go(func() {
+		var err error
+		defer func() { done <- err }()
+		defer crash.Reported(&err)
+		err = cmd.Wait()
+	})
 	var waitErr error
 	for running := true; running; {
 		select {

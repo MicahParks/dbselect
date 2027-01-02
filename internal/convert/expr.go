@@ -89,8 +89,12 @@ const (
 // symbols are those of more than one character, the longest first.
 var symbols = []string{"!~~", "::", "<>", "!=", "<=", ">=", "||", "~~"}
 
-// lex splits an expression, false for one with a token no engine shares. backslashes is MySQL's text, in which one
-// escapes what follows.
+// mostLexemes bounds an expression, which is read and written by functions that call themselves: a dump may hold one of
+// millions, and a stack that overflows ends the app.
+const mostLexemes = 20_000
+
+// lex splits an expression, false for one with a token no engine shares, or too long. backslashes is MySQL's text, in
+// which one escapes what follows.
 func lex(text string, backslashes bool) ([]lexeme, bool) {
 	var out []lexeme
 	// ended is where the last word did: one right before a quote says what the text in it is, as N'text' does.
@@ -99,6 +103,9 @@ func lex(text string, backslashes bool) ([]lexeme, bool) {
 		return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 	}
 	for i := 0; i < len(text); {
+		if len(out) == mostLexemes {
+			return nil, false
+		}
 		c := text[i]
 		switch {
 		case c == ' ' || c == '\t' || c == '\n' || c == '\r':

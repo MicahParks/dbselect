@@ -129,6 +129,8 @@ Before it runs, dbSelect checks under `WATCH` that each key a change finds exist
 | `key`                                                  | `RENAMENX`, which refuses a name another key holds                                                                           |
 | **Insert** a row                                       | the key, its type (`string` if you leave it empty), its value as above, and a TTL if you give one                            |
 
+A key whose name isn't UTF-8 text shows as `\x` and the name's bytes in hex. Change or delete such a key in the console, where you write its name as `"\xff\x00"`.
+
 A hash's values and a list's or a set's items are text, a number, or a boolean, kept as written. A score is a number, or `"inf"` or `"-inf"`.
 
 A new stream's value is an array of entries, each `{"id", "fields"}`. An entry with no id gets the next one.

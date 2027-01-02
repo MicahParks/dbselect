@@ -18,6 +18,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/bakfile"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 	"github.com/MicahParks/dbselect/internal/homedir"
@@ -188,13 +189,21 @@ func newBackupSource(backup *bakfile.Database, file *dbselectv1.DataFile) *backu
 		}
 		seen[path] = true
 	}
-	go s.judge(ctx)
+	crash.Go(func() { s.judge(ctx) })
 	return s
 }
 
 // judge finds which tables were written to while the backup was taken, and which it is cut short before.
 func (s *backupSource) judge(ctx context.Context) {
 	defer close(s.settled)
+	err := s.judging(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failed, s.judged = err, true
+}
+
+func (s *backupSource) judging(ctx context.Context) (err error) {
+	defer crash.Reported(&err)
 	for _, t := range s.tables {
 		t := t.(*backupTable)
 		if lost, err := t.Lost(ctx); err != nil || lost == 0 {
@@ -211,20 +220,16 @@ func (s *backupSource) judge(ctx context.Context) {
 	for _, t := range s.tables {
 		t := t.(*backupTable)
 		doubt, err := t.Doubt(ctx)
-		s.mu.Lock()
 		if err != nil {
-			s.failed = err
-		} else if doubt != "" {
-			s.doubts[t] = doubt
+			return err
 		}
-		s.mu.Unlock()
-		if err != nil {
-			break
+		if doubt != "" {
+			s.mu.Lock()
+			s.doubts[t] = doubt
+			s.mu.Unlock()
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.judged = true
+	return nil
 }
 
 // cut is how many rows of a table are in a backup cut short, and false where all of them are, or it is not known yet.

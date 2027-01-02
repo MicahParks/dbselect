@@ -114,12 +114,23 @@ func TestCompile(t *testing.T) {
 		"a dotted collection": {`db.system.users.find()`, "shop", `{"find": "system.users", "filter": {}}`, true},
 		"aggregate":           {`db.orders.aggregate([{$group: {_id: "$status", n: {$sum: 1}}}])`, "shop", `{"aggregate": "orders", "pipeline": [{"$group": {"_id": "$status", "n": {"$sum": 1}}}], "cursor": {}}`, true},
 		"countDocuments":      {`db.orders.countDocuments({a: 1}, {limit: 3})`, "shop", `{"aggregate": "orders", "pipeline": [{"$match": {"a": 1}}, {"$limit": 3}, {"$group": {"_id": null, "count": {"$sum": 1}}}, {"$project": {"_id": 0, "count": 1}}], "cursor": {}}`, true},
-		"updateMany":          {`db.orders.updateMany({a: 1}, {$set: {b: 2}}, {upsert: true})`, "shop", `{"update": "orders", "updates": [{"q": {"a": 1}, "u": {"$set": {"b": 2}}, "multi": true, "upsert": true}]}`, false},
-		"deleteOne":           {`db.orders.deleteOne({a: 1})`, "shop", `{"delete": "orders", "deletes": [{"q": {"a": 1}, "limit": 1}]}`, false},
-		"a command document":  {`{collMod: "orders", validationLevel: "off"}`, "shop", `{"collMod": "orders", "validationLevel": "off"}`, false},
-		"adminCommand":        {`db.adminCommand({listDatabases: 1})`, "admin", `{"listDatabases": 1}`, false},
-		"createIndex":         {`db.orders.createIndex({status: 1, at: -1}, {unique: true})`, "shop", `{"createIndexes": "orders", "indexes": [{"key": {"status": 1, "at": -1}, "name": "status_1_at_-1", "unique": true}]}`, false},
-		"renameCollection":    {`db.orders.renameCollection("old")`, "admin", `{"renameCollection": "shop.orders", "to": "shop.old", "dropTarget": false}`, false},
+		"countDocuments skips before its limit": {`db.orders.countDocuments({}, {limit: 3, skip: 2, hint: "a_1"})`, "shop",
+			`{"aggregate": "orders", "pipeline": [{"$match": {}}, {"$skip": 2}, {"$limit": 3}, {"$group": {"_id": null, "count": {"$sum": 1}}}, {"$project": {"_id": 0, "count": 1}}], "cursor": {}, "hint": "a_1"}`, true},
+		"an aggregate's cursor methods, in their order": {`db.orders.aggregate([{$match: {a: 1}}]).sort({a: 1}).limit(5).sort({b: -1}).skip(1).projection({a: 1}).batchSize(10)`, "shop",
+			`{"aggregate": "orders", "pipeline": [{"$match": {"a": 1}}, {"$sort": {"a": 1}}, {"$limit": {"$numberLong": "5"}}, {"$sort": {"b": -1}}, {"$skip": {"$numberLong": "1"}}, {"$project": {"a": 1}}], "cursor": {"batchSize": {"$numberLong": "10"}}}`, true},
+		"a find's count keeps its limit": {`db.orders.find({a: 1}).sort({a: 1}).skip(2).limit(5).hint("a_1").count()`, "shop",
+			`{"count": "orders", "query": {"a": 1}, "skip": {"$numberLong": "2"}, "limit": {"$numberLong": "5"}, "hint": "a_1"}`, false},
+		"distinct's options": {`db.orders.distinct("a", {}, {collation: {locale: "en"}})`, "shop", `{"distinct": "orders", "key": "a", "query": {}, "collation": {"locale": "en"}}`, false},
+		"deleteMany of all":  {`db.orders.deleteMany({}, {writeConcern: {w: 1}, hint: "a_1"})`, "shop", `{"delete": "orders", "deletes": [{"q": {}, "limit": 0, "hint": "a_1"}], "writeConcern": {"w": 1}}`, false},
+		"findOneAndUpdate": {`db.orders.findOneAndUpdate({a: 1}, [{$set: {b: 2}}], {returnDocument: "after", projection: {b: 1}})`, "shop",
+			`{"findAndModify": "orders", "query": {"a": 1}, "update": [{"$set": {"b": 2}}], "new": true, "fields": {"b": 1}}`, false},
+		"stats with a scale": {`db.orders.stats(1024)`, "shop", `{"collStats": "orders", "scale": 1024}`, false},
+		"updateMany":         {`db.orders.updateMany({a: 1}, {$set: {b: 2}}, {upsert: true})`, "shop", `{"update": "orders", "updates": [{"q": {"a": 1}, "u": {"$set": {"b": 2}}, "multi": true, "upsert": true}]}`, false},
+		"deleteOne":          {`db.orders.deleteOne({a: 1})`, "shop", `{"delete": "orders", "deletes": [{"q": {"a": 1}, "limit": 1}]}`, false},
+		"a command document": {`{collMod: "orders", validationLevel: "off"}`, "shop", `{"collMod": "orders", "validationLevel": "off"}`, false},
+		"adminCommand":       {`db.adminCommand({listDatabases: 1})`, "admin", `{"listDatabases": 1}`, false},
+		"createIndex":        {`db.orders.createIndex({status: 1, at: -1}, {unique: true})`, "shop", `{"createIndexes": "orders", "indexes": [{"key": {"status": 1, "at": -1}, "name": "status_1_at_-1", "unique": true}]}`, false},
+		"renameCollection":   {`db.orders.renameCollection("old")`, "admin", `{"renameCollection": "shop.orders", "to": "shop.old", "dropTarget": false}`, false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -141,8 +152,30 @@ func TestCompile(t *testing.T) {
 	}
 }
 
+func TestParseRefusesTwoCalls(t *testing.T) {
+	if _, err := parse(`db.orders.deleteMany({a: 1})({})`); !errors.Is(err, errParse) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestCompileRefuses(t *testing.T) {
-	for _, text := range []string{`db`, `db.orders`, `db.orders.find().sort()`, `db.orders.mapReduce()`, `db.orders.countDocuments().limit(1)`, `show users`, `db.orders.insertOne()`, `db.nope()`, `print("x")`} {
+	for _, text := range []string{`db`, `db.orders`, `db.orders.find().sort()`, `db.orders.mapReduce()`, `db.orders.countDocuments().limit(1)`, `show users`, `db.orders.insertOne()`, `db.nope()`, `print("x")`,
+		// A filter left out is not every document.
+		`db.orders.deleteOne()`, `db.orders.deleteMany()`, `db.orders.deleteMany(undefined)`, `db.orders.deleteMany(null)`, `db.orders.findOneAndDelete()`,
+		`db.orders.updateOne(undefined, {$set: {a: 1}})`, `db.orders.updateMany(undefined, {$set: {a: 1}})`, `db.orders.updateMany(null, {$set: {a: 1}})`,
+		`db.orders.replaceOne(undefined, {a: 1})`, `db.orders.findOneAndUpdate(undefined, {$set: {a: 1}})`, `db.orders.findOneAndReplace(undefined, {a: 1})`,
+		// An option takes the place of nothing the method says.
+		`db.orders.deleteOne({a: 1}, {limit: 0})`, `db.orders.deleteMany({a: 1}, {q: {}})`, `db.orders.updateOne({a: 1}, {$set: {a: 1}}, {multi: true})`,
+		`db.orders.findOneAndDelete({a: 1}, {query: {}})`, `db.orders.find({a: 1}, {}, {filter: {}})`, `db.orders.aggregate([{$match: {a: 1}}], {pipeline: []})`,
+		`db.orders.countDocuments({a: 1}, {aggregate: "other"})`, `db.orders.createIndex({a: 1}, {key: {b: 1}})`,
+		// A document is no update, and operators are no document.
+		`db.orders.updateOne({a: 1}, {b: 1})`, `db.orders.updateOne({a: 1}, {})`, `db.orders.updateMany({a: 1}, [])`, `db.orders.findOneAndUpdate({a: 1}, {b: 1})`,
+		`db.orders.replaceOne({a: 1}, {$set: {b: 1}})`, `db.orders.findOneAndReplace({a: 1}, {$set: {b: 1}})`, `db.orders.replaceOne({a: 1}, [{$set: {b: 1}}])`,
+		`db.orders.findOneAndUpdate({a: 1}, {$set: {b: 1}}, {returnDocument: "After"})`,
+		// Nothing typed is dropped without a word.
+		`db.orders.dropIndex()`, `db.orders.dropIndex("*")`, `db.orders.dropIndex(["a_1"])`, `db.orders.drop("other")`, `db.orders.renameCollection("other", "true")`, `db.dropDatabase("other")`,
+		`db.orders.deleteMany({a: 1}, {}, {})`, `db.orders.getIndexes({a: 1})`, `db.getCollectionNames({name: "a"})`, `db.runCommand({count: "orders"}, {query: {}})`, `db.orders.find().limit(1, 2)`,
+		`db.orders.findOne().limit(5)`, `db.orders.find().min({a: 1}).count()`, `db.orders.find().explain("plan")`} {
 		ch, err := parse(text)
 		if err != nil {
 			t.Fatalf("%s: %v", text, err)

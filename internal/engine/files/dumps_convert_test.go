@@ -230,3 +230,23 @@ func TestDumpConverts(t *testing.T) {
 		}
 	})
 }
+
+// A text that is no boolean in a column of them is the row's trouble, which the customer decides on.
+func TestDumpNoBoolean(t *testing.T) {
+	dump := openText(t, dumpHead+"CREATE TABLE public.t (id integer, ok boolean);\nCOPY public.t (id, ok) FROM stdin;\n1\tt\n2\tmaybe\n3\tno\n4\t\n\\.\n"+dumpTail)
+	out, _ := converted(t, dump, "public", convert.Spec{Tables: []convert.TableSpec{{Source: "t"}}})
+	if m := out.Tables[0]; out.Err != nil || m.Err == nil || m.Created {
+		t.Fatalf("ended with %v and %+v", out.Err, m)
+	}
+	out, made := converted(t, dump, "public", convert.Spec{Tables: []convert.TableSpec{{Source: "t", Columns: []convert.ColumnSpec{
+		{Source: "ok", Choices: map[convert.Issue]convert.Choice{convert.IssueUnreadable: convert.ChoiceNull}},
+	}}}})
+	if m := out.Tables[0]; m.Err != nil || m.Rows != 4 {
+		t.Fatalf("made %+v", m)
+	}
+	got, err := query(t, made, "SELECT id, ok FROM t ORDER BY id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "the booleans", got, []string{"1|1", "2|NULL", "3|0", "4|NULL"})
+}

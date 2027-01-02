@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // keepaliveInterval is how often a global keepalive request is sent, so that
@@ -80,11 +82,11 @@ func dialTarget(ctx context.Context, target Target, via *login) (*login, error) 
 		authClose: closeAuth,
 		done:      make(chan struct{}),
 	}
-	go c.keepalive(keepaliveInterval)
-	go func() {
+	crash.Go(func() { c.keepalive(keepaliveInterval) })
+	crash.Go(func() {
 		_ = c.ssh.Wait()
 		c.Close()
-	}()
+	})
 	return c, nil
 }
 
@@ -99,7 +101,7 @@ func (c *login) DialContext(ctx context.Context, network, addr string) (net.Conn
 	// setting a deadline on the connection it was given. Hand back a pipe,
 	// which implements deadlines, and shuttle bytes across.
 	local, bridge := net.Pipe()
-	go bridgeConns(remote, bridge)
+	crash.Go(func() { bridgeConns(remote, bridge) })
 	return local, nil
 }
 
@@ -168,14 +170,14 @@ func (c *login) keepalive(interval time.Duration) {
 // always completes before that direction's next read observes the close.
 func bridgeConns(remote, bridge net.Conn) {
 	done := make(chan struct{}, 2)
-	go func() {
+	crash.Go(func() {
+		defer func() { done <- struct{}{} }()
 		_, _ = io.Copy(remote, bridge)
-		done <- struct{}{}
-	}()
-	go func() {
+	})
+	crash.Go(func() {
+		defer func() { done <- struct{}{} }()
 		_, _ = io.Copy(bridge, remote)
-		done <- struct{}{}
-	}()
+	})
 	<-done
 	remote.Close()
 	bridge.Close()

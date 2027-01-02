@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"sync"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -11,6 +10,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/nativetool"
 	"github.com/MicahParks/dbselect/internal/session"
@@ -35,7 +35,7 @@ func (s *Service) ListDatabaseTools(ctx context.Context, req *dbselectv1.ListDat
 		names, info = tools.ToolNames(), conn.DB.Info()
 	}
 	found := make([]*dbselectv1.DatabaseTool, len(names))
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	for i, name := range names {
 		wg.Go(func() {
 			f, err := locator.Pick(ctx, name, info.Engine, info.ServerVersion)

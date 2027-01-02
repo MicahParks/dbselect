@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // Process is a command running on a tunnel's server, in an SSH session of its own. The server gives the command to
@@ -109,10 +111,11 @@ func (h *Tunnel) start(ctx context.Context, command string) (*Process, error) {
 		_ = session.Close()
 		return nil, fmt.Errorf("the SSH server %s did not run a command: %w", h.shared.target.Addr, err)
 	}
-	go func() {
+	crash.Go(func() {
+		defer close(p.exited)
+		defer crash.Reported(&p.err)
 		p.err = session.Wait()
-		close(p.exited)
-	}()
+	})
 	return p, nil
 }
 
@@ -123,19 +126,21 @@ func (c *login) session(ctx context.Context) (*ssh.Session, error) {
 		err     error
 	}
 	done := make(chan opened, 1)
-	go func() {
-		s, err := c.ssh.NewSession()
-		done <- opened{s, err}
-	}()
+	crash.Go(func() {
+		var o opened
+		defer func() { done <- o }()
+		defer crash.Reported(&o.err)
+		o.session, o.err = c.ssh.NewSession()
+	})
 	select {
 	case o := <-done:
 		return o.session, o.err
 	case <-ctx.Done():
-		go func() {
+		crash.Go(func() {
 			if o := <-done; o.err == nil {
 				_ = o.session.Close()
 			}
-		}()
+		})
 		return nil, context.Cause(ctx)
 	}
 }

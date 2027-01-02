@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/infile"
 )
 
@@ -144,7 +145,7 @@ type File struct {
 	content *Content
 
 	stop    context.CancelCauseFunc
-	running sync.WaitGroup
+	running crash.WaitGroup
 	indexed chan struct{}
 
 	mu sync.Mutex

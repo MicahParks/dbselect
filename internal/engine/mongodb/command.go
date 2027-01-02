@@ -27,6 +27,8 @@ type operation struct {
 	verb string
 	// shape turns a reply that is no cursor into its rows and what it changed.
 	shape func(reply bson.Raw) ([]bson.Raw, uint64)
+	// single is findOne's, whose limit is its own.
+	single bool
 	// counts is a write whose command tag counts what it changed.
 	counts bool
 	// explain is a chain ending .explain(): its plan, ANALYZE where its verbosity runs the statement.
@@ -50,6 +52,27 @@ var dbMethods = map[string]bool{
 	"getCollectionInfos": true, "createCollection": true, "createView": true, "dropDatabase": true, "aggregate": true,
 	"stats": true, "getName": true, "version": true, "getMongo": true,
 }
+
+// dbTakes, collectionTakes, and cursorTakes are the most arguments each method takes.
+var (
+	dbTakes = map[string]int{
+		"runCommand": 1, "adminCommand": 1, "getCollectionNames": 0, "getCollectionInfos": 2, "createCollection": 2,
+		"createView": 4, "dropDatabase": 1, "aggregate": 2, "stats": 1, "getName": 0, "version": 0,
+	}
+	collectionTakes = map[string]int{
+		"find": 3, "findOne": 3, "aggregate": 2, "countDocuments": 2, "estimatedDocumentCount": 1, "distinct": 3,
+		"insertOne": 2, "insertMany": 2, "updateOne": 3, "updateMany": 3, "replaceOne": 3, "deleteOne": 2, "deleteMany": 2,
+		"findOneAndUpdate": 3, "findOneAndReplace": 3, "findOneAndDelete": 2, "createIndex": 3, "dropIndex": 1,
+		"dropIndexes": 1, "getIndexes": 0, "drop": 1, "renameCollection": 2, "stats": 1,
+	}
+	cursorTakes = map[string]int{"toArray": 0, "pretty": 0, "count": 1}
+)
+
+// countKeeps are what a find's count() keeps of it, and countLoses what it would count other documents without.
+var (
+	countKeeps = []string{"limit", "skip", "hint", "collation", "maxTimeMS", "readConcern", "comment"}
+	countLoses = []string{"min", "max", "let"}
+)
 
 // noise are a reply's fields that say nothing of the command's result.
 var noise = []string{"ok", "$clusterTime", "operationTime", "electionId", "opTime", "$gleStats", "lastCommittedOpTime", "$configServerState", "$topologyTime", "$replData"}
@@ -76,14 +99,8 @@ func has(cmd bson.D, key string) bool {
 	return slices.ContainsFunc(cmd, func(e bson.E) bool { return e.Key == key })
 }
 
-// merged adds an options document's fields to a command.
-func merged(cmd bson.D, opts bson.Raw) bson.D {
-	elems, _ := opts.Elements()
-	for _, e := range elems {
-		cmd = set(cmd, e.Key(), e.Value())
-	}
-	return cmd
-}
+// onCommand are the options of an update's or a delete's that its command takes, and not its one statement.
+var onCommand = []string{"writeConcern", "comment", "let", "maxTimeMS", "ordered", "bypassDocumentValidation"}
 
 // replyRow is a reply without its noise, as one row; none where nothing is left.
 func replyRow(reply bson.Raw) []bson.Raw {
@@ -150,6 +167,81 @@ func (a args) doc(i int, what string) (bson.Raw, error) {
 		return nil, consoleError("%s's %s is a document", a.method, what)
 	}
 	return doc, nil
+}
+
+// most refuses an argument past the first n, which would be dropped without a word.
+func (a args) most(n int) error {
+	for i := n; i < len(a.values); i++ {
+		if a.has(i) {
+			switch n {
+			case 0:
+				return consoleError("%s() takes no argument", a.method)
+			case 1:
+				return consoleError("%s takes one argument at most", a.method)
+			}
+			return consoleError("%s takes %d arguments at most", a.method, n)
+		}
+	}
+	return nil
+}
+
+// options adds the fields of the options at i to a command. One that the method says itself is refused, a filter or a
+// limit among them, unless it is one of over.
+func (a args) options(i int, cmd bson.D, over ...string) (bson.D, error) {
+	opts, err := a.doc(i, "options")
+	if err != nil {
+		return nil, consoleError("%s takes its options as a document", a.method)
+	}
+	own := len(cmd)
+	elems, _ := opts.Elements()
+	for _, e := range elems {
+		if has(cmd[:own], e.Key()) && !slices.Contains(over, e.Key()) {
+			return nil, consoleError("%s takes no %s in its options", a.method, e.Key())
+		}
+		cmd = set(cmd, e.Key(), e.Value())
+	}
+	return cmd, nil
+}
+
+// filter is the first argument of a method that writes, which none has without: mongosh refuses one left out, and so
+// does not take it for every document, as {} is.
+func (a args) filter() (bson.Raw, error) {
+	if !a.has(0) {
+		return nil, consoleError("%s takes a filter: {} is every document", a.method)
+	}
+	return a.doc(0, "filter")
+}
+
+// change is the second argument of a method that updates, operators or a pipeline, or that replaces, a document
+// without operators. The server takes either for the other, and would replace a whole document where a $set was left out.
+func (a args) change(replaces bool) (bson.RawValue, error) {
+	what := "an update document or pipeline"
+	if replaces {
+		what = "a document"
+	}
+	if !a.has(1) {
+		return bson.RawValue{}, consoleError("%s takes a filter and %s", a.method, what)
+	}
+	v := a.values[1]
+	if array, ok := v.ArrayOK(); ok && !replaces {
+		if stages, _ := array.Values(); len(stages) > 0 {
+			return v, nil
+		}
+		return bson.RawValue{}, consoleError("%s takes a pipeline of one stage at least", a.method)
+	}
+	doc, ok := v.DocumentOK()
+	if !ok {
+		return bson.RawValue{}, consoleError("%s takes a filter and %s", a.method, what)
+	}
+	elems, _ := doc.Elements()
+	operators := len(elems) > 0 && strings.HasPrefix(elems[0].Key(), "$")
+	switch {
+	case replaces && operators:
+		return bson.RawValue{}, consoleError("%s takes a whole document: an operator such as %s is an update's", a.method, elems[0].Key())
+	case !replaces && !operators:
+		return bson.RawValue{}, consoleError("%s takes operators such as $set: a whole document is replaceOne's or findOneAndReplace's", a.method)
+	}
+	return v, nil
 }
 
 func (a args) needDoc(i int, what string) (bson.Raw, error) {
@@ -296,6 +388,12 @@ func documentOperation(database string, doc bson.Raw) *operation {
 // dbOperation is a method of db.
 func dbOperation(database, method string, a args) (*operation, error) {
 	op := &operation{database: database, verb: strings.ToUpper(method)}
+	if n, ok := dbTakes[method]; ok {
+		if err := a.most(n); err != nil {
+			return nil, err
+		}
+	}
+	var err error
 	switch method {
 	case "runCommand", "adminCommand":
 		doc, err := a.needDoc(0, "a command document")
@@ -314,18 +412,18 @@ func dbOperation(database, method string, a args) (*operation, error) {
 		if err != nil {
 			return nil, err
 		}
-		op.command = bson.D{{Key: "listCollections", Value: 1}, {Key: "filter", Value: filter}}
+		if op.command, err = a.options(1, bson.D{{Key: "listCollections", Value: 1}, {Key: "filter", Value: filter}}); err != nil {
+			return nil, err
+		}
 		op.cursor = true
 	case "createCollection":
 		name, err := a.str(0, "the collection's name")
 		if err != nil {
 			return nil, err
 		}
-		opts, err := a.doc(1, "options")
-		if err != nil {
+		if op.command, err = a.options(1, bson.D{{Key: "create", Value: name}}); err != nil {
 			return nil, err
 		}
-		op.command = merged(bson.D{{Key: "create", Value: name}}, opts)
 	case "createView":
 		name, err := a.str(0, "the view's name")
 		if err != nil {
@@ -339,26 +437,31 @@ func dbOperation(database, method string, a args) (*operation, error) {
 		if err != nil {
 			return nil, err
 		}
-		opts, err := a.doc(3, "options")
-		if err != nil {
+		if op.command, err = a.options(3, bson.D{{Key: "create", Value: name}, {Key: "viewOn", Value: source}, {Key: "pipeline", Value: pipeline}}); err != nil {
 			return nil, err
 		}
-		op.command = merged(bson.D{{Key: "create", Value: name}, {Key: "viewOn", Value: source}, {Key: "pipeline", Value: pipeline}}, opts)
 	case "dropDatabase":
 		op.command = bson.D{{Key: "dropDatabase", Value: 1}}
+		if a.has(0) {
+			concern, ok := a.values[0].DocumentOK()
+			if !ok {
+				return nil, consoleError("dropDatabase() drops the database it is called on: db.getSiblingDB(name).dropDatabase() drops another")
+			}
+			op.command = append(op.command, bson.E{Key: "writeConcern", Value: concern})
+		}
 	case "aggregate":
 		pipeline, err := a.array(0, "a pipeline")
 		if err != nil {
 			return nil, err
 		}
-		opts, err := a.doc(1, "options")
-		if err != nil {
+		if op.command, err = a.options(1, bson.D{{Key: "aggregate", Value: 1}, {Key: "pipeline", Value: pipeline}, {Key: "cursor", Value: bson.D{}}}, "cursor"); err != nil {
 			return nil, err
 		}
-		op.command = merged(bson.D{{Key: "aggregate", Value: 1}, {Key: "pipeline", Value: pipeline}, {Key: "cursor", Value: bson.D{}}}, opts)
 		op.cursor = true
 	case "stats":
-		op.command = bson.D{{Key: "dbStats", Value: 1}}
+		if op.command, err = a.scaled(bson.D{{Key: "dbStats", Value: 1}}); err != nil {
+			return nil, err
+		}
 	case "version":
 		op.command = bson.D{{Key: "buildInfo", Value: 1}}
 		op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) {
@@ -377,6 +480,12 @@ func dbOperation(database, method string, a args) (*operation, error) {
 // collectionOperation is a method of a collection.
 func collectionOperation(database, collection, method string, a args) (*operation, error) {
 	op := &operation{database: database, verb: strings.ToUpper(method)}
+	if n, ok := collectionTakes[method]; ok {
+		if err := a.most(n); err != nil {
+			return nil, err
+		}
+	}
+	var err error
 	switch method {
 	case "find", "findOne":
 		filter, err := a.doc(0, "filter")
@@ -391,12 +500,10 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 			}
 			op.command = append(op.command, bson.E{Key: "projection", Value: projection})
 		}
-		opts, err := a.doc(2, "options")
-		if err != nil {
+		if op.command, err = a.options(2, op.command); err != nil {
 			return nil, err
 		}
-		op.command = merged(op.command, opts)
-		if method == "findOne" {
+		if op.single = method == "findOne"; op.single {
 			op.command = set(set(op.command, "limit", 1), "singleBatch", true)
 		}
 		op.cursor, op.verb = true, "FIND"
@@ -405,40 +512,34 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 		if err != nil {
 			return nil, err
 		}
-		opts, err := a.doc(1, "options")
-		if err != nil {
+		if op.command, err = a.options(1, bson.D{{Key: "aggregate", Value: collection}, {Key: "pipeline", Value: pipeline}, {Key: "cursor", Value: bson.D{}}}, "cursor"); err != nil {
 			return nil, err
 		}
-		op.command = merged(bson.D{{Key: "aggregate", Value: collection}, {Key: "pipeline", Value: pipeline}, {Key: "cursor", Value: bson.D{}}}, opts)
 		op.cursor = true
 	case "countDocuments":
 		filter, err := a.doc(0, "filter")
 		if err != nil {
 			return nil, err
 		}
-		opts, err := a.doc(1, "options")
+		pipeline := bson.A{bson.D{{Key: "$match", Value: filter}}}
+		cmd, err := a.options(1, bson.D{{Key: "aggregate", Value: collection}, {Key: "pipeline", Value: nil}, {Key: "cursor", Value: bson.D{}}})
 		if err != nil {
 			return nil, err
 		}
-		pipeline := bson.A{bson.D{{Key: "$match", Value: filter}}}
-		cmd := bson.D{{Key: "aggregate", Value: collection}}
-		elems, _ := opts.Elements()
-		for _, e := range elems {
-			switch e.Key() {
-			case "skip":
-				pipeline = append(pipeline, bson.D{{Key: "$skip", Value: e.Value()}})
-			case "limit":
-				pipeline = append(pipeline, bson.D{{Key: "$limit", Value: e.Value()}})
-			default:
-				cmd = set(cmd, e.Key(), e.Value())
+		for _, option := range []string{"skip", "limit"} {
+			if n := lookupD(cmd, option); n != nil {
+				pipeline = append(pipeline, bson.D{{Key: "$" + option, Value: n}})
+				cmd = slices.DeleteFunc(cmd, func(e bson.E) bool { return e.Key == option })
 			}
 		}
 		pipeline = append(pipeline, bson.D{{Key: "$group", Value: bson.D{{Key: "_id", Value: nil}, {Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}}}}},
 			bson.D{{Key: "$project", Value: bson.D{{Key: "_id", Value: 0}, {Key: "count", Value: 1}}}})
-		op.command = append(cmd, bson.E{Key: "pipeline", Value: pipeline}, bson.E{Key: "cursor", Value: bson.D{}})
+		op.command = set(cmd, "pipeline", pipeline)
 		op.cursor, op.verb = true, "COUNT"
 	case "estimatedDocumentCount":
-		op.command = bson.D{{Key: "count", Value: collection}}
+		if op.command, err = a.options(0, bson.D{{Key: "count", Value: collection}}); err != nil {
+			return nil, err
+		}
 		op.verb = "COUNT"
 		op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) {
 			return []bson.Raw{docOf(bson.D{{Key: "count", Value: reply.Lookup("n")}})}, 0
@@ -452,7 +553,9 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 		if err != nil {
 			return nil, err
 		}
-		op.command = bson.D{{Key: "distinct", Value: collection}, {Key: "key", Value: key}, {Key: "query", Value: filter}}
+		if op.command, err = a.options(2, bson.D{{Key: "distinct", Value: collection}, {Key: "key", Value: key}, {Key: "query", Value: filter}}); err != nil {
+			return nil, err
+		}
 		op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) { return itemsOf(reply, "values", key), 0 }
 	case "insertOne", "insertMany":
 		var docs []bson.Raw
@@ -476,10 +579,6 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 				docs = append(docs, doc)
 			}
 		}
-		opts, err := a.doc(1, "options")
-		if err != nil {
-			return nil, err
-		}
 		ids := bson.A{}
 		documents := bson.A{}
 		for _, doc := range docs {
@@ -487,7 +586,9 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 			documents = append(documents, withID)
 			ids = append(ids, id)
 		}
-		op.command = merged(bson.D{{Key: "insert", Value: collection}, {Key: "documents", Value: documents}}, opts)
+		if op.command, err = a.options(1, bson.D{{Key: "insert", Value: collection}, {Key: "documents", Value: documents}}); err != nil {
+			return nil, err
+		}
 		op.verb, op.counts = "INSERT", true
 		op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) {
 			if method == "insertOne" {
@@ -496,28 +597,23 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 			return []bson.Raw{docOf(bson.D{{Key: "acknowledged", Value: true}, {Key: "insertedIds", Value: ids}})}, countOf(reply, "n")
 		}
 	case "updateOne", "updateMany", "replaceOne":
-		filter, err := a.doc(0, "filter")
+		filter, err := a.filter()
 		if err != nil {
 			return nil, err
 		}
-		if !a.has(1) || (a.values[1].Type != bson.TypeEmbeddedDocument && a.values[1].Type != bson.TypeArray) {
-			return nil, consoleError("%s takes a filter and %s", method, map[bool]string{true: "a document", false: "an update document or pipeline"}[method == "replaceOne"])
-		}
-		opts, err := a.doc(2, "options")
+		change, err := a.change(method == "replaceOne")
 		if err != nil {
 			return nil, err
 		}
-		update := bson.D{{Key: "q", Value: filter}, {Key: "u", Value: a.values[1]}, {Key: "multi", Value: method == "updateMany"}}
-		update = merged(update, opts)
-		op.command = bson.D{{Key: "update", Value: collection}, {Key: "updates", Value: bson.A{update}}}
+		update, err := a.options(2, bson.D{{Key: "q", Value: filter}, {Key: "u", Value: change}, {Key: "multi", Value: method == "updateMany"}})
+		if err != nil {
+			return nil, err
+		}
+		op.command = oneStatement(bson.D{{Key: "update", Value: collection}}, "updates", update)
 		op.verb, op.counts = "UPDATE", true
 		op.shape = updateShape
 	case "deleteOne", "deleteMany":
-		filter, err := a.doc(0, "filter")
-		if err != nil {
-			return nil, err
-		}
-		opts, err := a.doc(1, "options")
+		filter, err := a.filter()
 		if err != nil {
 			return nil, err
 		}
@@ -525,15 +621,18 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 		if method == "deleteOne" {
 			limit = 1
 		}
-		del := merged(bson.D{{Key: "q", Value: filter}, {Key: "limit", Value: limit}}, opts)
-		op.command = bson.D{{Key: "delete", Value: collection}, {Key: "deletes", Value: bson.A{del}}}
+		del, err := a.options(1, bson.D{{Key: "q", Value: filter}, {Key: "limit", Value: limit}})
+		if err != nil {
+			return nil, err
+		}
+		op.command = oneStatement(bson.D{{Key: "delete", Value: collection}}, "deletes", del)
 		op.verb, op.counts = "DELETE", true
 		op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) {
 			n := countOf(reply, "n")
 			return []bson.Raw{docOf(bson.D{{Key: "acknowledged", Value: true}, {Key: "deletedCount", Value: int64(n)}})}, n
 		}
 	case "findOneAndUpdate", "findOneAndReplace", "findOneAndDelete":
-		filter, err := a.doc(0, "filter")
+		filter, err := a.filter()
 		if err != nil {
 			return nil, err
 		}
@@ -542,31 +641,32 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 		if method == "findOneAndDelete" {
 			cmd = append(cmd, bson.E{Key: "remove", Value: true})
 		} else {
-			if !a.has(1) {
-				return nil, consoleError("%s takes a filter and an update", method)
+			change, err := a.change(method == "findOneAndReplace")
+			if err != nil {
+				return nil, err
 			}
-			cmd = append(cmd, bson.E{Key: "update", Value: a.values[1]})
+			cmd = append(cmd, bson.E{Key: "update", Value: change})
 			next = 2
 		}
-		opts, err := a.doc(next, "options")
-		if err != nil {
+		if cmd, err = a.options(next, cmd); err != nil {
 			return nil, err
 		}
-		elems, _ := opts.Elements()
-		for _, e := range elems {
-			switch e.Key() {
+		for _, e := range cmd {
+			switch e.Key {
 			case "returnDocument":
-				after, _ := e.Value().StringValueOK()
-				cmd = set(cmd, "new", after == "after")
+				which, _ := e.Value.(bson.RawValue).StringValueOK()
+				if which != "before" && which != "after" {
+					return nil, consoleError(`%s's returnDocument is "before" or "after"`, method)
+				}
+				op.command = set(op.command, "new", which == "after")
 			case "returnNewDocument":
-				cmd = set(cmd, "new", e.Value())
+				op.command = set(op.command, "new", e.Value)
 			case "projection":
-				cmd = set(cmd, "fields", e.Value())
+				op.command = set(op.command, "fields", e.Value)
 			default:
-				cmd = set(cmd, e.Key(), e.Value())
+				op.command = set(op.command, e.Key, e.Value)
 			}
 		}
-		op.command = cmd
 		op.verb = "FINDANDMODIFY"
 		op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) {
 			if doc, ok := reply.Lookup("value").DocumentOK(); ok {
@@ -579,17 +679,25 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 		if err != nil {
 			return nil, err
 		}
-		opts, err := a.doc(1, "options")
+		index, err := a.options(1, bson.D{{Key: "key", Value: keys}, {Key: "name", Value: indexName(keys)}}, "name")
 		if err != nil {
 			return nil, err
 		}
-		index := merged(bson.D{{Key: "key", Value: keys}, {Key: "name", Value: indexName(keys)}}, opts)
 		op.command = bson.D{{Key: "createIndexes", Value: collection}, {Key: "indexes", Value: bson.A{index}}}
+		if a.has(2) {
+			op.command = append(op.command, bson.E{Key: "commitQuorum", Value: a.values[2]})
+		}
 		op.verb = "CREATE INDEX"
 	case "dropIndex", "dropIndexes":
 		index := any("*")
 		if a.has(0) {
 			index = a.values[0]
+		}
+		if method == "dropIndex" {
+			name, named := index.(bson.RawValue)
+			if all, _ := name.StringValueOK(); !named || all == "*" || name.Type == bson.TypeArray {
+				return nil, consoleError("dropIndex takes one index, by its name or its keys: dropIndexes() drops all but _id's")
+			}
 		}
 		op.command = bson.D{{Key: "dropIndexes", Value: collection}, {Key: "index", Value: index}}
 		op.verb = "DROP INDEX"
@@ -597,23 +705,56 @@ func collectionOperation(database, collection, method string, a args) (*operatio
 		op.command = bson.D{{Key: "listIndexes", Value: collection}}
 		op.cursor = true
 	case "drop":
-		op.command = bson.D{{Key: "drop", Value: collection}}
+		if op.command, err = a.options(0, bson.D{{Key: "drop", Value: collection}}); err != nil {
+			return nil, err
+		}
 		op.verb = "DROP"
 	case "renameCollection":
 		to, err := a.str(0, "the new name")
 		if err != nil {
 			return nil, err
 		}
-		dropTarget := a.has(1) && a.values[1].Type == bson.TypeBoolean && a.values[1].Boolean()
+		dropTarget := false
+		if a.has(1) {
+			var ok bool
+			if dropTarget, ok = a.values[1].BooleanOK(); !ok {
+				return nil, consoleError("renameCollection's second argument is true or false: whether to drop a collection of the new name")
+			}
+		}
 		op.database = authDatabase
 		op.command = bson.D{{Key: "renameCollection", Value: database + "." + collection}, {Key: "to", Value: database + "." + to}, {Key: "dropTarget", Value: dropTarget}}
 		op.verb = "RENAME"
 	case "stats":
-		op.command = bson.D{{Key: "collStats", Value: collection}}
+		if op.command, err = a.scaled(bson.D{{Key: "collStats", Value: collection}}); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, consoleError("%s() is not a collection's method the console knows: find, findOne, aggregate, countDocuments, estimatedDocumentCount, distinct, insertOne, insertMany, updateOne, updateMany, replaceOne, deleteOne, deleteMany, findOneAndUpdate, findOneAndReplace, findOneAndDelete, createIndex, dropIndex, dropIndexes, getIndexes, drop, renameCollection, stats", method)
 	}
 	return op, nil
+}
+
+// oneStatement is an update's or a delete's command of one statement, the options of the command's own beside it.
+func oneStatement(cmd bson.D, key string, statement bson.D) bson.D {
+	var own, beside bson.D
+	for _, e := range statement {
+		if slices.Contains(onCommand, e.Key) {
+			beside = append(beside, e)
+		} else {
+			own = append(own, e)
+		}
+	}
+	return append(append(cmd, bson.E{Key: key, Value: bson.A{own}}), beside...)
+}
+
+// scaled is a command of stats(), whose argument is the scale of its sizes, or its options.
+func (a args) scaled(cmd bson.D) (bson.D, error) {
+	if a.has(0) {
+		if _, ok := a.values[0].AsInt64OK(); ok {
+			return append(cmd, bson.E{Key: "scale", Value: a.values[0]}), nil
+		}
+	}
+	return a.options(0, cmd)
 }
 
 func updateShape(reply bson.Raw) ([]bson.Raw, uint64) {
@@ -667,17 +808,25 @@ func chained(op *operation, rest []member) (*operation, error) {
 			return nil, consoleError(".%s is not a method of the result", m.name)
 		}
 		a := args{method: m.name, values: m.args}
-		name := op.name()
+		takes, ok := cursorTakes[m.name]
+		if !ok {
+			takes = 1
+		}
+		if err := a.most(takes); err != nil {
+			return nil, err
+		}
 		switch m.name {
 		case "toArray", "pretty":
 			continue
 		case "explain":
 			verbosity := "queryPlanner"
 			if a.has(0) {
-				if b, ok := a.values[0].BooleanOK(); ok && b {
-					verbosity = "allPlansExecution"
-				} else if s, ok := a.values[0].StringValueOK(); ok {
-					verbosity = s
+				if b, ok := a.values[0].BooleanOK(); ok {
+					if b {
+						verbosity = "allPlansExecution"
+					}
+				} else if verbosity, _ = a.values[0].StringValueOK(); !slices.Contains(verbosities, verbosity) {
+					return nil, consoleError(".explain() takes %q, %q, or %q", verbosities[0], verbosities[1], verbosities[2])
 				}
 			}
 			op.explain, op.analyze = true, verbosity != "queryPlanner"
@@ -686,20 +835,18 @@ func chained(op *operation, rest []member) (*operation, error) {
 		if op.verb != "FIND" && op.verb != "AGGREGATE" {
 			return nil, consoleError(".%s() follows find() or aggregate()", m.name)
 		}
+		// An aggregate's are stages, each after the one before; a find's last one of a name holds.
+		stage := ""
+		if op.verb == "AGGREGATE" {
+			stage = cursorStages[m.name]
+		}
 		switch m.name {
 		case "sort", "projection", "hint", "collation", "max", "min", "let":
 			if !a.has(0) {
 				return nil, consoleError(".%s() takes a document", m.name)
 			}
-			if name == "aggregate" && m.name == "sort" {
-				pipeline, _ := lookupD(op.command, "pipeline").(bson.RawValue)
-				array, _ := pipeline.ArrayOK()
-				stages, _ := array.Values()
-				out := bson.A{}
-				for _, s := range stages {
-					out = append(out, s)
-				}
-				op.command = set(op.command, "pipeline", append(out, bson.D{{Key: "$sort", Value: a.values[0]}}))
+			if stage != "" {
+				op.addStage(stage, a.values[0])
 				continue
 			}
 			op.command = set(op.command, m.name, a.values[0])
@@ -708,7 +855,16 @@ func chained(op *operation, rest []member) (*operation, error) {
 			if err != nil {
 				return nil, err
 			}
-			op.command = set(op.command, m.name, n)
+			switch {
+			case op.single && m.name == "limit":
+				return nil, consoleError("findOne() is one document: find() takes a .limit()")
+			case stage != "":
+				op.addStage(stage, n)
+			case op.verb == "AGGREGATE" && m.name == "batchSize":
+				op.command = set(op.command, "cursor", bson.D{{Key: "batchSize", Value: n}})
+			default:
+				op.command = set(op.command, m.name, n)
+			}
 		case "comment", "readConcern", "allowDiskUse", "noCursorTimeout", "returnKey", "showRecordId":
 			value := any(true)
 			if a.has(0) {
@@ -719,7 +875,16 @@ func chained(op *operation, rest []member) (*operation, error) {
 			if op.verb != "FIND" {
 				return nil, consoleError(".count() follows find()")
 			}
-			op.command = bson.D{{Key: "count", Value: op.command[0].Value}, {Key: "query", Value: lookupD(op.command, "filter")}}
+			count := bson.D{{Key: "count", Value: op.command[0].Value}, {Key: "query", Value: lookupD(op.command, "filter")}}
+			for _, e := range op.command {
+				if slices.Contains(countLoses, e.Key) {
+					return nil, consoleError(".count() counts without .%s(): countDocuments() and aggregate() take the whole condition", e.Key)
+				}
+				if slices.Contains(countKeeps, e.Key) {
+					count = append(count, e)
+				}
+			}
+			op.command = count
 			op.cursor, op.verb = false, "COUNT"
 			op.shape = func(reply bson.Raw) ([]bson.Raw, uint64) {
 				return []bson.Raw{docOf(bson.D{{Key: "count", Value: reply.Lookup("n")}})}, 0
@@ -729,6 +894,25 @@ func chained(op *operation, rest []member) (*operation, error) {
 		}
 	}
 	return op, nil
+}
+
+var verbosities = []string{"queryPlanner", "executionStats", "allPlansExecution"}
+
+// cursorStages are an aggregate's cursor methods that are stages of its pipeline.
+var cursorStages = map[string]string{"sort": "$sort", "skip": "$skip", "limit": "$limit", "projection": "$project"}
+
+// addStage puts a stage at the end of an aggregate's pipeline.
+func (o *operation) addStage(name string, value any) {
+	stages, ok := lookupD(o.command, "pipeline").(bson.A)
+	if !ok {
+		pipeline, _ := lookupD(o.command, "pipeline").(bson.RawValue)
+		array, _ := pipeline.ArrayOK()
+		values, _ := array.Values()
+		for _, v := range values {
+			stages = append(stages, v)
+		}
+	}
+	o.command = set(o.command, "pipeline", append(stages, bson.D{{Key: name, Value: value}}))
 }
 
 func lookupD(cmd bson.D, key string) any {

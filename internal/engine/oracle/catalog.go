@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
@@ -145,7 +145,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		arguments       []argument
 	)
 	others := without("owner", includeSystem)
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() error {
 		err := d.each(gctx, schemasSQL, nil, func(rows *sql.Rows) error {
 			var name, maintained string

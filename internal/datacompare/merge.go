@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -140,7 +140,7 @@ type side struct {
 	left []bool
 }
 
-func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader engine.DataReader, source bool) *side {
+func (t *Table) open(ctx context.Context, wg *crash.WaitGroup, from Side, reader engine.DataReader, source bool) *side {
 	n, width := len(t.compared), len(t.compared)
 	if !source {
 		width += len(t.beside) + len(t.later)
@@ -165,7 +165,7 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 	}
 	wg.Go(func() {
 		defer close(s.out)
-		defer caught(&s.err)
+		defer crash.Caught(&s.err)
 		b := take()
 		send := func() error {
 			select {
@@ -270,7 +270,7 @@ func (s *side) fetch() error {
 			if !ok {
 				s.ahead.batch = nil
 				if s.err != nil {
-					return fmt.Errorf("the %s: %w", s.name(), rethrown(s.err))
+					return fmt.Errorf("the %s: %w", s.name(), crash.Rethrown(s.err))
 				}
 				return nil
 			}
@@ -459,7 +459,7 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 	high := &numbers{}
 	// The readers are used again: both have let go of them before merge returns.
 	ctx, stop := context.WithCancel(ctx)
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	defer wg.Wait()
 	defer stop()
 	src := t.open(ctx, &wg, p.Source, source, true)

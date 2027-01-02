@@ -23,6 +23,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine/drivers"
 	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/hostcmd"
@@ -182,6 +183,13 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	if err != nil {
 		return err
 	}
+	crash.Tell(func(p *crash.Panic) {
+		l.ErrorContext(context.Background(), "a goroutine panicked",
+			"panic", fmt.Sprint(p.Value),
+			"stack", string(p.Stack),
+		)
+		reports.Recovered(p, "")
+	})
 	if err := reports.Capture(); err != nil {
 		l.WarnContext(context.Background(), "a crash will leave no report: its output cannot be kept",
 			"error", err,
@@ -217,19 +225,19 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		return err
 	}
 	reportsDone := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(reportsDone)
-		go sender.Run(ctx)
-		go updates.Run(ctx)
+		crash.Go(func() { sender.Run(ctx) })
+		crash.Go(func() { updates.Run(ctx) })
 		usage.Run(ctx)
-	}()
+	})
 
 	sessions := session.NewManager(session.IdleOf(store))
 	janitorDone := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(janitorDone)
 		sessions.Run(ctx, cfg.SessionSweepInterval.Std())
-	}()
+	})
 
 	tunnels := sshtunnel.NewTunnels(l)
 	drivers := drivers.All(tunnels)
@@ -238,10 +246,10 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	approvals := approval.New()
 	mcp := mcpserver.New(store, secrets, drivers, charts, files, approvals, reporter{reports, usage}, l)
 	mcpDone := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		defer close(mcpDone)
 		mcp.Run(ctx, cfg.SessionSweepInterval.Std())
-	}()
+	})
 	listener := server.NewMCP(mcp.Handler(), l)
 	store.Watch(listener.Apply)
 	listener.Apply(cfg)
@@ -273,12 +281,12 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	approvals.Close()
 	listener.Close()
 	ended := make(chan struct{})
-	go func() {
+	crash.Go(func() {
 		<-janitorDone
 		<-mcpDone
 		<-reportsDone
 		close(ended)
-	}()
+	})
 	select {
 	case <-ended:
 	case <-time.After(endWithin):

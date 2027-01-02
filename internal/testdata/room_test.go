@@ -55,3 +55,18 @@ func TestMore(t *testing.T) {
 		t.Error(all)
 	}
 }
+
+// TestUnreadKeys is a table of more rows than a fill reads the keys of: that one may be there already is said.
+func TestUnreadKeys(t *testing.T) {
+	db := lite(t, `CREATE TABLE people (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, a INTEGER NOT NULL, b INTEGER NOT NULL, UNIQUE (a, b))`, "INSERT INTO people VALUES (1, 'a', 1, 1)")
+	for rows, want := range map[float64]int{1: 0, plannedKept + 1: 0, mostKept + 1: 2} {
+		f := facts(t, db)
+		for _, table := range f.tables {
+			table.data.Rows = rows
+		}
+		p := planOf(t, f, recipe(10, "people"))
+		if got := p.Tables[0].Notes; len(got) != want || want > 0 && !strings.Contains(strings.Join(got, " "), "(a, b)") {
+			t.Errorf("of %v rows: %q", rows, got)
+		}
+	}
+}

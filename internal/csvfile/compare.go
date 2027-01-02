@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // Pair is a column of one file compared with one of another, as they are written unless it says otherwise.
@@ -211,7 +213,7 @@ func (c *comparer) pass(ctx context.Context, a, b *File, pass uint64, out *Compa
 	}
 	var next atomic.Int64
 	var mu sync.Mutex
-	var wg sync.WaitGroup
+	var wg crash.WaitGroup
 	for range a.options.Workers {
 		wg.Go(func() {
 			own := &Compared{whole: out.whole}

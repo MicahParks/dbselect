@@ -15,10 +15,10 @@ import (
 	"sync"
 
 	"github.com/sijms/go-ora/v3/network"
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
@@ -241,7 +241,7 @@ func (d dictionary) of(ctx context.Context, query string, first []any, objects [
 			byOwner[o.owner] = append(byOwner[o.owner], o.name)
 		}
 	}
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.SetLimit(queriesAtOnce)
 	var mu sync.Mutex
 	for _, owner := range slices.Sorted(maps.Keys(byOwner)) {
@@ -498,7 +498,7 @@ func (d dictionary) usersOf(ctx context.Context, of entry) ([]user, error) {
 	for i := 0; i < len(targets); i++ {
 		at := targets[i]
 		var users, synonyms [][]string
-		g, gctx := errgroup.WithContext(ctx)
+		g, gctx := crash.WithContext(ctx)
 		g.Go(func() (err error) {
 			users, err = d.rows(gctx, usersSQL, 3, at.owner, at.name)
 			return err
@@ -645,7 +645,7 @@ func (d dictionary) usedBy(ctx context.Context, q engine.DependencyQuery) ([]*db
 		rel           *dbselectv1.RelationDetails
 		hidden        int
 	)
-	g, gctx := errgroup.WithContext(ctx)
+	g, gctx := crash.WithContext(ctx)
 	g.Go(func() (err error) {
 		users, err = d.usersOf(gctx, of.entry)
 		return err

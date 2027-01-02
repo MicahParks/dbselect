@@ -17,6 +17,7 @@ import (
 
 	reportv1 "github.com/MicahParks/dbselect/gen/dbselect/report/v1"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 // secret is what a panic's value, a frame's arguments, and the log may hold, which no report may.
@@ -285,5 +286,25 @@ func TestFatalMessage(t *testing.T) {
 				t.Fatalf("message %q, stack %q", message, stack)
 			}
 		})
+	}
+}
+
+// A panic that a goroutine beside the request passed on is reported as it was there.
+func TestRecoverPassedOn(t *testing.T) {
+	r, _ := folder(t, answered)
+	handler := r.Recover(func(ctx context.Context, _ connect.Spec, _ connect.ServerStream) error {
+		g, _ := crash.WithContext(ctx)
+		g.Go(func() error {
+			bump(nil)
+			return nil
+		})
+		return g.Wait()
+	})
+	if err := handler(t.Context(), connect.Spec{Procedure: "/x"}, nil); connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("err = %v", err)
+	}
+	kept := r.Crashes()[0].GetReport()
+	if kept.GetMessage() != "panic: assignment to entry in nil map" || !strings.Contains(kept.GetStack(), "report.bump") {
+		t.Errorf("kept %q at\n%s", kept.GetMessage(), kept.GetStack())
 	}
 }

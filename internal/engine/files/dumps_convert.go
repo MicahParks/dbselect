@@ -439,8 +439,11 @@ func (d *dumpConvert) given(t *dumpTable, at int, v dumpfile.Value, as engine.Da
 	out := v.Data
 	switch {
 	case c.Kind == dumpfile.KindBoolean:
-		if out = []byte("false"); truth(v.Data)[0] == 't' {
+		switch string(truth(v.Data)) {
+		case "t":
 			out = []byte("true")
+		case "f":
+			out = []byte("false")
 		}
 	case !d.postgres() && strings.HasPrefix(declared, "bit"):
 		if v.Kind == dumpfile.Bytes || !isNumber(v.Data) {

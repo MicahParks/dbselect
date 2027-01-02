@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -250,7 +251,7 @@ func (s *plSession) open(ctx context.Context, abandoned time.Duration, notice fu
 	if err != nil {
 		return err
 	}
-	go func() {
+	crash.Go(func() {
 		defer close(s.guarded)
 		sql := fmt.Sprintf(plGuardSQL, s.pid, proxy[0][0], s.port, max(int(abandoned/time.Millisecond), 1000), s.schema, s.schema, plGuardOn)
 		for {
@@ -260,7 +261,7 @@ func (s *plSession) open(ctx context.Context, abandoned time.Duration, notice fu
 				return
 			}
 		}
-	}()
+	})
 	select {
 	case <-on:
 		return nil
@@ -589,20 +590,20 @@ func (s *plSession) over(ctx context.Context, err error) bool {
 // within is ask, and cancels the proxy's wait each time it is over. It reports whether that ended it.
 func (s *plSession) within(ctx context.Context, wait time.Duration, sql string) (rows [][][]byte, silent bool, err error) {
 	answered, cancelled := make(chan struct{}), make(chan bool)
-	go func() {
+	crash.Go(func() {
 		any, tick := false, time.NewTicker(wait)
+		defer func() { cancelled <- any }()
 		defer tick.Stop()
 		for {
 			select {
 			case <-answered:
-				cancelled <- any
 				return
 			case <-tick.C:
 				any = true
 				_ = s.proxy.conn.PgConn().CancelRequest(ctx)
 			}
 		}
-	}()
+	})
 	rows, err = s.ask(ctx, sql)
 	close(answered)
 	return rows, <-cancelled && err != nil, err

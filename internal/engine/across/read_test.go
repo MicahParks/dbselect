@@ -2,11 +2,11 @@ package across
 
 import (
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/MicahParks/dbselect/internal/crash"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
 
@@ -20,7 +20,7 @@ func TestReadAhead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var running sync.WaitGroup
+	var running crash.WaitGroup
 	var taken atomic.Int64
 	s := r.start(t.Context(), &running, query{columns: []int{0, 1}}, func(b *batch) error {
 		taken.Add(b.size())

@@ -24,6 +24,7 @@ import (
 	reportv1 "github.com/MicahParks/dbselect/gen/dbselect/report/v1"
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/crash"
 )
 
 const (
@@ -255,12 +256,13 @@ func (r *Reports) Recover(next connect.ServerFunc) connect.ServerFunc {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
+				p := crash.Of(v)
 				r.l.ErrorContext(ctx, "RPC panicked",
 					"method", spec.Procedure,
-					"panic", fmt.Sprint(v),
-					"stack", string(debug.Stack()),
+					"panic", fmt.Sprint(p.Value),
+					"stack", string(p.Stack),
 				)
-				r.Recovered(v, spec.Procedure)
+				r.Recovered(p, spec.Procedure)
 				err = connect.NewError(connect.CodeInternal, recoveredWords)
 			}
 		}()
@@ -268,9 +270,10 @@ func (r *Reports) Recover(next connect.ServerFunc) connect.ServerFunc {
 	}
 }
 
-// Recovered keeps a report of a panic recovered in procedure, an RPC's or an MCP method. Called from the deferred
-// function that recovered it, so its stack is the panic's.
+// Recovered keeps a report of a panic recovered in procedure, an RPC's or an MCP method, or empty where it was on a
+// goroutine beside one.
 func (r *Reports) Recovered(v any, procedure string) {
+	p := crash.Of(v)
 	report := &reportv1.CrashReport{}
 	report.SetKind(reportv1.CrashKind_CRASH_KIND_RECOVERED)
 	report.SetBuild_(r.Build())
@@ -278,9 +281,11 @@ func (r *Reports) Recovered(v any, procedure string) {
 	now := r.now()
 	report.SetCrashTime(timestamppb.New(now))
 	report.SetUptime(durationpb.New(now.Sub(r.started)))
-	report.SetMessage(panicMessage(v))
-	report.SetProcedure(procedure)
-	report.SetStack(scrubStack(string(debug.Stack())))
+	report.SetMessage(panicMessage(p.Value))
+	if procedure != "" {
+		report.SetProcedure(procedure)
+	}
+	report.SetStack(scrubStack(string(p.Stack)))
 	report.SetLogLines(r.Lines())
 	r.mu.Lock()
 	queued := r.record(report)
