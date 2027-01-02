@@ -82,6 +82,9 @@ func TestBackup(t *testing.T) {
 	if err != nil || out.rows[0] == "0" {
 		t.Errorf("a backup's table: %v, %v", out.rows, err)
 	}
+	if _, err := ask(t, c, "SELECT * FROM bak.sales.open_orders"); err == nil || !strings.Contains(err.Error(), "open_orders is a view") {
+		t.Errorf("a backup's view: %v", err)
+	}
 }
 
 // SQLite answers a comparison of two kinds, and nobody asked for its answer.

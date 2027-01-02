@@ -161,6 +161,38 @@ func TestBackupSQL(t *testing.T) {
 	}
 }
 
+// A view and a function have no rows here, and one made WITH ENCRYPTION not even its text: each is said to be so.
+func TestBackupCodeInSQL(t *testing.T) {
+	const noRows, encrypted = "a backup holds its definition and none of its rows", "its definition is encrypted in the backup"
+	db := openShop(t)
+	for sql, want := range map[string]string{
+		"SELECT * FROM sales.open_orders":           "open_orders is a view: " + noRows,
+		"SELECT * FROM [Sales].[Open_Orders]":       "open_orders is a view: " + noRows,
+		"SELECT (SELECT count(*) FROM open_orders)": "open_orders is a view: " + noRows,
+		"SELECT * FROM sales.spent(1)":              "spent is a function: a backup holds its definition, and only a server runs it",
+		"SELECT spent(1)":                           "spent is a function: a backup holds its definition, and only a server runs it",
+		"SELECT * FROM dbo.open_orders":             "no such table: dbo.open_orders",
+		"SELECT * FROM sales.close_order":           "no such table: sales.close_order",
+	} {
+		_, err := askedOf(t, db, sql)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", sql, err)
+		}
+	}
+	for _, m := range db.inner.current.backup.backup.Modules {
+		m.Text, m.Unread = "", "it was made WITH ENCRYPTION, so "+encrypted
+	}
+	for _, sql := range []string{"SELECT * FROM sales.open_orders", "SELECT * FROM sales.spent(1)", "SELECT spent(1)"} {
+		if _, err := askedOf(t, db, sql); err == nil || !strings.Contains(err.Error(), encrypted) {
+			t.Errorf("%s with its definition encrypted: %v", sql, err)
+		}
+	}
+	_, _, err := db.Rows(t.Context(), engine.RowsParams{Schema: "sales", Name: "open_orders", Limit: 1})
+	if err == nil || db.Describe(err) == nil || !strings.Contains(err.Error(), encrypted) {
+		t.Errorf("an encrypted view's rows: %v", err)
+	}
+}
+
 func TestBackupExport(t *testing.T) {
 	db := openShop(t)
 	for name, p := range map[string]engine.RowsParams{

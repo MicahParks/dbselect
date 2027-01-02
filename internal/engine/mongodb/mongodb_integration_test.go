@@ -207,18 +207,21 @@ func slow(t *testing.T, direct *mongo.Database, console engine.Console, queryID 
 // gone waits a second for no operation of the server's to hold text.
 func gone(t *testing.T, db engine.DB, text string) {
 	t.Helper()
-	for stop := time.Now().Add(time.Second); ; time.Sleep(50 * time.Millisecond) {
-		activity, err := db.(engine.ActivityLister).Activity(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.ContainsFunc(activity.Backends, func(a *dbselectv1.BackendActivity) bool { return strings.Contains(a.GetQuery(), text) }) {
-			return
-		}
+	for stop := time.Now().Add(time.Second); listed(t, db, text); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(stop) {
 			t.Fatalf("an operation of %s still runs on the server", text)
 		}
 	}
+}
+
+// listed reports an operation of the server's that holds text.
+func listed(t *testing.T, db engine.DB, text string) bool {
+	t.Helper()
+	activity, err := db.(engine.ActivityLister).Activity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.ContainsFunc(activity.Backends, func(a *dbselectv1.BackendActivity) bool { return strings.Contains(a.GetQuery(), text) })
 }
 
 // TestServer runs the suite on the compose replica set and on the sharded cluster's mongos, one after the other:
@@ -741,12 +744,14 @@ func testServer(t *testing.T, raw string, sharded bool) {
 		}
 		defer console.Close()
 		done := slow(t, direct, console, "suite-cancel")
-		deadline := time.Now().Add(5 * time.Second)
-		for !db.Cancel("suite-cancel") {
-			if time.Now().After(deadline) {
-				t.Fatal("the run never started")
+		// One that has not reached the server is TestLateCancel's.
+		for stop := time.Now().Add(5 * time.Second); !listed(t, db, "suite-cancel"); time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(stop) {
+				t.Fatal("the run never showed")
 			}
-			time.Sleep(20 * time.Millisecond)
+		}
+		if !db.Cancel("suite-cancel") {
+			t.Fatal("no run to cancel")
 		}
 		select {
 		case ev := <-done:

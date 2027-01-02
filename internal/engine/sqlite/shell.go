@@ -445,11 +445,11 @@ func complained(said string, st shellText) error {
 
 // misspelt is where the app's own SQLite finds the syntax error a shell before 3.39 gives no place for.
 func misspelt(query, message string) uint32 {
-	raw, err := sqlite.OpenConn(":memory:", sqlite.OpenReadWrite)
+	raw, err := openConn(":memory:", sqlite.OpenReadWrite)
 	if err != nil {
 		return 0
 	}
-	defer func() { _ = raw.Close() }()
+	defer func() { _ = closeConn(raw) }()
 	stmt, _, err := raw.PrepareTransient(query)
 	if err == nil {
 		_ = stmt.Finalize()
@@ -593,7 +593,7 @@ func (o *floats) text(query string, f float64) string {
 	defer o.mu.Unlock()
 	plain := strconv.FormatFloat(f, 'g', -1, 64)
 	if o.conn == nil {
-		conn, err := sqlite.OpenConn(":memory:", sqlite.OpenReadWrite)
+		conn, err := openConn(":memory:", sqlite.OpenReadWrite)
 		if err != nil {
 			return plain
 		}

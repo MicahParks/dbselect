@@ -133,6 +133,9 @@ ALTER TABLE ONLY public.money ADD CONSTRAINT money_pkey PRIMARY KEY (id);
 	if _, err := query(t, db, "SELECT * FROM missing"); err == nil || !strings.Contains(err.Error(), "no such table") {
 		t.Errorf("a table that is not there: %v", err)
 	}
+	if _, err := query(t, db, "SELECT * FROM rich"); err == nil || !strings.Contains(err.Error(), "rich is a view") {
+		t.Errorf("a view in SQL: %v", err)
+	}
 	rows := func(p engine.RowsParams) []string {
 		t.Helper()
 		p.Schema, p.Limit = "public", 100

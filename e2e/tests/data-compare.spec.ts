@@ -201,6 +201,38 @@ test("a read-only session applies nothing, and writes the checked rows as a file
   });
 });
 
+test("a key whose case changed is one change of its row, where the target takes the two for one", async ({
+  page,
+}) => {
+  const statements = `
+    CREATE COLLATION TGT.folded (provider = icu, locale = 'und-u-ks-level2', deterministic = false);
+    CREATE TABLE SRC.brands (code text PRIMARY KEY, name text);
+    CREATE TABLE TGT.brands (code text COLLATE TGT.folded PRIMARY KEY, name text);
+    INSERT INTO SRC.brands VALUES ('APPLE', 'Apple'), ('pear', 'Pear');
+    INSERT INTO TGT.brands VALUES ('apple', 'Apple'), ('pear', 'Pear');`;
+  await withSchemas(statements, async (source, target) => {
+    await connect(page);
+    await compareRows(page, source, target);
+    await page.getByRole("button", { name: "Compare 1 table" }).click();
+    await expect(box(page, "1 update of brands")).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /inserts? into|deletes? from/ })).toHaveCount(
+      0,
+    );
+    await page.getByRole("button", { name: "Rows of brands" }).click();
+    await expect(box(page, "code = apple → APPLE")).toBeChecked();
+    const key = page.getByRole("rowheader").filter({ hasText: "APPLE" });
+    await expect(key).toHaveAttribute("data-changed", "true");
+    await expect(key).toContainText("apple");
+    await accessible(page, "a row whose key changed");
+    await checkedRows(page).getByRole("button", { name: "Apply 1 row" }).click();
+    await expect(page.getByRole("heading", { name: /^1 row written to / })).toBeVisible();
+    expect(await postgres(`SELECT code FROM ${target}.brands ORDER BY name`)).toEqual([
+      { code: "APPLE" },
+      { code: "pear" },
+    ]);
+  });
+});
+
 test("two engines: SQLite's rows go to PostgreSQL by a key picked, narrowed by a WHERE", async ({
   page,
 }, testInfo) => {

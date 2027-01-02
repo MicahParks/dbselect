@@ -605,6 +605,16 @@ func (e *noRowsError) Error() string {
 	return e.name + " is a view: a dump holds its definition and none of its rows, which a server works out"
 }
 
+// Missing says that a name is a view's.
+func (s *dumpSource) Missing(name string) error {
+	for _, o := range s.dump.Objects() {
+		if (o.Kind == dumpfile.View || o.Kind == dumpfile.MaterializedView) && (strings.EqualFold(name, o.Name) || strings.EqualFold(name, s.schemaFor(o.Database, o.Schema)+"."+o.Name)) {
+			return &noRowsError{o.Name}
+		}
+	}
+	return nil
+}
+
 func (s *dumpSource) rowsOf(schema, name string) error {
 	if s.table(schema, name) != nil {
 		return nil

@@ -340,6 +340,11 @@ func (l *lookingUp) missing(s *source, parts []string) error {
 			has = append(has, l.written(s, t))
 		}
 	}
+	if of, ok := s.files.(filedb.Explaining); ok && len(has) == 0 {
+		if why := of.Missing(strings.Join(parts, ".")); why != nil {
+			return &NameError{Message: s.Name + ": " + why.Error()}
+		}
+	}
 	message := fmt.Sprintf("%s has no table or view %s", s.Name, strings.Join(parts, "."))
 	if len(parts) == 1 && s.defaultSchema() != "" && s.files == nil {
 		message += " in " + s.defaultSchema()

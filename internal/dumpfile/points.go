@@ -29,20 +29,6 @@ var (
 // pointCost is about what a point takes beside its window.
 const pointCost = 1 << 10
 
-// mostPoints is how much memory the points of a dump may take, all its tables' together. Past it, every second is let
-// go of.
-var mostPoints int64 = 64 << 20
-
-// room is the memory that the points of a dump share.
-type room struct {
-	mu      sync.Mutex
-	held    int64
-	scale   int64
-	streams []*points
-}
-
-func newRoom() *room { return &room{scale: 1} }
-
 // point is a place in a stream that a read can begin at.
 type point struct {
 	// out is the place in the text, and in in what is compressed.
@@ -84,19 +70,19 @@ var windowPacker = sync.OnceValues(func() (*zstd.Encoder, *zstd.Decoder) {
 func (p *points) pack(pt *point) {
 	w, _ := windowPacker()
 	packed := slices.Clip(w.EncodeAll(pt.window, nil))
-	p.room.mu.Lock()
-	defer p.room.mu.Unlock()
+	rooms.Lock()
+	defer rooms.Unlock()
 	if slices.Contains(p.list, pt) {
-		p.room.held -= int64(len(pt.window) - len(packed))
+		p.room.take(int64(len(packed) - len(pt.window)))
 	}
 	pt.window, pt.packed = packed, true
 }
 
 // whole is a point with its window as it was.
 func (p *points) whole(pt *point) (*point, error) {
-	p.room.mu.Lock()
+	rooms.Lock()
 	out := *pt
-	p.room.mu.Unlock()
+	rooms.Unlock()
 	if !out.packed {
 		return &out, nil
 	}
@@ -121,8 +107,8 @@ func (m *room) points(how packing, raw func(ctx *live, in int64) (io.ReadCloser,
 
 // before is the last point at a place or before it, nil where the stream's start is.
 func (p *points) before(at int64) *point {
-	p.room.mu.Lock()
-	defer p.room.mu.Unlock()
+	rooms.Lock()
+	defer rooms.Unlock()
 	i := sort.Search(len(p.list), func(i int) bool { return p.list[i].out > at })
 	if i == 0 {
 		return nil
@@ -146,8 +132,8 @@ func (p *points) many() bool {
 	if p == nil {
 		return true
 	}
-	p.room.mu.Lock()
-	defer p.room.mu.Unlock()
+	rooms.Lock()
+	defer rooms.Unlock()
 	return len(p.list) > 3
 }
 
@@ -156,8 +142,8 @@ func (p *points) spans() bool {
 	if p == nil {
 		return true
 	}
-	p.room.mu.Lock()
-	defer p.room.mu.Unlock()
+	rooms.Lock()
+	defer rooms.Unlock()
 	if p.how != bzipped && p.how != xzed {
 		return true
 	}
@@ -176,8 +162,8 @@ func (p *points) marker() *marker {
 
 // wants reports that a place is far enough from the last point to be one that holds a window of some size.
 func (p *points) wants(out int64, window int) bool {
-	p.room.mu.Lock()
-	defer p.room.mu.Unlock()
+	rooms.Lock()
+	defer rooms.Unlock()
 	last := int64(0)
 	if n := len(p.list); n > 0 {
 		last = p.list[n-1].out
@@ -192,45 +178,30 @@ func (p *points) wants(out int64, window int) bool {
 // add keeps a point, unless another read has kept one there since.
 func (p *points) add(pt *point) {
 	m := p.room
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if n := len(p.list); n > 0 && p.list[n-1].out >= pt.out {
+	rooms.Lock()
+	defer rooms.Unlock()
+	if n := len(p.list); m.closed || n > 0 && p.list[n-1].out >= pt.out {
 		return
 	}
-	if len(p.list) == 0 {
+	if len(p.list) == 0 && !slices.Contains(m.streams, p) {
 		m.streams = append(m.streams, p)
 	}
 	p.list = append(p.list, pt)
-	m.held += pt.cost()
+	m.take(pt.cost())
 	if len(pt.window) >= packedWindow {
 		go p.pack(pt)
 	}
-	for m.held > mostPoints && len(m.streams) > 0 {
-		m.scale *= 2
-		m.held = 0
-		for _, s := range m.streams {
-			kept := s.list[:0]
-			for i, pt := range s.list {
-				if i%2 == 1 {
-					kept = append(kept, pt)
-					m.held += pt.cost()
-				}
-			}
-			clear(s.list[len(kept):])
-			s.list = kept
-		}
-		m.streams = slices.DeleteFunc(m.streams, func(s *points) bool { return len(s.list) == 0 })
-	}
+	m.thin()
 }
 
 // drop lets go of a point that the text can't be read from.
 func (p *points) drop(pt *point) {
 	m := p.room
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	rooms.Lock()
+	defer rooms.Unlock()
 	if i := slices.Index(p.list, pt); i >= 0 {
 		p.list = slices.Delete(p.list, i, i+1)
-		m.held -= pt.cost()
+		m.take(-pt.cost())
 	}
 }
 

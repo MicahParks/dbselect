@@ -54,9 +54,9 @@ func TestBigPages(t *testing.T) {
 					samePages(t, table, 1000)
 				}
 			}
-			d.room.mu.Lock()
+			rooms.Lock()
 			t.Logf("its points hold %d MB, a %dth of them", d.room.held>>20, d.room.scale)
-			d.room.mu.Unlock()
+			rooms.Unlock()
 		})
 	}
 }

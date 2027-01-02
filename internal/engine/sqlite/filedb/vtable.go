@@ -8,21 +8,13 @@ import (
 
 	zombiezen "zombiezen.com/go/sqlite"
 
-	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/progress"
 )
 
 func itoa(i int) string { return strconv.Itoa(i) }
 
-// sqlMemory is what SQLite may hold at once in this process: a sort or a group of a whole table is all in memory.
-var sqlMemory = int64(2 << 30)
-
-// checkEvery is how many rows are read between two looks at it.
+// checkEvery is how many rows are read between two reports of how far the read is.
 const checkEvery = 1 << 14
-
-func errSQLMemory() error {
-	return fmt.Errorf("the statement needs more than %d MB of memory to sort or group its rows: read fewer columns, or filter the rows first", sqlMemory>>20)
-}
 
 // table is a virtual table on one connection.
 type table struct {
@@ -168,6 +160,9 @@ func (c *cursor) Filter(id zombiezen.IndexID, args []zombiezen.Value) error {
 func (c *cursor) Next() error {
 	switch {
 	case c.looking:
+		if err := c.session.hand(rowBytes); err != nil {
+			return err
+		}
 		return c.nextMatch()
 	case c.one && c.read:
 		c.eof = true
@@ -184,11 +179,8 @@ func (c *cursor) Next() error {
 	c.row++
 	if c.row%checkEvery == 0 {
 		progress.Of(c.session.ctx).Set(c.row, c.Count())
-		if sqlite.MemoryUsed() > sqlMemory {
-			return c.session.fail(errSQLMemory())
-		}
 	}
-	return nil
+	return c.session.hand(rowBytes)
 }
 
 func (c *cursor) EOF() bool { return c.eof }
@@ -206,6 +198,9 @@ func (c *cursor) Column(i int, _ bool) (zombiezen.Value, error) {
 				return zombiezen.Value{}, c.session.fail(failed(c.session.ctx, err))
 			}
 		}
+	}
+	if err := c.session.hand(len(v.bytes)); err != nil {
+		return zombiezen.Value{}, err
 	}
 	switch v.kind {
 	case integer:

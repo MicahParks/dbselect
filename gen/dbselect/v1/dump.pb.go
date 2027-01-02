@@ -1424,6 +1424,7 @@ type BackupSet struct {
 	xxx_hidden_Files       uint32                 `protobuf:"varint,9,opt,name=files"`
 	xxx_hidden_Cut         bool                   `protobuf:"varint,10,opt,name=cut"`
 	xxx_hidden_Refused     *string                `protobuf:"bytes,11,opt,name=refused"`
+	xxx_hidden_Damaged     bool                   `protobuf:"varint,12,opt,name=damaged"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1552,59 +1553,71 @@ func (x *BackupSet) GetRefused() string {
 	return ""
 }
 
+func (x *BackupSet) GetDamaged() bool {
+	if x != nil {
+		return x.xxx_hidden_Damaged
+	}
+	return false
+}
+
 func (x *BackupSet) SetKind(v BackupKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
 }
 
 func (x *BackupSet) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 12)
 }
 
 func (x *BackupSet) SetDescription(v string) {
 	x.xxx_hidden_Description = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
 }
 
 func (x *BackupSet) SetDatabase(v string) {
 	x.xxx_hidden_Database = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *BackupSet) SetFinished(v string) {
 	x.xxx_hidden_Finished = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
 }
 
 func (x *BackupSet) SetCopyOnly(v bool) {
 	x.xxx_hidden_CopyOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
 }
 
 func (x *BackupSet) SetEncrypted(v bool) {
 	x.xxx_hidden_Encrypted = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
 }
 
 func (x *BackupSet) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
 }
 
 func (x *BackupSet) SetFiles(v uint32) {
 	x.xxx_hidden_Files = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
 }
 
 func (x *BackupSet) SetCut(v bool) {
 	x.xxx_hidden_Cut = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
 }
 
 func (x *BackupSet) SetRefused(v string) {
 	x.xxx_hidden_Refused = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
+}
+
+func (x *BackupSet) SetDamaged(v bool) {
+	x.xxx_hidden_Damaged = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
 }
 
 func (x *BackupSet) HasKind() bool {
@@ -1684,6 +1697,13 @@ func (x *BackupSet) HasRefused() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
+func (x *BackupSet) HasDamaged() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
 func (x *BackupSet) ClearKind() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Kind = BackupKind_BACKUP_KIND_UNSPECIFIED
@@ -1739,6 +1759,11 @@ func (x *BackupSet) ClearRefused() {
 	x.xxx_hidden_Refused = nil
 }
 
+func (x *BackupSet) ClearDamaged() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_Damaged = false
+}
+
 type BackupSet_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1757,6 +1782,8 @@ type BackupSet_builder struct {
 	Cut *bool
 	// refused is why it can't be opened.
 	Refused *string
+	// damaged is one that can't be read whole, whether its end is there or not.
+	Damaged *bool
 }
 
 func (b0 BackupSet_builder) Build() *BackupSet {
@@ -1764,48 +1791,52 @@ func (b0 BackupSet_builder) Build() *BackupSet {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 12)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Description != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
 		x.xxx_hidden_Description = b.Description
 	}
 	if b.Database != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_Database = b.Database
 	}
 	if b.Finished != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
 		x.xxx_hidden_Finished = b.Finished
 	}
 	if b.CopyOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
 		x.xxx_hidden_CopyOnly = *b.CopyOnly
 	}
 	if b.Encrypted != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
 		x.xxx_hidden_Encrypted = *b.Encrypted
 	}
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
 		x.xxx_hidden_Path = b.Path
 	}
 	if b.Files != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
 		x.xxx_hidden_Files = *b.Files
 	}
 	if b.Cut != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
 		x.xxx_hidden_Cut = *b.Cut
 	}
 	if b.Refused != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
 		x.xxx_hidden_Refused = b.Refused
+	}
+	if b.Damaged != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		x.xxx_hidden_Damaged = *b.Damaged
 	}
 	return m0
 }
@@ -2557,7 +2588,7 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x04sets\x18\x02 \x03(\v2\x16.dbselect.v1.BackupSetR\x04sets\x12\x10\n" +
 	"\x03set\x18\x03 \x01(\rR\x03set\x12$\n" +
 	"\rcompatibility\x18\x04 \x01(\rR\rcompatibility\x12\x18\n" +
-	"\ajudging\x18\x05 \x01(\bR\ajudging\"\xb7\x02\n" +
+	"\ajudging\x18\x05 \x01(\bR\ajudging\"\xd1\x02\n" +
 	"\tBackupSet\x12+\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x17.dbselect.v1.BackupKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -2570,7 +2601,8 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x05files\x18\t \x01(\rR\x05files\x12\x10\n" +
 	"\x03cut\x18\n" +
 	" \x01(\bR\x03cut\x12\x18\n" +
-	"\arefused\x18\v \x01(\tR\arefused\"\xb6\x02\n" +
+	"\arefused\x18\v \x01(\tR\arefused\x12\x18\n" +
+	"\adamaged\x18\f \x01(\bR\adamaged\"\xb6\x02\n" +
 	"\tDumpTable\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\tR\x06schema\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x121\n" +

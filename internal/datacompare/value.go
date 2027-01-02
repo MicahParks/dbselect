@@ -131,6 +131,9 @@ func (p *valuePair) same(src, dst []byte, a, b *[]byte) (same, rounded bool) {
 	if bytes.Equal(src, dst) {
 		return true, false
 	}
+	if sign := infinite(src); sign != 0 && p.source.to.Kind == engine.KindNumber {
+		return sign == infinite(dst), false
+	}
 	var ok bool
 	if *a, rounded, ok = p.source.convert((*a)[:0], src); !ok {
 		return false, false
@@ -139,6 +142,17 @@ func (p *valuePair) same(src, dst []byte, a, b *[]byte) (same, rounded bool) {
 		return false, rounded
 	}
 	return bytes.Equal(*a, *b), rounded
+}
+
+// infinite is the sign of an infinity, which no plain number is: PostgreSQL writes one as Infinity, and SQLite as Inf.
+func infinite(v []byte) int {
+	switch string(v) {
+	case "Inf", "+Inf", "Infinity":
+		return 1
+	case "-Inf", "-Infinity":
+		return -1
+	}
+	return 0
 }
 
 // holds reports a value of the source's that the target's column has a form for. a is scratch.
@@ -177,6 +191,14 @@ func (p *valuePair) written(src []byte) []byte {
 	out, _, ok := as.convert([]byte{}, src)
 	if !ok {
 		return src
+	}
+	if p.source.to.Kind == engine.KindFloat && p.source.to.Bits == 32 {
+		// The shortest text of the greatest float is past it, and MySQL refuses it.
+		if f, err := strconv.ParseFloat(string(out), 64); err == nil && math.Abs(f) > math.MaxFloat32 && !math.IsInf(f, 0) {
+			if single, err := strconv.ParseFloat(string(out), 32); err == nil {
+				return strconv.AppendFloat(nil, single, 'g', -1, 64)
+			}
+		}
 	}
 	if p.source.to.Zoned && !p.source.zoned {
 		out = appendOffset(out, 0)
@@ -385,9 +407,12 @@ func (c *converter) float(out, v []byte) (_ []byte, rounded, ok bool) {
 	kept := f
 	if bits == 32 {
 		// Read at the size it was written at: 0.1 is one float at 32 bits and another at 64.
-		if n, err := strconv.ParseFloat(string(v), 32); err == nil {
-			kept = n
+		n, err := strconv.ParseFloat(string(v), 32)
+		if err != nil {
+			// Past the greatest of 32 bits: as an infinity it would be another value.
+			return out, false, false
 		}
+		kept = n
 	}
 	if c.single {
 		n := float32(f)

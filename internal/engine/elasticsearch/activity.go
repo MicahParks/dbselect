@@ -20,6 +20,14 @@ import (
 // its own request.
 const activityActions = "indices:data/read/sql*,indices:data/read/search,cluster:admin/opensearch/sql*,cluster:admin/opensearch/ppl*"
 
+const (
+	// lateFor bounds the looks for the tasks of a statement that was still on its way as its run ended.
+	lateFor = 15 * time.Second
+	// cancelAgain is the time to the first of them, twice as long to each after it up to cancelSlow.
+	cancelAgain = 50 * time.Millisecond
+	cancelSlow  = time.Second
+)
+
 // task is one of the task API's, flat (group_by=none).
 type task struct {
 	Node            string            `json:"node"`
@@ -116,19 +124,40 @@ func (d *DB) CancelQuery(ctx context.Context, s engine.Session) error {
 	return e
 }
 
-// cancelTasks cancels the tasks of a run ended before its statement: OpenSearch's SQL plugin runs a statement's
-// searches on after its request is closed. It outlives the run's context, which is what ended, and does what the
-// sign-in may: listing takes monitor, cancelling manage.
-func (d *DB) cancelTasks(opaqueID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
+// cancelTasks cancels the tasks of a run ended before its statement, and reports whether there were any: OpenSearch's SQL
+// plugin runs a statement's searches on after its request is closed. It outlives the run's context, which is what ended,
+// and does what the sign-in may: listing takes monitor, cancelling manage.
+func (d *DB) cancelTasks(ctx context.Context, opaqueID string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, closeTimeout)
 	defer cancel()
 	tasks, err := d.tasks(ctx)
 	if err != nil {
-		return
+		return false, err
 	}
+	found := false
 	for _, t := range tasks {
 		if t.Headers["X-Opaque-Id"] == opaqueID {
+			found = true
 			_ = d.CancelQuery(ctx, engine.Session{QueryID: t.id()})
+		}
+	}
+	return found, nil
+}
+
+// cancelLate cancels a run's tasks once the server has them: a statement still on its way to it has none yet, and runs
+// there though its request was closed behind it. It stops at the first refusal, since a sign-in that may not list tasks
+// never will.
+func (d *DB) cancelLate(opaqueID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), lateFor)
+	defer cancel()
+	for wait := cancelAgain; ; wait = min(2*wait, cancelSlow) {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if found, err := d.cancelTasks(ctx, opaqueID); found || err != nil {
+			return
 		}
 	}
 }

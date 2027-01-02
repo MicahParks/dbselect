@@ -139,6 +139,8 @@ type TableResult struct {
 	// unnamed is a compare of whole rows with a database's table.
 	unnamed bool
 
+	rekeyed *rekeyed
+
 	found [kinds]ids
 	shown [kinds][]Row
 	// openings are the files compared as they were open then, nil for a database's table.
@@ -360,19 +362,34 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 	}
 	var m merged
 	var err error
+	shownBefore := out.bytes
+	// forget lets go of what was found before the table stopped, which is no part of an answer.
+	forget := func() {
+		for k := range r.found {
+			out.held -= len(r.found[k].held)
+			r.found[k], r.shown[k] = ids{digest: sha256.New()}, nil
+		}
+		out.bytes = shownBefore
+		r.Repeated, r.Skipped, r.Unnamed, r.Repeats, r.Skips = 0, 0, 0, nil, nil
+	}
 	if r.Table.whole {
 		r.unnamed = true
 		m, err = r.Table.wholeRows(ctx, out.Plan, source, target, progress, aside, on)
 	} else {
-		m, err = r.Table.merge(ctx, out.Plan, source, target, progress, aside, func(d *diff) error { return on(d, 1) })
+		keys := r.Table.looseKeys()
+		m, err = r.Table.merge(ctx, out.Plan, source, target, progress, aside, func(d *diff) error {
+			keys.see(d)
+			return on(d, 1)
+		})
+		if err == nil {
+			if r.rekeyed = r.Table.rekeyed(ctx, out.Plan, keys); r.rekeyed != nil {
+				forget()
+				m, err = r.Table.mergeKeys(ctx, out.Plan, r.rekeyed, source, target, nil, aside, func(d *diff) error { return on(d, 1) })
+			}
+		}
 	}
 	if err != nil {
-		// What was found before the table stopped is no part of an answer.
-		for k := range r.found {
-			out.held -= len(r.found[k].held)
-			r.found[k], r.shown[k] = ids{}, nil
-		}
-		r.Repeated, r.Skipped, r.Unnamed, r.Repeats, r.Skips = 0, 0, 0, nil, nil
+		forget()
 		return err
 	}
 	for k := range r.found {

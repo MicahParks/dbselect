@@ -48,7 +48,7 @@ func OpenHosted(ctx context.Context, host Host, info engine.Info) (*DB, error) {
 }
 
 func (c connector) connectHosted(ctx context.Context) (driver.Conn, error) {
-	raw, err := sqlite.OpenConn(":memory:", sqlite.OpenReadWrite, sqlite.OpenMemory)
+	raw, err := openConn(":memory:", sqlite.OpenReadWrite, sqlite.OpenMemory)
 	if err != nil {
 		return nil, refused(err, "")
 	}
@@ -59,7 +59,7 @@ func (c connector) connectHosted(ctx context.Context) (driver.Conn, error) {
 		opened.hosted, err = c.host(ctx, raw)
 	}
 	if err != nil {
-		_ = raw.Close()
+		_ = closeConn(raw)
 		return nil, err
 	}
 	return opened, nil

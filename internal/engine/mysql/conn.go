@@ -113,15 +113,16 @@ func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
 		return ctx, func() {}, nil
 	}
 	driverCtx, closeConn := context.WithCancel(context.WithoutCancel(ctx))
-	killed := make(chan struct{})
+	ended, killed := make(chan struct{}), make(chan struct{})
 	var fallback *time.Timer
 	stop := context.AfterFunc(ctx, func() {
 		defer close(killed)
 		fallback = time.AfterFunc(interruptFor, closeConn)
-		c.kill()
+		c.kill(ended)
 	})
 	return driverCtx, sync.OnceFunc(func() {
 		if !stop() {
+			close(ended)
 			<-killed
 			fallback.Stop()
 		}
@@ -129,7 +130,8 @@ func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
 	}), nil
 }
 
-func (c *conn) kill() {
+// kill stops the connection's statement, which ended tells the end of.
+func (c *conn) kill(ended <-chan struct{}) {
 	ctx, cancel := context.WithTimeout(context.Background(), interruptFor)
 	defer cancel()
 	killer, err := c.connector.Connect(ctx)
@@ -137,7 +139,10 @@ func (c *conn) kill() {
 		return
 	}
 	defer func() { _ = killer.Close() }()
-	_, _ = killer.(driver.ExecerContext).ExecContext(ctx, "KILL QUERY "+strconv.FormatInt(c.id, 10), nil)
+	_ = sqldb.UntilEnded(ctx, ended, func(ctx context.Context) error {
+		_, err := killer.(driver.ExecerContext).ExecContext(ctx, "KILL QUERY "+strconv.FormatInt(c.id, 10), nil)
+		return err
+	})
 }
 
 // cause is the error a statement stopped for its context reports: the context's, as the driver's own would be.

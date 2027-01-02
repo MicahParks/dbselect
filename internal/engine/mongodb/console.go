@@ -28,22 +28,19 @@ func (d *DB) Cancel(queryID string) bool {
 	if !ok {
 		return false
 	}
+	// The run sends no command after this one, so what is found here is its last.
 	r.Request()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	own := bson.D{{Key: "command.comment", Value: comment(queryID)}}
-	killed, err := d.killOps(ctx, own)
+	killed := d.killNow(comment(queryID))
 	r.Cancel()
-	if killed == 0 && err == nil {
-		// A command still on its way runs on though its connection is closed.
-		_, _ = d.killOps(ctx, own)
+	if !killed {
+		go d.killLate(comment(queryID))
 	}
 	return true
 }
 
-// killOps kills the login's own operations the filter matches, and returns how many it found.
-func (d *DB) killOps(ctx context.Context, filter bson.D) (int, error) {
-	cmd := append(bson.D{{Key: "currentOp", Value: true}, {Key: "$ownOps", Value: true}}, filter...)
+// killOps kills the login's own operations that carry the comment, and returns how many it found.
+func (d *DB) killOps(ctx context.Context, comment string) (int, error) {
+	cmd := bson.D{{Key: "currentOp", Value: true}, {Key: "$ownOps", Value: true}, {Key: "command.comment", Value: comment}}
 	var reply struct {
 		Inprog []struct {
 			Opid any `bson:"opid"`
@@ -242,6 +239,10 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	defer c.d.runs.Add(p.QueryID, r)()
 	start := time.Now()
 	stopped, err := engine.EachStatement(stmts, send, func(index uint32, text string) error {
+		if r.Cancelled(qctx) {
+			cancel()
+			return c.failer(qctx, index, send)(context.Canceled)
+		}
 		return c.statement(qctx, index, text, p, send)
 	})
 	if err != nil {

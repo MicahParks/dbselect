@@ -25,6 +25,23 @@ type backup struct {
 	stripes []*Set
 }
 
+// broke marks a backup that turns out not to be read.
+func (b *backup) broke(err error) {
+	b.broken, b.Damaged = err, ofSet(err)
+}
+
+// same reports another file's part of a striped backup. What is damaged at its start gives no id of its own, and is
+// known by its place alone.
+func (b *backup) same(s *Set) bool {
+	if b.media != s.media || b.Position != s.Position {
+		return false
+	}
+	return b.id == s.id || b.media != GUID{} && (b.unnamed() || s.unnamed())
+}
+
+// unnamed is a set that is too damaged to say what it is of.
+func (s *Set) unnamed() bool { return s.broken != nil && s.id == GUID{} }
+
 func (b *backup) whole() bool { return len(b.stripes) == b.Families }
 
 func (b *backup) cut() bool {
@@ -61,7 +78,7 @@ func readFiles(ctx context.Context, paths []string, certificates []*Certificate)
 	}
 	for _, f := range files {
 		for _, s := range f.sets {
-			i := slices.IndexFunc(sets, func(b *backup) bool { return b.media == s.media && b.Position == s.Position && b.id == s.id })
+			i := slices.IndexFunc(sets, func(b *backup) bool { return b.same(s) })
 			if i < 0 {
 				sets = append(sets, &backup{Set: s, stripes: []*Set{s}})
 				continue
@@ -75,11 +92,17 @@ func readFiles(ctx context.Context, paths []string, certificates []*Certificate)
 			}
 			b.stripes = append(b.stripes, s)
 			slices.SortFunc(b.stripes, func(x, y *Set) int { return cmp.Compare(x.Family, y.Family) })
-			b.Set = b.stripes[0]
+			b.Set = b.stripes[max(slices.IndexFunc(b.stripes, func(s *Set) bool { return !s.unnamed() }), 0)]
 		}
 	}
 	for _, b := range sets {
 		b.Cut = b.cut()
+		for _, s := range b.stripes {
+			if s.broken != nil && len(b.stripes) > 1 {
+				b.broke(fmt.Errorf("%s: %w", s.Path, s.broken))
+				break
+			}
+		}
 	}
 	slices.SortStableFunc(sets, earlier)
 	return files, sets, nil
@@ -96,44 +119,76 @@ func earlier(a, b *backup) int {
 }
 
 // Open reads what the backup in files holds of its database. A striped backup is all of its files, and a differential
-// one its own and the full one's it is based on.
+// one its own and the full one's it is based on. Where no set is asked for, one that can't be read gives way to the one
+// before it, and says why in Sets.
 func Open(ctx context.Context, paths []string, o Options) (_ *Database, err error) {
-	var files []*media
-	var sets []*backup
+	files, sets, err := readFiles(ctx, paths, o.Certificates)
+	if err != nil {
+		return nil, err
+	}
 	defer func() {
 		if err != nil {
 			closeAll(files)
 		}
 	}()
-	var chosen *backup
-	var layers []*backup
 	var picked GUID
+	aside := map[GUID]error{}
 	for {
-		if files, sets, err = readFiles(ctx, paths, o.Certificates); err != nil {
-			return nil, err
-		}
-		// The files found beside the first may hold sets of their own, which move the places of these.
+		at := o.Set
 		if picked != (GUID{}) {
-			o.Set = slices.IndexFunc(sets, func(b *backup) bool { return b.id == picked }) + 1
+			at = slices.IndexFunc(sets, func(b *backup) bool { return b.id == picked }) + 1
 		}
-		if chosen, err = choose(sets, o.Set); err != nil {
+		chosen, err := choose(sets, at)
+		if err != nil {
 			return nil, err
 		}
-		picked = chosen.id
-		if layers, err = layered(sets, chosen); err == nil {
-			break
+		layers, err := layered(sets, chosen)
+		if lacks, ok := errors.AsType[*lackError](err); ok && o.Beside {
+			if more := lacks.beside(ctx, paths, o.Certificates); len(more) > 0 {
+				// The files found may hold sets of their own, which move the places of these.
+				picked = chosen.id
+				closeAll(files)
+				paths = append(slices.Clone(paths), more...)
+				if files, sets, err = readFiles(ctx, paths, o.Certificates); err != nil {
+					return nil, err
+				}
+				for _, b := range sets {
+					if why := aside[b.id]; why != nil && b.broken == nil {
+						b.broke(why)
+					}
+				}
+				continue
+			}
+			if i := slices.IndexFunc(sets, func(b *backup) bool { return b.unnamed() }); i >= 0 && lacks.stripes == nil {
+				err = fmt.Errorf("it is a differential backup, and the full one it is based on is not here, or is the one that can't be read: %w", sets[i].broken)
+			}
 		}
-		lacks, ok := errors.AsType[*lackError](err)
-		if !ok || !o.Beside {
-			return nil, err
+		var d *Database
+		if err == nil {
+			d, err = openLayers(ctx, layers, chosen, o.Certificates)
 		}
-		more := lacks.beside(ctx, paths, o.Certificates)
-		if len(more) == 0 {
-			return nil, err
+		if err != nil {
+			if o.Set > 0 || ctx.Err() != nil || !ofSet(err) {
+				return nil, err
+			}
+			chosen.broke(err)
+			aside[chosen.id], picked = err, GUID{}
+			continue
 		}
-		closeAll(files)
-		paths = append(slices.Clone(paths), more...)
+		for _, b := range sets {
+			for _, stripe := range b.stripes {
+				if stripe.part != nil {
+					stripe.part.hints = nil
+				}
+			}
+		}
+		d.Set, d.Sets, d.media, d.layers = chosen.Set, described(sets), files, layers
+		d.Chosen = slices.Index(sets, chosen) + 1
+		return d, nil
 	}
+}
+
+func openLayers(ctx context.Context, layers []*backup, chosen *backup, certificates []*Certificate) (*Database, error) {
 	store := newPageStore()
 	for _, b := range layers {
 		store.cut = store.cut || b.cut()
@@ -141,7 +196,7 @@ func Open(ctx context.Context, paths []string, o Options) (_ *Database, err erro
 			return nil, err
 		}
 	}
-	if err := store.unlock(o.Certificates, chosen); err != nil {
+	if err := store.unlock(certificates, chosen); err != nil {
 		return nil, err
 	}
 	d, err := openDatabase(ctx, store)
@@ -151,11 +206,9 @@ func Open(ctx context.Context, paths []string, o Options) (_ *Database, err erro
 		}
 		return nil, err
 	}
-	d.Set, d.Sets, d.media, d.layers = chosen.Set, described(sets), files, layers
 	if chosen.own != d.family && chosen.own != (GUID{}) {
 		return nil, damaged("it describes one database, and holds another")
 	}
-	d.Chosen = slices.Index(sets, chosen) + 1
 	return d, nil
 }
 
@@ -166,20 +219,31 @@ func choose(sets []*backup, at int) (*backup, error) {
 	if at > 0 {
 		return sets[at-1], sets[at-1].usable()
 	}
+	opens := func(b *backup) error {
+		if base := baseOf(sets, b); base != nil && b.Kind == Differential {
+			return cmp.Or(b.usable(), base.usable())
+		}
+		return b.usable()
+	}
 	// One that the file ends in the middle of is opened where there is no other.
 	for _, cut := range []bool{false, true} {
 		for i := len(sets) - 1; i >= 0; i-- {
-			if sets[i].Kind == Log || sets[i].cut() != cut {
+			if sets[i].Kind == Log || sets[i].cut() != cut || opens(sets[i]) != nil {
 				continue
 			}
 			latest := sets[i]
 			for _, s := range sets {
 				// Its time may say otherwise: a server's clock is set back an hour each autumn.
-				if s.Kind == Differential && s.base == sets[i].id && (cut || !s.cut()) {
+				if s.Kind == Differential && s.base == sets[i].id && (cut || !s.cut()) && opens(s) == nil {
 					latest = s
 				}
 			}
-			return latest, latest.usable()
+			return latest, nil
+		}
+	}
+	for i := len(sets) - 1; i >= 0; i-- {
+		if sets[i].Kind != Log {
+			return nil, opens(sets[i])
 		}
 	}
 	if len(sets) == 0 {
@@ -188,7 +252,18 @@ func choose(sets []*backup, at int) (*backup, error) {
 	return nil, sets[len(sets)-1].usable()
 }
 
+// baseOf is the full backup that a differential one is based on, or nil.
+func baseOf(sets []*backup, b *backup) *backup {
+	if i := slices.IndexFunc(sets, func(f *backup) bool { return f.Kind == Full && f.id == b.base }); i >= 0 {
+		return sets[i]
+	}
+	return nil
+}
+
 func (b *backup) usable() error {
+	if b.broken != nil {
+		return b.broken
+	}
 	if why := b.Refused(); why != "" {
 		return unread("%s", why)
 	}
@@ -199,14 +274,14 @@ func (b *backup) usable() error {
 func layered(sets []*backup, chosen *backup) ([]*backup, error) {
 	layers := []*backup{chosen}
 	if chosen.Kind == Differential {
-		i := slices.IndexFunc(sets, func(b *backup) bool { return b.Kind == Full && b.id == chosen.base })
-		if i < 0 {
+		base := baseOf(sets, chosen)
+		if base == nil {
 			return nil, &lackError{base: chosen.base}
 		}
-		if err := sets[i].usable(); err != nil {
+		if err := base.usable(); err != nil {
 			return nil, err
 		}
-		layers = []*backup{sets[i], chosen}
+		layers = []*backup{base, chosen}
 	}
 	for _, b := range layers {
 		if !b.whole() {
@@ -241,9 +316,6 @@ func (s *pageStore) lay(ctx context.Context, b *backup) error {
 				}
 			}
 		}
-	}
-	for _, stripe := range b.stripes {
-		stripe.part.hints = nil
 	}
 	return nil
 }

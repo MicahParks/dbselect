@@ -36,6 +36,8 @@ type session struct {
 	failed error
 	// read are the tables the statement reads.
 	read map[*table]bool
+	// handed is what SQLite was given since the last look at its memory.
+	handed int
 	// made is how many of the source's tables the connection has, and schemas those attached for them.
 	made    int
 	schemas map[string]bool
@@ -69,9 +71,17 @@ func (s *session) Ended() error {
 }
 
 // Again waits for a table that a statement names and the source has not come to yet.
-func (s *session) Again(err error) bool {
+func (s *session) Again(refused error) bool {
+	if s.failed != nil {
+		return false
+	}
+	_, table, missing := strings.Cut(refused.Error(), "no such table: ")
 	source, ok := s.db.source.(Growing)
-	if !ok || s.failed != nil || !strings.Contains(err.Error(), "no such table") {
+	if !ok || !missing {
+		_, function, called := strings.Cut(refused.Error(), "no such function: ")
+		if missing || called {
+			s.explain(table + function)
+		}
 		return false
 	}
 	more, err := source.Grown(s.ctx, s.made)
@@ -80,8 +90,19 @@ func (s *session) Again(err error) bool {
 	}
 	if err != nil {
 		_ = s.fail(failed(s.ctx, err))
+	} else if !more {
+		s.explain(table)
 	}
 	return more && err == nil
+}
+
+// explain says why a name is no table's, where the source knows more of it than SQLite.
+func (s *session) explain(name string) {
+	if source, ok := s.db.source.(Explaining); ok {
+		if why := source.Missing(name); why != nil {
+			_ = s.fail(why)
+		}
+	}
 }
 
 // fail keeps the first reason a statement could not go on, which SQLite would tell in its own words.

@@ -189,8 +189,6 @@ func newCompiler(ctx context.Context, raw *sqlite.Conn) (*compiler, error) {
 		return nil, err
 	}
 	raw.SetInterrupt(ctx.Done())
-	closingMu.Lock()
-	defer closingMu.Unlock()
 	err := raw.SetAuthorizer(sqlite.AuthorizeFunc(func(a sqlite.Action) sqlite.AuthResult {
 		c.seen = append(c.seen, a)
 		return sqlite.AuthResultOK
@@ -1116,7 +1114,7 @@ func (c *relationChange) survives(ctx context.Context, s *source, needs []string
 func (c *relationChange) fill(ctx context.Context, needs []string) error {
 	r := c.r
 	if r.copy == nil {
-		raw, err := sqlite.OpenConn(":memory:", sqlite.OpenReadWrite)
+		raw, err := openConn(":memory:", sqlite.OpenReadWrite)
 		if err != nil {
 			return refused(err, "")
 		}

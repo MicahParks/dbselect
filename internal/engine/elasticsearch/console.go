@@ -69,7 +69,9 @@ func (d *DB) execute(ctx context.Context, p engine.ExecParams, send engine.Send)
 	}
 	cancelled := stopped && qctx.Err() != nil
 	if cancelled && d.openSearch() && p.QueryID != "" {
-		d.cancelTasks(p.QueryID)
+		if found, err := d.cancelTasks(context.Background(), p.QueryID); err == nil && !found {
+			go d.cancelLate(p.QueryID)
+		}
 	}
 	return send(engine.Finished(start, cancelled, len(stmts), dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
 }

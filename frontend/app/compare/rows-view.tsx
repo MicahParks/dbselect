@@ -18,14 +18,14 @@ import { countOf, formatCount } from "~/lib/text";
 import { running } from "~/tools/lifecycle";
 import { comparedColumns, pairName } from "./data-plan";
 import {
+  differs,
   isLong,
   keyPlaces,
   keyText,
+  keyValue,
   PAGE,
   rowNumber,
   shownPlaces,
-  valuesOf,
-  valueText,
 } from "./data-rows";
 import {
   countOfKind,
@@ -119,12 +119,12 @@ function Record({
         <div
           key={place}
           className="row-field"
-          data-changed={changed.includes(place) ? "true" : undefined}
+          data-changed={differs(d, kind, place) ? "true" : undefined}
         >
           <dt>
             <span className="mono">{columns[place]!.target}</span>
             {key.includes(place) && <span className="chip chip-quiet">key</span>}
-            {changed.includes(place) && <span className="chip chip-highlight">differs</span>}
+            {differs(d, kind, place) && <span className="chip chip-highlight">differs</span>}
           </dt>
           <dd className="mono">
             <RowValue d={d} kind={kind} place={place} long={isLong(d, kind, place)} />
@@ -189,15 +189,29 @@ function RowsTable({
         <tbody>
           {differences.map((d) => {
             const named = keyText(table, d, kind);
-            const values = valuesOf(d, kind);
             const open = opened.includes(d.id);
             const record = `${base}-${d.id}`;
-            const shown = whole ? rowNumber(d) : key.map((p) => valueText(values[p])).join(", ");
+            const shown = whole
+              ? rowNumber(d)
+              : key.map((p, i) => (
+                  <Fragment key={p}>
+                    {i > 0 && ", "}
+                    {differs(d, kind, p) ? (
+                      <RowValue d={d} kind={kind} place={p} />
+                    ) : (
+                      keyValue(d, kind, p)
+                    )}
+                  </Fragment>
+                ));
             const checked = !off && rowChecked(pick, d.id);
             return (
               <Fragment key={d.id}>
                 <tr data-off={checked || files.target ? undefined : "true"}>
-                  <th scope="row" className="rows-key">
+                  <th
+                    scope="row"
+                    className="rows-key"
+                    data-changed={key.some((p) => differs(d, kind, p)) ? "true" : undefined}
+                  >
                     <span className="rows-key-cell">
                       {files.target ? (
                         <span className="mono">{shown}</span>

@@ -13,6 +13,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/csvfile"
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
 
@@ -289,7 +290,7 @@ func (t *csvTable) Page(ctx context.Context, q filedb.Query, offset uint64, limi
 	return rows, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(total)), Exact: proto.Bool(true)}.Build(), nil
 }
 
-// eachBatch is how many rows Each hands over at a time.
+// eachBatch is how many rows Each hands over at a time, fewer where their values take exportBytes.
 const eachBatch = 2000
 
 func (t *csvTable) Each(ctx context.Context, q filedb.Query, send func(rows []*dbselectv1.Row) error) error {
@@ -298,15 +299,17 @@ func (t *csvTable) Each(ctx context.Context, q filedb.Query, send func(rows []*d
 		return err
 	}
 	fields, width := t.file.Stats().Fields, len(t.file.Columns())
-	rows := make([]*dbselectv1.Row, 0, eachBatch)
+	rows, size := make([]*dbselectv1.Row, 0, eachBatch), 0
 	err = t.file.Each(ctx, query, func(r *csvfile.Row) error {
 		row := t.rowProto(r, fields)
 		t.pad(row, width)
-		if rows = append(rows, row); len(rows) < eachBatch {
+		rows = append(rows, row)
+		if size += engine.SizeOf(row); len(rows) < eachBatch && size < exportBytes {
 			return nil
 		}
 		err := send(rows)
-		rows = rows[:0]
+		clear(rows)
+		rows, size = rows[:0], 0
 		return err
 	})
 	if err != nil {

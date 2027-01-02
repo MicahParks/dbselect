@@ -121,6 +121,8 @@ If the target's column stores less, such as `numeric(10,2)` receiving `1.005`, t
 | JSON                            | They hold the same JSON, whatever the order of its keys.                                 |
 | Empty text, if a side is Oracle | Both are empty or `NULL`, since Oracle stores empty text as `NULL`.                      |
 
+Where the target's key ignores case, `apple` and `APPLE` are one key. A row whose key changed only so is listed as an update of its key. If a foreign key would pass that change on to other tables' rows, it stays an insert and a delete.
+
 Generated columns, and SQL Server's `rowversion`, are left out, since only the database writes them. Arrays, ranges, intervals, and spatial and XML types are compared only between two databases of the same engine. Any column left out is listed with the reason.
 
 ## Databases

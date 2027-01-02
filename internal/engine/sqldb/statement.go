@@ -286,6 +286,14 @@ func Exactly(ctx context.Context) context.Context { return context.WithValue(ctx
 // IsExact reports a ctx of Exactly.
 func IsExact(ctx context.Context) bool { return ctx.Value(exactlyKey{}) != nil }
 
+type withinKey struct{}
+
+// Within has ReadAll stop after the row whose values make the result's this many bytes: its caller sees that there
+// are fewer rows than it asked for.
+func Within(ctx context.Context, bytes int) context.Context {
+	return context.WithValue(ctx, withinKey{}, bytes)
+}
+
 // stream sends one result set's columns and its rows, p.MaxRows of them. total counts the statement's rows across
 // its result sets; a count that is capped reached limit, the rows past it not read.
 func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p engine.ExecParams, limit stopAt, total *uint64, fail func(error) error, send engine.Send) (count resultCount, err error) {

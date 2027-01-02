@@ -193,18 +193,19 @@ func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
 	}
 	driverCtx, closeConn := context.WithCancel(clickhouse.Context(context.WithoutCancel(ctx), opts...))
 	c.connector.running.Add(id)
-	killed := make(chan struct{})
+	ended, killed := make(chan struct{}), make(chan struct{})
 	var fallback *time.Timer
 	stop := context.AfterFunc(ctx, func() {
 		defer close(killed)
 		fallback = time.AfterFunc(interruptFor, closeConn)
-		if err := c.kill(id); err != nil {
+		if err := c.kill(id, ended); err != nil {
 			// A login that may not read system.processes cannot kill even its own statement.
 			closeConn()
 		}
 	})
 	return driverCtx, sync.OnceFunc(func() {
 		if !stop() {
+			close(ended)
 			<-killed
 			fallback.Stop()
 		}
@@ -252,7 +253,8 @@ func (c *conn) settings(ctx context.Context) clickhouse.Settings {
 	return settings
 }
 
-func (c *conn) kill(id string) error {
+// kill stops the statement of the id, which ended tells the end of.
+func (c *conn) kill(id string, ended <-chan struct{}) error {
 	ctx, cancel := context.WithTimeout(context.Background(), interruptFor)
 	defer cancel()
 	killer, err := c.connector.Connector.Connect(ctx)
@@ -260,8 +262,10 @@ func (c *conn) kill(id string) error {
 		return err
 	}
 	defer func() { _ = killer.Close() }()
-	_, err = killer.(driver.ExecerContext).ExecContext(ctx, "KILL QUERY WHERE query_id = '"+id+"' ASYNC", nil)
-	return err
+	return sqldb.UntilEnded(ctx, ended, func(ctx context.Context) error {
+		_, err := killer.(driver.ExecerContext).ExecContext(ctx, "KILL QUERY WHERE query_id = '"+id+"' ASYNC", nil)
+		return err
+	})
 }
 
 func (c *conn) progress(p *clickhouse.Progress) {

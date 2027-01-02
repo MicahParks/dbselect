@@ -91,6 +91,8 @@ message BackupSet {
   bool cut = 10;
   // refused is why it can't be opened.
   string refused = 11;
+  // damaged is one that can't be read whole, whether its end is there or not.
+  bool damaged = 12;
 }
 
 enum DumpState {

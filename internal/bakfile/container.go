@@ -246,6 +246,32 @@ func readChain(ctx context.Context, f *mediaFile, c *container, from, until int6
 	return out, hints, nil
 }
 
+// startMost is far more than what a set says of itself before its pages takes.
+const startMost = 1 << 20
+
+// start unpacks a set from its first block to the first that is damaged.
+func (c *container) start(f *mediaFile, from, until int64) (out []byte) {
+	var err error
+	defer guard(&err, func() string { return "a compressed block" })
+	u := &unpacker{container: c}
+	for b := make([]byte, chainHeader+blockMost); len(out) < startMost && until-from >= chainHeader; {
+		b = b[:min(int64(cap(b)), until-from)]
+		if _, err := f.ReadAt(b, from); err != nil {
+			return out
+		}
+		block, ok, err := readChainBlock(b, from)
+		if err != nil || !ok || block.size > len(b) {
+			return out
+		}
+		held := make([]byte, block.holds)
+		if err := u.unpack(block, b[:block.size], held, false); err != nil {
+			return out
+		}
+		out, from = append(out, held...), from+int64(block.size)
+	}
+	return out
+}
+
 func (c *chain) size() int64 { return c.logical[len(c.logical)-1] }
 
 // unpacker holds what unpacking a block needs, used again for the next.

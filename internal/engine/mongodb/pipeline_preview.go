@@ -115,12 +115,9 @@ func (d *DB) PreviewPipeline(ctx context.Context, p engine.PreviewParams) (*dbse
 			v.options = append(v.options, bson.E{Key: name, Value: value})
 		}
 	}
-	// A cancelled request leaves its operation running on the server, so it is killed there.
-	defer context.AfterFunc(ctx, func() {
-		kill, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		_, _ = d.killOps(kill, bson.D{{Key: "command.comment", Value: v.comment}})
-	})()
+	// A cancelled request leaves its operation running on the server, so it is killed there. One still on its way is a
+	// read, which the server ends by itself once its client has gone, and it has a time limit besides.
+	defer context.AfterFunc(ctx, func() { d.killNow(v.comment) })()
 	err = v.read(ctx, out, p, pipeline, at)
 	if err == nil {
 		return out, nil

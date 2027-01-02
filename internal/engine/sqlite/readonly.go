@@ -52,8 +52,6 @@ func readOnly(ctx context.Context, c *sql.Conn, _ string) (func(context.Context)
 
 func authorize(c *sql.Conn, by sqlite.Authorizer) error {
 	return c.Raw(func(driverConn any) error {
-		closingMu.Lock()
-		defer closingMu.Unlock()
 		opened := driverConn.(*conn)
 		opened.reading = by != nil
 		return opened.raw.SetAuthorizer(by)

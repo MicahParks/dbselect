@@ -266,12 +266,22 @@ func (r *Runner) ReadTyped(ctx context.Context, q Queryer, typed func(columns []
 		}
 	}
 	var out []*dbselectv1.Row
+	most, size := ctx.Value(withinKey{}), 0
 	for rows.Next() {
 		row, err := reader.row(rows)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, row)
+		if most == nil {
+			continue
+		}
+		if size += engine.SizeOf(row); size >= most.(int) {
+			if err := rows.Close(); err != nil {
+				return nil, err
+			}
+			break
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

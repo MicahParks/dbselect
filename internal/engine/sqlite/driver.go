@@ -46,7 +46,7 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	if c.readOnly {
 		flags = sqlite.OpenReadOnly
 	}
-	raw, err := sqlite.OpenConn(c.file, flags)
+	raw, err := openConn(c.file, flags)
 	if err != nil {
 		return nil, refused(err, "")
 	}
@@ -124,13 +124,21 @@ func (c *conn) Close() error {
 	return closeConn(c.raw)
 }
 
-// closingMu keeps a connection from being given an authorizer while another closes. The library frees a connection
-// first, then forgets the authorizer of its address, which may be the new one's by then: SQLite would call none.
-var closingMu sync.Mutex
+// openMu keeps a connection from being opened while another closes. The library frees a connection first, then forgets
+// what it keeps by its address: the authorizer, without which the next statement panics, and the busy handler. The
+// address may be a new connection's by then.
+var openMu sync.RWMutex
+
+// openConn opens every connection of the app's to a SQLite database, and closeConn closes it.
+func openConn(file string, flags ...sqlite.OpenFlags) (*sqlite.Conn, error) {
+	openMu.RLock()
+	defer openMu.RUnlock()
+	return sqlite.OpenConn(file, flags...)
+}
 
 func closeConn(raw *sqlite.Conn) error {
-	closingMu.Lock()
-	defer closingMu.Unlock()
+	openMu.Lock()
+	defer openMu.Unlock()
 	return raw.Close()
 }
 

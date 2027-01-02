@@ -62,14 +62,15 @@ export function BackupSaid({ dump, backup }: { dump: Dump; backup: Backup }) {
           </p>
         </DumpCallout>
       )}
-      {dump.state !== DumpState.CUT && backup.sets.slice(backup.set).some((s) => s.cut) && (
-        <DumpCallout variant="warning">
-          <p>
-            <strong>A later backup in these files is cut short or damaged.</strong> This is an
-            earlier one, which is whole.
-          </p>
-        </DumpCallout>
-      )}
+      {dump.state !== DumpState.CUT &&
+        backup.sets.slice(backup.set).some((s) => s.cut || s.damaged) && (
+          <DumpCallout variant="warning">
+            <p>
+              <strong>A later backup in these files is cut short or damaged.</strong> This is an
+              earlier one, which is whole.
+            </p>
+          </DumpCallout>
+        )}
       <div className="pane-scroll dump-sections">
         <Verdict dump={dump} backup={backup} doubts={doubts.length} />
         <Tiles dump={dump} backup={backup} />
@@ -264,9 +265,7 @@ function Sets({ dump, backup }: { dump: Dump; backup: Backup }) {
                 </>
               ) : (
                 <>
-                  <strong>
-                    {set.database}, {set.finished}
-                  </strong>
+                  <strong>{[set.database, set.finished].filter(Boolean).join(", ")}</strong>
                   <span>
                     {kindOf(set)}
                     {set.name !== "" && ` · ${set.name}`}

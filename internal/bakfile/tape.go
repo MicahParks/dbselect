@@ -76,7 +76,7 @@ func (s *tapeSet) find(kind string) *tapeBlock {
 }
 
 // walkTape reads the blocks from a place to the filemark or the label that ends the set, or to the end of what there
-// is. Nothing of the streams that hold pages is read.
+// is. Nothing of the streams that hold pages is read. Beside an error are the blocks before it.
 func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 	set = &tapeSet{}
 	defer guard(&err, func() string { return "a block that describes it" })
@@ -100,14 +100,14 @@ func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 			return set, nil
 		}
 		if len(set.blocks) == tapeBlocks {
-			return nil, damaged("it has more blocks than a backup has")
+			return set, damaged("it has more blocks than a backup has")
 		}
 		head, err := read(at, tapeHeader)
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			set.cut = true
 			return set, nil
 		} else if err != nil {
-			return nil, err
+			return set, err
 		}
 		if !isTapeType(head) || tapeSum(head[:50]) != uint16(u16(head, 50)) {
 			if len(set.blocks) > 0 && !hasBytes(head) {
@@ -115,7 +115,7 @@ func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 				set.cut = true
 				return set, nil
 			}
-			return nil, damaged("no block begins at byte %d, where one should", at)
+			return set, damaged("no block begins at byte %d, where one should", at)
 		}
 		block := tapeBlock{kind: string(head[:4]), at: at, header: head}
 		if block.kind == "SFMB" || block.kind == "TAPE" && len(set.blocks) > 0 {
@@ -127,7 +127,7 @@ func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 				set.cut = true
 				return set, nil
 			} else if err != nil {
-				return nil, err
+				return set, err
 			}
 			set.blocks = append(set.blocks, block)
 			at = next
@@ -135,14 +135,14 @@ func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 		}
 		first := u16(head, 8)
 		if first < tapeHeader {
-			return nil, damaged("the block at byte %d has no streams", at)
+			return set, damaged("the block at byte %d has no streams", at)
 		}
 		if block.header, err = read(at, first); err != nil {
 			if errors.Is(err, io.ErrUnexpectedEOF) {
 				set.cut = true
 				return set, nil
 			}
-			return nil, err
+			return set, err
 		}
 		next := at + int64(first)
 		for ended := false; !ended; {
@@ -151,14 +151,14 @@ func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 				set.cut = true
 				break
 			} else if err != nil {
-				return nil, err
+				return set, err
 			}
 			if !isTapeType(head) || tapeSum(head[:20]) != uint16(u16(head, 20)) {
 				if !hasBytes(head) {
 					set.cut = true
 					break
 				}
-				return nil, damaged("no stream begins at byte %d, where one should", next)
+				return set, damaged("no stream begins at byte %d, where one should", next)
 			}
 			id, length, from := string(head[:4]), u64(head, 8), next+streamHeader
 			there := size - from
@@ -182,7 +182,7 @@ func walkTape(r io.ReaderAt, at, size int64) (set *tapeSet, err error) {
 				}
 				b, err := read(from, int(min(length, headerStream+1)))
 				if err != nil {
-					return nil, err
+					return set, err
 				}
 				if id == "MQCI" {
 					block.info = b

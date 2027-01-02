@@ -839,7 +839,7 @@ func TestExecute(t *testing.T) {
 	})
 
 	t.Run("a statement past the timeout comes after those that finished", func(t *testing.T) {
-		s := start(t, offered(t))
+		s := startWith(t, offered(t), newBegan().drivers())
 		_, err := s.store.Update(func(c *config.Config) error {
 			c.QueryTimeout = config.Duration(300 * time.Millisecond)
 			return nil

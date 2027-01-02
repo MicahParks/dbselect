@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -144,11 +145,11 @@ type Set struct {
 	Encrypted                      bool
 	// Family is which of the Families files of a striped backup the file is.
 	Family, Families int
-	// Cut is a set its file ends in the middle of.
-	Cut bool
+	// Cut is a set its file ends in the middle of, and Damaged one that can't be read whole, though its end may be there.
+	Cut, Damaged bool
 
-	// unread is why nothing is known of a set but where it is.
-	unread               string
+	// broken is why a set is not read, of which may be known no more than where it is.
+	broken               error
 	media, id, base, own GUID
 	checkpoint           LSN
 	first, last          LSN
@@ -170,8 +171,8 @@ func (s *Set) Product() string {
 // Refused is why the set is not opened whatever else is there, and empty where it may be.
 func (s *Set) Refused() string {
 	switch {
-	case s.unread != "":
-		return s.unread
+	case s.broken != nil:
+		return s.broken.Error()
 	case s.Kind == Log:
 		return "it is a backup of the transaction log, which holds no table. Open a full backup"
 	case s.Partial:
@@ -266,9 +267,15 @@ func readMedia(ctx context.Context, f *mediaFile, certificates []*Certificate) (
 		for i := 0; i+2 < len(marks); i += 2 {
 			set, err := m.read(ctx, stripe, marks[i]+blockSize, marks[i+1], nil)
 			if err != nil {
-				return nil, err
+				if ctx.Err() != nil || !ofSet(err) {
+					return nil, err
+				}
+				set = m.begun(stripe, marks[i]+blockSize, marks[i+1], err)
 			}
 			m.sets = append(m.sets, set)
+		}
+		if len(m.sets) > 0 && !slices.ContainsFunc(m.sets, func(s *Set) bool { return s.broken == nil }) {
+			return nil, m.sets[0].broken
 		}
 		return m, nil
 	}
@@ -293,11 +300,9 @@ func readMedia(ctx context.Context, f *mediaFile, certificates []*Certificate) (
 			}
 			// A file may be filled up with zeros. Anything else is a backup that is named, and not read.
 			if m.anythingFrom(at + blockSize) {
-				last := m.sets[len(m.sets)-1]
-				m.sets = append(m.sets, &Set{
-					Path: m.path, Position: last.Position + 1, Started: last.Started, Kind: Full, Cut: true, unread: err.Error(),
-					Family: stripe.Family, Families: stripe.Families, media: stripe.media,
-				})
+				set := m.lost(stripe, err)
+				set.Cut = true
+				m.sets = append(m.sets, set)
 			}
 			return m, nil
 		}
@@ -335,6 +340,40 @@ func (m *media) anythingFrom(at int64) bool {
 		}
 	}
 	return false
+}
+
+// ofSet reports an error of one backup set, which says nothing of the others in its file.
+func ofSet(err error) bool {
+	return errors.As(err, new(*DamageError)) || errors.As(err, new(*CutError)) || errors.As(err, new(*fs.PathError))
+}
+
+// lost is a set of which nothing is known but where it is.
+func (m *media) lost(of Set, err error) *Set {
+	of.Path, of.Position, of.broken, of.Damaged = m.path, len(m.sets)+1, err, true
+	if len(m.sets) > 0 {
+		of.Started = m.sets[len(m.sets)-1].Started
+	}
+	return &of
+}
+
+// begun is a set that can't be read whole, by what it says of itself before the damage.
+func (m *media) begun(of Set, from, until int64, why error) *Set {
+	lost := m.lost(of, why)
+	p := &part{reader: m.mediaFile, container: m.container}
+	if m.container != nil {
+		start := m.container.start(m.mediaFile, from, until)
+		p.reader, from, until = bytes.NewReader(start), 0, int64(len(start))
+	}
+	if p.tape, _ = walkTape(p.reader, from, until); p.tape == nil {
+		return lost
+	}
+	set := *lost
+	set.part, set.Cut = p, true
+	if err := set.describe(); err != nil {
+		return lost
+	}
+	set.part, set.Cut = nil, false
+	return &set
 }
 
 // read finds the blocks of the set between two places, and what it says of itself. whole tells by where its blocks end

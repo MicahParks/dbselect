@@ -319,6 +319,8 @@ type backupTable struct {
 var (
 	_ filedb.Placed = (*backupTable)(nil)
 	_ filedb.Lazy   = (*backupRows)(nil)
+
+	_ filedb.Explaining = (*backupSource)(nil)
 )
 
 func (t *backupTable) Name() string             { return t.name }
@@ -503,11 +505,28 @@ func (d *backupDB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile, _
 
 func (*backupDB) SetReading(bool) {}
 
-// backupViewError is a view, whose rows only a server works out.
-type backupViewError struct{ name string }
+// backupViewError is a view or a function, whose rows only a server works out.
+type backupViewError struct{ *bakfile.Module }
 
 func (e *backupViewError) Error() string {
-	return e.name + " is a view: a backup holds its definition and none of its rows, which a server works out"
+	kind := strings.ToLower(e.Kind)
+	if e.Unread != "" {
+		return e.Name + " is a " + kind + " that can't be run here: " + e.Unread + ". Restore the backup to a SQL Server to read it"
+	}
+	if e.Kind == bakfile.Function {
+		return e.Name + " is a function: a backup holds its definition, and only a server runs it"
+	}
+	return e.Name + " is a view: a backup holds its definition and none of its rows, which a server works out"
+}
+
+// Missing says that a name is a view's or a function's.
+func (s *backupSource) Missing(name string) error {
+	for _, m := range s.backup.Modules {
+		if (m.Kind == bakfile.View || m.Kind == bakfile.Function) && (strings.EqualFold(name, m.Name) || strings.EqualFold(name, s.schemas[m.Schema]+"."+m.Name)) {
+			return &backupViewError{m}
+		}
+	}
+	return nil
 }
 
 func (d *backupDB) Catalog(context.Context, bool) ([]*dbselectv1.Schema, error) {
@@ -641,7 +660,7 @@ func (d *backupDB) Dump() *dbselectv1.Dump {
 	for _, set := range b.Sets {
 		backup.Sets = append(backup.Sets, dbselectv1.BackupSet_builder{
 			Kind: backupKinds[set.Kind].Enum(), Name: &set.Name, Description: &set.Description, Database: &set.Database, Finished: stated(set.Finished),
-			CopyOnly: &set.CopyOnly, Encrypted: &set.Encrypted, Path: &set.Path, Files: proto.Uint32(uint32(set.Families)), Refused: proto.String(set.Refused()), Cut: &set.Cut,
+			CopyOnly: &set.CopyOnly, Encrypted: &set.Encrypted, Path: &set.Path, Files: proto.Uint32(uint32(set.Families)), Refused: proto.String(set.Refused()), Cut: &set.Cut, Damaged: &set.Damaged,
 		}.Build())
 	}
 	if b.Cut() {

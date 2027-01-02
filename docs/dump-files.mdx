@@ -24,6 +24,8 @@ A plain SQL dump also opens compressed, as a `.gz`, `.zst`, `.lz4`, `.bz2`, or `
 
 In some compressed files, rows far into a large dump take longer to show, since dbSelect unpacks the file from its start to reach them. They are files made with `zstd --long` or `zstd --ultra -20` and higher, and those `xz -7` to `-9` packed as one block.
 
+A page shows up to 256 MB of rows. If its rows hold more, such as long documents, show fewer at a time, or query only the columns you need. An export writes every row, however long.
+
 A SQL Server `.bak` file [opens too](/docs/backup-files). These don't: `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is. Unpack a directory-format dump that was put into a `.tar` file first.
 
 ## See what the file is

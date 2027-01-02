@@ -30,7 +30,7 @@ func (r *Result) Report(ctx context.Context, table int, columns func(names []str
 	case p.openings(t) != of.openings:
 		return 0, ErrReopened
 	}
-	out := &reporter{t: t, line: line}
+	out := &reporter{t: t, rekeyed: of.rekeyed, line: line}
 	if err := columns(out.columns()); err != nil {
 		return 0, err
 	}
@@ -51,9 +51,10 @@ func (r *Result) Report(ctx context.Context, table int, columns func(names []str
 }
 
 type reporter struct {
-	t      *Table
-	line   func(values []Value) error
-	values []Value
+	t       *Table
+	rekeyed *rekeyed
+	line    func(values []Value) error
+	values  []Value
 }
 
 // named are the places of the columns that name a row: every one where whole rows are compared.
@@ -168,7 +169,7 @@ func (o *reporter) merge(ctx context.Context, p *Plan) (found uint64, err error)
 		})
 		return found, err
 	}
-	_, err = o.t.merge(ctx, p, source, target, nil, aside, func(d *diff) error {
+	_, err = o.t.mergeKeys(ctx, p, o.rekeyed, source, target, nil, aside, func(d *diff) error {
 		found++
 		l := reported{number: d.number, source: true, row: d.source, from: nothing, to: nothing}
 		switch d.kind {

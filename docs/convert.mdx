@@ -37,15 +37,15 @@ The plan is everything the conversion will do, before anything is written.
 
 Some values don't fit another database's types. The check finds each one, with a count and an example.
 
-| The target can't hold                           | You can choose to                                             |
-| ----------------------------------------------- | ------------------------------------------------------------- |
-| Text or bytes longer than its column            | Use a longer type, cut the values, or leave the rows out      |
-| A number out of range, or with more digits      | Use a larger type, round, store `NULL`, or leave the rows out |
-| A date it has no form for, such as `0000-00-00` | Keep it as text, store `NULL`, or leave the rows out          |
-| A character outside its character set           | Use a wider type, write `?`, or leave the rows out            |
-| Empty text on Oracle, which stores it as `NULL` | Accept `NULL`, or leave the rows out                          |
-| JSON with a name twice in one object            | Keep it as text, store `NULL`, or leave the rows out          |
-| Two rows that its primary key takes for one     | Copy only one of them with a `WHERE`, or change the source    |
+| The target can't hold                                    | You can choose to                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| Text or bytes longer than its column                     | Use a longer type, cut the values, or leave the rows out      |
+| A number out of range, or with more digits               | Use a larger type, round, store `NULL`, or leave the rows out |
+| A date it has no form for, such as `0000-00-00`          | Keep it as text, store `NULL`, or leave the rows out          |
+| A character outside its character set                    | Use a wider type, write `?`, or leave the rows out            |
+| Empty text on Oracle, which stores it as `NULL`          | Accept `NULL`, or leave the rows out                          |
+| JSON with a name twice in one object, or nested too deep | Keep it as text, store `NULL`, or leave the rows out          |
+| Two rows that its primary key takes for one              | Copy only one of them with a `WHERE`, or change the source    |
 
 The check also finds rows that another unique key or a foreign key would refuse. They are copied, and the key is listed as left behind.
 

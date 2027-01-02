@@ -13,6 +13,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/progress"
 )
@@ -227,15 +228,17 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	}
 	r, ok := t.(Reader)
 	if !ok {
-		p.Filters, p.Where = searched(t, p.Filters, p.Where)
-		if schemaOf(t) != sqlite.Schema {
-			rows, count, err := d.sql.RowsOf(ctx, d.hosted(t), p)
-			if err == nil {
-				rows.SetColumns(ResultColumns(t.Columns()))
-			}
-			return rows, count, err
+		rows, count, err := d.scanned(ctx, t, p, pageBytes)
+		if err != nil {
+			return nil, nil, err
 		}
-		return d.sql.Rows(ctx, p)
+		size := &PageSize{}
+		for _, row := range rows.GetRows() {
+			if err := size.Add(row); err != nil {
+				return nil, nil, &failure{err: err}
+			}
+		}
+		return rows, count, nil
 	}
 	page := func(ctx context.Context) (answer, error) {
 		q := Query{Filters: p.Filters, Sort: p.Sort}
@@ -257,6 +260,20 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	}
 	// The columns after the rows: reading those may be what found the last of them.
 	return dbselectv1.ResultSet_builder{Columns: ResultColumns(t.Columns()), Rows: found.rows}.Build(), found.count, nil
+}
+
+// scanned reads a page of a table that only scans by SQL, and no more rows once their values take so many bytes.
+func (d *DB) scanned(ctx context.Context, t Table, p engine.RowsParams, bytes int) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
+	ctx = sqldb.Within(ctx, bytes)
+	p.Filters, p.Where = searched(t, p.Filters, p.Where)
+	if schemaOf(t) == sqlite.Schema {
+		return d.sql.Rows(ctx, p)
+	}
+	rows, count, err := d.sql.RowsOf(ctx, d.hosted(t), p)
+	if err == nil {
+		rows.SetColumns(ResultColumns(t.Columns()))
+	}
+	return rows, count, err
 }
 
 func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, condition string) (uint64, error) {
@@ -388,7 +405,7 @@ func (d *DB) ExportRows(ctx context.Context, queryID string, p engine.RowsParams
 	}
 	p.Limit, p.Offset = exportPage, 0
 	for {
-		page, _, err := d.Rows(ctx, p)
+		page, _, err := d.scanned(ctx, t, p, exportBytes)
 		if err != nil {
 			return err
 		}

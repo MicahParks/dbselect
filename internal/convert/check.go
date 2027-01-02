@@ -130,11 +130,17 @@ func (c *Column) judge(p *Plan, v []byte) (out []byte, issue Issue) {
 	out = c.values.Written(v)
 	switch c.holds.Kind {
 	case engine.KindNumber, engine.KindFloat:
+		if c.same {
+			return out, IssueNone
+		}
 		return out, c.number(v)
 	case engine.KindBool, engine.KindUUID:
 		_, rounded, ok := c.values.Kept(nil, v)
 		return out, unlike(rounded, ok)
 	case engine.KindDate, engine.KindTimestamp, engine.KindInstant, engine.KindTime:
+		if c.same {
+			return out, IssueNone
+		}
 		return out, c.moment(v)
 	case engine.KindBytes:
 		if c.holds.Length > 0 && len(out) > c.holds.Length && !c.holds.Loose {
@@ -171,6 +177,10 @@ func (c *Column) number(v []byte) Issue {
 		}
 		return IssueRange
 	}
+	// The greatest float of 32 bits is written 3.4028235e+38, which is past it at 64.
+	if _, err := strconv.ParseFloat(string(v), 32); c.holds.Kind == engine.KindFloat && c.holds.Bits == 32 && errors.Is(err, strconv.ErrRange) {
+		return IssueRange
+	}
 	kept, rounded, ok := c.values.Kept(nil, v)
 	if !ok {
 		if c.from.t.Kind == engine.KindNumber && !c.from.t.Loose {
@@ -179,10 +189,6 @@ func (c *Column) number(v []byte) Issue {
 		return IssueUnreadable
 	}
 	if c.holds.Kind == engine.KindFloat {
-		// The greatest float of 32 bits is written 3.4028235e+38, which is past it at 64.
-		if _, err := strconv.ParseFloat(string(v), 32); c.holds.Bits == 32 && errors.Is(err, strconv.ErrRange) {
-			return IssueRange
-		}
 		return unlike(rounded, true)
 	}
 	if c.holds.Loose {
@@ -195,23 +201,29 @@ func (c *Column) number(v []byte) Issue {
 		}
 		return unlike(rounded, true)
 	}
-	whole, fraction := digits(kept)
+	significant, exponent := magnitude(kept)
 	switch {
-	case c.holds.Digits == 0:
+	case c.holds.Digits == 0 || significant == 0:
 	case c.holds.Scale == engine.AnyScale:
 		// It keeps so many digits wherever its point is.
-		significant := strings.Trim(strings.NewReplacer("-", "", ".", "").Replace(string(kept)), "0")
-		if len(significant) > c.holds.Digits {
+		if significant > c.holds.Digits {
 			return IssueRound
 		}
-		if whole > 125 || fraction > 125 {
+		if exponent > mostExponent || exponent < leastExponent {
 			return IssueRange
 		}
-	case whole > c.holds.Digits-c.holds.Scale:
+	case exponent > c.holds.Digits-c.holds.Scale:
 		return IssueRange
 	}
 	return unlike(rounded, true)
 }
+
+// The digits before the point of the greatest and of the least number of a type whose point may be anywhere, which is
+// Oracle's.
+const (
+	mostExponent  = 126
+	leastExponent = -129
+)
 
 // bounds are an integer type's least and greatest numbers.
 func bounds(t engine.ColumnType) (low, high []byte) {
@@ -284,7 +296,13 @@ func (c *Column) words(p *Plan, v []byte) Issue {
 }
 
 func (c *Column) json(v []byte) Issue {
-	if !c.holds.NoZero && !c.holds.Doubles && !c.holds.OneName {
+	if c.limits.depth > 0 && nested(v) > c.limits.depth {
+		return IssueRange
+	}
+	if c.limits.pairs && lone(v, false) {
+		return IssueCharacter
+	}
+	if !c.holds.NoZero && !c.holds.Doubles && !c.holds.OneName && c.limits.most == 0 {
 		if !json.Valid(v) {
 			return IssueUnreadable
 		}
@@ -300,14 +318,19 @@ func (c *Column) json(v []byte) Issue {
 		if err != nil {
 			return IssueUnreadable
 		}
-		if n, ok := token.(json.Number); ok && c.holds.Doubles && !double(n.String()) {
-			return IssueRound
+		if n, ok := token.(json.Number); ok {
+			if issue := c.limits.number(n.String()); issue != IssueNone {
+				return issue
+			}
+			if c.holds.Doubles && !double(n.String()) {
+				return IssueRound
+			}
 		}
 	}
 	if !json.Valid(v) {
 		return IssueUnreadable
 	}
-	if c.holds.NoZero && lone(v) {
+	if c.holds.NoZero && lone(v, true) {
 		return IssueCharacter
 	}
 	if c.holds.OneName && engine.NameTwice(v) {
@@ -329,8 +352,8 @@ func double(n string) bool {
 	return ok && !rounded
 }
 
-// lone reports JSON that escapes a zero character, or half of a pair of surrogates.
-func lone(v []byte) bool {
+// lone reports JSON that escapes half of a pair of surrogates, or a zero character where zero is asked for too.
+func lone(v []byte, zero bool) bool {
 	high := false
 	for i := 0; i < len(v); i++ {
 		if v[i] != '\\' || i+1 >= len(v) {
@@ -348,7 +371,7 @@ func lone(v []byte) bool {
 		n, _ := strconv.ParseUint(string(v[i+1:i+5]), 16, 32)
 		i += 4
 		switch low := n >= 0xDC00 && n <= 0xDFFF; {
-		case n == 0, low != high:
+		case n == 0 && zero, low != high:
 			return true
 		case low:
 			high = false
@@ -456,7 +479,7 @@ func (c *Column) choices(issue Issue) []Choice {
 }
 
 // sure reports a column whose type holds every value the source's may have.
-func (c *Column) sure() bool {
+func (c *Column) sure(p *Plan) bool {
 	from, to := c.from.t, c.holds
 	if !c.Nullable && (c.details.GetNullable() || c.from.column.Type.EmptyNull) {
 		return false
@@ -465,7 +488,11 @@ func (c *Column) sure() bool {
 		// One that Oracle cannot read back may be in any.
 		return false
 	}
-	if c.keep && strings.EqualFold(c.Type, c.Suggested) {
+	if to.Kind == engine.KindText && (to.Narrow && p.made.Holds != nil || to.Unit == engine.UnitBytes || to.Bytes > 0) {
+		// The two databases may have character sets of their own, and a text be longer in one.
+		return false
+	}
+	if c.same {
 		return true
 	}
 	if from.Loose || c.from.text != nil {
@@ -679,7 +706,7 @@ func (p *Plan) check(ctx context.Context, reader engine.DataReader, t *Table, ou
 	var scans []*checked
 	var columns []*Column
 	for _, c := range t.copied() {
-		if !c.sure() {
+		if !c.sure(p) {
 			scans, columns = append(scans, &checked{c: c}), append(columns, c)
 		}
 	}

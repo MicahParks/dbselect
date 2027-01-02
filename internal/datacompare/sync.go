@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash"
@@ -154,6 +153,7 @@ type op struct {
 	kind           Kind
 	source, target [][]byte
 	changed        []int
+	rekeyed        bool
 }
 
 func (o *op) size() int {
@@ -185,7 +185,7 @@ func opOf(d *diff) *op {
 		}
 		return out
 	}
-	return &op{kind: d.kind, source: own(d.source), target: own(d.target), changed: slices.Clone(d.changed)}
+	return &op{kind: d.kind, source: own(d.source), target: own(d.target), changed: slices.Clone(d.changed), rekeyed: d.rekeyed}
 }
 
 // work is one table of a sync.
@@ -544,7 +544,7 @@ func (s *syncer) write(ctx context.Context) error {
 
 // link is the op with its key, its late columns, and the columns every update sets, and no more.
 func (w *work) link(o *op) *op {
-	out := &op{kind: o.kind, changed: o.changed}
+	out := &op{kind: o.kind, changed: o.changed, rekeyed: o.rekeyed}
 	of := func(row [][]byte) [][]byte {
 		if row == nil {
 			return nil
@@ -595,7 +595,7 @@ func (s *syncer) each(ctx context.Context, w *work, want [kinds]bool, links bool
 		digests[k] = sha256.New()
 	}
 	keep := first
-	_, err := w.t.merge(ctx, s.res.Plan, s.source, s.target, nil, nil, func(d *diff) error {
+	_, err := w.t.mergeKeys(ctx, s.res.Plan, w.r.rekeyed, s.source, s.target, nil, nil, func(d *diff) error {
 		if !check[d.kind] {
 			return nil
 		}
@@ -822,10 +822,10 @@ func (s *syncer) insert(ctx context.Context, w *work, ops []*op, left []int) err
 	if !w.sure {
 		// No unique key of the target's stops a row another session has inserted since, or one its database takes for
 		// the same.
-		wanted := w.byName(ops)
+		wanted := w.byName(ops, w.t.nameOf)
 		st, columns := s.selectRows(w, ops, true)
 		err := s.rows.ReadData(ctx, st, columns, func(row [][]byte) error {
-			if wanted[w.rowKey(row)] == nil {
+			if wanted[w.t.keyName(false, row)] == nil {
 				return w.ambiguous()
 			}
 			return &ChangedError{Table: w.t.Target.Name, Kind: Insert}
@@ -1067,35 +1067,21 @@ func (w *work) sourceKey(o *op) [][]byte {
 	return out
 }
 
-// rowKey is the target's row's key in the one form its kind has.
-func (w *work) rowKey(row [][]byte) string {
-	var out []byte
-	for _, k := range w.t.keys {
-		v, _, _ := w.t.column(k).key.target.convert(nil, row[k])
-		out = append(binary.AppendUvarint(out, uint64(len(v))), v...)
-	}
-	return string(out)
-}
-
-// byName are the ops by the key of the row each writes, in the form rowKey gives it.
-func (w *work) byName(ops []*op) map[string]*op {
+// byName are the ops by the key of the row each writes, in the form keyName gives it.
+func (w *work) byName(ops []*op, name func(o *op) string) map[string]*op {
 	out := make(map[string]*op, len(ops))
 	for _, o := range ops {
-		out[w.nameOf(o)] = o
+		out[name(o)] = o
 	}
 	return out
 }
 
-func (w *work) nameOf(o *op) string {
-	if o.target != nil {
-		return w.rowKey(o.target)
+// keptAs is the key a row has once it is written.
+func (w *work) keptAs(o *op) string {
+	if o.rekeyed {
+		return w.t.keyName(true, o.source)
 	}
-	var out []byte
-	for _, k := range w.t.keys {
-		v, _, _ := w.t.column(k).key.source.convert(nil, o.source[k])
-		out = append(binary.AppendUvarint(out, uint64(len(v))), v...)
-	}
-	return string(out)
+	return w.t.nameOf(o)
 }
 
 func (w *work) ambiguous() error {
@@ -1126,11 +1112,11 @@ func (s *syncer) lock(ctx context.Context, w *work, ops []*op) error {
 	if s.writer == nil && w.sure {
 		return nil
 	}
-	wanted := w.byName(ops)
+	wanted := w.byName(ops, w.t.nameOf)
 	st, columns := s.selectRows(w, ops, true)
 	var changed uint64
 	err := s.rows.ReadData(ctx, st, columns, func(row [][]byte) error {
-		key := w.rowKey(row)
+		key := w.t.keyName(false, row)
 		o := wanted[key]
 		if o == nil {
 			return w.ambiguous()
@@ -1161,11 +1147,11 @@ func (s *syncer) confirm(ctx context.Context, w *work, kind Kind, ops []*op, set
 	if s.writer == nil {
 		return nil
 	}
-	wanted := w.byName(ops)
+	wanted := w.byName(ops, w.keptAs)
 	st, columns := s.selectRows(w, ops, false)
 	var a, b []byte
 	err := s.writer.ReadData(ctx, st, columns, func(row [][]byte) error {
-		key := w.rowKey(row)
+		key := w.t.keyName(false, row)
 		o := wanted[key]
 		delete(wanted, key)
 		for i := range row {
@@ -1195,7 +1181,7 @@ func (s *syncer) confirm(ctx context.Context, w *work, kind Kind, ops []*op, set
 		if len(wanted) == 0 {
 			break
 		}
-		if _, lost := wanted[w.nameOf(o)]; lost {
+		if _, lost := wanted[w.keptAs(o)]; lost {
 			return &RefusedError{Table: w.t.Target.Name, Kind: kind, Key: w.shown(o), Err: errors.New("it is not there once it is written, so a trigger stands in its way")}
 		}
 	}

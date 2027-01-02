@@ -163,6 +163,9 @@ type Column struct {
 	from carried
 	// holds and to are the target's column.
 	holds  engine.ColumnType
+	limits limits
+	// same is a column of the very type it had, which holds whatever that one did.
+	same   bool
 	to     engine.DataColumn
 	values *datacompare.Values
 	// suffix follows the type in the statement that makes the column.
@@ -673,6 +676,7 @@ func (p *Plan) types(ctx context.Context, t *Table) error {
 			from.column.Type = engine.DataType{Kind: engine.KindText, EmptyNull: from.column.Type.EmptyNull}
 			from.column.Tagged = false
 		}
+		p.limit(c)
 		c.values = datacompare.ValuesOf(from.column.Type, c.to.Type)
 		c.suffix = p.made.Collate(c.holds, c.folded, c.Key)
 		if c.details.GetIdentity() != "" || p.numbered(c) {

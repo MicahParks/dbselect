@@ -166,7 +166,7 @@ func TestLone(t *testing.T) {
 	for text, want := range map[string]bool{
 		`"\u0041"`: false, `"\u0000"`: true, `"\\u0000"`: false, `"\ud83d\ude00"`: false, `"\ud83d"`: true, `"\ude00"`: true, `"\ud83dx"`: true, `"\ud83d\n"`: true,
 	} {
-		if got := lone([]byte(text)); got != want {
+		if got := lone([]byte(text), true); got != want {
 			t.Errorf("%s is %t", text, got)
 		}
 	}

@@ -72,7 +72,7 @@ A table without the mark holds the rows a restore would give. To get a backup wi
 
 ### Several backups in one file
 
-If the file holds more than one backup, dbSelect opens the latest that is whole. **Backups in these files** lists them all, one that is cut short too: choose **Open this one** beside another.
+If the file holds more than one backup, dbSelect opens the latest that is whole. **Backups in these files** lists them all: choose **Open this one** beside another. One that is cut short or damaged is listed too, with the reason, and doesn't keep the others from opening.
 
 ### A backup that is cut short
 
@@ -88,7 +88,9 @@ A `hierarchyid` is shown as its path, such as `/1/3/`, and a `geometry` or `geog
 
 **Structure** shows a table as it was declared, with its keys, indexes, defaults, computed columns, collations, and masks.
 
-Views, procedures, functions, and triggers show their text, and nothing runs. An encrypted one says so.
+Views, procedures, functions, and triggers show their text, and nothing runs.
+
+One made `WITH ENCRYPTION` is encrypted in the backup too. Its text can't be shown, and a query that names it stops with that reason. Restore the backup to use it.
 
 ## Query a backup with SQL
 

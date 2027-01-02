@@ -330,6 +330,7 @@ func (d *Dump) Close() {
 		r.end()
 	}
 	d.reads.Wait()
+	d.room.close()
 	_ = d.source.file.Close()
 }
 

@@ -40,6 +40,17 @@ export function rowNumber(d: DataDifference): string {
   return places[0] === places[1] ? (places[0] ?? "") : places.join(" → ");
 }
 
+/** differs reports a column that an update sets: one of the key's, where the target's database takes the two for one. */
+export function differs(d: DataDifference, kind: Kind, place: number): boolean {
+  return kind === "update" && d.changed.includes(place);
+}
+
+/** keyValue is one column of a row's key: "apple", or "apple → APPLE" where a sync changes it. */
+export function keyValue(d: DataDifference, kind: Kind, place: number): string {
+  const value = valueText(valuesOf(d, kind)[place]);
+  return differs(d, kind, place) ? `${valueText(d.target[place])} → ${value}` : value;
+}
+
 /**
  * keyText names a row as a refusal does: "id = 7", and "id = 7, region = eu" where the key has two columns. A row
  * of whole rows compared is named by its place.
@@ -49,9 +60,8 @@ export function keyText(table: DataTable, d: DataDifference, kind: Kind): string
     return `row ${rowNumber(d)}`;
   }
   const columns = comparedColumns(table);
-  const values = valuesOf(d, kind);
   return keyPlaces(table)
-    .map((place) => `${columns[place]!.target} = ${valueText(values[place])}`)
+    .map((place) => `${columns[place]!.target} = ${keyValue(d, kind, place)}`)
     .join(", ");
 }
 

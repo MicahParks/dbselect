@@ -852,6 +852,10 @@
   background-color: var(--db-pending-edited);
 }
 
+.rows-table tbody tr:not([data-off]) > th[data-changed] {
+  background-image: linear-gradient(var(--db-pending-edited), var(--db-pending-edited));
+}
+
 .rows-table tbody tr[data-off] > td {
   color: var(--wa-color-text-quiet);
 }
@@ -875,7 +879,7 @@
   max-width: 100%;
 }
 
-.rows-table tr:not(.rows-whole) > td .row-change {
+.rows-table tr:not(.rows-whole) > :is(td, th) .row-change {
   flex-wrap: nowrap;
 }
 

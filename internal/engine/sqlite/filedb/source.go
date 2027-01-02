@@ -32,6 +32,13 @@ type Growing interface {
 	Grown(ctx context.Context, n int) (bool, error)
 }
 
+// Explaining is a Source that also knows the names of what has no rows in it, as a view.
+type Explaining interface {
+	Source
+	// Missing is why a name, as SQL has it, is none of the tables, and nil where it is nothing's.
+	Missing(name string) error
+}
+
 // Placed is a Table of a schema other than main. SQLite holds few schemas at once: a table of any more is named with
 // its own in main, as "schema.table".
 type Placed interface {

@@ -68,8 +68,8 @@ func (t *backupTable) row(r *bakfile.Rows) (*dbselectv1.Row, int, error) {
 func (s *backupSource) rowsOf(schema, name string) (*backupTable, error) {
 	t := s.table(schema, name)
 	if t == nil {
-		if _, err := s.module(schema, name, bakfile.View); err == nil {
-			return nil, &backupViewError{name}
+		if view, err := s.module(schema, name, bakfile.View); err == nil {
+			return nil, &backupViewError{view}
 		}
 		_, err := s.module(schema, name)
 		return nil, err

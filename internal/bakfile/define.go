@@ -287,7 +287,7 @@ func (x *extras) module(c *catalog, o *object, schema string) *Module {
 	case slices.Contains(assembled, o.kind):
 		m.Unread = "it is code of an assembly, and not SQL"
 	case o.status&0x10000 != 0:
-		m.Text, m.Unread = "", "it was made WITH ENCRYPTION"
+		m.Text, m.Unread = "", "it was made WITH ENCRYPTION, so its definition is encrypted in the backup"
 	case m.Text == "":
 		m.Unread = "its text is not in the backup"
 	}

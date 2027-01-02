@@ -39,6 +39,9 @@ func (e *lackError) Error() string {
 
 // wants reports a set of what the backup lacks.
 func (e *lackError) wants(s *Set) bool {
+	if s.broken != nil {
+		return false
+	}
 	if e.stripes == nil {
 		return s.Kind == Full && s.id == e.base
 	}

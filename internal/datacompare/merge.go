@@ -392,6 +392,8 @@ type diff struct {
 	formulas []int
 	// fresh is a row numbered here, which another of the same values is not.
 	fresh bool
+	// rekeyed is an Update of the key itself, whose values on the two sides the target's database takes for one.
+	rekeyed bool
 }
 
 // merged is what a merge counted.

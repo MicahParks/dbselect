@@ -46,6 +46,15 @@ describe("keyText", () => {
     });
     expect(keyText(table, d, "delete")).toBe("region = NULL, id = 8");
   });
+
+  it("names a row whose key changes by both", () => {
+    const d = create(DataDifferenceSchema, {
+      source: [{ text: "7" }, { text: "Pro" }, { text: "EU" }, { text: "1" }],
+      target: [{ text: "7" }, { text: "Pro" }, { text: "eu" }, { text: "1" }],
+      changed: [2],
+    });
+    expect(keyText(table, d, "update")).toBe("region = eu → EU, id = 7");
+  });
 });
 
 describe("rowNumber", () => {

@@ -19,6 +19,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 	"github.com/MicahParks/dbselect/internal/progress"
 	"github.com/MicahParks/dbselect/internal/sortkey"
@@ -578,9 +579,10 @@ func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.R
 	if t.Apart() {
 		readers = t.readers()
 	}
+	size := &filedb.PageSize{}
 	group, ctx := errgroup.WithContext(ctx)
 	for some := range slices.Chunk(places, (len(places)+readers-1)/readers) {
-		group.Go(func() error { return t.fetchSome(ctx, numbers, some, out) })
+		group.Go(func() error { return t.fetchSome(ctx, numbers, some, size, out) })
 	}
 	if err := group.Wait(); err != nil {
 		return nil, err
@@ -588,7 +590,7 @@ func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.R
 	return out, t.Changed()
 }
 
-func (t *dumpTable) fetchSome(ctx context.Context, numbers []int64, places []int, out []*dbselectv1.Row) error {
+func (t *dumpTable) fetchSome(ctx context.Context, numbers []int64, places []int, size *filedb.PageSize, out []*dbselectv1.Row) error {
 	var rows *dumpfile.Rows
 	defer func() {
 		if rows != nil {
@@ -616,6 +618,9 @@ func (t *dumpTable) fetchSome(ctx context.Context, numbers []int64, places []int
 			}
 		}
 		out[at] = t.row(rows)
+		if err := size.Add(out[at]); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -666,8 +671,13 @@ func (t *dumpTable) browse(ctx context.Context, offset, limit int64) ([]*dbselec
 			return nil, nil, err
 		}
 		defer rows.Close()
+		size := &filedb.PageSize{}
 		for int64(len(out)) < min(limit, n-offset) && rows.Next(ctx) {
-			out = append(out, t.row(rows))
+			row := t.row(rows)
+			if err := size.Add(row); err != nil {
+				return nil, nil, err
+			}
+			out = append(out, row)
 		}
 		if err := rows.Err(); err != nil {
 			return nil, nil, err
@@ -798,14 +808,16 @@ func (t *dumpTable) Each(ctx context.Context, q filedb.Query, send func(rows []*
 	if err != nil {
 		return err
 	}
-	batch := make([]*dbselectv1.Row, 0, eachBatch)
+	batch, size := make([]*dbselectv1.Row, 0, eachBatch), 0
 	add := func(row *dbselectv1.Row) error {
-		if batch = append(batch, row); len(batch) < eachBatch {
+		batch = append(batch, row)
+		if size += engine.SizeOf(row); len(batch) < eachBatch && size < exportBytes {
 			return nil
 		}
 		t.pad(batch)
 		err := send(batch)
-		batch = batch[:0]
+		clear(batch)
+		batch, size = batch[:0], 0
 		return err
 	}
 	if len(by) == 0 {

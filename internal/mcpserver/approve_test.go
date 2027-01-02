@@ -69,12 +69,12 @@ func (p *person) record() []approval.Approval {
 	return p.shown
 }
 
-// waits is a request that waits, and that waits has not returned before.
+// waits is a request that waits, and that waits has not returned before. One whose time is short may have run out by now.
 func (p *person) waits(t *testing.T) approval.Approval {
 	t.Helper()
 	for range 500 {
 		for _, a := range p.record() {
-			if a.State == dbselectv1.ApprovalState_APPROVAL_STATE_WAITING && !p.seen[a.ID] {
+			if (a.State == dbselectv1.ApprovalState_APPROVAL_STATE_WAITING || a.State == dbselectv1.ApprovalState_APPROVAL_STATE_EXPIRED) && !p.seen[a.ID] {
 				p.seen[a.ID] = true
 				return a
 			}
@@ -511,7 +511,8 @@ func TestTheClientStopsWaiting(t *testing.T) {
 // A client that leaves while its approved write runs ends it in the database, and the record says that the client was
 // told nothing of what had run.
 func TestTheClientLeavesAWriteThatRuns(t *testing.T) {
-	s := start(t, asking(t))
+	second := newBegan()
+	s := startWith(t, asking(t), second.drivers())
 	p := s.person(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	session := s.client(t)
@@ -522,12 +523,7 @@ func TestTheClientLeavesAWriteThatRuns(t *testing.T) {
 	}()
 	asked := p.waits(t)
 	p.approve(t, asked)
-	for range 1000 {
-		if s.names(t, "guarded") != seededNames {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	second.wait(t)
 	cancel()
 	if err := <-done; err == nil {
 		t.Error("the call was answered")
@@ -543,20 +539,14 @@ func TestTheClientLeavesAWriteThatRuns(t *testing.T) {
 
 // A person who stops an approved write that runs ends it in the database.
 func TestStopAnApprovedWrite(t *testing.T) {
-	s := start(t, asking(t))
+	second := newBegan()
+	s := startWith(t, asking(t), second.drivers())
 	p := s.person(t)
 	answers := begin(t, s.client(t), "execute", write("DELETE FROM people WHERE name = 'Ada'; WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n; DELETE FROM people"))
 	asked := p.waits(t)
 	p.approve(t, asked)
 	p.became(t, asked.ID, dbselectv1.ApprovalState_APPROVAL_STATE_RUNNING)
-	for range 1000 {
-		if s.names(t, "guarded") != seededNames {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	// The first statement is committed, and its answer on the way.
-	time.Sleep(200 * time.Millisecond)
+	second.wait(t)
 	if err := p.approvals.Stop(asked.ID); err != nil {
 		t.Fatal(err)
 	}
