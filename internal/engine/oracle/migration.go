@@ -46,6 +46,7 @@ func (d *DB) MigrationWords() engine.MigrationWords {
 		},
 		NotCompared: []string{
 			"how a table or an index is partitioned", "an index's visibility, compression, and PARALLEL", "a column's encryption", "annotations",
+			"where an identity starts, and whether it fills in an explicit NULL",
 		},
 	}
 }

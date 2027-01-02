@@ -284,8 +284,12 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	for _, g := range gaps {
 		apart(out, g.drop, g.add, replacer.Owes(schema, g.table, g.replaces))
 	}
-	out = append(out, owning(db, schema, changes)...)
-	return inSession(ctx, db, append(out, last...))
+	out = append(append(out, owning(db, schema, changes)...), last...)
+	for i := range out {
+		// A snapshot's or another database's text may hold a second statement that the app does not see.
+		out[i].Alone = true
+	}
+	return inSession(ctx, db, out)
 }
 
 // owning gives each new sequence to the column of a new table, or the new column, that owns it in the source.
@@ -310,7 +314,7 @@ func owning(db DB, schema string, changes []*dbselectv1.SchemaChange) []Statemen
 	for i, c := range changes {
 		if by, ok := columns[c.GetCreateSequence().GetSequence().GetOwnedBy()]; ok && c.HasCreateSequence() {
 			st := DDL(owner.OwnSequence(schema, c.GetCreateSequence().GetName(), by.table, by.name))
-			st.Change = i
+			st.Change = places(changes[:i])
 			out = append(out, st)
 		}
 	}

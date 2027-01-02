@@ -70,12 +70,8 @@ var makesProgram = regexp.MustCompile(`(?i)^CREATE\s+(?:OR\s+REPLACE\s+)?(?:TRIG
 // statement sets the terminator to one a stored program does not hold where its body has a semicolon, which the mysql
 // shell would end it at.
 func statement(sql string) string {
-	sql = strings.TrimRight(strings.TrimSpace(sql), ";")
-	if !makesProgram.MatchString(sql) {
-		return engine.Terminated(sql)
-	}
-	sql = indented(sql)
-	if !strings.Contains(sql, ";") {
+	sql = indented(strings.TrimRight(strings.TrimSpace(sql), ";"))
+	if !makesProgram.MatchString(sql) || !strings.Contains(sql, ";") {
 		return engine.Terminated(sql)
 	}
 	delimiter := "$$"
@@ -87,7 +83,7 @@ func statement(sql string) string {
 
 var linedDelimiter = regexp.MustCompile(`(?i)\ndelimiter`)
 
-// indented is a program with a space before each line of its code that begins with the word delimiter, such as a
+// indented is a statement with a space before each line of its code that begins with the word delimiter, such as a
 // column's name: at a line's start the client takes it for its own command.
 func indented(sql string) string {
 	if !linedDelimiter.MatchString(sql) {

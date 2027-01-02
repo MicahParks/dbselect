@@ -28,6 +28,8 @@ type SchemaSnapshot struct {
 	Enums     []*dbselectv1.EnumType
 	// Routines are its functions, procedures, and packages, read by ReadCompared alone.
 	Routines []*dbselectv1.RoutineDetails
+	// Live reports that ReadWhole read it from its database: text it lacks is text the login may not read.
+	Live bool
 }
 
 // Comparison is what a compare must know of an engine beyond its catalog: SchemaComparer's.
@@ -168,6 +170,7 @@ func ReadListed(ctx context.Context, db DB, listed *dbselectv1.Schema, each func
 		return nil, err
 	}
 	return &SchemaSnapshot{
+		Live:      true,
 		Schema:    schema,
 		Relations: slices.DeleteFunc(relations, func(r *dbselectv1.RelationDetails) bool { return r == nil }),
 		Sequences: slices.DeleteFunc(sequences, func(s *dbselectv1.SequenceDetails) bool { return s == nil }),
@@ -278,6 +281,7 @@ const (
 	byHandSequence   = "a sequence's type is changed by hand"
 	byHandOwner      = "the column that owns a sequence is changed by hand"
 	byHandStart      = "a sequence's start is changed by hand"
+	byHandUnread     = "it is not compared: the login may read the text of neither side"
 	byHandQuery      = "this view's query is not one the app reads to replace"
 	byHandIdentities = "a table with an identity column of this kind is made by hand"
 	byHandClauses    = "a key, a check, or an index with a clause dbSelect does not write is made by hand"
@@ -312,6 +316,8 @@ type difference struct {
 type comparer struct {
 	c        Comparison
 	from, to string
+	// live reports that neither side is a file.
+	live bool
 	// qualified find a name qualified by the source's schema and by the target's.
 	fromQualified, toQualified *regexp.Regexp
 	// sources and targets are each side's relations, by name.
@@ -330,7 +336,7 @@ func Compare(source, target *SchemaSnapshot, c Comparison) []*dbselectv1.SchemaD
 		c.Reread(source)
 		c.Reread(target)
 	}
-	k := &comparer{c: c, from: source.Schema, to: target.Schema, fromQualified: qualifier(source.Schema), toQualified: qualifier(target.Schema)}
+	k := &comparer{c: c, live: source.Live && target.Live, from: source.Schema, to: target.Schema, fromQualified: qualifier(source.Schema), toQualified: qualifier(target.Schema)}
 	k.enums(source.Enums, target.Enums)
 	k.relations(source.Relations, target.Relations)
 	k.sequences(source, target)
@@ -409,25 +415,37 @@ func collapse(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// collapseCode is collapse, but for the white space in strings and in quoted names, which is theirs.
+// collapseCode is collapse, but for the white space in strings and in quoted names, which is theirs, and the end of a
+// comment, which on one line may take in the code after it.
 func collapseCode(text string, syntax sqlsplit.Syntax) string {
-	if !strings.ContainsAny(text, "'\"`[$") || !uncollapsed.MatchString(text) {
+	commented := strings.Contains(text, "--") || strings.Contains(text, "/*") || strings.Contains(text, "#")
+	if !commented && (!strings.ContainsAny(text, "'\"`[$") || !uncollapsed.MatchString(text)) {
 		return collapse(text)
 	}
 	r := []rune(text)
+	var out strings.Builder
+	last := 0
 	for _, t := range sqlsplit.Tokens(text, syntax) {
-		if t.Kind != sqlsplit.Literal && t.Kind != sqlsplit.Quoted {
-			continue
+		before := string(r[last:t.Offset])
+		out.WriteString(before)
+		if strings.TrimSpace(before) != "" {
+			out.WriteString(commentEnd)
 		}
-		for i := t.Offset; i < t.End; i++ {
-			if unicode.IsSpace(r[i]) {
+		for _, c := range r[t.Offset:t.End] {
+			if (t.Kind == sqlsplit.Literal || t.Kind == sqlsplit.Quoted) && unicode.IsSpace(c) {
 				// A rune of private use stands for it on both sides.
-				r[i] += 0xE000
+				c += 0xE000
 			}
+			out.WriteRune(c)
 		}
+		last = t.End
 	}
-	return collapse(string(r))
+	out.WriteString(string(r[last:]))
+	return collapse(out.String())
 }
+
+// commentEnd is a rune of private use, as those of a string's white space are, that no white space becomes.
+const commentEnd = " \uf8ff "
 
 // uncollapsed is white space that collapse changes.
 var uncollapsed = regexp.MustCompile(`[^\S ]|  `)
@@ -839,6 +857,9 @@ func (k *comparer) view(s, t *dbselectv1.RelationDetails) {
 	case s.GetKind() != t.GetKind():
 		d.source, d.target, d.reason, d.phase = kindName(s), kindName(t), byHandMaterial, phaseViews
 		k.add(d)
+	case k.live && s.GetViewQuery()+s.GetDefinition() == "" && t.GetViewQuery()+t.GetDefinition() == "":
+		d.reason, d.phase = byHandUnread, phaseViews
+		k.add(d)
 	case s.GetViewQuery() == "" || t.GetViewQuery() == "":
 		if k.read(s.GetDefinition(), true) != k.read(t.GetDefinition(), false) {
 			reason := byHandQuery
@@ -1041,7 +1062,7 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 	typed := k.read(s.GetDataType(), true) != k.read(t.GetDataType(), false)
 	nullable := s.GetNullable() != t.GetNullable()
 	defaulted := k.read(s.GetDefaultValue(), true) != k.read(t.GetDefaultValue(), false)
-	special := k.identity(s) != k.identity(t) || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
+	special := s.GetIdentity() != t.GetIdentity() || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
 	apart := func(part, source, target, reason string) {
 		k.add(difference{kind: d.kind, object: d.object, id: d.id + "/" + part, part: d.part, action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
 			source: source, target: target, reason: reason, phase: phaseColumns})
@@ -1105,16 +1126,6 @@ func (k *comparer) columnComment(r *dbselectv1.RelationDetails, s, t *dbselectv1
 		source: s.GetComment(), target: t.GetComment(), destructive: s.GetComment() == "",
 		change: alterTable(r.GetName(), columnComment(s.GetName(), s.GetComment())),
 	})
-}
-
-// identity is c's identity as a new column is given it: what makes no difference there, a file saved earlier may not say.
-func (k *comparer) identity(c *dbselectv1.ColumnDetails) string {
-	if k.c.Identity != nil {
-		if clause, ok := k.c.Identity(c.GetIdentity()); ok {
-			return clause
-		}
-	}
-	return c.GetIdentity()
 }
 
 // identities are the columns of a schema's identities, as schema.table.column: the sequence behind one is the

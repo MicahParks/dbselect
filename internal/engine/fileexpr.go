@@ -396,37 +396,9 @@ func castEnd(tokens []exprToken, at int) int {
 // loose is an expression as two compare: its words in lower case, a plain name without its quotes, a cast and
 // parentheses that change nothing left out.
 func (w FileWords) loose(text string) string {
-	text = w.plain(text)
-	tokens, err := w.exprTokens(text)
+	out, _, err := w.uncast(text)
 	if err != nil {
-		return strings.ToLower(collapse(text))
-	}
-	var out []exprToken
-	for i := 0; i < len(tokens); i++ {
-		t := tokens[i]
-		switch {
-		case t.is("::"):
-			i = castEnd(tokens, i+1) - 1
-			continue
-		case t.kind == exprWord:
-			t.text = strings.ToLower(t.text)
-			if t.text == "n" && i+1 < len(tokens) && tokens[i+1].kind == exprText {
-				continue
-			}
-			if slices.Contains(w.Now, t.text) {
-				t.text = "current_timestamp"
-				if i+2 < len(tokens) && tokens[i+1].is("(") && tokens[i+2].is(")") {
-					i += 2
-				}
-			}
-		case t.kind == exprQuoted:
-			if name := unquoted(t.text); plainName.MatchString(name) && (w.Folds || name == strings.ToLower(name)) {
-				t = exprToken{exprWord, strings.ToLower(name)}
-			}
-		case t.is("!="):
-			t.text = "<>"
-		}
-		out = append(out, t)
+		return strings.ToLower(collapse(w.plain(text)))
 	}
 	out = unwrapped(out)
 	parts := make([]string, len(out))

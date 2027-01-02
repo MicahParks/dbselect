@@ -6,11 +6,13 @@ import (
 	"database/sql"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 const (
@@ -27,7 +29,8 @@ func (d *DB) settled(ctx context.Context, schema, table string, changes []*dbsel
 		return nil, nil
 	}
 	if d.plan != nil {
-		return d.plan.Relation(table).GetIndexes(), nil
+		indexes := d.plan.Relation(table).GetIndexes()
+		return indexes, settingsOnly(indexes)
 	}
 	var object sql.NullInt64
 	if err := d.row(ctx, "SELECT OBJECT_ID(@p1)", quote(schema, table)).Scan(&object); err != nil {
@@ -96,6 +99,36 @@ func withSettings(create string, settings, unique []string) string {
 		create += " WITH (" + strings.Join(with, ", ") + ")"
 	}
 	return create + place
+}
+
+// aSetting is one of an index's settings as placedIndex has them.
+var aSetting = regexp.MustCompile(`^(?:DISABLED|[A-Z_]+ = (?:\d+|[A-Z_]+)(?: ON PARTITIONS \([\d, ]+\))?|ON ` + quotedName + `(?:\(` + quotedName + `\))?)$`)
+
+const quotedName = `\[(?:[^\]]|\]\])*\]`
+
+// settingsOnly is an error for an index that a snapshot gives a setting which is not one.
+func settingsOnly(indexes []*dbselectv1.Index) error {
+	for _, i := range indexes {
+		for _, s := range i.GetSettings() {
+			if !aSetting.MatchString(s) {
+				return fmt.Errorf("%q, of the index %s, is not a setting of an index", s, i.GetName())
+			}
+		}
+	}
+	return nil
+}
+
+// indexWords are the words of a view's index outside its names' brackets.
+var indexWords = []string{"CREATE", "UNIQUE", "CLUSTERED", "NONCLUSTERED", "INDEX", "ON", "DESC", "INCLUDE", "WITH", "IGNORE_DUP_KEY"}
+
+// indexOnly is an error for an index of a view's that a snapshot gives a definition which says more than one.
+func indexOnly(i *dbselectv1.Index) error {
+	for _, t := range sqlsplit.Tokens(i.GetDefinition(), sqlsplit.TSQL) {
+		if t.Kind == sqlsplit.Literal || t.Kind == sqlsplit.Word && !slices.Contains(indexWords, t.Text) || t.Kind == sqlsplit.Mark && !strings.Contains("(),.=", t.Text) {
+			return fmt.Errorf("the definition of the index %s has %s, which an index of a view has not", i.GetName(), t.Text)
+		}
+	}
+	return settingsOnly([]*dbselectv1.Index{i})
 }
 
 func turnOff(rel, index string) string {

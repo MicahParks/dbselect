@@ -61,6 +61,11 @@ func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, er
 		if !engine.Remains(ctx, name, i.GetName()) {
 			continue
 		}
+		if d.plan != nil {
+			if err := indexOnly(i); err != nil {
+				return nil, err
+			}
+		}
 		described, err := d.properties(ctx, schema, name, "INDEX", i.GetName(), i.GetName())
 		if err != nil {
 			return nil, err

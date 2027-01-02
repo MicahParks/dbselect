@@ -417,7 +417,7 @@ func compareHeld(from, to *SchemaSnapshot, c Comparison, words SnapshotWords, he
 }
 
 func cloneSchema(s *SchemaSnapshot) *SchemaSnapshot {
-	return &SchemaSnapshot{Schema: s.Schema, Relations: slices.Clone(s.Relations), Sequences: slices.Clone(s.Sequences), Enums: s.Enums, Routines: s.Routines}
+	return &SchemaSnapshot{Live: s.Live, Schema: s.Schema, Relations: slices.Clone(s.Relations), Sequences: slices.Clone(s.Sequences), Enums: s.Enums, Routines: s.Routines}
 }
 
 // unread takes what a file did not read out of its own schema and the other's, and names what the other has of it.
@@ -601,6 +601,9 @@ var (
 // closed, and none closed that it did not open.
 func (h holder) closed(text string) ([]sqlsplit.Token, error) {
 	const end = "dbselect_end"
+	if err := plain(text, h.syntax); err != nil {
+		return nil, err
+	}
 	tokens := sqlsplit.Tokens(text+" "+end, h.syntax)
 	last := len(tokens) - 1
 	if last < 0 || tokens[last].Text != end || tokens[last].Kind != sqlsplit.Word || tokens[last].Depth != 0 {
@@ -720,6 +723,9 @@ func inParentheses(tokens []sqlsplit.Token) bool {
 // expression is an error for a default that is more than one expression. One the app can read is checked word by
 // word; one only the database can is held to its place: no comma, clause, or statement after it.
 func (h holder) expression(text string) error {
+	if err := plain(text, h.syntax); err != nil {
+		return err
+	}
 	if h.words.expression(text) == nil {
 		return nil
 	}
@@ -758,7 +764,7 @@ func (h holder) one(text string) error {
 	if len(stmts) != 1 {
 		return fmt.Errorf("it holds %d statements", len(stmts))
 	}
-	return nil
+	return plain(text, h.syntax)
 }
 
 func (h holder) query(text string) error {

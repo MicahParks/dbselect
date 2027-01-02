@@ -375,7 +375,10 @@ func (f *fileReader) column(c *dbml.Column, table, name string, before *dbselect
 	case dbml.DefaultExpression:
 		said = f.w.defaultOf(said.Text, before.GetCategory())
 	}
-	if before != nil && f.w.sameDefault(said, f.w.defaultOf(before.GetDefaultValue(), before.GetCategory())) {
+	if have := f.w.defaultOf(before.GetDefaultValue(), before.GetCategory()); before != nil && f.w.sameDefault(said, have) {
+		if said != nil && said.Kind == dbml.DefaultExpression {
+			f.noteCasts(c.Line, "the default of "+what, said.Text, have.Text)
+		}
 		return out
 	}
 	value, err := f.w.defaultSQL(said, out.GetDataType())
@@ -591,6 +594,11 @@ func (f *fileReader) index(r, old *dbselectv1.RelationDetails, i *dbml.Index, re
 	if have := f.indexLike(r, like, i.Name, func(have *dbselectv1.Index) bool {
 		return have.GetUnique() == i.Unique && predicate(have) == "" && f.sameMethod(method, have.GetMethod())
 	}); have != nil {
+		for n, part := range have.GetColumns() {
+			if i.Parts[n].Expression {
+				f.noteCasts(i.Line, "the index "+have.GetName()+" of "+r.GetName(), parts[n], part)
+			}
+		}
 		f.addIndex(r, have, i.Name)
 		return
 	}
@@ -630,6 +638,7 @@ func (f *fileReader) check(r, old *dbselectv1.RelationDetails, check *dbml.Check
 	made := dbselectv1.Constraint_builder{Name: new(check.Name), Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum(),
 		Check: new(check.Expression), Definition: new("CHECK (" + check.Expression + ")")}.Build()
 	if c := f.constraintLike(r, old, made); c != nil {
+		f.noteCasts(check.Line, strings.TrimSpace("the check "+c.GetName())+" of "+r.GetName(), check.Expression, checkOf(c))
 		f.add(r, f.renamedTo(c, check.Name))
 		return
 	}

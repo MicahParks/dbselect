@@ -12,6 +12,7 @@ func TestStatement(t *testing.T) {
 		"a program of several":          {"CREATE PROCEDURE p() BEGIN SELECT 1; END", "DELIMITER $$\nCREATE PROCEDURE p() BEGIN SELECT 1; END\n$$\nDELIMITER ;\n"},
 		"one that holds the terminator": {"CREATE PROCEDURE p() BEGIN SELECT '$$ $1$'; END", "DELIMITER $2$\nCREATE PROCEDURE p() BEGIN SELECT '$$ $1$'; END\n$2$\nDELIMITER ;\n"},
 		"a name that is a command":      {"CREATE PROCEDURE p() BEGIN SELECT 1 AS\ndelimiter, '\ndelimiter'; END", "DELIMITER $$\nCREATE PROCEDURE p() BEGIN SELECT 1 AS\n delimiter, '\ndelimiter'; END\n$$\nDELIMITER ;\n"},
+		"a view with such a name":       {"CREATE VIEW v AS SELECT 1 AS\ndelimiter //\n2", "CREATE VIEW v AS SELECT 1 AS\n delimiter //\n2;\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := statement(test.sql); got != test.want {

@@ -475,7 +475,8 @@ func (d *dbmlWriter) indexLine(table string, i *dbselectv1.Index) (string, bool)
 	return d.indexText(parts, kind, i.GetName(), method), true
 }
 
-// references writes a table's foreign keys, but one to a table that is not written: DBML has none without it.
+// references writes a table's foreign keys, but one to a table that is not written, or of columns the login cannot see:
+// DBML has none without them.
 func (d *dbmlWriter) references(r *dbselectv1.RelationDetails) {
 	columns := func(table string, columns []string) string {
 		names := make([]string, len(columns))
@@ -492,10 +493,16 @@ func (d *dbmlWriter) references(r *dbselectv1.RelationDetails) {
 			continue
 		}
 		elsewhere := c.GetReferencedSchema() != "" && c.GetReferencedSchema() != d.schema.Schema
-		if elsewhere || !d.tables[c.GetReferencedTable()] || len(c.GetColumns()) != len(c.GetReferencedColumns()) || len(c.GetColumns()) == 0 {
-			if elsewhere {
-				d.omit("reference to another schema", "references to another schema", strings.TrimSpace(c.GetName()+" on "+r.GetName()))
-			}
+		name := strings.TrimSpace(c.GetName() + " on " + r.GetName())
+		switch {
+		case elsewhere:
+			d.omit("reference to another schema", "references to another schema", name)
+			continue
+		case !d.tables[c.GetReferencedTable()]:
+			d.omit("reference to a table that is not here", "references to tables that are not here", name)
+			continue
+		case len(c.GetColumns()) != len(c.GetReferencedColumns()) || len(c.GetColumns()) == 0:
+			d.omit("reference whose columns can't be read", "references whose columns can't be read", name)
 			continue
 		}
 		line := "Ref"

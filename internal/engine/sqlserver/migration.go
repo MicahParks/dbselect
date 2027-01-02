@@ -204,6 +204,9 @@ func (d *DB) plannedColumn(table, column string) (*alteredColumn, error) {
 		return nil, sql.ErrNoRows
 	}
 	out := &alteredColumn{dataType: c.GetDataType(), nullable: c.GetNullable(), defaultValue: c.GetDefaultValue(), newName: givenDefault(engine.ColumnOf(d.plan.Source(table), column))}
+	if err := engine.HeldColumn(c, sqlsplit.TSQL, d.FileWords()); err != nil {
+		return nil, fmt.Errorf("%s: %w", table, err)
+	}
 	out.collation = strings.TrimPrefix(c.GetCollation(), "COLLATE ")
 	out.sparse = strings.HasPrefix(c.GetBeyond(), "SPARSE")
 	if masked := mask.FindStringSubmatch(c.GetBeyond()); masked != nil {

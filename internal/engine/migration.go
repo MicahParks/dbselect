@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/snapshot"
 )
 
@@ -104,6 +105,7 @@ type MigrationFile struct {
 	Statements []Statement
 	Gaps       []Gap
 	words      MigrationWords
+	syntax     sqlsplit.Syntax
 	// opens and why are what its words say by Opens.
 	opens, why []string
 }
@@ -178,7 +180,7 @@ func PlanMigration(ctx context.Context, driver OfflineDriver, source, target *sn
 	up := &Blueprint{Now: compared.Target, From: compared.Source}
 	upChanges := changesOf(made, writes)
 	up.Becomes = becomes(comparison, compared.Source, compared.Target, upChanges)
-	m := &Migration{Up: MigrationFile{words: writes}, Down: MigrationFile{words: writes}}
+	m := &Migration{Up: MigrationFile{words: writes, syntax: words.Syntax}, Down: MigrationFile{words: writes, syntax: words.Syntax}}
 	after, err := m.Up.plan(ctx, offline, up, upChanges)
 	if err != nil {
 		return nil, fmt.Errorf("the up: %w", err)
@@ -291,6 +293,9 @@ func (f *MigrationFile) plan(ctx context.Context, offline func(*Blueprint) (Migr
 				stmts = append(stmts, st)
 			}
 		}
+	}
+	if err := runsAlone(stmts, f.syntax); err != nil {
+		return nil, err
 	}
 	f.Statements = stmts
 	if f.words.Opens != nil {

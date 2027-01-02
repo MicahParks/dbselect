@@ -47,6 +47,7 @@ Types are the target database's own. `int` and `integer` are one type on Postgre
 - `increment` makes an identity column, `AUTO_INCREMENT` on MySQL and MariaDB.
 - A name in lower case is made in upper case on Oracle®, as in SQL without quotes.
 - A reference marked `<>` is no foreign key: it needs a table between the two.
+- A cast alone, such as `a::date` for `a`, makes no check, default, or index different, and dbSelect names it. It doesn't name a cast to `text` or of a plain value. PostgreSQL adds those itself.
 - `Records` are not inserted, and a file that takes tables from another with `use` isn't read.
 
 A file of more than 4 MB isn't read. If a file isn't DBML, dbSelect says at which line and column.
@@ -218,7 +219,7 @@ What the target lacks is made. Schema compare leaves out grants, owners, and the
 | MySQL      | A view's definer, and an index's comment and visibility                                                                                                                                                                   |
 | MariaDB    | As MySQL                                                                                                                                                                                                                  |
 | SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, how long a history is kept, the description of an index, a constraint, or a trigger, and whether a trigger runs first or last |
-| Oracle     | Partitions, an index's visibility, compression, and `PARALLEL`, encryption, annotations, and where an identity starts                                                                                                     |
+| Oracle     | Partitions, an index's visibility, compression, and `PARALLEL`, encryption, annotations, where an identity starts, and whether it fills in an explicit `NULL`                                                             |
 
 On PostgreSQL, SQL Server, and Oracle, a change that makes an index again keeps the target's own compression, tablespace or filegroup, and the rest. An Oracle index that can't keep its partitions is named before you apply.
 
@@ -294,6 +295,7 @@ Some differences are marked **by hand**, can't be checked, and give the reason. 
 - a SQL Server table whose defaults or checks the login can't read
 - a materialized view
 - a view whose query dbSelect can't read to replace
+- a view or a trigger whose text the login can read on neither side, such as an encrypted one
 - an index on a view
 - a partitioned or a foreign table, made or dropped
 - how a table is partitioned, which rows a partition holds, or what a table inherits from

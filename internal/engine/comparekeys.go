@@ -567,6 +567,8 @@ func (k *comparer) triggers(s, t *dbselectv1.RelationDetails) {
 		case old == nil:
 			d.action = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD
 			d.change = alterTable(table, k.addTrigger(tr)...)
+		case k.live && tr.GetDefinition() == "" && old.GetDefinition() == "":
+			d.action, d.reason, d.phase = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, byHandUnread, phaseTriggers
 		case k.read(tr.GetDefinition(), true) != k.read(old.GetDefinition(), false):
 			d.action, d.target = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, old.GetDefinition()
 			changes := []*dbselectv1.TableChange{dbselectv1.TableChange_builder{ReplaceTrigger: dbselectv1.TriggerReplacement_builder{

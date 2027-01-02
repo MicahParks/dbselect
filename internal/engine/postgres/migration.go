@@ -188,7 +188,7 @@ func (d *DB) plannedType(table, column, dataType string) string {
 		_, _, said := sqlsplit.CutWord(dataType, sqlsplit.PostgreSQL, word)
 		return said
 	}
-	if was.GetCollation() != "" && familyOf(dataType) == "text" && !says("COLLATE") && !says("USING") {
+	if engine.NamesCollation(was.GetCollation()) && familyOf(dataType) == "text" && !says("COLLATE") && !says("USING") {
 		// TYPE sets the collation back to the type's own where it does not say one.
 		return dataType + " " + was.GetCollation()
 	}

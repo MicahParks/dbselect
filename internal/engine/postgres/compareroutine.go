@@ -129,6 +129,9 @@ func (d *PostgreSQL) PlanChangedRoutine(ctx context.Context, was *dbselectv1.Rou
 	if !c.GetRemake() {
 		return []engine.Statement{alone(p.Replacing(ident(schema)))}, nil
 	}
+	if err := d.heldArguments(was); err != nil {
+		return nil, err
+	}
 	target := p.Kind + " " + signature(schema, was)
 	stmts := []engine.Statement{engine.DDL("DROP " + target), alone(p.Creating(ident(schema)))}
 	if d.plan != nil {
@@ -210,6 +213,23 @@ func freshGrants(ctx context.Context, tx pgx.Tx, schema string) ([]grant, error)
 	return out, json.Unmarshal([]byte(text), &out)
 }
 
-func (*PostgreSQL) PlanDropRoutine(was *dbselectv1.RoutineDetails) ([]engine.Statement, error) {
+// heldArguments is an error for a routine of a snapshot with an argument whose type is more than one: DROP takes a list of
+// routines, and would take another with it.
+func (d *PostgreSQL) heldArguments(was *dbselectv1.RoutineDetails) error {
+	if d.plan == nil {
+		return nil
+	}
+	for _, a := range was.GetArguments() {
+		if err := engine.HeldType(a.GetDataType(), sqlsplit.PostgreSQL); err != nil {
+			return fmt.Errorf("the type %q of an argument of %s is %w", a.GetDataType(), was.GetName(), err)
+		}
+	}
+	return nil
+}
+
+func (d *PostgreSQL) PlanDropRoutine(was *dbselectv1.RoutineDetails) ([]engine.Statement, error) {
+	if err := d.heldArguments(was); err != nil {
+		return nil, err
+	}
 	return []engine.Statement{engine.DDL("DROP " + kindWord(was.GetKind()) + " " + signature(was.GetSchema(), was))}, nil
 }

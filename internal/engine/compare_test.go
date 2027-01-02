@@ -813,11 +813,39 @@ func TestReadKeepsStrings(t *testing.T) {
 		"white space in a quoted name":  {`SELECT "x  y"`, `SELECT "x y"`, false},
 		"white space in a comment":      {"SELECT 1 /* it's  one */", "SELECT 1 /* it's one */", true},
 		"white space alone in a string": {"' '", "''", false},
+		"code after a comment's line":   {"SELECT 1 -- one\nWHERE false", "SELECT 1 -- one WHERE false", false},
+		"code after a comment":          {"SELECT 1 /* one */\nWHERE false", "SELECT 1 /* one */ WHERE false", true},
+		"a comment alone at the end":    {"SELECT 1 -- one\n", "SELECT 1 -- one", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if alike := k.read(tt.source, true) == k.read(tt.target, false); alike != tt.alike {
 				t.Errorf("alike: %v", alike)
 			}
 		})
+	}
+}
+
+// TestCompareUnread has a view and a trigger whose text neither side shows, such as an encrypted one's: they are not alike
+// for that.
+func TestCompareUnread(t *testing.T) {
+	source, target := schemas(func(a, b *SchemaSnapshot) {
+		for schema, side := range map[string]*SchemaSnapshot{"a": a, "b": b} {
+			side.Live = true
+			side.Relations = append(side.Relations, viewOf(schema, "hidden", ""))
+			side.Relations[0].SetTriggers([]*dbselectv1.Trigger{triggerOf("dark", "", true)})
+		}
+	})
+	var got []string
+	for _, d := range Compare(source, target, testComparison) {
+		got = append(got, shown(d)+": "+d.GetReason())
+	}
+	want := []string{
+		"view:hidden/query change by hand: " + byHandUnread,
+		"table:" + source.Relations[0].GetName() + "/trigger:dark change by hand: " + byHandUnread,
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
