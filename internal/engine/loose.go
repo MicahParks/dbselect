@@ -21,6 +21,8 @@ type Loose struct {
 	// customer, or nothing where it is shown as any text is.
 	Value   func(param, text string) string
 	Literal func(text string) string
+	// Text renders the column as text in place of Dialect.Text.
+	Text func(expr string) string
 	// By is what = compares it by.
 	By Compared
 }
@@ -50,7 +52,7 @@ func (d Dialect) equal(column, name string, params, texts []string) string {
 		switch len(plain) {
 		case 0:
 		case 1:
-			conds = append(conds, name+" "+d.Op(loose.By.Schema, "=")+" "+plain[0])
+			conds = append(conds, d.Equals(name, loose.By, plain[0]))
 		default:
 			conds = append(conds, d.OneOf(name, loose.By, plain, nil))
 		}
@@ -87,6 +89,14 @@ func (d Dialect) sought(column, param string) string {
 		param = d.value(column, param, "")
 	}
 	return d.bytewise(column, param)
+}
+
+// text renders column as text, to match it against a pattern.
+func (d Dialect) text(column string) string {
+	if text := d.loose[column].Text; text != nil {
+		return text(d.Quote(column))
+	}
+	return d.Text(d.Quote(column))
 }
 
 // bytewise is expr, of column's type, as it compares and sorts by its bytes.

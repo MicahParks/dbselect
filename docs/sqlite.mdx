@@ -74,6 +74,8 @@ A file on a server opens in the same tables, SQL editor, and structure tab as on
 | Dot commands, such as `.import`    | Refused: the SQL editor runs SQL only.                                                      |
 | `CREATE TABLE` from a query        | Takes no [`:name` values](/docs/sql-editor#run-a-query-with-different-values).              |
 
+A file whose own view, trigger, default, or check calls one of the `sqlite3` program's functions isn't opened when the server's `sqlite3` is older than 3.54. Whoever put it there could run commands on the server as your SSH user. No app needs one: the message names it, so you can drop it with the server's own `sqlite3`.
+
 ## In the SQL editor
 
 Statements are split on semicolons, except inside quotes, backticks, brackets, and comments. A `CREATE TRIGGER` keeps the semicolons between its `BEGIN` and `END`, so it runs as one statement.

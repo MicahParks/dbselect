@@ -49,9 +49,16 @@ LEFT JOIN LATERAL (
 ) p (kind, parts) ON true`
 
 // comparedSQL is engine.Compared of the type t: the schema of its operators, for one that is not PostgreSQL's own and
-// that none of PostgreSQL's operators takes, and its name.
+// that none of PostgreSQL's operators takes, its name, and the function that compares it where a cast its owner made is
+// taken without a word, by which = would compare it as a text. Then whether a cast to text of their own runs a function.
 const comparedSQL = operatorsSQL + `,
-       CASE WHEN t.typarray = 0 THEN '' ELSE (SELECT pg_catalog.format('%I.%I', n.nspname, t.typname) FROM pg_catalog.pg_namespace n WHERE n.oid = t.typnamespace) END`
+       CASE WHEN t.typarray = 0 AND NOT ` + castSQL + ` THEN '' ELSE (SELECT pg_catalog.format('%I.%I', n.nspname, t.typname) FROM pg_catalog.pg_namespace n WHERE n.oid = t.typnamespace) END,
+       CASE WHEN NOT ` + castSQL + ` THEN ''
+         WHEN t.typtype = 'e' THEN 'enum_eq' WHEN t.typtype = 'c' THEN 'record_eq' WHEN t.typtype = 'r' THEN 'range_eq' WHEN t.typtype = 'm' THEN 'multirange_eq'
+         WHEN t.typcategory = 'A' THEN 'array_eq' ELSE '' END,
+       EXISTS (SELECT FROM pg_catalog.pg_cast x WHERE x.castsource = t.oid AND x.castfunc >= 16384 AND x.casttarget = 'pg_catalog.text'::regtype)`
+
+const castSQL = `(t.oid >= 16384 AND EXISTS (SELECT FROM pg_catalog.pg_cast x WHERE x.castsource = t.oid AND x.castcontext = 'i' AND x.oid >= 16384))`
 
 // operatorsSQL is the schema of the type t's operators, empty for PostgreSQL's own: that of its default operator class,
 // which a superuser makes, else of the operator its own owner made.
@@ -70,7 +77,7 @@ const operatorsSQL = `CASE WHEN t.typtype <> 'b' OR t.typcategory = 'A' OR t.typ
 // compared is comparedSQL, which CockroachDB needs none of.
 func (d *DB) compared() string {
 	if d.cockroach {
-		return "'', ''"
+		return "'', '', '', false"
 	}
 	return comparedSQL
 }
@@ -104,6 +111,8 @@ type heldType struct {
 	within bool
 	// by is what its values are compared by.
 	by engine.Compared
+	// cast is a type whose owner made a function that casts it to text.
+	cast bool
 	// money is how zero is written, for the type money.
 	money string
 }
@@ -125,8 +134,9 @@ func (d *DB) heldColumns(ctx context.Context, schema, name string) (map[string]h
 	var holds bool
 	var id, declared string
 	var by engine.Compared
-	_, err = pgx.ForEachRow(rows, []any{&c.name, &c.number, &holds, &id, &declared, &by.Schema, &by.Type}, func() error {
-		c.held = &heldType{declared: declared, by: by}
+	var cast bool
+	_, err = pgx.ForEachRow(rows, []any{&c.name, &c.number, &holds, &id, &declared, &by.Schema, &by.Type, &by.Equal, &cast}, func() error {
+		c.held = &heldType{declared: declared, by: by, cast: cast}
 		out[c.name] = c
 		deep, money = deep || holds, money || declared == "money"
 		if holds {
@@ -165,6 +175,7 @@ type heldRow struct {
 	declared, delimiter, kind string
 	parts                     []string
 	by                        engine.Compared
+	cast                      bool
 }
 
 func (d *DB) heldTypes(ctx context.Context, schema, name string) (map[string]heldRow, error) {
@@ -179,7 +190,7 @@ func (d *DB) heldTypes(ctx context.Context, schema, name string) (map[string]hel
 	out := map[string]heldRow{}
 	var id string
 	var r heldRow
-	_, err = pgx.ForEachRow(rows, []any{&id, &r.declared, &r.delimiter, &r.kind, &r.parts, &r.by.Schema, &r.by.Type}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &r.declared, &r.delimiter, &r.kind, &r.parts, &r.by.Schema, &r.by.Type, &r.by.Equal, &r.cast}, func() error {
 		out[id] = r
 		r.parts = nil
 		return nil
@@ -194,7 +205,7 @@ func heldTree(types map[string]heldRow, id string, depth int) *heldType {
 		base.within = depth > 0
 		return base
 	}
-	t := &heldType{declared: r.declared, kind: r.kind, within: depth > 0, by: r.by}
+	t := &heldType{declared: r.declared, kind: r.kind, within: depth > 0, by: r.by, cast: r.cast}
 	if r.delimiter != "" {
 		t.delimiter = r.delimiter[0]
 	}

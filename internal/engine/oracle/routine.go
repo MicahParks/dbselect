@@ -482,7 +482,7 @@ func typeOf(dataType string, named namedType, schema string) plsqlType {
 	case "VECTOR":
 		t.in = "TO_VECTOR(%s)"
 	case "OPAQUE/XMLTYPE", "XMLTYPE":
-		t.name, t.category, t.declare, t.in = "XMLTYPE", categoryOf("XMLTYPE"), "XMLTYPE", "XMLTYPE(%s)"
+		t.name, t.category, t.declare, t.in = "XMLTYPE", categoryOf("XMLTYPE"), "SYS.XMLTYPE", "SYS.XMLTYPE(%s)"
 	case "REF CURSOR":
 		t.declare, t.unfillable = cursorType, "a cursor is opened in PL/SQL"+inBlock
 	default:

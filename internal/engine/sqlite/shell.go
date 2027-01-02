@@ -49,7 +49,7 @@ const shellCommand = `exec /bin/sh -c '` +
 	`exec sqlite3 -batch -init /dev/null $s "$u"'`
 
 // oldestShell is the earliest sqlite3 a file is opened with: one before it reads a misspelt column in double quotes
-// as text, and lets a view or a trigger the file holds call the shell's own functions.
+// as text, and lets a view or a trigger the file holds write files.
 var oldestShell = [3]int{3, 31, 0}
 
 const (
@@ -106,6 +106,7 @@ type shell struct {
 	bits bool
 	// asked counts the syncs written, and answered those read.
 	asked, answered int
+	vetted          vetted
 	// open is a transaction, as last read, which keeper hears of.
 	open   bool
 	keeper *keeper
@@ -194,7 +195,8 @@ func openShell(ctx context.Context, start starter, typed string, readOnly bool) 
 }
 
 func shellOn(p process) *shell {
-	return &shell{p: p, out: bufio.NewReaderSize(p.Out(), 64<<10), err: bufio.NewReader(p.Err()), token: newToken()}
+	return &shell{p: p, out: bufio.NewReaderSize(p.Out(), 64<<10), err: bufio.NewReader(p.Err()), token: newToken(),
+		vetted: vetted{databases: []string{"main"}, versions: map[string]string{}}}
 }
 
 func (s *shell) greet(typed, file string) error {
@@ -667,6 +669,7 @@ func (s *shell) finish(st shellText) error {
 	}
 	s.open = strings.Contains(said, inTransaction)
 	s.keeper.hold(s, s.open)
+	s.vetted.within = s.vetted.within && s.open
 	return refused
 }
 

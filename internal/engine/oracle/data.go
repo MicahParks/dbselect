@@ -272,7 +272,7 @@ func dataColumn(declared string) engine.DataColumn {
 		return engine.DataColumn{
 			Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Alone: true,
 			Read:  func(expr string) string { return "XMLSERIALIZE(CONTENT " + expr + " AS CLOB)" },
-			Write: func(param string) string { return "XMLTYPE(" + param + ")" },
+			Write: func(param string) string { return "SYS.XMLTYPE(" + param + ")" },
 		}
 	case "VECTOR":
 		return engine.DataColumn{

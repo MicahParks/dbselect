@@ -158,7 +158,7 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 		}
 		switch {
 		case f.HasContains():
-			text, contains := d.Text(col), f.GetContains()
+			text, contains := d.text(f.GetColumn()), f.GetContains()
 			if b, ok := d.bytes[f.GetColumn()]; ok {
 				text, contains = b.Hex(col), hexPattern(contains)
 			}

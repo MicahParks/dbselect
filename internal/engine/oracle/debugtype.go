@@ -470,7 +470,7 @@ var columnTypes = map[string]string{
 
 func (r *debugRun) describeQuery(ctx context.Context, query, owner string) ([]field, error) {
 	var text sql.NullString
-	rows, err := r.db.QueryContext(ctx, describeSQL, query, owner)
+	rows, err := r.db.QueryContext(ctx, unplanted(describeSQL), query, owner)
 	if err != nil {
 		return nil, err
 	}

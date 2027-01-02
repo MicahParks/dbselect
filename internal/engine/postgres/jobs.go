@@ -17,7 +17,25 @@ import (
 
 // cronSQL is what of pg_cron this database has and this login may read. Its settings show only to a superuser or a
 // member of pg_read_all_settings, and to ask for one without being either is an error.
+//
+// Any login that may create a schema can make one named cron where there is no pg_cron, whose views and functions would
+// run with the rights of whoever reads the jobs. So its tables and its function count only as the extension's own, or as
+// a superuser's.
 const cronSQL = `
+WITH cron AS MATERIALIZED (
+    SELECT n.oid AS schema, x.class, x.id, x.name, x.kind
+    FROM pg_catalog.pg_namespace n
+    CROSS JOIN LATERAL (
+        SELECT 'pg_catalog.pg_class'::regclass AS class, c.oid AS id, c.relname AS name, c.relkind AS kind, c.relowner AS owner
+        FROM pg_catalog.pg_class c WHERE c.relnamespace = n.oid AND c.relname IN ('job', 'job_run_details')
+        UNION ALL
+        SELECT 'pg_catalog.pg_proc'::regclass, p.oid, p.proname, p.prokind, p.proowner
+        FROM pg_catalog.pg_proc p WHERE p.pronamespace = n.oid AND p.proname = 'alter_job'
+    ) x
+    WHERE n.nspname = 'cron' AND (EXISTS (SELECT FROM pg_catalog.pg_roles r WHERE r.oid = x.owner AND r.rolsuper) OR EXISTS (
+        SELECT FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+        WHERE d.classid = x.class AND d.objid = x.id AND d.refclassid = 'pg_catalog.pg_extension'::regclass AND d.deptype = 'e' AND e.extname = 'pg_cron'))
+)
 SELECT pg_catalog.current_database(), current_user::text, pg_catalog.pg_is_in_recovery(), reads,
        CASE WHEN reads THEN pg_catalog.current_setting('cron.database_name', true) END,
        CASE WHEN reads THEN COALESCE(pg_catalog.current_setting('cron.launch_active_jobs', true), 'on') END,
@@ -25,16 +43,12 @@ SELECT pg_catalog.current_database(), current_user::text, pg_catalog.pg_is_in_re
        CASE WHEN reads THEN COALESCE(pg_catalog.current_setting('cron.match_dom_and_dow', true), 'off') END,
        CASE WHEN reads THEN COALESCE(NULLIF(pg_catalog.current_setting('cron.timezone', true), ''), 'GMT') END,
        job IS NOT NULL,
-       COALESCE(pg_catalog.has_schema_privilege(cron, 'USAGE') AND pg_catalog.has_table_privilege(job, 'SELECT'), false),
+       COALESCE(pg_catalog.has_schema_privilege(schema, 'USAGE') AND pg_catalog.has_table_privilege(job, 'SELECT'), false),
        COALESCE(pg_catalog.row_security_active(job), false),
-       COALESCE((SELECT pg_catalog.bool_or(pg_catalog.has_function_privilege(oid, 'EXECUTE'))
-                 FROM pg_catalog.pg_proc WHERE pronamespace = cron AND proname = 'alter_job'), false)
+       COALESCE((SELECT pg_catalog.bool_or(pg_catalog.has_function_privilege(f.id, 'EXECUTE')) FROM cron f WHERE f.name = 'alter_job'), false)
 FROM (SELECT pg_catalog.pg_has_role(current_user, 'pg_read_all_settings', 'USAGE') AS reads) login
 LEFT JOIN (
-    SELECT n.oid AS cron, c.oid AS job
-    FROM pg_catalog.pg_namespace n
-    JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid
-    WHERE n.nspname = 'cron' AND c.relname = 'job' AND c.relkind = 'r'
+    SELECT j.schema, j.id AS job FROM cron j JOIN cron r ON r.name = 'job_run_details' AND r.kind = 'r' WHERE j.name = 'job' AND j.kind = 'r'
 ) tables ON true`
 
 const cronRunColumns = `r.runid, COALESCE(r.status, ''), COALESCE(r.return_message, ''), r.start_time, r.start_time AT TIME ZONE $1, r.end_time`

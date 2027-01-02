@@ -127,14 +127,22 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 }
 
 func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
+	dialect := d.dialect()
+	columns, err := d.heldColumns(ctx, schema, name)
+	if err != nil {
+		return nil, false, err
+	}
+	text := dialect.Text
+	if c := columns[column]; c.held != nil && c.held.cast {
+		text = asText
+	}
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to acquire connection: %w", err)
 	}
 	defer conn.Release()
-	dialect := d.dialect()
 	sql := fmt.Sprintf("SELECT %s, %s(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
-		dialect.Text(ident(column)), dialect.Func("count"), ident(schema, name), limit+1)
+		text(ident(column)), dialect.Func("count"), ident(schema, name), limit+1)
 	result, _, err := d.readAll(ctx, conn.Conn().PgConn(), sql, nil)
 	if err != nil {
 		return nil, false, err

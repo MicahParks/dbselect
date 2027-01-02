@@ -12,18 +12,23 @@ import (
 
 // Planning a query runs every function it can work out beforehand, with the rights of whoever plans it: one in the text,
 // and one that a view, an operator, a cast, a domain, a policy, an index, a partition key, a default, or an expression's
-// statistics holds. So a text of another login's is planned only where no name in it leads to code of a login that is
+// statistics holds. So a text that the server lists is planned only where no name in it leads to code of a login that is
 // neither the one that plans nor a superuser, nor to a function that runs what a value names, as schema_to_xml reads
-// every view of a schema. It is read as it stands, comments and strings too, and every object of a name counts, whatever
-// its schema or its arguments: what is refused for nothing costs a suggestion, and what is missed runs.
+// every view of a schema. That holds for a text which the login that plans ran itself: the server does not keep the path
+// it ran by, and by this session's a name in it may be another's. It is read as it stands, comments and strings too, and
+// every object of a name counts, whatever its schema or its arguments: what is refused for nothing costs a suggestion,
+// and what is missed runs.
 
-// othersCodeSQL follows the names in $1, a text that the login $2 ran, to the first such code. $3 and $4 part its words,
-// and $5 matches the built-in functions that run what a value names, which a function with SQL of its own making may too.
+// othersCodeSQL follows the names in $1 to the first such code. $2 and $3 part its words, and $4 matches the built-in
+// functions that run what a value names, which a function with SQL of its own making may too.
 //
 // reached begins with the text itself, of class 0, and goes on by what the catalog says an object needs, by what is a
 // part of it, and by what the catalog does not say: the names in a function's body, and the built-in functions in an
 // expression, by their numbers in its tree. One that runs what a value names is of class 1. A trigger's function is run
 // by no plan, and a foreign key's other table is not read for it. Until 15 a row of class 0 pins each built-in object.
+//
+// Nothing is followed where no other login has code, or a relation that runs some as it is read: a view and a policy may
+// call a built-in function that no plan calls by itself, and a foreign table reads another server.
 const othersCodeSQL = `
 WITH RECURSIVE trusted AS MATERIALIZED (
   SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolsuper OR r.rolname = session_user
@@ -42,15 +47,16 @@ WITH RECURSIVE trusted AS MATERIALIZED (
     SELECT 'pg_catalog.pg_class'::regclass, c.oid, c.relname FROM pg_catalog.pg_class c
     UNION ALL
     SELECT 'pg_catalog.pg_type'::regclass, t.oid, t.typname FROM pg_catalog.pg_type t
-  ) n WHERE n.name ~ $3
+  ) n WHERE n.name ~ $2
 ), signs AS MATERIALIZED (
   SELECT o.oid AS id, o.oprname::text AS sign,
          o.oprname IN ('=', '<>', '<', '<=', '>', '>=', '~', '!~', '~~', '!~~', '~~*', '!~~*') AS implied
   FROM pg_catalog.pg_operator o WHERE o.oid >= 16384
 ), runners AS MATERIALIZED (
-  SELECT p.oid AS id FROM pg_catalog.pg_proc p WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ $5
+  SELECT p.oid AS id FROM pg_catalog.pg_proc p WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ $4
 ), reached(class, id) AS (
-  SELECT 0::oid, 0::oid WHERE session_user <> $2::text AND EXISTS (SELECT FROM theirs)
+  SELECT 0::oid, 0::oid WHERE EXISTS (SELECT FROM theirs)
+    OR EXISTS (SELECT FROM pg_catalog.pg_class c WHERE (c.relkind IN ('v', 'f') OR c.relrowsecurity) AND c.relowner NOT IN (SELECT oid FROM trusted))
   UNION
   SELECT n.class, n.id
   FROM reached r
@@ -73,7 +79,7 @@ WITH RECURSIVE trusted AS MATERIALIZED (
   CROSS JOIN LATERAL (
     SELECT ARRAY(
       SELECT DISTINCT f.word::name
-      FROM (SELECT pg_catalog.regexp_split_to_table(s.body, $3) UNION ALL SELECT pg_catalog.regexp_split_to_table(s.body, $4)) p(part)
+      FROM (SELECT pg_catalog.regexp_split_to_table(s.body, $2) UNION ALL SELECT pg_catalog.regexp_split_to_table(s.body, $3)) p(part)
       CROSS JOIN LATERAL (VALUES (p.part), (pg_catalog.regexp_replace(p.part, '^[0-9]+', '')), (pg_catalog.regexp_replace(p.part, '^[0-9]+[eE][0-9]+', ''))) w(word)
       CROSS JOIN LATERAL (VALUES (w.word), (pg_catalog.lower(w.word)), (pg_catalog.lower(w.word COLLATE "C"))) f(word)
       WHERE f.word <> ''
@@ -137,15 +143,15 @@ const runsValues = `^((table|schema|database|query|cursor)_to_xml.*|(domain|arra
 // escapedName begins a name whose characters may be written by their numbers.
 var escapedName = regexp.MustCompile(`(?i)u&["']`)
 
-// othersCode is why a query is not planned: what its text leads to is another login's. Nil is one that is, as the
-// customer's own always is.
+// othersCode is why a query is not planned: what its text leads to is another login's. Nil is one that is, as one that
+// the customer typed always is.
 func othersCode(ctx context.Context, tx pgx.Tx, q engine.PlannedQuery) error {
 	if q.Typed {
 		return nil
 	}
 	var any bool
 	var kind, name, owner string
-	if err := tx.QueryRow(ctx, othersCodeSQL, q.GetQuery(), q.GetUsername(), betweenWords, betweenPieces, runsValues).Scan(&any, &kind, &name, &owner); err != nil {
+	if err := tx.QueryRow(ctx, othersCodeSQL, q.GetQuery(), betweenWords, betweenPieces, runsValues).Scan(&any, &kind, &name, &owner); err != nil {
 		return err
 	}
 	switch {

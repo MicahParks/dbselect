@@ -91,6 +91,8 @@ CREATE FUNCTION trusted.makes(text) RETURNS int STABLE LANGUAGE plpgsql AS 'DECL
 CREATE TABLE trusted.plain AS SELECT n AS id, n % 10000 AS a, n::text AS c FROM generate_series(1, 30000) n;
 CREATE FUNCTION others.boxed(bigint) RETURNS box IMMUTABLE LANGUAGE plpgsql AS 'BEGIN PERFORM others.tells_21(); RETURN ''1,1,0,0''::pg_catalog.box; END';
 ALTER FUNCTION others.boxed(bigint) OWNER TO others_maker;
+CREATE FUNCTION trusted.readers() RETURNS int IMMUTABLE LANGUAGE plpgsql AS 'BEGIN RETURN 7; END';
+ALTER FUNCTION trusted.readers() OWNER TO others_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA trusted TO PUBLIC;
 ANALYZE trusted.plain`
 
@@ -107,8 +109,8 @@ var unnamed = map[string]struct{ made, sql, ran, names, dropped string }{
 	},
 }
 
-// A query that another login ran is planned where that runs no function of a login that is neither the one that asks nor
-// a superuser. One's own is planned as it is.
+// A query that the server lists is planned where that runs no function of a login that is neither the one that asks nor a
+// superuser. One that the customer typed is planned as it is.
 func TestOthersQueriesAreNotRun(t *testing.T) {
 	t.Parallel()
 	eachServer(t, func(t *testing.T, url string) {
@@ -277,16 +279,20 @@ func TestOthersQueriesAreNotRun(t *testing.T) {
 				}
 			})
 			t.Run(who+", a query it ran itself", func(t *testing.T) {
-				for _, q := range []engine.PlannedQuery{
-					{QueryStatistic: dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM trusted.plain WHERE a = others.tells_22()"), Username: new(user)}.Build()},
-					{QueryStatistic: dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM trusted.plain WHERE a = others.tells_23()")}.Build(), Typed: true},
-				} {
-					if out := enginetest.Suggest(t, db, q); strings.Contains(fmt.Sprint(out), "not planned") {
+				// The server lists it without the path it ran by, by which a name in it may have been another's.
+				listed := dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM trusted.plain WHERE a = others.tells_22()"), Username: new(user)}.Build()
+				if out := enginetest.Suggest(t, db, engine.PlannedQuery{QueryStatistic: listed}); ran("22") || !strings.Contains(fmt.Sprint(out), "others.tells_22(), so it was not planned") {
+					t.Errorf("suggested %v", out)
+				}
+				typed := dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM trusted.plain WHERE a = others.tells_23()")}.Build()
+				if out := enginetest.Suggest(t, db, engine.PlannedQuery{QueryStatistic: typed, Typed: true}); !ran("23") || strings.Contains(fmt.Sprint(out), "not planned") {
+					t.Errorf("suggested %v", out)
+				}
+				if user == reader {
+					own := dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM trusted.plain WHERE a = trusted.readers()"), Username: new(user)}.Build()
+					if out := enginetest.Suggest(t, db, engine.PlannedQuery{QueryStatistic: own}); strings.Contains(fmt.Sprint(out), "not planned") {
 						t.Errorf("suggested %v", out)
 					}
-				}
-				if !ran("22") || !ran("23") {
-					t.Error("it was not planned")
 				}
 			})
 			for name, tt := range unnamed {

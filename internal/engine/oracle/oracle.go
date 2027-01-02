@@ -385,7 +385,7 @@ func sessionSetup(readOnly bool) string {
 	for _, s := range statements {
 		b.WriteString("  EXECUTE IMMEDIATE " + engine.Literal(s) + ";\n")
 	}
-	b.WriteString("END;")
+	b.WriteString(refusesPlanted + "END;")
 	return b.String()
 }
 

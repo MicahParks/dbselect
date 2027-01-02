@@ -382,7 +382,7 @@ func (d *DB) DefineIndexes(ctx context.Context, indexes []*engine.IndexFact) err
 	defer release()
 	// The transforms are the session's, which the pool keeps no longer than this.
 	defer func() { _ = conn.Raw(func(any) error { return driver.ErrBadConn }) }()
-	if _, err := conn.ExecContext(ctx, indexTransforms); err != nil {
+	if _, err := conn.ExecContext(ctx, unplanted(indexTransforms)); err != nil {
 		return fmt.Errorf("failed to ask for the indexes' definitions: %w", err)
 	}
 	for _, x := range indexes {

@@ -9,6 +9,9 @@ type Compared struct {
 	// Type is the whole name of its type, a domain's base in its place, without a length or a precision. Empty is a type
 	// of which the engine has no array.
 	Type string
+	// Equal is the engine's function that compares two values of the type, where = may take them for two of another: a
+	// type's owner may cast it to text without a word, and a cast runs a function of theirs.
+	Equal string
 }
 
 // bare is an engine whose operators are written by their signs alone.
@@ -33,6 +36,15 @@ func (d Dialect) Func(name string) string {
 	return d.Builtin + "." + name
 }
 
+// Equals renders expr, compared by by, equal to value.
+func (d Dialect) Equals(expr string, by Compared, value string) string {
+	if by.Equal != "" && !d.bare() {
+		// A column of a domain is made its base.
+		return d.Func(by.Equal) + "(" + expr + "::" + by.Type + ", " + value + "::" + by.Type + ")"
+	}
+	return expr + " " + d.Op(by.Schema, "=") + " " + value
+}
+
 // OneOf renders expr, compared by by, equal to one of several values. join writes their list, strings.Join where nil.
 func (d Dialect) OneOf(expr string, by Compared, values []string, join func(values []string, sep string) string) string {
 	if join == nil {
@@ -41,12 +53,12 @@ func (d Dialect) OneOf(expr string, by Compared, values []string, join func(valu
 	switch {
 	case d.bare():
 		return expr + " IN (" + join(values, ", ") + ")"
-	case by.Type != "":
+	case by.Type != "" && by.Equal == "":
 		return expr + " " + d.Op(by.Schema, "=") + " ANY (ARRAY[" + join(values, ", ") + "]::" + by.Type + "[])"
 	}
 	each := make([]string, len(values))
 	for i, v := range values {
-		each[i] = expr + " " + d.Op(by.Schema, "=") + " " + v
+		each[i] = d.Equals(expr, by, v)
 	}
 	return "(" + join(each, " OR ") + ")"
 }

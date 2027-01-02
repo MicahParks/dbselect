@@ -144,7 +144,7 @@ Planning writes nothing and has a time limit of 10 seconds a query. **Cancel** s
 
 A database may work out a part of the query to plan the rest, which takes as long as that part does. It can call a function whose result is the same for every row. MySQL and MariaDB can also run a subquery in the `FROM` that gives a single row.
 
-Another login's query isn't planned if that could call a function owned by neither you nor an administrator, and the reason names it.
+A query from the server's list isn't planned if that could call a function owned by neither you nor an administrator, and the reason names it. One you write in **A query to plan** is planned whatever it calls.
 
 | Database    | What it plans                                                                                     | What makes a suggestion better                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

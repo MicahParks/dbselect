@@ -416,7 +416,7 @@ func (r *relation) in(column int, keys []string) condition {
 		f := r.fields[c.of]
 		name, by := r.side(f), compared(f)
 		if len(out) == 1 {
-			return name + " " + s.Op(by.Schema, "=") + " " + out[0]
+			return s.Equals(name, by, out[0])
 		}
 		if c.class == classNumber {
 			by.Type = wholeType(keys)

@@ -17,11 +17,9 @@ var byText = []string{
 	"box2d", "box3d", "lquery", "ltxtquery",
 }
 
-// Filtered is the dialect for filters that compare the values of the relation's columns.
+// Filtered is the dialect for filters, by the types of the relation's columns.
 func (d *DB) Filtered(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter) (engine.Dialect, error) {
-	if !slices.ContainsFunc(filters, func(f *dbselectv1.ColumnFilter) bool {
-		return f.HasEquals() || f.HasIn() || f.HasNumberRange() || f.HasDateRange()
-	}) {
+	if len(filters) == 0 {
 		return d.dialect(), nil
 	}
 	columns, err := d.heldColumns(ctx, schema, name)
@@ -34,18 +32,26 @@ func (d *DB) Filtered(ctx context.Context, schema, name string, filters []*dbsel
 // typed reports a type whose comparison leaves a value without one unread: an oid is compared with a regclass, and takes
 // no name, and a record of no type with any, and reads nothing.
 func (t *heldType) typed() bool {
-	return strings.HasPrefix(strings.TrimPrefix(t.declared, "pg_catalog."), "reg") || t.kind == "record"
+	return strings.HasPrefix(strings.TrimPrefix(t.declared, "pg_catalog."), "reg") || t.kind == "record" && t.by.Equal == ""
+}
+
+// asText renders a column as its type's own text. A cast to text runs the function that the type's owner made of it.
+func asText(expr string) string {
+	return "CASE WHEN " + expr + " IS NULL THEN NULL ELSE pg_catalog.format('%s', " + expr + ") END"
 }
 
 func looseOf(columns map[string]heldColumn) map[string]engine.Loose {
 	out := make(map[string]engine.Loose, len(columns))
 	for name, c := range columns {
 		loose := engine.Loose{By: c.held.by}
-		declared := c.held.declared
+		declared, text := c.held.declared, dialect.Text
+		if c.held.cast {
+			text, loose.Text = asText, asText
+		}
 		switch {
 		case slices.ContainsFunc(byText, c.held.has):
 			loose.Equal = func(column, param, _ string) string {
-				return column + "::pg_catalog.text OPERATOR(pg_catalog.=) " + param
+				return text(column) + " OPERATOR(pg_catalog.=) " + param
 			}
 			loose.Shown = func(column, param, _ string) string { return column + "::text = " + param }
 		case c.held.typed():

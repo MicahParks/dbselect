@@ -522,7 +522,7 @@ func (d *DB) metadata(ctx context.Context, query string, args ...any) (string, e
 		return "", err
 	}
 	defer release()
-	if _, err := conn.ExecContext(ctx, metadataTransforms); err != nil {
+	if _, err := conn.ExecContext(ctx, unplanted(metadataTransforms)); err != nil {
 		return "", err
 	}
 	var ddl sql.NullString

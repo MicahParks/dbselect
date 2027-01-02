@@ -365,7 +365,7 @@ func (g *debugging) unitOf(ctx context.Context, unit *dbselectv1.DebugUnit) (*de
 // breakable are the source's lines a breakpoint may stand on.
 func (g *debugging) breakable(ctx context.Context, u *debugUnit) ([]uint32, error) {
 	var out string
-	_, err := g.db.ExecContext(ctx, fmt.Sprintf(lineMapSQL, u.namespace()), u.owner, u.name, goora.Out{Dest: &out, Size: 32767})
+	_, err := g.db.ExecContext(ctx, unplanted(fmt.Sprintf(lineMapSQL, u.namespace())), u.owner, u.name, goora.Out{Dest: &out, Size: 32767})
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the lines a breakpoint may stand on: %w", err)
 	}

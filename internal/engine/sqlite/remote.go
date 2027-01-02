@@ -201,6 +201,9 @@ var keeps = []string{"SELECT", "VALUES", "WITH", "INSERT", "UPDATE", "DELETE", "
 	"ROLLBACK", "SAVEPOINT", "RELEASE", "DROP", "ALTER", "ANALYZE", "REINDEX", "VACUUM"}
 
 func (c *farConn) note(st shellText) {
+	if st.verb() == "ATTACH" || st.verb() == "DETACH" {
+		c.s.vetted = vetted{}
+	}
 	if slices.Contains(keeps, st.verb()) {
 		return
 	}
@@ -249,6 +252,9 @@ func (c *farConn) ExecContext(ctx context.Context, query string, args []driver.N
 	}
 	s, err := c.session(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.vet(ctx, s, st); err != nil {
 		return nil, err
 	}
 	n, err := c.exec(ctx, s, st)
@@ -402,6 +408,9 @@ func (c *farConn) rows(ctx context.Context, query string, args []driver.NamedVal
 	if err != nil {
 		return nil, err
 	}
+	if err := c.vet(ctx, s, st); err != nil {
+		return nil, err
+	}
 	if st.reads && st.text != changesSQL && (c.from.whole || sqldb.IsExact(ctx)) {
 		rows, err := c.whole(ctx, s, st)
 		if rows != nil || err != nil {
@@ -409,6 +418,9 @@ func (c *farConn) rows(ctx context.Context, query string, args []driver.NamedVal
 		}
 		// SQLite refused what names its columns, so it refuses the statement, and says why of the text itself.
 		if s, err = c.session(ctx); err != nil {
+			return nil, err
+		}
+		if err := c.vet(ctx, s, st); err != nil {
 			return nil, err
 		}
 	}

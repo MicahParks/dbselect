@@ -317,12 +317,12 @@ func (d *DB) SetJobEnabled(ctx context.Context, job *dbselectv1.ServerJobKey, en
 	if enabled {
 		call = "ENABLE"
 	}
-	_, err := d.db.ExecContext(ctx, "BEGIN SYS.DBMS_SCHEDULER."+call+"(:1); END;", quote(job.GetSchema(), job.GetName()))
+	_, err := d.db.ExecContext(ctx, unplanted("SYS.DBMS_SCHEDULER."+call+"(:1);"), quote(job.GetSchema(), job.GetName()))
 	return "", err
 }
 
 // RunJob has the scheduler run the job in a session of its own, not this one, which would wait for its end.
 func (d *DB) RunJob(ctx context.Context, job *dbselectv1.ServerJobKey) (string, error) {
-	_, err := d.db.ExecContext(ctx, "BEGIN SYS.DBMS_SCHEDULER.RUN_JOB(:1, use_current_session => FALSE); END;", quote(job.GetSchema(), job.GetName()))
+	_, err := d.db.ExecContext(ctx, unplanted("SYS.DBMS_SCHEDULER.RUN_JOB(:1, use_current_session => FALSE);"), quote(job.GetSchema(), job.GetName()))
 	return "", err
 }

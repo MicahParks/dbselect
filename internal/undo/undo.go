@@ -195,7 +195,7 @@ func (t *table) where(st *engine.DataStatement, values [][]byte) (string, error)
 		if err != nil {
 			return "", err
 		}
-		conds[i] = t.d.Quote(c.Name) + " " + t.d.Op(c.By.Schema, "=") + " " + param
+		conds[i] = t.d.Equals(t.d.Quote(c.Name), c.By, param)
 	}
 	return strings.Join(conds, " AND "), nil
 }

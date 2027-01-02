@@ -1388,7 +1388,7 @@ func (st *statement) whereOf(w *work, alias string, keys [][][]byte) string {
 			values[i] = st.matched(columns[0], key[0])
 		}
 		if len(values) == 1 {
-			return names[0] + " " + st.d.Op(columns[0].By.Schema, "=") + " " + values[0]
+			return st.d.Equals(names[0], columns[0].By, values[0])
 		}
 		return st.d.OneOf(names[0], columns[0].By, values, st.list)
 	}
@@ -1396,7 +1396,7 @@ func (st *statement) whereOf(w *work, alias string, keys [][][]byte) string {
 	for i, key := range keys {
 		eq := make([]string, len(key))
 		for n, v := range key {
-			eq[n] = names[n] + " " + st.d.Op(columns[n].By.Schema, "=") + " " + st.matched(columns[n], v)
+			eq[n] = st.d.Equals(names[n], columns[n].By, st.matched(columns[n], v))
 		}
 		rows[i] = strings.Join(eq, " AND ")
 	}

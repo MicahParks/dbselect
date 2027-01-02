@@ -29,7 +29,7 @@ const running = `  PROCEDURE run(statement VARCHAR2) IS
   BEGIN
     EXECUTE IMMEDIATE statement;
   EXCEPTION WHEN busy THEN
-    SYS.DBMS_SESSION.SLEEP(1);
+    EXECUTE IMMEDIATE 'CALL SYS.DBMS_SESSION.SLEEP(1)';
     run(statement);
   END;
 `
