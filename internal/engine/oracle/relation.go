@@ -266,6 +266,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				return nil, err
 			}
 			r.SetViewColumns(namedApart(r.GetViewQuery(), names, r.GetOptions() != ""))
+			if r.GetDefinition() != "" {
+				r.SetDefinition("CREATE VIEW " + quote(schema, name) + viewColumns(r.GetViewColumns(), r.GetOptions()) + " AS\n" + r.GetViewQuery())
+			}
 		}
 	}
 	r.SetRowKey(candidates.key(columns, found))

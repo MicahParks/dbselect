@@ -22,7 +22,7 @@ type importer struct {
 	dialect engine.Dialect
 	save    Savepoints
 	conn    *sql.Conn
-	tx      *sql.Tx
+	tx      *KeptTx
 	rel     string
 	columns []string
 	batch   int
@@ -122,7 +122,7 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	if spec.Stage != nil {
 		stage = spec.Stage(ctx, conn, dialect)
 	}
-	tx, err := conn.BeginTx(context.WithoutCancel(ctx), nil)
+	tx, err := r.BeginKept(context.WithoutCancel(ctx), conn, nil)
 	if err != nil {
 		r.release(conn)
 		return nil, err
@@ -313,11 +313,15 @@ func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	return err
 }
 
-func (i *importer) Commit(context.Context) error {
+func (i *importer) Commit(ctx context.Context) error {
 	if i.ended {
 		return engine.ErrImportEnded
 	}
-	err := i.tx.Commit()
+	err := i.tx.Commit(ctx)
+	if err != nil {
+		// One whose time was over before it was sent leaves the transaction, which holds the connection.
+		_ = i.tx.Rollback()
+	}
 	if err != nil && i.kept {
 		i.left = engine.RowRange{First: 1, Last: i.rows}
 	}

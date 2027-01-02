@@ -234,7 +234,7 @@ Add, edit, turn off, and drop a table's triggers at **Triggers** on its **Struct
 - **Disable** and **Enable** turn a trigger off and on, on [PostgreSQL](/docs/postgresql), [SQL Server](/docs/sql-server), and [Oracle](/docs/oracle).
 - **Drop** removes it.
 
-In the drawer, **Add trigger** or **Save trigger**, or <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>, stages the statement. **Apply** puts a changed trigger's new statement in the place of the old one. One that was turned off stays off.
+In the drawer, **Add trigger** or **Save trigger**, or <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>, stages the statement. **Apply** puts a changed trigger's new statement in the place of the old one. One that was turned off stays off, even if you give it another name.
 
 If the database refuses the new statement, the old trigger stays. On Oracle, it also stays if the new one doesn't compile, and the refusal names its errors.
 

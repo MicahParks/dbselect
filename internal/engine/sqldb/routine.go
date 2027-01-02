@@ -55,6 +55,14 @@ func (r *Runner) HoldRoutine(ctx context.Context) (*HeldRoutine, error) {
 	return &HeldRoutine{r: r, opened: opened}, nil
 }
 
+// Commit commits what the call left, where the driver would not.
+func (r *RoutineRun) Commit(ctx context.Context) error {
+	return r.r.sendCommit(ctx, func(ctx context.Context) error {
+		_, err := r.Conn.ExecContext(ctx, "COMMIT")
+		return err
+	})
+}
+
 func (h *HeldRoutine) Conn() *sql.Conn { return h.opened.conn }
 
 func (h *HeldRoutine) Close() { h.opened.Close() }

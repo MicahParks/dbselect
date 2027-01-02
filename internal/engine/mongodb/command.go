@@ -1,6 +1,7 @@
 package mongodb
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -31,7 +32,7 @@ type operation struct {
 	// explain is a chain ending .explain(): its plan, ANALYZE where its verbosity runs the statement.
 	explain, analyze bool
 	// local is a statement the console runs itself: use, and a transaction's calls.
-	local func(c *console) (string, []bson.Raw, error)
+	local func(ctx context.Context, c *console) (string, []bson.Raw, error)
 }
 
 // explainable are the commands explain takes.
@@ -194,7 +195,7 @@ func (c *console) compile(ch *chain) (*operation, error) {
 		return documentOperation(c.database, ch.document), nil
 	case "use":
 		name := ch.word
-		return &operation{verb: "USE", local: func(c *console) (string, []bson.Raw, error) {
+		return &operation{verb: "USE", local: func(_ context.Context, c *console) (string, []bson.Raw, error) {
 			c.database = name
 			return "USE " + name, nil, nil
 		}}, nil
@@ -211,11 +212,11 @@ func (c *console) compile(ch *chain) (*operation, error) {
 		if len(ch.members) == 1 && ch.members[0].call {
 			switch ch.members[0].name {
 			case "startTransaction":
-				return &operation{verb: "START TRANSACTION", local: (*console).begin}, nil
+				return &operation{verb: "START TRANSACTION", local: beginTyped}, nil
 			case "commitTransaction":
-				return &operation{verb: "COMMIT", local: (*console).commitTyped}, nil
+				return &operation{verb: "COMMIT", local: commitTyped}, nil
 			case "abortTransaction":
-				return &operation{verb: "ROLLBACK", local: (*console).abortTyped}, nil
+				return &operation{verb: "ROLLBACK", local: abortTyped}, nil
 			}
 		}
 		return nil, consoleError("a statement begins with db, use, show, startTransaction(), commitTransaction(), abortTransaction(), or a command document")
@@ -364,7 +365,7 @@ func dbOperation(database, method string, a args) (*operation, error) {
 			return []bson.Raw{docOf(bson.D{{Key: "version", Value: reply.Lookup("version")}})}, 0
 		}
 	case "getName":
-		op.local = func(*console) (string, []bson.Raw, error) {
+		op.local = func(context.Context, *console) (string, []bson.Raw, error) {
 			return "GETNAME", []bson.Raw{docOf(bson.D{{Key: "name", Value: database}})}, nil
 		}
 	default:

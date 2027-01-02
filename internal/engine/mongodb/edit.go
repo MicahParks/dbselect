@@ -7,7 +7,6 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -230,20 +229,14 @@ func (r *ReplicaSet) Apply(ctx context.Context, stmts []engine.Statement) error 
 	if len(stmts) == 0 {
 		return errors.New("nothing to change")
 	}
-	session, err := r.client.StartSession()
-	if err != nil {
-		return err
-	}
-	defer session.EndSession(context.Background())
-	_, err = session.WithTransaction(ctx, func(ctx context.Context) (any, error) {
+	return inTransaction(ctx, r.client, func(ctx context.Context) error {
 		for _, st := range stmts {
 			if err := apply(ctx, r.client, st); err != nil {
-				return nil, err
+				return err
 			}
 		}
-		return nil, nil
-	}, options.Transaction())
-	return err
+		return nil
+	})
 }
 
 // PlanDrop drops a collection or a view.

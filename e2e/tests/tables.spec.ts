@@ -351,6 +351,29 @@ test("commits the deletion of a referenced row with its dependents after a previ
   await expect(committed(page, 1).filter({ hasText: ": 3 rows across 2 tables" })).toBeVisible();
 });
 
+test("shows what a trigger made of an edit once it is committed", async ({ page }) => {
+  await postgres(
+    "DROP TABLE IF EXISTS e2e.shouting",
+    "CREATE TABLE e2e.shouting (id serial PRIMARY KEY, label text NOT NULL)",
+    "INSERT INTO e2e.shouting (label) VALUES ('first')",
+    `CREATE OR REPLACE FUNCTION e2e.shout() RETURNS trigger LANGUAGE plpgsql AS
+      'BEGIN NEW.label = upper(NEW.label) || TG_OP; RETURN NEW; END'`,
+    `CREATE TRIGGER shout BEFORE INSERT OR UPDATE ON e2e.shouting
+      FOR EACH ROW EXECUTE FUNCTION e2e.shout()`,
+  );
+  try {
+    await connect(page);
+    await openTable(page, "e2e", "shouting");
+    await stageEdit(page, "first", "edited");
+    await pendingBar(page).getByRole("button", { name: "Commit", exact: true }).click();
+    await expect(committed(page, 1)).toBeVisible();
+    await expect(page.getByText("EDITEDUPDATE", { exact: true })).toBeVisible();
+    await expect(page.getByText("edited", { exact: true })).toHaveCount(0);
+  } finally {
+    await postgres("DROP TABLE e2e.shouting", "DROP FUNCTION e2e.shout()");
+  }
+});
+
 test("undoes a commit, and leaves a row changed since as it is", async ({ page }) => {
   const rows = () => postgres("SELECT id, label, qty FROM e2e.undoing ORDER BY id");
   await postgres(

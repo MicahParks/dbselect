@@ -134,11 +134,11 @@ func (c *console) end(ctx context.Context, commit bool) error {
 	}
 	var err error
 	if commit {
-		err = c.session.CommitTransaction(ctx)
+		err = commitTransaction(ctx, c.session)
 	} else {
 		err = c.session.AbortTransaction(ctx)
 	}
-	if err != nil && commit {
+	if err != nil && commit && !errors.Is(err, engine.ErrCommitUnheard) {
 		if broken(err) {
 			c.state = dbselectv1.TransactionState_TRANSACTION_STATE_FAILED
 		}
@@ -147,20 +147,22 @@ func (c *console) end(ctx context.Context, commit bool) error {
 	c.session.EndSession(ctx)
 	c.session = nil
 	c.state = dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+	if commit {
+		return err
+	}
 	return nil
 }
 
 // broken is an error after which the server has aborted the transaction: only an abort ends it.
 func broken(err error) bool {
-	var le mongo.LabeledError
-	if errors.As(err, &le) && le.HasErrorLabel("TransientTransactionError") {
+	if labeled(err, labelTransient) {
 		return true
 	}
 	var se mongo.ServerError
 	return errors.As(err, &se) && se.HasErrorCode(251)
 }
 
-func (c *console) begin() (string, []bson.Raw, error) {
+func beginTyped(_ context.Context, c *console) (string, []bson.Raw, error) {
 	if !c.transactions {
 		return "", nil, consoleError("MongoDB holds a transaction on a replica set or a sharded cluster alone")
 	}
@@ -182,16 +184,16 @@ func (c *console) begin() (string, []bson.Raw, error) {
 	return "START TRANSACTION", nil, nil
 }
 
-func (c *console) commitTyped() (string, []bson.Raw, error) {
+func commitTyped(ctx context.Context, c *console) (string, []bson.Raw, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return "COMMIT", nil, c.end(context.Background(), true)
+	return "COMMIT", nil, c.end(ctx, true)
 }
 
-func (c *console) abortTyped() (string, []bson.Raw, error) {
+func abortTyped(ctx context.Context, c *console) (string, []bson.Raw, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return "ROLLBACK", nil, c.end(context.Background(), false)
+	return "ROLLBACK", nil, c.end(context.WithoutCancel(ctx), false)
 }
 
 // within is ctx carrying the console's transaction, where it holds one.
@@ -257,7 +259,7 @@ func (c *console) failer(ctx context.Context, index uint32, send engine.Send) fu
 		c.failedIn(err)
 		qe := describe(err)
 		switch {
-		case ctx.Err() != nil:
+		case ctx.Err() != nil && !errors.Is(err, engine.ErrCommitUnheard):
 			qe = dbselectv1.QueryError_builder{Message: proto.String("the statement was cancelled")}.Build()
 		case qe == nil:
 			qe = dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
@@ -278,7 +280,7 @@ func (c *console) statement(ctx context.Context, index uint32, text string, p en
 		return fail(err)
 	}
 	if op.local != nil {
-		tag, docs, err := op.local(c)
+		tag, docs, err := op.local(ctx, c)
 		if err != nil {
 			return fail(err)
 		}

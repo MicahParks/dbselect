@@ -181,6 +181,26 @@ BEGIN FOR i IN 1 .. n LOOP s := s || t(i); END LOOP; IF INSTR(s, 'PRIMARY KEY ("
 			changes: []*dbselectv1.TableChange{drops("SWAPPED_W", ofUnique)},
 			hasNot:  []string{"SWAPPED_W U ENABLED VALIDATED DEFERRABLE IMMEDIATE  SWAPPED_W  FAR,P"},
 		},
+		"a unique key that goes with an index of another name": {
+			first:   []string{"ALTER TABLE swapped ADD CONSTRAINT swapped_w UNIQUE (far, p) USING INDEX (CREATE UNIQUE INDEX swapped_own ON swapped (far, p))"},
+			changes: []*dbselectv1.TableChange{drops("SWAPPED_W", ofUnique)},
+			hasNot:  []string{"SWAPPED_W U ENABLED VALIDATED NOT DEFERRABLE IMMEDIATE  SWAPPED_OWN  FAR,P", "index SWAPPED_OWN UNIQUE VISIBLE FAR,P"},
+		},
+		"a unique key that goes without the table's own index": {
+			first:   []string{"CREATE INDEX swapped_own ON swapped (far, p)", "ALTER TABLE swapped ADD CONSTRAINT swapped_w UNIQUE (far, p) USING INDEX swapped_own"},
+			changes: []*dbselectv1.TableChange{drops("SWAPPED_W", ofUnique)},
+			hasNot:  []string{"SWAPPED_W U ENABLED VALIDATED NOT DEFERRABLE IMMEDIATE  SWAPPED_OWN  FAR,P"},
+		},
+		"a primary key whose new index a lost connection left": {
+			first:   []string{"CREATE UNIQUE INDEX swapped_pk_new ON swapped (far)"},
+			changes: []*dbselectv1.TableChange{drops("SWAPPED_PK", ofPrimary), adds("SWAPPED_PK", ofPrimary, "", "FAR")},
+			has:     []string{"SWAPPED_PK P ENABLED VALIDATED NOT DEFERRABLE IMMEDIATE  SWAPPED_PK  FAR", "index SWAPPED_PK UNIQUE VISIBLE FAR", stillNotNull},
+			hasNot:  append([]string{"index SWAPPED_PK_NEW UNIQUE VISIBLE FAR"}, primary...),
+		},
+		"a primary key beside another index of the new one's name": {
+			first:   []string{"CREATE UNIQUE INDEX swapped_pk_new ON swapped (far, p)"},
+			changes: []*dbselectv1.TableChange{drops("SWAPPED_PK", ofPrimary), adds("SWAPPED_PK", ofPrimary, "", "FAR")}, refused: "ORA-00955",
+		},
 		"a foreign key that cascades": {
 			changes: []*dbselectv1.TableChange{drops("SWAPPED_F", ofForeign), refers("SWAPPED_F", "CASCADE", "", "P", "SWAPPED_P", "ID")},
 			has:     []string{"SWAPPED_F R ENABLED VALIDATED NOT DEFERRABLE IMMEDIATE CASCADE   P"},

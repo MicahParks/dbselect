@@ -40,9 +40,14 @@ type watched struct {
 	holds atomic.Bool
 	// severed is a connection closed under its statement, which the pool is to forget.
 	severed atomic.Bool
+	// bytewise is a session that compares text by its bytes for a while, and not by its own settings (textOrder).
+	bytewise atomic.Bool
 }
 
-func (c *watched) IsValid() bool { return !c.severed.Load() && c.Connection.IsValid() }
+// IsValid is asked as the connection goes back to the pool.
+func (c *watched) IsValid() bool {
+	return !c.severed.Load() && !c.bytewise.Load() && c.Connection.IsValid()
+}
 
 type lineKey struct{}
 
@@ -59,7 +64,13 @@ func (d lineDialer) DialContext(ctx context.Context, network, address string) (n
 
 func (c *watched) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	ended := c.watch(ctx, query)
+	if query == bytesSession {
+		c.bytewise.Store(true)
+	}
 	result, err := c.Connection.ExecContext(ctx, query, args)
+	if err == nil && query != bytesSession && strings.HasPrefix(query, ownSession) {
+		c.bytewise.Store(false)
+	}
 	return result, ended(err)
 }
 
@@ -79,17 +90,20 @@ func (c *watched) BeginTx(ctx context.Context, options driver.TxOptions) (driver
 		return nil, err
 	}
 	c.holds.Store(true)
-	return heldTx{Tx: tx, c: c}, nil
+	return heldTx{Tx: tx, c: c, ctx: ctx}, nil
 }
 
 type heldTx struct {
 	driver.Tx
-	c *watched
+	c   *watched
+	ctx context.Context
 }
 
+// Commit waits for its answer as long as the transaction's context lasts, which go-ora's does not look at.
 func (t heldTx) Commit() error {
 	t.c.holds.Store(false)
-	return t.Tx.Commit()
+	ended := t.c.answeredBy(t.ctx)
+	return ended(t.Tx.Commit())
 }
 
 func (t heldTx) Rollback() error {
@@ -100,6 +114,9 @@ func (t heldTx) Rollback() error {
 // watch sees that query, which runs next, ends soon after ctx does. What it returns is called with the query's error
 // as it returns, and gives the one to pass on.
 func (c *watched) watch(ctx context.Context, query string) func(error) error {
+	if engine.Committing(ctx) {
+		return c.answeredBy(ctx)
+	}
 	if ctx.Done() == nil {
 		return func(err error) error { return err }
 	}
@@ -137,6 +154,23 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 	}
 }
 
+// answeredBy closes the connection under a commit that has no answer as ctx ends, a customer's own session too: nothing
+// stops a commit. What it returns is watch's.
+func (c *watched) answeredBy(ctx context.Context) func(error) error {
+	closed := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(closed)
+		c.severed.Store(true)
+		_ = c.line.Close()
+	})
+	return func(err error) error {
+		if !stop() {
+			<-closed
+		}
+		return err
+	}
+}
+
 // outlasts waits for d, and reports a statement that has not returned by then.
 func outlasts(returned context.Context, d time.Duration) bool {
 	timer := time.NewTimer(d)
@@ -161,7 +195,7 @@ func (c *watched) undone(query string) bool {
 	return strings.HasPrefix(word, "MERGE") && c.holds.Load()
 }
 
-// cancel stops the statement from a session of its own, and reports one that Oracle took.
+// cancel stops the statement from a session of its own, and reports one that Oracle took, or may have.
 func (c *watched) cancel(returned context.Context) bool {
 	if c.connector.refused.Load() {
 		return false
@@ -183,5 +217,5 @@ func (c *watched) cancel(returned context.Context) bool {
 	if errors.As(err, &refused) && refused.ErrCode == 1031 {
 		c.connector.refused.Store(true)
 	}
-	return err == nil
+	return refused == nil
 }

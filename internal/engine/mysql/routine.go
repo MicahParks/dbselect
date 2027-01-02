@@ -364,7 +364,7 @@ func (d *MySQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send engin
 			}
 		}
 		// A routine may leave a transaction it began.
-		if _, err := run.Conn.ExecContext(ctx, "COMMIT"); err != nil {
+		if err := run.Commit(ctx); err != nil {
 			return "", err
 		}
 		return verb, run.Send.Outputs(values)

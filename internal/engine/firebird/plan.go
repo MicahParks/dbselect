@@ -82,7 +82,7 @@ func (d *DB) prepared(ctx context.Context, console *sql.Conn, query string) (str
 		return "", err
 	}
 	if own {
-		defer func() { _ = raw(console, func(w *conn) error { return w.end(false) }) }()
+		defer func() { _ = raw(console, func(w *conn) error { return w.end(ctx, false) }) }()
 	}
 	stmt, err := console.PrepareContext(ctx, query)
 	if err != nil {

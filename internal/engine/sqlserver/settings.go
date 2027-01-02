@@ -106,13 +106,12 @@ func turnOff(rel, index string) string {
 // index that is turned off is turned on where the table's rows move, as the clustered one goes or comes: it is turned
 // off again.
 func (d *DB) keepSettings(ctx context.Context, schema, table string, changes []*dbselectv1.TableChange, stmts []engine.Statement) ([]engine.Statement, error) {
-	stmts, err := d.described(ctx, schema, table, changes, stmts)
+	indexes, err := d.settled(ctx, schema, table, changes)
 	if err != nil {
 		return nil, err
 	}
-	indexes, err := d.settled(ctx, schema, table, changes)
-	if err != nil || len(indexes) == 0 {
-		return stmts, err
+	if len(indexes) == 0 {
+		return d.described(ctx, schema, table, changes, stmts)
 	}
 	find := func(name string, primary bool) *dbselectv1.Index {
 		for _, i := range indexes {
@@ -181,5 +180,5 @@ func (d *DB) keepSettings(ctx context.Context, schema, table string, changes []*
 			out = append(out, turn(name, moved))
 		}
 	}
-	return out, nil
+	return d.described(ctx, schema, table, changes, out)
 }

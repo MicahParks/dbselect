@@ -42,6 +42,9 @@ type Comparison struct {
 	Generated func(name string) bool
 	// KeysIndex is an engine that makes an index of a foreign key's name with it, where no other would do.
 	KeysIndex bool
+	// OneIndex is an engine whose table has one index of the same columns, so a unique one on a key's goes with the key
+	// whatever its name.
+	OneIndex bool
 	// Whole is an engine whose PlanAlter reads a table as it stands, so PlanSchema plans each table's changes in
 	// one call, after the views and triggers that name it change: SQLite's, which makes a table again.
 	Whole bool

@@ -35,6 +35,8 @@ var (
 	ErrCycle = errors.New("rows reference each other in a cycle")
 	// ErrTransactionFailed is a commit of a transaction a statement failed in: only a rollback ends it.
 	ErrTransactionFailed = errors.New("a statement failed in this transaction, so it can only be rolled back")
+	// ErrCommitUnheard is a commit that was sent and not answered: the connection or the wait for it ended.
+	ErrCommitUnheard = errors.New("the database did not answer the commit, so whether the changes were kept is not known: read the rows again before you repeat them")
 	// ErrSessionChanged is a session whose state changed since it was listed: through a pooler, its server
 	// connection may serve another client by then.
 	ErrSessionChanged = errors.New("the session changed since it was listed, so it was not signalled: refresh the list and try again")

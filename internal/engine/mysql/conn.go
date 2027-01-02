@@ -182,8 +182,24 @@ func (c *conn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, e
 		return nil, err
 	}
 	defer done()
-	tx, err := c.Conn.(driver.ConnBeginTx).BeginTx(driverCtx, opts)
-	return tx, cause(ctx, err)
+	inner, err := c.Conn.(driver.ConnBeginTx).BeginTx(driverCtx, opts)
+	if err != nil {
+		return nil, cause(ctx, err)
+	}
+	return tx{Tx: inner, conn: c, ctx: ctx}, nil
+}
+
+// tx is a transaction whose commit waits for its answer as long as its context lasts, which the driver's does not look
+// at.
+type tx struct {
+	driver.Tx
+	conn *conn
+	ctx  context.Context
+}
+
+func (t tx) Commit() error {
+	_, err := t.conn.Conn.(driver.ExecerContext).ExecContext(t.ctx, "COMMIT", nil)
+	return err
 }
 
 func (c *conn) PrepareContext(ctx context.Context, query string) (driver.Stmt, error) {

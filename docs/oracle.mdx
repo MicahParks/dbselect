@@ -162,12 +162,14 @@ Your login's sessions may compare text by a language's rules, such as `NLS_COMP 
 
 Oracle commits each DDL statement, so structure changes apply one at a time. At the first one Oracle refuses, those before it stay applied and the rest stay pending.
 
-- A key, a foreign key, a check, or an index you change is one change. If Oracle refuses the new one, such as a key that two rows share, the old one stays. Once it starts, it runs to its end even if you cancel.
+- A key, a foreign key, a check, or an index you change is one change. If Oracle refuses the new one, such as a key that two rows share, the old one stays. In a schema compare, a key and the foreign keys that refer to it change together. Once the change starts, it runs to its end even if you cancel.
+- Oracle stops a change if the connection is lost or dbSelect ends meanwhile. The table then has the old key or the new one, and each foreign key, unless that was in the milliseconds between the two: check the table. An index or a constraint named after the new one, with `_NEW` at its end, can be left, or the old key's index: drop it, which Oracle refuses for an index the key uses. If Oracle hadn't checked the rows yet, the key or the foreign key is `NOT VALIDATED`: it holds for new rows, and `ALTER TABLE … MODIFY CONSTRAINT … VALIDATE` checks the others.
+- A key you drop takes its index along, unless another constraint uses that index, or the index isn't unique and has a name of its own. Your own `ALTER TABLE … DROP CONSTRAINT` leaves the index of a key that dbSelect has changed: add `DROP INDEX` to the statement.
 - A column of a primary key you drop still takes no NULL, unless you change that too.
 - An index or a key that's made again keeps its compression, tablespace, and logging, and stays `LOCAL` or `INVISIBLE` if it was.
 - A dropped table goes to the recycle bin, so `FLASHBACK TABLE` can restore it.
 - A comment is `COMMENT ON`, a view's on the view itself.
-- A view's query is replaced by `CREATE OR REPLACE VIEW`, keeping its columns' names, its comments, and its triggers. Without `FORCE`, a query that doesn't compile is refused rather than made invalid. A materialized view's query can't be changed, since replacing it drops it.
+- A view's query is replaced by `CREATE OR REPLACE VIEW`. Its comments, keys, and triggers stay, and its columns keep their names. If one of its triggers can't compile with the new query, the view stays as it was, and the refusal names the trigger. Without `FORCE`, a query that doesn't compile is refused rather than made invalid. A materialized view's query can't be changed, since replacing it drops it.
 - A trigger is dropped and made again as one change, and disabled with `ALTER TRIGGER … DISABLE`.
 - A sequence restarts at a value you give, from Oracle 18c on.
 

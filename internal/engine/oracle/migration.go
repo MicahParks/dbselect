@@ -92,8 +92,12 @@ func (d *DB) plannedColumn(table, column string) (alteredColumn, bool) {
 
 // plannedView makes a view with the names its columns have, which its query need not give them.
 func (d *DB) plannedView(create, schema, name, query string) string {
+	return viewOf(create, schema, name, d.plan.Source(name), query)
+}
+
+func viewOf(create, schema, name string, r *dbselectv1.RelationDetails, query string) string {
 	columns := ""
-	if r := d.plan.Source(name); len(r.GetColumns()) > 0 {
+	if len(r.GetColumns()) > 0 {
 		// Its own names are in its query's order, which an invisible one's place in its columns is not.
 		names := r.GetViewColumns()
 		if len(names) == 0 {

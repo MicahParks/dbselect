@@ -451,7 +451,7 @@ func (l *bulkLoad) flush(ctx context.Context) error {
 	if l.ran++; l.whole || l.ran%commitArrays != 0 {
 		return nil
 	}
-	return sqldb.Again(ctx, l.conn.Conn(), "")
+	return l.conn.Again(ctx, "")
 }
 
 func (l *bulkLoad) Commit(ctx context.Context) error {

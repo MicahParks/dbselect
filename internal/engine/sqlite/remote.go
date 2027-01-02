@@ -123,16 +123,20 @@ func (c *farConn) BeginTx(ctx context.Context, _ driver.TxOptions) (driver.Tx, e
 	if _, err := c.ExecContext(ctx, "BEGIN IMMEDIATE", nil); err != nil {
 		return nil, err
 	}
-	return farTx{c}, nil
+	return farTx{ctx, c}, nil
 }
 
-type farTx struct{ c *farConn }
+type farTx struct {
+	// ctx is the transaction's, which bounds the wait for its commit.
+	ctx context.Context
+	c   *farConn
+}
 
 // Commit leaves no transaction behind: one the file's readers kept from ending is rolled back.
 func (t farTx) Commit() error {
-	_, err := t.c.ExecContext(context.Background(), "COMMIT", nil)
+	_, err := t.c.ExecContext(t.ctx, "COMMIT", nil)
 	if errors.Is(err, engine.ErrConnectionLost) {
-		return &lostError{"the connection to the server's sqlite3 was lost as the changes were committed: read the rows again to see whether they were kept"}
+		return &lostError{"the connection to the server's sqlite3 was lost"}
 	}
 	if err != nil {
 		_ = t.Rollback()

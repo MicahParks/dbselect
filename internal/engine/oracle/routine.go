@@ -594,8 +594,7 @@ func (d *DB) RunRoutine(ctx context.Context, c engine.RoutineCall, send engine.S
 			return "", err
 		}
 		// The console's connection commits nothing by itself.
-		_, err := run.Conn.ExecContext(ctx, "COMMIT")
-		return "CALL", err
+		return "CALL", run.Commit(ctx)
 	})
 }
 

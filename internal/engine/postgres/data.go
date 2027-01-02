@@ -350,12 +350,14 @@ func (c *dataConn) Commit(ctx context.Context) error {
 	if c.done {
 		return errors.New("the transaction has ended")
 	}
-	tag, err := c.conn.PgConn().Exec(ctx, "COMMIT").ReadAll()
-	c.Close()
-	if err == nil && len(tag) == 1 && tag[0].CommandTag.String() != "COMMIT" {
-		return errors.New("PostgreSQL rolled the transaction back")
-	}
-	return err
+	defer c.Close()
+	return engine.Commit(ctx, func(ctx context.Context) error {
+		tag, err := c.conn.PgConn().Exec(ctx, "COMMIT").ReadAll()
+		if err == nil && len(tag) == 1 && tag[0].CommandTag.String() != "COMMIT" {
+			return pgx.ErrTxCommitRollback
+		}
+		return err
+	}, answered)
 }
 
 func (c *dataConn) Rollback() { c.Close() }

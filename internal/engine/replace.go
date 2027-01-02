@@ -31,6 +31,15 @@ type Replacement struct {
 	// WasIndex is the index as the table has it, and NewIndex what takes its place.
 	WasIndex *dbselectv1.Index
 	NewIndex *dbselectv1.IndexSpec
+	// Held are the foreign keys that hold a key which changes: each goes with the old key and comes back to the new one.
+	Held []HeldKey
+}
+
+// HeldKey is a foreign key of a table, as Replacement has a constraint.
+type HeldKey struct {
+	Table      string
+	Was        *dbselectv1.Constraint
+	Again, New *dbselectv1.ConstraintSpec
 }
 
 // fits reports the step that only checks a table's rows for a new key.
@@ -161,7 +170,8 @@ func asItIs(_, column string) string { return column }
 
 // replacing is steps with each constraint and index that changes as one step, which runs once the columns it is on are
 // there. A foreign key that holds a key which changes goes right before it and comes after, and so the rows are checked
-// for the new key first. One that goes with nothing in its place goes once the new ones are there.
+// for the new key first; where it comes back to the new key, the three are one step. One that goes with nothing in its
+// place goes once the new ones are there.
 func replacing(ctx context.Context, db DB, comparison Comparison, schema string, steps []step) ([]step, error) {
 	relations := map[string]*dbselectv1.RelationDetails{}
 	tables := map[string][]int{}
@@ -189,6 +199,7 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 		return column
 	}
 	gone, last := map[int]bool{}, map[int]bool{}
+	held, also := map[int][]HeldKey{}, map[int][]int{}
 	var checks, holds []step
 	pairs, alters := map[string]map[int]int{}, map[string][]*dbselectv1.TableChange{}
 	for _, table := range order {
@@ -247,11 +258,18 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 			phase := phaseReplace
 			if isForeignKey(drop) {
 				was := change.Was
-				if held := replaced(was.GetReferencedTable(), was.GetReferencedColumns()); held >= 0 {
-					key := steps[held]
-					if by, ok := partner(key.table, held); ok && !retyped(table, was.GetColumns()) {
+				if at := replaced(was.GetReferencedTable(), was.GetReferencedColumns()); at >= 0 {
+					key := steps[at]
+					if keyBy, ok := partner(key.table, at); ok && !retyped(table, was.GetColumns()) {
+						now := steps[keyBy].alter.GetAddConstraint()
+						if fk := change.New; isKey(now.GetKind()) && fk.GetReferencedTable() == key.table && slices.Equal(fk.GetReferencedColumns(), now.GetColumns()) {
+							held[at] = append(held[at], HeldKey{Table: table, Was: was, Again: change.Again, New: fk})
+							also[at] = append(also[at], steps[i].place, steps[by].place)
+							gone[i], gone[by] = true, true
+							continue
+						}
 						checks = append(checks, step{phase: phaseReplace, index: key.index, place: key.place, table: key.table,
-							replaces: &Replacement{New: steps[by].alter.GetAddConstraint()}})
+							replaces: &Replacement{New: now}})
 						steps[i].phase = phaseReplace
 						holds = append(holds, steps[i])
 						gone[i] = true
@@ -268,6 +286,9 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 			steps[i].replaces, steps[i].added, steps[i].by, steps[i].phase = change, steps[by].alter, steps[by].place, phase
 			gone[by] = true
 		}
+	}
+	for at, keys := range held {
+		steps[at].replaces.Held, steps[at].also = keys, also[at]
 	}
 	out := slices.Concat(checks, holds)
 	for i, s := range steps {
@@ -318,7 +339,7 @@ func planReplaced(ctx context.Context, replacer Replacer, schema string, s step)
 		return nil, fmt.Errorf("%s: %w", s.table, err)
 	}
 	for i := range stmts {
-		stmts[i].Change, stmts[i].Also = s.place, []int{s.place, s.by}
+		stmts[i].Change, stmts[i].Also = s.place, append([]int{s.place, s.by}, s.also...)
 	}
 	return stmts, nil
 }

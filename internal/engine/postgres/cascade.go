@@ -122,7 +122,7 @@ func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Cha
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := commitTx(ctx, tx); err != nil {
 		return 0, nil, nil, err
 	}
 	return total + uint64(len(rest)), append(log, engine.Displays(rest)...), walk.Dependents(), nil

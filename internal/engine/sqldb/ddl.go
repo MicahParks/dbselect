@@ -41,7 +41,7 @@ func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, e
 		}
 		return len(stmts), nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.BeginKept(ctx, r.db, r.kit.DDLTx)
 	if err != nil {
 		return 0, err
 	}
@@ -51,7 +51,7 @@ func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, e
 			return 0, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
 	return len(stmts), nil

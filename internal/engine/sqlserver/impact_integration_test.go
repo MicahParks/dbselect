@@ -157,6 +157,11 @@ func TestImpact(t *testing.T) {
 				// The first run reads the catalog's pages and compiles, so the second is measured.
 				measureImpact(t, db, c.Table, stmts)
 				got, lock := measureImpact(t, db, c.Table, stmts)
+				if got.Work == scans {
+					// So does a second run where a busy server has forgotten its plans. A change that scans does each time.
+					again, _ := measureImpact(t, db, c.Table, stmts)
+					got.Work = again.Work
+				}
 				if lock == shared && got.Blocking == blocksAll {
 					// Once built, the index's statistics are locked, which a statement being compiled waits for:
 					// TestImpactOnline measures what waits as it is built.

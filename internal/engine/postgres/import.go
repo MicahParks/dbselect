@@ -203,7 +203,7 @@ func (i *importer) Commit(ctx context.Context) error {
 	if i.ended {
 		return engine.ErrImportEnded
 	}
-	err := i.tx.Commit(ctx)
+	err := commitTx(ctx, i.tx)
 	i.finish()
 	return err
 }

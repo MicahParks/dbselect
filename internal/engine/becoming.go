@@ -312,7 +312,10 @@ func (b *becoming) dropConstraint(r *dbselectv1.RelationDetails, gone func(*dbse
 			r.SetPrimaryKey(nil)
 		}
 		if primary || c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE || c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION {
-			r.SetIndexes(slices.DeleteFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool { return i.GetName() == c.GetName() || i.GetPrimary() && primary }))
+			r.SetIndexes(slices.DeleteFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool {
+				return i.GetName() == c.GetName() || i.GetPrimary() && primary ||
+					b.k.c.OneIndex && i.GetUnique() && slices.EqualFunc(i.GetColumns(), c.GetColumns(), func(indexed, column string) bool { return unquoted(indexed) == column })
+			}))
 		}
 		return true
 	}))

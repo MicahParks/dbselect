@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/nakagami/firebirdsql"
 )
@@ -54,6 +55,8 @@ type conn struct {
 	// tx is the transaction statements run in: one SET TRANSACTION began (held), or database/sql's.
 	tx   driver.Tx
 	held bool
+	// over ends the wait for the answer to the commit of a transaction that begin began.
+	over context.CancelFunc
 }
 
 var (
@@ -120,20 +123,32 @@ func (c *conn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, e
 // ended is database/sql's transaction, which the connection forgets as it ends.
 type ended struct{ conn *conn }
 
-func (e ended) Commit() error   { return e.conn.end(true) }
-func (e ended) Rollback() error { return e.conn.end(false) }
+func (e ended) Commit() error   { return e.conn.end(context.Background(), true) }
+func (e ended) Rollback() error { return e.conn.end(context.Background(), false) }
 
 // end commits or rolls back the transaction statements run in. The driver rolls back a commit the server refused.
-func (c *conn) end(commit bool) error {
-	tx := c.tx
-	c.tx, c.held = nil, false
+func (c *conn) end(ctx context.Context, commit bool) error {
+	tx, over := c.tx, c.over
+	c.tx, c.over, c.held = nil, nil, false
 	if tx == nil {
 		return nil
+	}
+	if commit && over != nil {
+		defer context.AfterFunc(ctx, over)()
 	}
 	if commit {
 		return tx.Commit()
 	}
 	return tx.Rollback()
+}
+
+// commit is end's by engine.Commit: a transaction whose time is over is rolled back.
+func (c *conn) commit(ctx context.Context) error {
+	err := engine.Commit(ctx, func(ctx context.Context) error { return c.end(ctx, true) }, func(err error) bool { return describe(err) != nil })
+	if c.tx != nil {
+		_ = c.end(ctx, false)
+	}
+	return err
 }
 
 // begin begins a transaction that statements run in. The driver bounds a transaction's commit by the context it
@@ -142,11 +157,13 @@ func (c *conn) begin(ctx context.Context, opts driver.TxOptions) error {
 	if c.tx != nil {
 		return errTransactionOpen
 	}
-	tx, err := c.inner.(driver.ConnBeginTx).BeginTx(context.WithoutCancel(ctx), opts)
+	began, over := context.WithCancel(context.WithoutCancel(ctx))
+	tx, err := c.inner.(driver.ConnBeginTx).BeginTx(began, opts)
 	if err != nil {
+		over()
 		return c.kept(err)
 	}
-	c.tx = tx
+	c.tx, c.over = tx, over
 	return nil
 }
 
@@ -178,10 +195,10 @@ func (c *conn) ExecContext(ctx context.Context, query string, args []driver.Name
 	}
 	result, err := exec.ExecContext(ctx, query, args)
 	if err != nil {
-		_ = c.end(false)
+		_ = c.end(ctx, false)
 		return nil, c.kept(err)
 	}
-	return result, c.kept(c.end(true))
+	return result, c.kept(c.commit(ctx))
 }
 
 func (c *conn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
@@ -198,12 +215,12 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 	inner, err := queryer.QueryContext(ctx, query, args)
 	if err != nil {
 		if own {
-			_ = c.end(false)
+			_ = c.end(ctx, false)
 		}
 		return nil, c.kept(err)
 	}
 	found, _ := ctx.Value(encodedKey{}).(*encoded)
-	return &rows{Rows: inner, conn: c, commit: own, encoded: found}, nil
+	return &rows{Rows: inner, conn: c, commit: own, ctx: ctx, encoded: found}, nil
 }
 
 // kept is err without the driver's ErrBadConn while the wire is in step. The driver evicts a connection whose
@@ -243,6 +260,7 @@ type rows struct {
 	driver.Rows
 	conn   *conn
 	commit bool
+	ctx    context.Context
 	// encoded is told of each value, where the caller asked.
 	encoded *encoded
 }
@@ -264,10 +282,10 @@ func (r *rows) Close() error {
 		return err
 	}
 	if err != nil {
-		_ = r.conn.end(false)
+		_ = r.conn.end(r.ctx, false)
 		return err
 	}
-	return r.conn.kept(r.conn.end(true))
+	return r.conn.kept(r.conn.commit(r.ctx))
 }
 
 // ColumnTypeDatabaseTypeName and the rest pass on the driver's column types, which database/sql finds by
@@ -352,9 +370,9 @@ func (c *conn) control(ctx context.Context, query string) (bool, error) {
 	words := leadingWords(query)
 	switch {
 	case isEnd(words, "COMMIT"):
-		return true, c.end(true)
+		return true, c.commit(ctx)
 	case isEnd(words, "ROLLBACK"):
-		return true, c.end(false)
+		return true, c.end(ctx, false)
 	case len(words) >= 2 && words[0] == "SET" && words[1] == "TRANSACTION":
 		opts, err := transactionOptions(words[2:])
 		if err != nil {
@@ -468,8 +486,8 @@ func raw(c *sql.Conn, fn func(*conn) error) error {
 // readOnly holds a read-only transaction READ COMMITTED for one statement: Firebird refuses it a write, a
 // transaction's DDL, and an autonomous transaction's write. It is rolled back after.
 func readOnly(ctx context.Context, c *sql.Conn, _ string) (func(context.Context) error, error) {
-	restore := func(context.Context) error {
-		return raw(c, func(w *conn) error { return w.end(false) })
+	restore := func(ctx context.Context) error {
+		return raw(c, func(w *conn) error { return w.end(ctx, false) })
 	}
 	return restore, raw(c, func(w *conn) error { return w.begin(ctx, driver.TxOptions{ReadOnly: true}) })
 }

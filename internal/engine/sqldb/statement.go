@@ -22,7 +22,7 @@ import (
 func (r *Runner) failer(ctx context.Context, run *engine.Running, index uint32, query string, send engine.Send) func(error) error {
 	return func(err error) error {
 		qe := r.kit.Describe(err)
-		if run.Cancelled(ctx) {
+		if run.Cancelled(ctx) && !errors.Is(err, engine.ErrCommitUnheard) {
 			message := "the statement was cancelled"
 			if errors.Is(err, engine.ErrConnectionLost) {
 				message += ": " + err.Error()

@@ -1,6 +1,7 @@
 package oracle
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -34,9 +35,10 @@ func (*DB) DisablesTriggers() {}
 
 const viewDDLSQL = `SELECT SYS.DBMS_METADATA.GET_DDL('VIEW', :1, :2) FROM sys.dual`
 
-// objects are the Alterer's hooks for comments, a view's query, and triggers. Each DDL statement commits, so a
-// trigger is dropped by a block that finds none no refusal, and Apply again after a refused CREATE goes on.
-func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string) {
+// objects are the Alterer's hooks for comments, a view's query, and triggers, among a relation's changes. Each DDL
+// statement commits, so a trigger is dropped by a block that finds none no refusal, and Apply again after a refused
+// CREATE goes on.
+func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, changes []*dbselectv1.TableChange) {
 	rel := a.Rel
 	a.Syntax = sqlsplit.Oracle
 	a.Comment = func(column, comment string) ([]string, error) {
@@ -65,19 +67,28 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if found.kind != "VIEW" {
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops it")
 		}
-		lost, err := d.goneWithQuery(ctx, a, schema, name)
+		if d.plan != nil {
+			was := d.plan.Relation(name)
+			now := d.plannedView("CREATE OR REPLACE ", schema, name, query)
+			if kept != nil {
+				now = keptView(rel, kept, query)
+			}
+			return []string{replaceView(ctx, schema, name, was, changes, now, viewOf("CREATE OR REPLACE FORCE ", schema, name, was, was.GetViewQuery()), nil)}, nil
+		}
+		was, err := d.Relation(ctx, schema, name)
 		if err != nil {
 			return nil, err
-		}
-		if kept != nil {
-			return append([]string{"CREATE OR REPLACE VIEW " + rel + viewColumns(kept.GetColumns(), kept.GetOptions()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, lost...), nil
-		}
-		if d.plan != nil {
-			return append([]string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, lost...), nil
 		}
 		ddl, err := d.metadata(ctx, viewDDLSQL, name, schema)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read the view's definition: %w", err)
+		}
+		// Oracle writes FORCE itself, with which a view that no longer compiles is made again too.
+		replaced := func(now string) []string {
+			return []string{replaceView(ctx, schema, name, was, changes, now, ddl, viewKeys(rel, ddl))}
+		}
+		if kept != nil {
+			return replaced(keptView(rel, kept, query)), nil
 		}
 		head, _, found2 := sqlsplit.CutWord(ddl, sqlsplit.Oracle, "AS")
 		if !found2 {
@@ -92,10 +103,12 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if err != nil {
 			return nil, err
 		}
-		if len(named) == 0 {
-			head = withoutColumns(head)
+		if len(named) > 0 {
+			// Its keys are among them.
+			return []string{replaceView(ctx, schema, name, was, changes, strings.TrimSpace(head)+" AS\n"+strings.TrimRight(strings.TrimSpace(query), ";"), ddl, nil)}, nil
 		}
-		return append([]string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, lost...), nil
+		head = withoutColumns(head)
+		return replaced(strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")), nil
 	}
 	a.DropTrigger = func(trigger string) string { return dropTrigger(quote(schema, trigger)) }
 	a.EnableTrigger = func(trigger string, enabled bool) string {
@@ -106,60 +119,169 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 	}
 	// A trigger that does not compile is made anyway, invalid, and every write to its table fails until it is
 	// fixed: so a new trigger is checked, and dropped with its errors named where it did not compile.
+	a.TriggerName = func(definition string) string {
+		_, name, _ := triggerName(definition)
+		return name
+	}
 	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
 		was, err := d.triggerNow(ctx, schema, name, trigger)
 		if err != nil {
 			return nil, err
 		}
-		if block, ok := replaceTrigger(schema, was, definition); ok {
+		if block, ok := replaceTrigger(schema, was, definition, changes); ok {
 			return []string{block}, nil
 		}
 		stmts := []string{dropTrigger(quote(schema, trigger)), definition}
 		return append(stmts, compiled(schema, definition)...), nil
 	}
 	a.AddTrigger = func(definition string) ([]string, error) {
+		// One that says OR REPLACE may take the place of one that is there.
+		head, _, _ := sqlsplit.CutWord(definition, sqlsplit.Oracle, "TRIGGER")
+		if owner, trigger, ok := triggerName(definition); ok && (owner == "" || owner == schema) && sqlsplit.HasWord(head, sqlsplit.Oracle, "REPLACE") {
+			was, err := d.triggerNow(ctx, schema, name, trigger)
+			if err != nil {
+				return nil, err
+			}
+			if block, ok := replaceTrigger(schema, was, definition, changes); ok {
+				return []string{block}, nil
+			}
+		}
 		return append([]string{definition}, compiled(schema, definition)...), nil
 	}
 }
 
-// goneWithQuery are the statements that make a view's comments and triggers again, which go with its old query.
-func (d *DB) goneWithQuery(ctx context.Context, a *engine.Alterer, schema, name string) ([]string, error) {
-	r := d.plan.Relation(name)
-	if d.plan == nil {
-		var err error
-		if r, err = d.Relation(ctx, schema, name); err != nil {
-			return nil, err
-		}
+// queryFirst is changes with a view's new query before the others, since the view's triggers go with the old one, and
+// the place each had.
+func queryFirst(changes []*dbselectv1.TableChange) ([]*dbselectv1.TableChange, []int) {
+	places := make([]int, len(changes))
+	for i := range places {
+		places[i] = i
 	}
-	var out []string
-	if r.GetComment() != "" {
-		out = append(out, "COMMENT ON TABLE "+a.Rel+" IS "+engine.Literal(r.GetComment()))
+	slices.SortStableFunc(places, func(x, y int) int {
+		return cmp.Compare(boolOrder(changes[x].HasSetViewQuery()), boolOrder(changes[y].HasSetViewQuery()))
+	})
+	out := make([]*dbselectv1.TableChange, len(changes))
+	for i, place := range places {
+		out[i] = changes[place]
 	}
-	for _, c := range r.GetColumns() {
+	return out, places
+}
+
+func boolOrder(first bool) int {
+	if first {
+		return 0
+	}
+	return 1
+}
+
+func keptView(rel string, kept *dbselectv1.ViewHead, query string) string {
+	return "CREATE OR REPLACE VIEW " + rel + viewColumns(kept.GetColumns(), kept.GetOptions()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")
+}
+
+// putsBack begins a block that replaces what it drops and makes the old one again where it cannot, which is not cut
+// short.
+const putsBack = "DECLARE\n  errors VARCHAR2(4000);\n  uncompiled EXCEPTION;\n  PRAGMA EXCEPTION_INIT(uncompiled, -24344);\n"
+
+// longText is text as an expression of PL/SQL, whose literals are no longer than 32,767 bytes.
+func longText(text string) string {
+	const longest, part = 32000, 7000
+	if whole := engine.Literal(text); len(whole) <= longest {
+		return whole
+	}
+	var parts []string
+	for r := []rune(text); len(r) > 0; r = r[min(part, len(r)):] {
+		parts = append(parts, "TO_CLOB("+engine.Literal(string(r[:min(part, len(r))]))+")")
+	}
+	return strings.Join(parts, " || ")
+}
+
+// runs is a statement of a block that runs sql, which may make what does not compile.
+func runs(sql, indent string) string {
+	return "BEGIN\n" + indent + "  EXECUTE IMMEDIATE " + longText(sql) + ";\n" + indent + "EXCEPTION WHEN uncompiled THEN NULL;\n" + indent + "END;"
+}
+
+// replaceView is the statement that gives a view its new query, and makes again what Oracle drops with the old one:
+// its comments, its keys, and its triggers. Where one of them cannot be, the old view is made again with all it had.
+func replaceView(ctx context.Context, schema, name string, was *dbselectv1.RelationDetails, changes []*dbselectv1.TableChange, now, again string, keys []string) string {
+	rel := quote(schema, name)
+	var notes []string
+	if was.GetComment() != "" {
+		notes = append(notes, "EXECUTE IMMEDIATE "+longText("COMMENT ON TABLE "+rel+" IS "+engine.Literal(was.GetComment()))+";")
+	}
+	// A column may not be in the new query.
+	ofColumns := func(statement string) string {
+		return "BEGIN\n      EXECUTE IMMEDIATE " + longText(statement) + ";\n    EXCEPTION WHEN OTHERS THEN\n      IF SQLCODE != -904 THEN RAISE; END IF;\n    END;"
+	}
+	for _, c := range was.GetColumns() {
 		if c.GetComment() != "" {
-			out = append(out, commentAgain(a.Rel, c))
+			notes = append(notes, ofColumns("COMMENT ON COLUMN "+rel+"."+quote(c.GetName())+" IS "+engine.Literal(c.GetComment())))
 		}
 	}
-	for _, t := range r.GetTriggers() {
+	added, back := slices.Clone(notes), notes
+	for _, key := range keys {
+		added = append(added, ofColumns(key))
+	}
+	var names []string
+	for _, t := range was.GetTriggers() {
 		if !engine.Remains(ctx, name, t.GetName()) {
 			continue
 		}
-		made, err := a.AddTrigger(t.GetDefinition())
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, made...)
+		made := []string{runs(t.GetDefinition(), "    ")}
 		if !t.GetEnabled() {
-			out = append(out, a.EnableTrigger(t.GetName(), false))
+			made = append(made, "EXECUTE IMMEDIATE "+engine.Literal("ALTER TRIGGER "+quote(schema, t.GetName())+" DISABLE")+";")
 		}
+		back = append(back, made...)
+		if slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { return c.GetDropTrigger() == t.GetName() }) {
+			continue
+		}
+		added = append(added, made...)
+		if engine.Replaced(ctx, name, t.GetName()) || slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { return c.GetReplaceTrigger().GetName() == t.GetName() }) {
+			continue
+		}
+		names = append(names, engine.Literal(t.GetName()))
+		added = append(added, triggerErrors(schema, t.GetName()),
+			"IF errors IS NOT NULL AND INSTR(broken, "+engine.Literal("/"+t.GetName()+"/")+") = 0 THEN\n      RAISE_APPLICATION_ERROR(-20000, SUBSTR("+
+				engine.Literal("The view's trigger "+t.GetName()+" does not compile with the new query, so nothing was changed: ")+" || errors, 1, 2000));\n    END IF;")
 	}
-	return out, nil
+	if len(added) == 0 && len(back) == 0 {
+		return now
+	}
+	declared, first := "", ""
+	if len(names) > 0 {
+		// A trigger that did not compile before is made again as it was.
+		declared = "  broken VARCHAR2(32767) := '/';\n"
+		first = "FOR t IN (SELECT DISTINCT name FROM sys.all_errors WHERE owner = " + engine.Literal(schema) + " AND type = 'TRIGGER' AND name IN (" + strings.Join(names, ", ") + ")) LOOP\n    broken := broken || t.name || '/';\n  END LOOP;\n  "
+	}
+	inner := func(steps []string) string { return strings.Join(steps, "\n    ") }
+	return putsBack + declared + "BEGIN\n  " + first + "EXECUTE IMMEDIATE " + longText(now) + ";\n  BEGIN\n    " + inner(added) +
+		"\n  EXCEPTION WHEN OTHERS THEN\n    " + inner(append([]string{runs(again, "    ")}, back...)) + "\n    RAISE;\n  END;\nEND;"
 }
 
-// commentAgain gives a view's column its comment, where the new query still has the column.
-func commentAgain(rel string, c *dbselectv1.ColumnDetails) string {
-	return "BEGIN\n  EXECUTE IMMEDIATE " + engine.Literal("COMMENT ON COLUMN "+rel+"."+quote(c.GetName())+" IS "+engine.Literal(c.GetComment())) +
-		";\nEXCEPTION WHEN OTHERS THEN\n  IF SQLCODE != -904 THEN RAISE; END IF;\nEND;"
+// viewKeys are the statements that give a view the keys its definition has among its columns.
+func viewKeys(rel, ddl string) []string {
+	head, _, _ := sqlsplit.CutWord(ddl, sqlsplit.Oracle, "AS")
+	tokens, runes := sqlsplit.Tokens(head, sqlsplit.Oracle), []rune(head)
+	var out []string
+	for _, t := range tokens {
+		if t.Kind == sqlsplit.Mark && t.Depth == 0 && t.Text == ")" {
+			break
+		}
+		if t.Kind != sqlsplit.Mark || (t.Depth != 0 || t.Text != "(") && (t.Depth != 1 || t.Text != ",") {
+			continue
+		}
+		from, end := t.End, len(runes)
+		for _, next := range tokens {
+			if next.Offset >= from && next.Kind == sqlsplit.Mark && (next.Depth == 1 && next.Text == "," || next.Depth == 0 && next.Text == ")") {
+				end = next.Offset
+				break
+			}
+		}
+		part := strings.TrimSpace(string(runes[from:end]))
+		if word, _, _ := strings.Cut(strings.ToUpper(part), " "); word == "CONSTRAINT" || word == "PRIMARY" || word == "UNIQUE" {
+			out = append(out, "ALTER VIEW "+rel+" ADD "+part)
+		}
+	}
+	return out
 }
 
 // namedColumns are the names a view gives its columns apart from its query, none where its query does.
@@ -228,12 +350,12 @@ func withoutColumns(head string) string {
 	return string(runes[:tokens[from].Offset]) + string(runes[tokens[to].End:])
 }
 
-// triggerNow is a trigger as its table has it, nil where it is not there.
+// triggerNow is a trigger as its table has it, nil where it is not there, as a table the same change makes is not.
 func (d *DB) triggerNow(ctx context.Context, schema, table, trigger string) (*dbselectv1.Trigger, error) {
 	r := d.plan.Relation(table)
 	if d.plan == nil {
 		var err error
-		if r, err = d.Relation(ctx, schema, table); err != nil {
+		if r, err = d.Relation(ctx, schema, table); err != nil && !errors.Is(err, engine.ErrRelationNotFound) {
 			return nil, err
 		}
 	}
@@ -245,38 +367,45 @@ func (d *DB) triggerNow(ctx context.Context, schema, table, trigger string) (*db
 	return nil, nil
 }
 
-// replacesTrigger begins the block of a trigger that takes another's place, which is not cut short.
-const replacesTrigger = "DECLARE\n  errors VARCHAR2(4000);\n  uncompiled EXCEPTION;\n  PRAGMA EXCEPTION_INIT(uncompiled, -24344);\nBEGIN\n  "
-
 // replaceTrigger is a block that replaces a trigger, and makes the old one again where the new one is refused or does
-// not compile. ok is false where either is longer than a literal.
-func replaceTrigger(schema string, was *dbselectv1.Trigger, definition string) (block string, ok bool) {
-	const longest = 32000
+// not compile. It leaves a trigger that has the new one's name alone. ok is false where there is none to replace, or
+// the new one's name cannot be read.
+func replaceTrigger(schema string, was *dbselectv1.Trigger, definition string, changes []*dbselectv1.TableChange) (block string, ok bool) {
 	owner, trigger, named := triggerName(definition)
 	if owner == "" {
 		owner = schema
 	}
-	create, again := engine.Literal(definition), engine.Literal(was.GetDefinition())
-	if was == nil || !named || len(create) > longest || len(again) > longest {
+	if was == nil || !named {
 		return "", false
 	}
-	made := func(sql, indent string) string {
-		return "BEGIN\n" + indent + "  EXECUTE IMMEDIATE " + sql + ";\n" + indent + "EXCEPTION WHEN uncompiled THEN NULL;\n" + indent + "END"
+	back, taken, off := "", "", ""
+	disable := "\n    EXECUTE IMMEDIATE " + engine.Literal("ALTER TRIGGER "+quote(owner, trigger)+" DISABLE") + ";"
+	if slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool {
+		enabled := c.GetSetTriggerEnabled()
+		return (enabled.GetName() == trigger || enabled.GetName() == was.GetName()) && !enabled.GetEnabled()
+	}) {
+		off = disable
 	}
-	back := ""
 	if !was.GetEnabled() {
 		back = "\n    EXECUTE IMMEDIATE " + engine.Literal("ALTER TRIGGER "+quote(schema, was.GetName())+" DISABLE") + ";"
 	}
-	return replacesTrigger + strings.ReplaceAll(dropTrigger(quote(schema, was.GetName())), "\n", "\n  ") + `
+	if owner != schema || trigger != was.GetName() {
+		taken = "SELECT MAX(owner || '.' || trigger_name) INTO errors FROM sys.all_triggers WHERE owner = " + engine.Literal(owner) + " AND trigger_name = " + engine.Literal(trigger) +
+			";\n  IF errors IS NOT NULL THEN\n    RAISE_APPLICATION_ERROR(-20000, 'There is a trigger ' || errors || ' already, so nothing was changed.');\n  END IF;\n  "
+	}
+	return putsBack + "  made BOOLEAN := FALSE;\nBEGIN\n  " + taken + strings.ReplaceAll(dropTrigger(quote(schema, was.GetName())), "\n", "\n  ") + `
   BEGIN
-    ` + made(create, "    ") + `;
+    ` + runs(definition, "    ") + `
+    made := TRUE;
     ` + triggerErrors(owner, trigger) + `
     IF errors IS NOT NULL THEN
       RAISE_APPLICATION_ERROR(-20000, SUBSTR('The new trigger did not compile, so the one it replaces is still there: ' || errors, 1, 2000));
-    END IF;
+    END IF;` + off + `
   EXCEPTION WHEN OTHERS THEN
-    ` + strings.ReplaceAll(dropTrigger(quote(owner, trigger)), "\n", "\n    ") + `
-    ` + made(again, "    ") + ";" + back + `
+    IF made THEN
+      EXECUTE IMMEDIATE ` + engine.Literal("DROP TRIGGER "+quote(owner, trigger)) + `;
+    END IF;
+    ` + runs(was.GetDefinition(), "    ") + back + `
     RAISE;
   END;
 END;`, true

@@ -598,12 +598,7 @@ func (l *bulkLoad) flush(ctx context.Context) error {
 		return nil
 	}
 	l.since = 0
-	for _, st := range []string{"COMMIT", "START TRANSACTION"} {
-		if _, err := l.conn.Conn().ExecContext(ctx, st); err != nil {
-			return err
-		}
-	}
-	return nil
+	return l.conn.Again(ctx, "START TRANSACTION")
 }
 
 func (l *bulkLoad) Commit(ctx context.Context) error {

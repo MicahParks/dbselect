@@ -105,7 +105,7 @@ func (d *DB) inTx(ctx context.Context, fn func(pc *pgconn.PgConn) error) error {
 	if err := fn(conn.Conn().PgConn()); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	return commitTx(ctx, tx)
 }
 
 // run requires each statement to change exactly one row.

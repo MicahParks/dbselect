@@ -2,7 +2,6 @@ package sqldb
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -124,11 +123,15 @@ func (l *InsertLoad) Rollback() {
 	}
 }
 
-// Again commits what a connection's transaction holds and begins another.
-func Again(ctx context.Context, conn *sql.Conn, begin string) error {
-	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil || begin == "" {
+// Again commits what the transaction holds and begins another.
+func (c *DataConn) Again(ctx context.Context, begin string) error {
+	err := c.r.sendCommit(ctx, func(ctx context.Context) error {
+		_, err := c.conn.ExecContext(ctx, "COMMIT")
+		return err
+	})
+	if err != nil || begin == "" {
 		return err
 	}
-	_, err := conn.ExecContext(ctx, begin)
+	_, err = c.conn.ExecContext(ctx, begin)
 	return err
 }

@@ -84,6 +84,21 @@ func TestMadeAgain(t *testing.T) {
 		expect("the order of the triggers", order, "111")
 		expect("the trigger's settings", under2+"'again_first')", "00")
 		expect("the trigger's description", "SELECT CONVERT(VARCHAR(10), value) FROM sys.extended_properties WHERE major_id = OBJECT_ID('again_first')", "kept")
+		// One whose statement gives it another name is still that one, and another trigger's name is not for it to take.
+		change("again_t", et.ReplaceTrigger("again_first", "CREATE TRIGGER again_named ON again_t AFTER UPDATE, DELETE AS SET NOCOUNT ON"))
+		expect("the order of a trigger renamed", strings.ReplaceAll(order, "again_first", "again_named"), "111")
+		expect("its settings", under2+"'again_named')", "00")
+		expect("its description", "SELECT CONVERT(VARCHAR(10), value) FROM sys.extended_properties WHERE major_id = OBJECT_ID('again_named')", "kept")
+		if _, err := alter(t.Context(), db, "again_t", et.ReplaceTrigger("again_named", "CREATE OR ALTER TRIGGER again_other ON again_t AFTER UPDATE AS SET NOCOUNT OFF")); err == nil || !strings.Contains(err.Error(), "named again_other, so nothing was changed") {
+			t.Errorf("a trigger that takes another's name: %v", err)
+		}
+		expect("both triggers", "SELECT CONCAT(OBJECT_DEFINITION(OBJECT_ID('again_named')), OBJECT_DEFINITION(OBJECT_ID('again_other')))",
+			"CREATE TRIGGER again_named ON again_t AFTER UPDATE, DELETE AS SET NOCOUNT ONCREATE TRIGGER again_other ON again_t AFTER UPDATE AS SET NOCOUNT ON")
+		on := func(name string, enabled bool) *dbselectv1.TableChange {
+			return dbselectv1.TableChange_builder{SetTriggerEnabled: dbselectv1.TriggerEnabled_builder{Name: new(name), Enabled: new(enabled)}.Build()}.Build()
+		}
+		change("again_t", et.ReplaceTrigger("again_named", "CREATE TRIGGER again_first ON again_t AFTER UPDATE, DELETE AS SET NOCOUNT ON"), on("again_named", false))
+		expect("a trigger renamed that was off", "SELECT STRING_AGG(CONCAT(name, is_disabled), ' ') WITHIN GROUP (ORDER BY name) FROM sys.triggers WHERE parent_id = OBJECT_ID('again_t')", "again_first1 again_last0 again_other0")
 		// One that no longer answers an event has no place in it.
 		change("again_t", et.ReplaceTrigger("again_last", "CREATE TRIGGER again_last ON again_t AFTER INSERT AS SET NOCOUNT ON"))
 		expect("the order where the event is gone", order, "110")

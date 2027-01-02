@@ -71,7 +71,7 @@ func (r *Runner) needRowKey(ctx context.Context, schema, name string) ([]string,
 // transaction rolled back after.
 func (r *Runner) PreviewDelete(ctx context.Context, schema, name string, keys []*dbselectv1.RowKey) ([]*dbselectv1.DependentRows, error) {
 	var out []*dbselectv1.DependentRows
-	err := r.cascade(ctx, schema, name, keys, func(tx *sql.Tx, walk *engine.Cascade) error {
+	err := r.cascade(ctx, schema, name, keys, func(_ *KeptTx, walk *engine.Cascade) error {
 		out = walk.Dependents()
 		return nil
 	})
@@ -88,17 +88,17 @@ func (r *Runner) ApplyCascade(ctx context.Context, schema, name string, c engine
 	var total uint64
 	var log []string
 	var reached []*dbselectv1.DependentRows
-	err = r.cascade(ctx, schema, name, c.Deletes, func(tx *sql.Tx, walk *engine.Cascade) error {
+	err = r.cascade(ctx, schema, name, c.Deletes, func(tx *KeptTx, walk *engine.Cascade) error {
 		var err error
 		if total, log, err = walk.Delete(ctx); err != nil {
 			return err
 		}
 		reached = walk.Dependents()
-		if err := r.applyOn(ctx, tx, rest); err != nil {
+		if err := r.applyOn(ctx, tx.Tx, rest); err != nil {
 			return err
 		}
 		walk.Close(ctx)
-		return tx.Commit()
+		return tx.Commit(ctx)
 	})
 	if err != nil {
 		return 0, nil, nil, err
@@ -108,7 +108,7 @@ func (r *Runner) ApplyCascade(ctx context.Context, schema, name string, c engine
 
 // cascade walks from the keyed rows in a transaction, which fn may commit; it is rolled back otherwise, and the
 // walk's temporary tables are dropped first, since on MySQL and SQL Server they outlive it.
-func (r *Runner) cascade(ctx context.Context, schema, name string, keys []*dbselectv1.RowKey, fn func(*sql.Tx, *engine.Cascade) error) error {
+func (r *Runner) cascade(ctx context.Context, schema, name string, keys []*dbselectv1.RowKey, fn func(*KeptTx, *engine.Cascade) error) error {
 	key, err := r.needRowKey(ctx, schema, name)
 	if err != nil {
 		return err
@@ -122,9 +122,9 @@ func (r *Runner) cascade(ctx context.Context, schema, name string, keys []*dbsel
 		return err
 	}
 	defer end()
-	cascader := r.kit.Cascade(tx)
+	cascader := r.kit.Cascade(tx.Tx)
 	cascader.Dialect = dialect
-	walk, err := cascader.Walk(ctx, txConn{r: r, tx: tx}, schema, name, key, keys)
+	walk, err := cascader.Walk(ctx, txConn{r: r, tx: tx.Tx}, schema, name, key, keys)
 	if walk != nil {
 		defer walk.Close(ctx)
 	}

@@ -103,8 +103,17 @@ func (c *console) end(ctx context.Context, statement string) error {
 	if c.Transaction() == dbselectv1.TransactionState_TRANSACTION_STATE_NONE {
 		return nil
 	}
-	_, err := c.conn.PgConn().Exec(ctx, statement).ReadAll()
-	if c.Lost() {
+	send := func(ctx context.Context) error {
+		_, err := c.conn.PgConn().Exec(ctx, statement).ReadAll()
+		return err
+	}
+	var err error
+	if statement == "COMMIT" {
+		err = engine.Commit(ctx, send, answered)
+	} else {
+		err = send(ctx)
+	}
+	if c.Lost() && !errors.Is(err, engine.ErrCommitUnheard) {
 		return engine.ErrConnectionLost
 	}
 	return err
@@ -190,7 +199,7 @@ func (d *DB) refused(sql string, p engine.ExecParams, pc *pgconn.PgConn) error {
 func failer(ctx context.Context, index uint32, send engine.Send) func(error) error {
 	return func(err error) error {
 		qe := describe(err)
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && !errors.Is(err, engine.ErrCommitUnheard) {
 			// A cancel request makes pgx report the context, not PostgreSQL's reply; name the cancellation itself.
 			qe = dbselectv1.QueryError_builder{Message: proto.String("the statement was cancelled"), Code: proto.String("57014"), Severity: proto.String("ERROR")}.Build()
 		}

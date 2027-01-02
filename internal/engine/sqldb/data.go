@@ -187,12 +187,16 @@ func (c *DataConn) Commit(ctx context.Context) error {
 	if c.done {
 		return errors.New("the transaction has ended")
 	}
-	_, err := c.conn.ExecContext(ctx, "COMMIT")
-	if err == nil {
-		c.done = true
+	err := c.r.sendCommit(ctx, func(ctx context.Context) error {
+		_, err := c.conn.ExecContext(ctx, "COMMIT")
+		return err
+	})
+	if err != nil {
+		c.Close()
+		return err
 	}
 	c.close()
-	return err
+	return nil
 }
 
 func (c *DataConn) Rollback() { c.Close() }

@@ -139,17 +139,17 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 		}
 		defer restore()
 	}
-	tx, err := conn.BeginTx(ctx, nil)
+	tx, err := d.BeginKept(ctx, conn, nil)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, st := range inner {
-		if err := runDDL(ctx, tx, st.SQL); err != nil {
+		if err := runDDL(ctx, tx.Tx, st.SQL); err != nil {
 			return 0, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
 	return len(stmts), nil

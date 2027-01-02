@@ -52,6 +52,8 @@ type Kit struct {
 	MaxParams int
 	// TransactionalDDL says a schema change is rolled back with its transaction.
 	TransactionalDDL bool
+	// DDLTx are the options of that transaction.
+	DDLTx *sql.TxOptions
 	// SaveSession runs before schema changes that hold a statement with Session set, and Restore after them.
 	SaveSession string
 	// NoTransactions is a database that holds no transaction: its consoles are not Transactors, and Transaction
@@ -458,20 +460,20 @@ func (r *Runner) Apply(ctx context.Context, stmts []engine.Statement) error {
 		return err
 	}
 	defer end()
-	if err := r.applyOn(ctx, tx, stmts); err != nil {
+	if err := r.applyOn(ctx, tx.Tx, stmts); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return tx.Commit(ctx)
 }
 
 // begin opens a transaction that writes what the customer typed, on a pooled connection whose session is the kit's for
 // it. end rolls back what was not committed, and gives the connection back as it was.
-func (r *Runner) begin(ctx context.Context) (tx *sql.Tx, end func(), err error) {
+func (r *Runner) begin(ctx context.Context) (tx *KeptTx, end func(), err error) {
 	conn, err := r.ready(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	if tx, err = conn.BeginTx(ctx, nil); err != nil {
+	if tx, err = r.BeginKept(ctx, conn, nil); err != nil {
 		r.release(conn)
 		return nil, nil, err
 	}

@@ -58,7 +58,7 @@ func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, er
 		if !engine.Remains(ctx, name, i.GetName()) {
 			continue
 		}
-		described, err := d.properties(ctx, schema, name, "INDEX", i.GetName())
+		described, err := d.properties(ctx, schema, name, "INDEX", i.GetName(), i.GetName())
 		if err != nil {
 			return nil, err
 		}

@@ -262,6 +262,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		Describe:         describe,
 		MaxParams:        maxParams,
 		TransactionalDDL: true,
+		DDLTx:            &sql.TxOptions{Isolation: sql.IsolationLevel(firebirdsql.LevelReadCommittedNoWait)},
 		Begin:            "SET TRANSACTION",
 		Format:           format,
 		At:               position,

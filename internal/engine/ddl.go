@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -300,6 +301,9 @@ type Alterer struct {
 	// AddTrigger is the statements that add a trigger: the statement alone where nil.
 	AddTrigger    func(definition string) ([]string, error)
 	EnableTrigger func(name string, enabled bool) string
+	// TriggerName is the name a trigger's statement gives it. A trigger that is replaced under another name is then the
+	// one that changes after it, by its old name, are of.
+	TriggerName func(definition string) string
 }
 
 // Plan renders changes as statements, in their order.
@@ -309,6 +313,8 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 	}
 	alter := "ALTER TABLE " + a.Rel + " "
 	var stmts []Statement
+	// triggers are the new names of those replaced.
+	triggers := map[string]string{}
 	for i, change := range changes {
 		var sql []string
 		switch change.WhichChange() {
@@ -494,6 +500,9 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			if err != nil {
 				return nil, err
 			}
+			if a.TriggerName != nil {
+				triggers[replace.GetName()] = a.TriggerName(definition)
+			}
 			if a.ReplaceTrigger != nil {
 				sql, err = a.ReplaceTrigger(replace.GetName(), definition)
 			} else {
@@ -518,7 +527,7 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			if a.EnableTrigger == nil {
 				return nil, unsupported("disabling or enabling a trigger")
 			}
-			sql = []string{a.EnableTrigger(enabled.GetName(), enabled.GetEnabled())}
+			sql = []string{a.EnableTrigger(cmp.Or(triggers[enabled.GetName()], enabled.GetName()), enabled.GetEnabled())}
 		default:
 			return nil, errors.New("a change is empty")
 		}

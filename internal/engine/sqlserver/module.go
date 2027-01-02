@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -63,20 +64,27 @@ FROM sys.trigger_events te
 WHERE te.object_id = OBJECT_ID(@p1) AND (te.is_first = 1 OR te.is_last = 1)
 ORDER BY te.type`
 
-// trigger reads what a trigger of the definition's name has, where there is one to take the place of.
-func (d *DB) trigger(ctx context.Context, schema, table, definition string) (module, error) {
+// triggerName is the name a trigger's definition gives it, empty where it is read as having none.
+func triggerName(definition string) string {
 	_, after, _ := sqlsplit.CutWord(definition, sqlsplit.TSQL, "TRIGGER")
 	parts, _ := sqlsplit.CutName(after, sqlsplit.TSQL)
-	if d.plan != nil || len(parts) == 0 {
+	if len(parts) == 0 {
+		return ""
+	}
+	return parts[len(parts)-1].Text
+}
+
+// trigger reads what the trigger was has, where there is one, for the one of the definition's name that takes its place.
+func (d *DB) trigger(ctx context.Context, schema, table, was, name string) (module, error) {
+	if d.plan != nil || name == "" {
 		return module{}, nil
 	}
-	name := parts[len(parts)-1].Text
-	m, err := d.module(ctx, schema, name)
+	m, err := d.module(ctx, schema, was)
 	if err != nil {
 		return module{}, err
 	}
 	rel := quote(schema, name)
-	err = d.each(ctx, firedSQL, []any{rel}, func(rows *sql.Rows) error {
+	err = d.each(ctx, firedSQL, []any{quote(schema, was)}, func(rows *sql.Rows) error {
 		var event string
 		var first bool
 		if err := rows.Scan(&event, &first); err != nil {
@@ -95,7 +103,7 @@ func (d *DB) trigger(ctx context.Context, schema, table, definition string) (mod
 	if err != nil {
 		return module{}, fmt.Errorf("failed to read the order of the table's triggers: %w", err)
 	}
-	kept, err := d.properties(ctx, schema, table, "TRIGGER", name)
+	kept, err := d.properties(ctx, schema, table, "TRIGGER", was, name)
 	m.again = append(m.again, kept...)
 	return m, err
 }
@@ -107,15 +115,15 @@ WHERE p.class = %s
 ORDER BY p.name`
 
 // properties are the statements that give a table's or a view's index, trigger, or constraint the extended properties it
-// has again. SQL Server Management Studio shows one as its description.
-func (d *DB) properties(ctx context.Context, schema, table, kind, name string) ([]string, error) {
+// has, was by name, again under the name it has now. SQL Server Management Studio shows one as its description.
+func (d *DB) properties(ctx context.Context, schema, table, kind, was, name string) ([]string, error) {
 	if d.plan != nil {
 		return nil, nil
 	}
-	where, args := "1 AND p.minor_id = 0 AND p.major_id = OBJECT_ID(@p1)", []any{quote(schema, name)}
+	where, args := "1 AND p.minor_id = 0 AND p.major_id = OBJECT_ID(@p1)", []any{quote(schema, was)}
 	if kind == "INDEX" {
 		where = "7 AND p.major_id = OBJECT_ID(@p1) AND p.minor_id = INDEXPROPERTY(p.major_id, @p2, 'IndexID')"
-		args = []any{quote(schema, table), name}
+		args = []any{quote(schema, table), was}
 	}
 	var out []string
 	err := d.each(ctx, fmt.Sprintf(describedSQL, fmt.Sprintf(variantText, "p.value"), where), args, func(rows *sql.Rows) error {
@@ -142,30 +150,37 @@ func (d *DB) properties(ctx context.Context, schema, table, kind, name string) (
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the extended properties of %s: %w", name, err)
+		return nil, fmt.Errorf("failed to read the extended properties of %s: %w", was, err)
 	}
 	return out, nil
 }
 
-// described gives each index and constraint that a table's statements make again the extended properties of the one of its
-// name that they drop.
+// described gives each index and constraint that a table's statements make the extended properties of the one that has its
+// name now, which another statement of the table's drops, or of the request's.
 func (d *DB) described(ctx context.Context, schema, table string, changes []*dbselectv1.TableChange, stmts []engine.Statement) ([]engine.Statement, error) {
-	gone := map[string]bool{}
+	renamed := map[string]bool{"": true}
 	for _, c := range changes {
-		gone[cmp.Or(c.GetDropIndex(), c.GetDropConstraint().GetName())] = true
+		renamed[cmp.Or(c.GetRenameIndex().GetName(), c.GetRenameConstraint().GetName())] = true
+	}
+	last := map[int]int{}
+	for i, st := range stmts {
+		last[st.Change] = i
 	}
 	var out []engine.Statement
-	for _, st := range stmts {
+	for i, st := range stmts {
 		out = append(out, st)
+		if i < last[st.Change] {
+			continue
+		}
 		c := changes[st.Change]
 		kind, name := "CONSTRAINT", c.GetAddConstraint().GetName()
 		if c.HasAddIndex() {
 			kind, name = "INDEX", engine.AddedIndexName(table, c.GetAddIndex())
 		}
-		if name == "" || !gone[name] {
+		if renamed[name] {
 			continue
 		}
-		again, err := d.properties(ctx, schema, table, kind, name)
+		again, err := d.properties(ctx, schema, table, kind, name, name)
 		if err != nil {
 			return nil, err
 		}
@@ -180,12 +195,21 @@ func (d *DB) described(ctx context.Context, schema, table string, changes []*dbs
 
 // keepTriggers has a trigger that takes the place of one of its name made as that was.
 func (d *DB) keepTriggers(ctx context.Context, a *engine.Alterer, schema, name string) {
+	a.TriggerName = triggerName
 	a.AddTrigger = func(definition string) ([]string, error) {
-		m, err := d.trigger(ctx, schema, name, definition)
+		made := triggerName(definition)
+		m, err := d.trigger(ctx, schema, name, made, made)
 		return m.made(definition), err
 	}
 	a.ReplaceTrigger = func(trigger, definition string) ([]string, error) {
-		made, err := a.AddTrigger(definition)
-		return append([]string{a.DropTrigger(trigger)}, made...), err
+		made := triggerName(definition)
+		m, err := d.trigger(ctx, schema, name, trigger, made)
+		stmts := append([]string{a.DropTrigger(trigger)}, m.made(definition)...)
+		if made != "" && made != trigger {
+			// CREATE OR ALTER would change another trigger of the name.
+			stmts = slices.Insert(stmts, 1, "IF OBJECT_ID("+nLiteral(quote(schema, made))+") IS NOT NULL\n  THROW 50000, "+
+				nLiteral("There is already a trigger or another object named "+made+", so nothing was changed.")+", 1")
+		}
+		return stmts, err
 	}
 }

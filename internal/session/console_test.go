@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -32,7 +33,7 @@ func (d *consoles) Console(context.Context) (engine.Console, error) {
 }
 
 // fakeConsole runs words: BEGIN opens a transaction, END ends it, USE takes it to the database other, LOSE loses the
-// connection, and WAIT waits for the run's context to end.
+// connection, and WAIT waits for the run's context to end. Its Commit answers unheard, where that is set.
 type fakeConsole struct {
 	tx      dbselectv1.TransactionState
 	current string
@@ -40,6 +41,7 @@ type fakeConsole struct {
 	closed  bool
 	runs    []string
 	waiting chan struct{}
+	unheard error
 }
 
 func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine.Send) error {
@@ -61,11 +63,14 @@ func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine
 }
 
 func (c *fakeConsole) Transaction() dbselectv1.TransactionState { return c.tx }
-func (c *fakeConsole) Commit(context.Context) error             { c.tx = none; return nil }
-func (c *fakeConsole) Rollback(context.Context) error           { c.tx = none; return nil }
-func (c *fakeConsole) Lost() bool                               { return c.lost }
-func (c *fakeConsole) Close()                                   { c.closed = true }
-func (c *fakeConsole) CurrentDatabase() string                  { return c.current }
+func (c *fakeConsole) Commit(context.Context) error {
+	c.tx, c.lost = none, c.unheard != nil
+	return c.unheard
+}
+func (c *fakeConsole) Rollback(context.Context) error { c.tx = none; return nil }
+func (c *fakeConsole) Lost() bool                     { return c.lost }
+func (c *fakeConsole) Close()                         { c.closed = true }
+func (c *fakeConsole) CurrentDatabase() string        { return c.current }
 
 func run(conn *Conn, id, sql string) error {
 	return conn.UseConsole(context.Background(), id, true, func(ctx context.Context, console engine.Console) error {
@@ -174,6 +179,24 @@ func TestConsoles(t *testing.T) {
 		}
 		if err := run(c, "tab", "SELECT"); err != nil || len(db.opened) != 2 {
 			t.Errorf("the one after: %v, opened %d", err, len(db.opened))
+		}
+	})
+
+	t.Run("a commit that was not answered is not said to be rolled back", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		if err := run(c, "tab", "BEGIN"); err != nil {
+			t.Fatal(err)
+		}
+		db.opened[0].unheard = fmt.Errorf("%w (EOF)", engine.ErrCommitUnheard)
+		err := c.UseConsole(t.Context(), "tab", false, func(ctx context.Context, console engine.Console) error {
+			return console.(engine.Transactor).Commit(ctx)
+		})
+		if !errors.Is(err, engine.ErrCommitUnheard) || !db.opened[0].closed {
+			t.Errorf("the commit: %v, closed %t", err, db.opened[0].closed)
+		}
+		if err := run(c, "tab", "SELECT"); err != nil || len(db.opened) != 2 {
+			t.Errorf("the next request: %v, opened %d", err, len(db.opened))
 		}
 	})
 

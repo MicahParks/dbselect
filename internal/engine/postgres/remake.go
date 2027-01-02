@@ -597,7 +597,7 @@ func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, 
 			return 0, fmt.Errorf("%w: %s.%s: %s", engine.ErrViewNotWhole, s.schema, s.name, what)
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := commitTx(ctx, tx); err != nil {
 		return 0, err
 	}
 	return len(stmts), nil

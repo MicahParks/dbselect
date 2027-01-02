@@ -20,6 +20,8 @@ type planned struct {
 	views  map[string]bool
 	// dropped are the triggers and the indexes that go, by their relation and name.
 	dropped map[[2]string]bool
+	// replaced are the triggers that another takes the place of, likewise.
+	replaced map[[2]string]bool
 	// foreignKeys are the foreign keys that are added, by their names in lower case.
 	foreignKeys []string
 }
@@ -39,6 +41,12 @@ func PlannedForeignKeys(ctx context.Context) map[string]bool {
 func Remains(ctx context.Context, relation, name string) bool {
 	p, _ := ctx.Value(plannedKey{}).(*planned)
 	return p == nil || !p.dropped[[2]string{relation, name}]
+}
+
+// Replaced reports a trigger that the schema change being planned replaces.
+func Replaced(ctx context.Context, relation, name string) bool {
+	p, _ := ctx.Value(plannedKey{}).(*planned)
+	return p != nil && p.replaced[[2]string{relation, name}]
 }
 
 // Planned is a relation the schema change being planned makes, which the database does not have yet: a table,
@@ -75,6 +83,8 @@ type step struct {
 	added    *dbselectv1.TableChange
 	by       int
 	keys     bool
+	// also are the places of the foreign keys that change with a key.
+	also []int
 }
 
 // KeyDeclarer is an engine that adds no key to a table that exists but by making it again, and lets a new table
@@ -146,10 +156,13 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 		steps, early = routines.byNeed(steps)
 	}
 
-	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}, dropped: map[[2]string]bool{}}
+	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}, dropped: map[[2]string]bool{}, replaced: map[[2]string]bool{}}
 	for _, s := range steps {
 		if name := cmp.Or(s.alter.GetDropTrigger(), s.alter.GetDropIndex()); name != "" {
 			made.dropped[[2]string{s.table, name}] = true
+		}
+		if name := s.alter.GetReplaceTrigger().GetName(); name != "" {
+			made.replaced[[2]string{s.table, name}] = true
 		}
 		if add := s.alter.GetAddConstraint(); add.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
 			made.foreignKeys = append(made.foreignKeys, strings.ToLower(add.GetName()))

@@ -231,6 +231,8 @@ On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, *
 
 If the database refuses any of them, nothing is changed. Your changes stay staged, with the database's error under the pending bar, so you can fix them and commit again.
 
+If the database doesn't answer the commit, such as when the connection is lost, the error says that the changes may have been kept. Reload the table before you commit them again.
+
 A staged change finds its row by the row's key. If the table's key columns change before you commit, **Commit** is off and the pending bar says why. Discard the changes, and make them again.
 
 **Discard** drops every pending change of the table, after asking. The database isn't touched.

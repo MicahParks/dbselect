@@ -15,6 +15,12 @@ var (
 	// unsaid is what Oracle writes of a key whose name was made up by another than itself, of a default that is gone, and
 	// of a column that takes no NULL for its own sake and not its key's.
 	unsaid = regexp.MustCompile(`CONSTRAINT \\?"\?\\?" | DEFAULT NULL| NOT NULL ENABLE`)
+	// apart is how 21c and later write a key whose index was made before it, as one that changed has: the index and the key
+	// each in a statement of its own. The index is among the table's indexes too.
+	apart      = strings.NewReplacer(`"   ) "`, `"   )"`, `"  "`, "")
+	apartIndex = regexp.MustCompile(`^"  CREATE (UNIQUE )?INDEX .*"$`)
+	apartKey   = regexp.MustCompile(`^"ALTER TABLE \S+ ADD `)
+	apartUsing = regexp.MustCompile(`USING INDEX \\"[^ ]+\\"  ENABLE`)
 )
 
 // alike is a line with no name the server or the app made up, and no comma after it: a constraint made again is the last.
@@ -23,7 +29,8 @@ func alike(line string) string {
 	if whole, ok := strings.CutSuffix(line, `, "`); ok {
 		line = whole + `"`
 	}
-	if line == `"default": "NULL"` {
+	line = apartUsing.ReplaceAllString(apartKey.ReplaceAllString(apart.Replace(line), `"\t `), "USING INDEX  ENABLE")
+	if line == `"default": "NULL"` || apartIndex.MatchString(line) {
 		return ""
 	}
 	return line
@@ -81,6 +88,15 @@ func testMigration(t *testing.T, s server) {
 					"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10), CONSTRAINT t_p FOREIGN KEY (id, a) REFERENCES {schema}.p (id, a), CONSTRAINT t_u FOREIGN KEY (a) REFERENCES {schema}.p (a) ON DELETE CASCADE, CHECK (a > 2))",
 				},
 				Says: []string{"up: The rows of P do not fit the primary key (ID, A)"},
+			},
+			"a key that goes with an index of another name": {
+				Old: []string{
+					"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10))", "CREATE UNIQUE INDEX {schema}.t_own ON {schema}.t (a)",
+					"ALTER TABLE {schema}.t ADD CONSTRAINT t_a UNIQUE (a) USING INDEX {schema}.t_own",
+				},
+				New: []string{"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10))"},
+				// The key comes back with an index of its own name.
+				Loses: []string{`T_OWN`, `T_A`, `USING INDEX`, `"  )  ENABLE"`},
 			},
 			"a view names its columns": {
 				Old: []string{

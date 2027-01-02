@@ -1,6 +1,8 @@
 package oracle
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -141,6 +143,20 @@ func TestBytewise(t *testing.T) {
 		}
 		if got := texts("SELECT k FROM parents WHERE said IS NOT NULL"); len(got) > 0 {
 			t.Errorf("an edit of a deleted row changed %q", got)
+		}
+		// One whose read of the dictionary failed, or was canceled, is too.
+		for range 4 {
+			short, cancel := context.WithCancel(ctx)
+			for _, refused := range []func(){func() {}, cancel} {
+				tx, err := db.db.BeginTx(short, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := db.byBytes(short, tx, func() error { refused(); return context.Canceled }); !errors.Is(err, context.Canceled) {
+					t.Errorf("a read that failed: %v", err)
+				}
+				_ = tx.Rollback()
+			}
 		}
 		// Every connection is handed back as it was.
 		for range 8 {

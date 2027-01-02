@@ -2,12 +2,9 @@ package firebird
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/nakagami/firebirdsql"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -98,23 +95,7 @@ func (d *DB) PlanDrop(schema, name string) ([]engine.Statement, error) {
 // idle connections are closed first, and the transaction does not wait, so the commit refuses at once rather than
 // hang until a tab lets the table go.
 func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
-	if len(stmts) == 0 {
-		return 0, errors.New("nothing to change")
-	}
 	d.db.SetMaxIdleConns(0)
 	d.db.SetMaxIdleConns(idleConns)
-	tx, err := d.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.IsolationLevel(firebirdsql.LevelReadCommittedNoWait)})
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	for _, st := range stmts {
-		if _, err := tx.ExecContext(ctx, st.SQL); err != nil {
-			return 0, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, err
-	}
-	return len(stmts), nil
+	return d.runner.ApplyDDL(ctx, stmts)
 }

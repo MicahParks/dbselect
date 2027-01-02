@@ -42,26 +42,38 @@ func (d *DB) PlanReplace(ctx context.Context, schema, table string, r engine.Rep
 	if r.WasIndex != nil {
 		return d.replaceIndex(ctx, schema, table, r)
 	}
+	state, inPlace := "", false
+	if r.New != nil {
+		state, inPlace = newState(r.Again, r.New)
+	}
+	if inPlace && len(r.Held) > 0 {
+		return d.replaceEach(ctx, schema, table, r)
+	}
 	b := replaceBlock{d: d, schema: schema, table: table, was: r.Was}
-	deferrable, _ := divided(r.Again.GetBeyond())
-	b.ownIndex = isKey(r.Was.GetKind()) && deferrable != ""
 	notNull, err := d.keysAlone(ctx, schema, table, r.NotNull)
 	if err != nil {
 		return nil, err
 	}
 	if r.New == nil {
-		if len(notNull) == 0 && !b.ownIndex {
-			if b.lookedUp() {
-				b.step("EXECUTE IMMEDIATE " + b.onOld("DROP CONSTRAINT ", ""))
-				return b.statement(), nil
+		if b.lookedUp() || d.plan != nil && isEnabled(r.Again) {
+			b.ownIndex()
+		} else if d.plan == nil {
+			alone, err := d.servesAlone(ctx, schema, table, r.Was.GetName())
+			if err != nil {
+				return nil, err
 			}
-			return []engine.Statement{engine.DDL("ALTER TABLE " + quote(schema, table) + " DROP CONSTRAINT " + quote(r.Was.GetName()))}, nil
+			if alone {
+				b.index = " DROP INDEX"
+			}
+		}
+		if len(notNull) == 0 && len(b.steps) == 0 && !b.lookedUp() {
+			return []engine.Statement{engine.DDL("ALTER TABLE " + quote(schema, table) + " DROP CONSTRAINT " + quote(r.Was.GetName()) + b.index)}, nil
 		}
 		b.keep(notNull)
-		b.orBack(b.dropOld("EXECUTE IMMEDIATE ", ""))
+		b.orBack("EXECUTE IMMEDIATE " + b.dropOld())
 		return b.statement(), nil
 	}
-	if state, ok := newState(r.Again, r.New); ok {
+	if inPlace {
 		if r.New.GetName() != "" && r.New.GetName() != r.Was.GetName() {
 			b.step("EXECUTE IMMEDIATE " + b.onOld("RENAME CONSTRAINT ", " TO "+quote(r.New.GetName())))
 			b.orBack("run("+b.alter("MODIFY CONSTRAINT "+quote(r.New.GetName())+" "+state)+")", "run("+b.onOld("RENAME CONSTRAINT "+quote(r.New.GetName())+" TO ", "")+")")
@@ -79,54 +91,69 @@ func (d *DB) PlanReplace(ctx context.Context, schema, table string, r engine.Rep
 			return nil, err
 		}
 	}
-	clause := func(c *dbselectv1.ConstraintSpec) (string, error) {
-		add, err := dialect.ConstraintClause(c)
-		return usingIndex(add, was, c), err
-	}
-	if !standsBeside(r.Again, r.New) {
-		add, err := clause(r.New)
-		if err != nil {
-			return nil, err
-		}
-		again, err := clause(r.Again)
-		if err != nil {
-			return nil, err
-		}
-		b.keep(notNull)
-		b.orBack(b.dropOld("EXECUTE IMMEDIATE ", ""))
-		b.orBack("run("+b.alter("ADD "+add)+")", "run("+b.alter("ADD "+again)+")")
-		if check, ok := d.PlanFits(schema, table, r.New); ok {
-			return append([]engine.Statement{check}, b.statement()...), nil
-		}
-		return b.statement(), nil
+	if isKey(r.New.GetKind()) || !standsBeside(r.Again, r.New) {
+		return d.swap(ctx, schema, table, r, was, notNull)
 	}
 	beside := r.New
 	if r.New.GetName() == r.Was.GetName() {
 		beside = renamed(r.New, nameBeside(r.New.GetName()))
 	}
-	add, err := clause(beside)
+	add, err := dialect.ConstraintClause(beside)
 	if err != nil {
 		return nil, err
 	}
 	b.step("EXECUTE IMMEDIATE " + b.alter("ADD "+add))
 	b.keep(notNull)
 	if beside.GetName() == "" {
-		b.orBack(b.dropOld("run(", ")"))
+		b.orBack("run(" + b.dropOld() + ")")
 		return b.statement(), nil
 	}
-	b.orBack(b.dropOld("run(", ")"), "run("+b.alter("DROP CONSTRAINT "+quote(beside.GetName()))+")")
-	if beside == r.New {
-		return b.statement(), nil
-	}
-	b.step("run(" + b.alter("RENAME CONSTRAINT "+quote(beside.GetName())+" TO "+quote(r.New.GetName())) + ")")
-	if isKey(r.New.GetKind()) {
-		// The key may have taken an index that was there.
-		b.found = true
-		b.step("SELECT COUNT(*) INTO found FROM sys.all_indexes i WHERE i.owner = " + engine.Literal(schema) + " AND i.index_name = " + engine.Literal(beside.GetName()) +
-			"\n  AND NOT EXISTS (SELECT 1 FROM sys.all_indexes o WHERE o.owner = i.owner AND o.index_name = " + engine.Literal(r.New.GetName()) + ")")
-		b.step("IF found = 1 THEN\n    run(" + engine.Literal("ALTER INDEX "+quote(schema, beside.GetName())+" RENAME TO "+quote(r.New.GetName())) + ");\n  END IF")
+	b.orBack("run("+b.dropOld()+")", "run("+b.alter("DROP CONSTRAINT "+quote(beside.GetName()))+")")
+	if beside != r.New {
+		b.step("run(" + b.alter("RENAME CONSTRAINT "+quote(beside.GetName())+" TO "+quote(r.New.GetName())) + ")")
 	}
 	return b.statement(), nil
+}
+
+// replaceEach replaces a key that stays where it is, and each of the foreign keys that hold it.
+func (d *DB) replaceEach(ctx context.Context, schema, table string, r engine.Replacement) ([]engine.Statement, error) {
+	held := r.Held
+	r.Held = nil
+	out, err := d.PlanReplace(ctx, schema, table, r)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range held {
+		stmts, err := d.PlanReplace(ctx, schema, h.Table, engine.Replacement{Was: h.Was, Again: h.Again, New: h.New})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, stmts...)
+	}
+	return out, nil
+}
+
+// fitsKey checks the rows before anything of a plan that a foreign key is in goes. A row with no value in one of its
+// columns is none of its.
+func fitsKey(schema, table string, key *dbselectv1.ConstraintSpec) (engine.Statement, bool) {
+	if _, state := divided(key.GetBeyond()); state != "" || len(key.GetColumns()) != len(key.GetReferencedColumns()) {
+		return engine.Statement{}, false
+	}
+	of := key.GetReferencedSchema()
+	if of == "" {
+		of = schema
+	}
+	var has, alike []string
+	for i, c := range key.GetColumns() {
+		has = append(has, "c."+quote(c)+" IS NOT NULL")
+		alike = append(alike, "p."+quote(key.GetReferencedColumns()[i])+" = c."+quote(c))
+	}
+	st := engine.DDL("DECLARE\n  found NUMBER;\nBEGIN\n  SELECT COUNT(*) INTO found FROM sys.dual WHERE EXISTS (SELECT 1 FROM " + quote(schema, table) + " c WHERE " + strings.Join(has, " AND ") +
+		"\n    AND NOT EXISTS (SELECT 1 FROM " + quote(of, key.GetReferencedTable()) + " p WHERE " + strings.Join(alike, " AND ") + "));\n  IF found > 0 THEN\n    RAISE_APPLICATION_ERROR(-20000, " +
+		engine.Literal(fmt.Sprintf("The rows of %s do not fit the foreign key (%s): one has a value that no row of %s has in (%s). Nothing was changed.",
+			table, strings.Join(key.GetColumns(), ", "), key.GetReferencedTable(), strings.Join(key.GetReferencedColumns(), ", "))) + ");\n  END IF;\nEND;")
+	st.Checks = true
+	return st, true
 }
 
 // replaceIndex makes the new index before the old goes. One on the same columns is made invisible, since a table has no
@@ -160,8 +187,13 @@ func (d *DB) replaceIndex(ctx context.Context, schema, table string, r engine.Re
 		create += " " + strings.Join(settings, " ")
 	}
 	hidden := sameParts(r.WasIndex, r.NewIndex)
-	if hidden && r.WasIndex.GetUnique() == r.NewIndex.GetUnique() && strings.EqualFold(r.WasIndex.GetMethod(), "normal") {
-		return []engine.Statement{engine.DDL(drop), engine.DDL(strings.Replace(create, quote(schema, beside.GetName()), quote(schema, name), 1))}, nil
+	if hidden && r.WasIndex.GetUnique() == r.NewIndex.GetUnique() && slices.Contains([]string{"normal", "function-based normal"}, strings.ToLower(r.WasIndex.GetMethod())) {
+		// Oracle takes no two that are so alike. The old one's settings are the new one's, so only the name can differ.
+		change := "RENAME TO " + quote(name)
+		if name == r.WasIndex.GetName() {
+			change = "REBUILD"
+		}
+		return []engine.Statement{engine.DDL("ALTER INDEX " + quote(schema, r.WasIndex.GetName()) + " " + change)}, nil
 	}
 	if hidden && !stays {
 		create += " " + unseen
@@ -311,10 +343,9 @@ type replaceBlock struct {
 	schema, table string
 	// was is the constraint replaced, whose name is looked up as a file runs where Oracle gave it.
 	was *dbselectv1.Constraint
-	// found is a block with the variable of that name.
-	found bool
-	// ownIndex is a key whose check can wait. Its index is not unique, and Oracle leaves that behind.
-	ownIndex bool
+	// index is how the drop of a key takes its index, or not, and own that the block finds out.
+	index string
+	own   bool
 	// kept is a block that keep has a statement in.
 	kept  bool
 	steps []string
@@ -350,14 +381,23 @@ func (b *replaceBlock) orBack(statement string, back ...string) {
 	b.step("BEGIN\n    " + statement + ";\n  EXCEPTION WHEN OTHERS THEN\n    " + strings.Join(back, ";\n    ") + ";\n    RAISE;\n  END")
 }
 
-// dropOld drops the constraint replaced, each statement between before and after. Its index stays where another key
-// has it too.
-func (b *replaceBlock) dropOld(before, after string) string {
-	drop := before + b.onOld("DROP CONSTRAINT ", "") + after
-	if !b.ownIndex {
-		return drop
+// dropOld is the drop of the constraint replaced, and of a key's index with it.
+func (b *replaceBlock) dropOld() string {
+	drop := b.onOld("DROP CONSTRAINT ", b.index)
+	if b.own {
+		drop += " || own"
 	}
-	return "BEGIN\n    " + before + b.onOld("DROP CONSTRAINT ", " DROP INDEX") + after + ";\n  EXCEPTION WHEN OTHERS THEN\n    IF SQLCODE != -2429 THEN RAISE; END IF;\n    " + drop + ";\n  END"
+	return drop
+}
+
+// ownIndex has the block find whether the key's index goes with it, which a file cannot know.
+func (b *replaceBlock) ownIndex() {
+	b.own = true
+	name := engine.Literal(b.was.GetName())
+	if b.lookedUp() {
+		name = "name"
+	}
+	b.step("SELECT CASE MAX(x.alone) WHEN 1 THEN ' DROP INDEX' END INTO own FROM (\n    " + fmt.Sprintf(servedSQL, engine.Literal(b.schema), engine.Literal(b.table), name) + ") x")
 }
 
 // keep has columns take no NULL for their own sake. One that does already is refused.
@@ -398,8 +438,8 @@ func (b *replaceBlock) statement() []engine.Statement {
 		declared = "  name VARCHAR2(128);\n"
 		first = "  SELECT MIN(c.constraint_name) INTO name FROM sys.all_constraints c\n  WHERE " + foundWhere(b.schema, b.table, b.was) + ";\n"
 	}
-	if b.found {
-		declared += "  found NUMBER;\n"
+	if b.own {
+		declared += "  own VARCHAR2(11);\n"
 	}
 	if b.kept {
 		declared += "  added VARCHAR2(32767);\n"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"time"
 
@@ -109,9 +110,18 @@ func (c *console) end(ctx context.Context, statement string) error {
 	case c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_FAILED && statement == "COMMIT":
 		return engine.ErrTransactionFailed
 	}
-	_, err := c.conn.ExecContext(ctx, statement)
+	send := func(ctx context.Context) error {
+		_, err := c.conn.ExecContext(ctx, statement)
+		return err
+	}
+	var err error
+	if statement == "COMMIT" {
+		err = c.r.sendCommit(ctx, send)
+	} else {
+		err = send(ctx)
+	}
 	c.refresh(ctx)
-	if c.lost {
+	if c.lost && !errors.Is(err, engine.ErrCommitUnheard) {
 		return engine.ErrConnectionLost
 	}
 	return err

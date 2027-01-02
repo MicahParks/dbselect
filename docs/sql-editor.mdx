@@ -302,7 +302,7 @@ While the transaction is open, the toolbar shows **Transaction open** with **Com
   alt="A query tab with Transaction open, Commit, and Rollback on its toolbar, and a result of 11 rows affected."
 />
 
-If a failed statement leaves the database taking nothing but a rollback, as PostgreSQL® does, the toolbar shows **Transaction failed** with **Rollback** only. A refused commit or rollback shows the reason above the results.
+If a failed statement leaves the database taking nothing but a rollback, as PostgreSQL® does, the toolbar shows **Transaction failed** with **Rollback** only. A refused commit or rollback shows the reason above the results. If the database doesn't answer a commit, such as when the connection is lost, the reason says that the changes may have been kept: read the rows before you run the statements again.
 
 An idle transaction is rolled back, so a forgotten tab doesn't hold locks:
 

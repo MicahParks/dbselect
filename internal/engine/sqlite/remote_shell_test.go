@@ -860,6 +860,26 @@ func TestShellLost(t *testing.T) {
 		return n
 	}
 
+	watched := func(t *testing.T) (*DB, func()) {
+		t.Helper()
+		start, last := startHere(t, shellHere(t), "/bin/sh"), (*here)(nil)
+		db, err := openFar(t.Context(), engine.Params{File: file}, file, func(ctx context.Context, command string) (process, error) {
+			p, err := start(ctx, command)
+			if err == nil && command == shellCommand {
+				last = p.(*here)
+			}
+			return p, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(db.Close)
+		return db, func() {
+			last.Signal(t.Context(), "KILL", last.cmd.Process.Pid)
+			<-last.Exited()
+		}
+	}
+
 	t.Run("in a transaction", func(t *testing.T) {
 		conn, err := far.db.Conn(t.Context())
 		if err != nil {
@@ -886,18 +906,7 @@ func TestShellLost(t *testing.T) {
 	})
 
 	t.Run("in a console's transaction", func(t *testing.T) {
-		start, last := startHere(t, shellHere(t), "/bin/sh"), (*here)(nil)
-		db, err := openFar(t.Context(), engine.Params{File: file}, file, func(ctx context.Context, command string) (process, error) {
-			p, err := start(ctx, command)
-			if err == nil && command == shellCommand {
-				last = p.(*here)
-			}
-			return p, err
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
+		db, kill := watched(t)
 		console, err := db.Console(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -905,8 +914,7 @@ func TestShellLost(t *testing.T) {
 		defer console.Close()
 		runOn(t, console, engine.ExecParams{SQL: "BEGIN", MaxRows: 1})
 		runOn(t, console, engine.ExecParams{SQL: "INSERT INTO t VALUES ('lost')", MaxRows: 1})
-		last.Signal(t.Context(), "KILL", last.cmd.Process.Pid)
-		<-last.Exited()
+		kill()
 		got := runOn(t, console, engine.ExecParams{SQL: "INSERT INTO t VALUES ('alone')", MaxRows: 1})
 		if !strings.Contains(got.failure().GetMessage(), "rolled back") {
 			t.Errorf("events = %s: %v", got.kinds(), got)
@@ -916,6 +924,42 @@ func TestShellLost(t *testing.T) {
 		}
 		if n := rows(t); n != 0 {
 			t.Errorf("%d rows were kept", n)
+		}
+	})
+
+	t.Run("as it commits", func(t *testing.T) {
+		if _, err := near.db.ExecContext(t.Context(), "CREATE TABLE read AS SELECT 1 AS v UNION ALL SELECT 2"); err != nil {
+			t.Fatal(err)
+		}
+		// Rows being read keep the file, which the commit waits for.
+		reading, err := near.db.QueryContext(t.Context(), "SELECT v FROM read")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = reading.Close() }()
+		if !reading.Next() {
+			t.Fatal(reading.Err())
+		}
+		db, kill := watched(t)
+		done := make(chan error, 1)
+		go func() {
+			_, err := db.ApplyDDL(t.Context(), []engine.Statement{engine.DDL("CREATE TABLE unheard (v)")})
+			done <- err
+		}()
+		for {
+			if _, err := os.Stat(file + "-journal"); err == nil {
+				break
+			}
+			select {
+			case err := <-done:
+				t.Fatalf("the change is over: %v", err)
+			case <-time.After(time.Millisecond):
+			}
+		}
+		time.Sleep(busyFor / 10)
+		kill()
+		if err := <-done; !errors.Is(err, engine.ErrCommitUnheard) {
+			t.Errorf("the commit: %v", err)
 		}
 	})
 

@@ -345,7 +345,10 @@ func (d *PostgreSQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send 
 			return fail(err)
 		}
 		for _, statement := range end {
-			if _, err := pc.Exec(qctx, statement).ReadAll(); err != nil {
+			if err := engine.Commit(qctx, func(ctx context.Context) error {
+				_, err := pc.Exec(ctx, statement).ReadAll()
+				return err
+			}, answered); err != nil {
 				return fail(err)
 			}
 		}
@@ -738,5 +741,5 @@ func (d *PostgreSQL) ApplyRoutine(ctx context.Context, plan engine.RoutinePlan) 
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return commitTx(ctx, tx)
 }

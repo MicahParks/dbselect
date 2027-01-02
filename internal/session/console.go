@@ -98,8 +98,8 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 		o.console.Close()
 		o.console = nil
 	case o.console.Lost():
-		if before != dbselectv1.TransactionState_TRANSACTION_STATE_NONE {
-			o.ended = fmt.Errorf("%w when the connection to the database was lost: run again to go on without it", ErrTransactionEnded)
+		if before != dbselectv1.TransactionState_TRANSACTION_STATE_NONE && !errors.Is(err, engine.ErrCommitUnheard) {
+			o.ended = fmt.Errorf("%w when the connection to the database was lost, unless a COMMIT was under way: run again to go on without it", ErrTransactionEnded)
 		}
 		o.console.Close()
 		o.console = nil

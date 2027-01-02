@@ -1,6 +1,7 @@
 package oracle
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -84,13 +85,14 @@ func (d *DB) catalogConn(ctx context.Context) (conn *sql.Conn, release func(), e
 }
 
 const (
-	bytesSession = "ALTER SESSION SET NLS_COMP = BINARY NLS_SORT = BINARY"
+	ownSession   = "ALTER SESSION SET NLS_COMP = "
+	bytesSession = ownSession + "BINARY NLS_SORT = BINARY"
 	settingsWait = 5 * time.Second
 )
 
 // own puts the session's own settings back.
 func (t textOrder) own() string {
-	return "ALTER SESSION SET NLS_COMP = " + engine.Literal(t.comp) + " NLS_SORT = " + engine.Literal(t.sort)
+	return ownSession + engine.Literal(t.comp) + " NLS_SORT = " + engine.Literal(t.sort)
 }
 
 // byBytes is catalog on q, a transaction, between whose statements fn's run.
@@ -101,14 +103,15 @@ func (d *DB) byBytes(ctx context.Context, q sqldb.Queryer, fn func() error) erro
 	if !ok || !d.text.compares() {
 		return fn()
 	}
-	if _, err := tx.ExecContext(ctx, bytesSession); err != nil {
-		return err
+	_, err := tx.ExecContext(ctx, bytesSession)
+	if err == nil {
+		err = fn()
 	}
-	if err := fn(); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(ctx, d.text.own())
-	return err
+	// The session outlives the transaction. A canceled one has ended already, and its connection is closed (watched).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settingsWait)
+	defer cancel()
+	_, own := tx.ExecContext(ctx, d.text.own())
+	return cmp.Or(err, own)
 }
 
 // oneRow is a row of the dictionary, read by Scan.

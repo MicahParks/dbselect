@@ -210,7 +210,7 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 				if current.defaultValue == "" {
 					current.defaultName = ""
 				} else {
-					again, err := d.properties(ctx, schema, name, "CONSTRAINT", current.defaultName)
+					again, err := d.properties(ctx, schema, name, "CONSTRAINT", current.defaultName, current.defaultName)
 					if err != nil {
 						return nil, err
 					}

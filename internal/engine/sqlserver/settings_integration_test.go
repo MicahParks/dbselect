@@ -29,12 +29,18 @@ func testIndexSettings(t *testing.T, _, url string) {
 		"CREATE UNIQUE CLUSTERED INDEX v_id ON settled.v (id) WITH (FILLFACTOR = 50, PAD_INDEX = ON, DATA_COMPRESSION = PAGE)",
 		"CREATE INDEX v_a ON settled.v (a) WITH (FILLFACTOR = 55, ALLOW_PAGE_LOCKS = OFF, DATA_COMPRESSION = ROW)",
 		"CREATE INDEX v_off ON settled.v (b) WITH (FILLFACTOR = 45, ALLOW_ROW_LOCKS = OFF)", "ALTER INDEX v_off ON settled.v DISABLE"}
+	for _, of := range []struct{ relation, name, kind string }{{"t", "t_pk", "CONSTRAINT"}, {"t", "t_u", "CONSTRAINT"}, {"t", "t_parts", "INDEX"}, {"t", "t_off", "INDEX"}, {"t", "t_plain", "INDEX"}, {"v", "v_id", "INDEX"}, {"v", "v_off", "INDEX"}} {
+		kind := map[string]string{"t": "TABLE", "v": "VIEW"}[of.relation]
+		setup = append(setup, "EXEC sys.sp_addextendedproperty 'MS_Description', 'it''s "+of.name+"', 'SCHEMA', 'settled', '"+kind+"', '"+of.relation+"', '"+of.kind+"', '"+of.name+"'")
+	}
 	et.Exec(t, db, setup...)
 	const settingsNow = `SELECT STRING_AGG(CONCAT(OBJECT_NAME(i.object_id), ' ', i.name, ' fill ', i.fill_factor, ' pad ', i.is_padded, ' rows ', i.allow_row_locks, ' pages ', i.allow_page_locks,
-		' last ', i.optimize_for_sequential_key, ' off ', i.is_disabled, ' on ', s.name, ' ', p.list, ' ', c.list), CHAR(10)) WITHIN GROUP (ORDER BY OBJECT_NAME(i.object_id), i.name)
+		' last ', i.optimize_for_sequential_key, ' off ', i.is_disabled, ' said ', e.said, ' on ', s.name, ' ', p.list, ' ', c.list), CHAR(10)) WITHIN GROUP (ORDER BY OBJECT_NAME(i.object_id), i.name)
 		FROM sys.indexes i JOIN sys.data_spaces s ON s.data_space_id = i.data_space_id
 		OUTER APPLY (SELECT STRING_AGG(p.data_compression_desc COLLATE DATABASE_DEFAULT, ',') WITHIN GROUP (ORDER BY p.partition_number) AS list FROM sys.partitions p WHERE p.object_id = i.object_id AND p.index_id = i.index_id) p
 		OUTER APPLY (SELECT STRING_AGG(COL_NAME(c.object_id, c.column_id), ',') WITHIN GROUP (ORDER BY c.key_ordinal) AS list FROM sys.index_columns c WHERE c.object_id = i.object_id AND c.index_id = i.index_id AND c.key_ordinal > 0) c
+		OUTER APPLY (SELECT CONVERT(varchar(50), e.value) AS said FROM sys.extended_properties e WHERE e.class = 7 AND e.major_id = i.object_id AND e.minor_id = i.index_id
+			OR e.class = 1 AND e.minor_id = 0 AND e.major_id = OBJECT_ID('settled.' + i.name)) e
 		WHERE OBJECT_SCHEMA_NAME(i.object_id) = 'settled'`
 	settings := func() []string {
 		t.Helper()
