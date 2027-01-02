@@ -1174,6 +1174,9 @@
 }
 
 .pane-scroll {
+  /* What it holds that only a screen reader is told is placed by it: placed by the window, each would make the window
+   * itself scroll, as far as the pane is long. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;

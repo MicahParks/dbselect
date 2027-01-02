@@ -47,12 +47,13 @@ func explain(ctx context.Context, tx pgx.Tx, sql string) (string, error) {
 	}
 	var text string
 	if version >= genericPlan {
-		sql = "EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) " + sql
+		const before = "EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) "
+		sql = before + sql
 		conn := tx.Conn().PgConn()
 		// The server refuses to prepare two statements. What it prepared it would plan with the values bound, so the
 		// statement is then sent as it is.
 		if _, err := conn.Prepare(ctx, "", sql, nil); err != nil {
-			return "", err
+			return "", parseError(err, before)
 		}
 		results, err := conn.Exec(ctx, sql).ReadAll()
 		if err != nil {
@@ -64,8 +65,9 @@ func explain(ctx context.Context, tx pgx.Tx, sql string) (string, error) {
 		return string(results[0].Rows[0][0]), nil
 	}
 	name := "dbselect_" + strings.ToLower(rand.Text())
-	if _, err := tx.Exec(ctx, "PREPARE "+name+" AS "+sql, pgx.QueryExecModeExec); err != nil {
-		return "", err
+	before := "PREPARE " + name + " AS "
+	if _, err := tx.Exec(ctx, before+sql, pgx.QueryExecModeExec); err != nil {
+		return "", parseError(err, before)
 	}
 	// The statement outlives the transaction, and behind a pooler the session.
 	err := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
@@ -425,7 +427,7 @@ func (d *PostgreSQL) PlanScans(ctx context.Context, q engine.PlannedQuery) ([]en
 	r := &scanReader{known: known, tables: map[string]engine.TableName{}}
 	var tables map[engine.TableName]*scannedTable
 	var cost float64
-	err := d.planning(ctx, func(tx pgx.Tx) error {
+	sql, err := d.replanned(ctx, q, sql, func(tx pgx.Tx, sql string) error {
 		text, err := explain(ctx, tx, sql)
 		if err != nil {
 			return err
@@ -692,7 +694,7 @@ const hypoSQL = `SELECT COALESCE((SELECT n.nspname FROM pg_catalog.pg_extension 
 func (d *PostgreSQL) TryIndex(ctx context.Context, q engine.PlannedQuery, x engine.NewIndex) (*engine.IndexTrial, error) {
 	var trial *engine.IndexTrial
 	sql, _ := plannable(q)
-	err := d.planning(ctx, func(tx pgx.Tx) error {
+	_, err := d.replanned(ctx, q, sql, func(tx pgx.Tx, sql string) error {
 		var schema string
 		if err := tx.QueryRow(ctx, hypoSQL).Scan(&schema); err != nil || schema == "" {
 			return err

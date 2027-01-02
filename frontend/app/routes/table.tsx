@@ -72,7 +72,7 @@ import { structureCount } from "~/table/structure";
 import { StructurePanel } from "~/table/structure-panel";
 import { testDataWhy, useOpenTestData } from "~/test-data/entry";
 import { openDocument, openDump } from "~/tools/open";
-import { relationIcons } from "~/workspace/catalog";
+import { relationIcons } from "~/workspace/kind-icons";
 import { useWorkspace } from "~/workspace/context";
 import { compareHref, diagramHref, tabHref } from "~/workspace/store";
 import { convertsFrom } from "~/convert/source";

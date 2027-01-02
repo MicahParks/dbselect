@@ -1,12 +1,11 @@
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
-import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { wordOf } from "~/files/kinds";
+import { RelationKind } from "~/gen/dbselect/v1/catalog_pb";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import { client } from "~/lib/api";
@@ -14,6 +13,7 @@ import { catalogQuery } from "~/lib/session";
 import { formatCount } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
 import { useWorkspace } from "~/workspace/context";
+import { relationIcons, routineIcon } from "~/workspace/kind-icons";
 import { useDump } from "./model";
 
 type Kind = "relation" | "sequence" | "routine";
@@ -35,7 +35,7 @@ export function dumpDefinitionQuery(
 
 const words: Record<Kind, { icon: IconDefinition; label: string; note: string }> = {
   relation: {
-    icon: faEye,
+    icon: relationIcons[RelationKind.VIEW],
     label: "view",
     note: "A dump holds a view's definition and none of its rows: a server works them out.",
   },
@@ -45,7 +45,7 @@ const words: Record<Kind, { icon: IconDefinition; label: string; note: string }>
     note: "Nothing in a dump runs. This is the sequence's text.",
   },
   routine: {
-    icon: faFunction,
+    icon: routineIcon,
     label: "function",
     note: "Nothing in a dump runs. This is the function's text.",
   },
@@ -70,7 +70,11 @@ export function DefinitionPane({
     .find((s) => s.name === schema)
     ?.routines.find((r) => kind === "routine" && r.id === value);
   const name = routine?.name ?? value;
-  const { icon, label, note } = words[kind];
+  const relation = catalog.data?.schemas
+    .find((s) => s.name === schema)
+    ?.relations.find((r) => kind === "relation" && r.name === value);
+  const { label, note } = words[kind];
+  const icon = relation ? relationIcons[relation.kind] : words[kind].icon;
   const word = wordOf(connection);
   const text = read.data?.definition;
   return (

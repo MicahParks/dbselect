@@ -438,31 +438,32 @@ const (
 const slack = 2 * time.Minute
 
 // filter is a condition for a server that every row SQLite keeps by a constraint meets, nil where there is none.
-// SQLite checks each row against the constraint itself all the same.
-func (r *relation) filter(column int, op comparison, v value) condition {
+// SQLite checks each row against the constraint itself all the same. wider is by how much it asks for more than the
+// constraint does, empty where it asks for the same.
+func (r *relation) filter(column int, op comparison, v value) (sent condition, wider string) {
 	c := &r.columns[column]
 	if r.file != nil || c.why != "" || c.hidden && op != notNull {
-		return nil
+		return nil, ""
 	}
 	f := r.fields[c.of]
 	name := r.side(f)
 	switch op {
 	case notNull:
-		return func(func(any) string) string { return name + " IS NOT NULL" }
+		return func(func(any) string) string { return name + " IS NOT NULL" }, ""
 	case isNull:
 		if f.Alone || f.Type.EmptyNull && f.Type.Kind == engine.KindBytes {
 			// A driver may hand over an empty one as NULL.
-			return nil
+			return nil, ""
 		}
 		mysql := r.source.Engine == dbselectv1.Engine_ENGINE_MYSQL || r.source.Engine == dbselectv1.Engine_ENGINE_MARIADB
 		if mysql && c.category == dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME {
 			// MySQL has a meaning of its own for IS NULL on a date: its zero date.
-			return nil
+			return nil, ""
 		}
-		return func(func(any) string) string { return name + " IS NULL" }
+		return func(func(any) string) string { return name + " IS NULL" }, ""
 	case equal:
 		if key, none, ok := r.keyText(column, v); ok && !none {
-			return r.in(column, []string{key})
+			return r.in(column, []string{key}), ""
 		}
 	}
 	switch c.class {
@@ -470,35 +471,41 @@ func (r *relation) filter(column int, op comparison, v value) condition {
 		if v.kind == text {
 			var ok bool
 			if v, ok = readNumber(v.text); !ok {
-				return nil
+				return nil, ""
 			}
 		}
 		if baseType(f) == "year" && (v.kind != integer || v.n < 1901 || v.n > 2155) {
 			// MySQL takes a number of two digits beside a YEAR for a year of this century or the last.
-			return nil
+			return nil, ""
 		}
 		digits, ok := numberLiteral(v)
 		sign, known := signs[op]
 		if !ok || !known {
-			return nil
+			return nil, ""
 		}
-		return func(func(any) string) string { return name + " " + sign + " " + digits }
+		return func(func(any) string) string { return name + " " + sign + " " + digits }, ""
 	case classFloat:
 		if v.kind == text {
 			var ok bool
 			if v, ok = readNumber(v.text); !ok {
-				return nil
+				return nil, ""
 			}
 		}
-		return floatFilter(name, op, v, f.Type.Bits)
+		if sent = floatFilter(name, op, v, f.Type.Bits); sent != nil {
+			wider = "a little"
+		}
+		return sent, wider
 	case classDate, classMoment:
 		m, ok := parseMoment(v.text)
 		if v.kind != text || !ok || !m.real() || !asked(m) {
-			return nil
+			return nil, ""
 		}
-		return momentFilter(name, op, m, f)
+		if wider = strconv.Itoa(int(slack/time.Minute)) + " minutes"; f.Type.Kind == engine.KindDate {
+			wider = "a day"
+		}
+		return momentFilter(name, op, m, f), wider
 	}
-	return nil
+	return nil, ""
 }
 
 // ranged reports a column that filter asks for a range of.

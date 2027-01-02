@@ -6,15 +6,14 @@ import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/split-panel/split-panel.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSplitPanel from "@awesome.me/webawesome-pro/dist/components/split-panel/split-panel.js";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
-import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
 import { faChartNetwork } from "@fortawesome/sharp-solid-svg-icons/faChartNetwork";
 import { faClone } from "@fortawesome/sharp-solid-svg-icons/faClone";
 import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
-import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faIndent } from "@fortawesome/sharp-solid-svg-icons/faIndent";
 import { faLocationCrosshairs } from "@fortawesome/sharp-solid-svg-icons/faLocationCrosshairs";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
@@ -54,6 +53,7 @@ import { catalogQuery, identity, routineQuery } from "~/lib/session";
 import { formatCount } from "~/lib/text";
 import { ReadFailure } from "~/table/read-failure";
 import { useAskWrite } from "~/workspace/confirm-writes";
+import { packageIcon, routineIcon } from "~/workspace/kind-icons";
 import { useWorkspace } from "~/workspace/context";
 import { pushHistory } from "~/workspace/history";
 import { useQueryCompletion } from "~/workspace/query-completion";
@@ -106,13 +106,13 @@ function kindOf(r: RoutineDetails): string {
 function Head({
   schema,
   name,
-  icon = faFunction,
+  icon = routineIcon,
   facts,
   children,
 }: {
   schema: string;
   name: string;
-  icon?: typeof faFunction;
+  icon?: IconDefinition;
   facts?: string;
   children?: ReactNode;
 }) {
@@ -572,7 +572,7 @@ function RoutineView({
       <Head
         schema={tab.schema}
         name={routine.name}
-        icon={isPackage ? faBox : faFunction}
+        icon={isPackage ? packageIcon : routineIcon}
         facts={isPackage ? undefined : factsOf(routine)}
       >
         <span className="chip">{kindOf(routine)}</span>

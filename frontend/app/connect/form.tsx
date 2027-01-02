@@ -17,6 +17,7 @@ import { Busy } from "~/components/feedback";
 import { Screen } from "~/components/screen";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
+import { DUMP_LETTERS } from "~/files/letters";
 import { openFiles, sayUnopened } from "~/files/open";
 import { connect } from "~/files/unlock";
 import {
@@ -26,7 +27,6 @@ import {
   type EngineTraits,
 } from "~/gen/dbselect/v1/connection_pb";
 import { configClient } from "~/lib/api";
-import { DUMP_MARK } from "~/dump/model";
 import { findDump } from "~/dump/open";
 import { engineMark, engineText } from "~/lib/engine";
 import { typed } from "~/lib/events";
@@ -270,7 +270,7 @@ export function ConnectionForm({
                   }
                 />
                 <span className="engine-mark" aria-hidden="true">
-                  {DUMP_MARK}
+                  {DUMP_LETTERS}
                 </span>
                 <span className="engine-tile-name">Dump or backup</span>
               </label>

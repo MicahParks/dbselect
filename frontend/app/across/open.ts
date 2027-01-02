@@ -3,7 +3,10 @@ import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 
 import { notify } from "~/components/toast";
+import { openLetters, savedLetters } from "~/files/letters";
+import type { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage, queryClient } from "~/lib/api";
+import { engineMark } from "~/lib/engine";
 import {
   catalogQuery,
   invalidateCatalog,
@@ -121,6 +124,22 @@ export function useListed(connectionId: string | undefined): Listed[] {
     () => (connectionId === undefined || !sources ? [] : listedOf(sources, catalog?.schemas)),
     [connectionId, sources, catalog],
   );
+}
+
+/** useLetters are the open and saved connections' two letters, which say what kind of file a connection to files is. */
+export function useLetters(): (source: {
+  connectionId: string;
+  name: string;
+  engine: Engine;
+}) => string {
+  const open = useSession().data?.connections;
+  const saved = useSavedConnections().data?.connections;
+  return useMemo(() => {
+    const byId = new Map((open ?? []).map((c) => [c.id, openLetters(c)]));
+    const byName = new Map((saved ?? []).map((c) => [c.name, savedLetters(c)]));
+    return ({ connectionId, name, engine }) =>
+      byId.get(connectionId) ?? byName.get(name) ?? engineMark(engine);
+  }, [open, saved]);
 }
 
 /** useColors are the open and saved connections' colors by name, for the marks a connection carries everywhere. */

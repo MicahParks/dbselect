@@ -291,7 +291,7 @@ function Clock({ live, narrow }: { live: Live; narrow: boolean }) {
     <span className="debug-clock" data-soon={soon ? "true" : undefined}>
       <span
         className="debug-clock-words"
-        title={`Left paused for ${minutesText(live.limit)}, it is stopped${live.noTransaction ? "" : " and rolled back"}, so that its locks are not held`}
+        title={`Once it has stood paused for ${minutesText(live.limit)}, it is stopped${live.noTransaction ? "" : " and rolled back"}, so that its locks are not held`}
       >
         {!narrow && <span className="debug-clock-ends">{ends} </span>}
         <span className="mono debug-clock-time">{timeLeft(live.endTime, now)}</span>

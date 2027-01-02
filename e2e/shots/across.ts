@@ -129,8 +129,8 @@ export const shots: Shot[] = [
   {
     ...shop,
     name: "query-across-window",
-    viewport: { width: 1280, height: 860 },
-    scene: (stage) => owed(stage, 412, true),
+    viewport: { width: 1280, height: 908 },
+    scene: (stage) => owed(stage, 460, true),
     pins: {
       connections: (page) =>
         page
@@ -148,8 +148,8 @@ export const shots: Shot[] = [
     // The sidebar is shut so that the plan stands beside the query at the docs' width.
     ...shop,
     name: "query-across",
-    viewport: { width: 1024, height: 760 },
-    scene: (stage) => owed(stage, 412, false),
+    viewport: { width: 1024, height: 808 },
+    scene: (stage) => owed(stage, 460, false),
   },
   {
     ...shop,

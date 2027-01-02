@@ -181,7 +181,7 @@
   },
   "connect-screen": {
     "width": 1280,
-    "height": 1176
+    "height": 1228
   },
   "connect-sqlite": {
     "width": 720,
@@ -249,11 +249,11 @@
   },
   "debugger": {
     "width": 1024,
-    "height": 900
+    "height": 950
   },
   "debugger-before": {
     "width": 734,
-    "height": 607
+    "height": 646
   },
   "debugger-condition": {
     "width": 702,
@@ -269,7 +269,7 @@
   },
   "debugger-oracle-window": {
     "width": 1280,
-    "height": 900
+    "height": 980
   },
   "debugger-returned": {
     "width": 1024,
@@ -443,7 +443,7 @@
   },
   "missing-index-finding": {
     "width": 686,
-    "height": 677
+    "height": 607
   },
   "missing-index-not-tried": {
     "width": 686,
@@ -508,7 +508,7 @@
   },
   "query-across": {
     "width": 1024,
-    "height": 760
+    "height": 808
   },
   "query-across-dump": {
     "width": 1280,
@@ -524,12 +524,12 @@
   },
   "query-across-window": {
     "width": 1280,
-    "height": 860,
+    "height": 908,
     "pins": {
-      "connections": [3.4, 35.5],
-      "names": [21.4, 20.1],
-      "sent": [72.7, 25],
-      "result": [21.4, 66.7]
+      "connections": [3.4, 33.6],
+      "names": [21.4, 19],
+      "sent": [72.7, 23.7],
+      "result": [21.4, 68.5]
     }
   },
   "query-parameters": {

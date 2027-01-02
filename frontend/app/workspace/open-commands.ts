@@ -1,19 +1,17 @@
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
-import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
-import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
-import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { useNavigate } from "react-router";
 
 import { type Command, useCommands } from "~/components/palette";
-import { RelationKind, type Schema } from "~/gen/dbselect/v1/catalog_pb";
+import type { Schema } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
 import { can } from "~/lib/engine";
 import { refreshSaved, subfolderOf, useFolder } from "~/lib/folder";
 import { label, rememberConnection } from "~/lib/session";
 import { chartIconOf, dashboardIcon, useConnectionCharts } from "./chart-list";
 import { useWorkspace } from "./context";
+import { packageIcon, relationIcons, routineIcon } from "./kind-icons";
 import { useOfferedQueries } from "./query-list";
 import { chartHref, dashboardHref, queryHref, routineHref, tabHref } from "./store";
 
@@ -90,18 +88,25 @@ export function useOpenCommands(connections: Connection[], schemas: Schema[] | u
         group: "Tables",
         label: rel.name,
         detail: schema.name,
-        icon:
-          rel.kind === RelationKind.VIEW || rel.kind === RelationKind.MATERIALIZED_VIEW
-            ? faEye
-            : faTable,
+        icon: relationIcons[rel.kind],
         keywords: rel.comment,
         run: () => void navigate(tabHref(connection.id, store.openTable(schema.name, rel.name))),
       })),
     ),
     ...(can(connection, Capability.ROUTINES) ? (schemas ?? []) : []).flatMap((schema) =>
       [
-        ...schema.routines.map((r) => ({ name: r.name, id: r.id, detail: `(${r.arguments})` })),
-        ...schema.packages.map((p) => ({ name: p.name, id: p.name, detail: "package" })),
+        ...schema.routines.map((r) => ({
+          name: r.name,
+          id: r.id,
+          detail: `(${r.arguments})`,
+          icon: routineIcon,
+        })),
+        ...schema.packages.map((p) => ({
+          name: p.name,
+          id: p.name,
+          detail: "package",
+          icon: packageIcon,
+        })),
       ]
         .filter((r) => r.id !== "")
         .map((r) => ({
@@ -109,7 +114,7 @@ export function useOpenCommands(connections: Connection[], schemas: Schema[] | u
           group: "Functions",
           label: `${schema.name}.${r.name}`,
           detail: r.detail,
-          icon: faFunction,
+          icon: r.icon,
           keywords: "function procedure routine source",
           run: () => void navigate(routineHref(connection.id, schema.name, r.id)),
         })),

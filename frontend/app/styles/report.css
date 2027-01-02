@@ -131,13 +131,20 @@
   font-size: var(--db-font-size-data);
 }
 
-/* The query a suggestion is for, on one line: all of it is under Show SQL. */
+/* The query a suggestion is for, on one line: Show SQL opens it whole where it stands. */
 .finding-query {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.finding-plan dd > .ddl {
+  flex: 1 1 100%;
+  max-height: 10rem;
+  margin: 0;
+  white-space: pre-wrap;
 }
 
 /* The cost a planner gave with the index and without, the one fact here that was tried: two bars to one scale. */

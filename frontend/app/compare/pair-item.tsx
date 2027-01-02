@@ -86,6 +86,11 @@ export function TableNotes({ table, result }: { table: DataTable; result?: DataT
   );
 }
 
+/** sameKey reports a key the customer picked, which the pair's chip says already. */
+function sameKey(used: readonly string[], picked: readonly string[]) {
+  return used.length === picked.length && used.every((column, i) => column === picked[i]);
+}
+
 /**
  * PairItem is one pair of tables before a compare: its box, its key, the planners' row estimates, what a sync of
  * it will meet, and in chips what narrows it. The narrowing itself is folded under it.
@@ -136,7 +141,7 @@ export function PairItem({
           </span>
         </wa-checkbox>
         {why !== "" && <span className="diff-reason pair-why">Not compared: {why}.</span>}
-        {table.key.length > 0 && (
+        {table.key.length > 0 && !sameKey(table.key, narrow.key) && (
           <span className="diff-text text-quiet">
             key <span className="mono">{table.key.join(", ")}</span>
           </span>

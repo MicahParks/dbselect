@@ -9,9 +9,6 @@ import { client } from "~/lib/api";
 import { engineName } from "~/lib/engine";
 import { countOf, formatBytes, formatCount, listOf } from "~/lib/text";
 
-/** DUMP_MARK is a dump's two letters, where a connection's are its engine's. */
-export const DUMP_MARK = "DU";
-
 /** kindOf is what a connection is to, in a word: its engine, or that it is a dump. */
 export function kindOf(connection: Connection): string {
   if (!isDump(connection)) {

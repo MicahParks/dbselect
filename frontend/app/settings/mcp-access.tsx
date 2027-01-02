@@ -26,7 +26,8 @@ import {
 } from "~/gen/dbselect/v1/connection_pb";
 import { FILTER_FROM } from "~/connect/saved-card";
 import { configClient } from "~/lib/api";
-import { engineMark, engineName } from "~/lib/engine";
+import { savedLetters } from "~/files/letters";
+import { engineName } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { useMedia } from "~/lib/media";
 import { accessAllowed, accessLevels, accessText, aiReadOnly, asksToRead } from "~/lib/mcp";
@@ -155,7 +156,7 @@ export function McpAccessList({
                 >
                   {flash.name === c.name && <span key={flash.round} className="setting-flash" />}
                   <span className="engine-mark" aria-hidden="true">
-                    {engineMark(c.engine)}
+                    {savedLetters(c)}
                   </span>
                   <div className="access-row-text">
                     <span className="access-row-name">{c.name}</span>

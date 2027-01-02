@@ -364,13 +364,13 @@ export const shots: Shot[] = [
   {
     ...ledger,
     name: "debugger-oracle-window",
-    viewport: { width: 1280, height: 900 },
+    viewport: { width: 1280, height: 980 },
     scene: (stage) => charging(stage, true),
   },
   {
     ...ledger,
     name: "debugger",
-    viewport: { width: 1024, height: 900 },
+    viewport: { width: 1024, height: 950 },
     scene: (stage) => charging(stage, false),
   },
   {

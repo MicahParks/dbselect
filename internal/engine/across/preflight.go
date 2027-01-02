@@ -119,6 +119,9 @@ func (d *reading) describe(p *plan, keys bool) *Read {
 	}
 	out.Whole = (len(p.on) > 0 || p.looped) && !out.ByKeys || d.byPlace(r)
 	out.Kept = slices.Clone(p.kept)
+	if r.file == nil && !d.byPlace(r) {
+		out.Kept = append(out.Kept, p.wider...)
+	}
 	if out.Whole || keys && !p.served {
 		if why := d.whyWhole(p, keys); why != "" {
 			out.Kept = append(out.Kept, why)

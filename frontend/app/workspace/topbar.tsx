@@ -48,15 +48,15 @@ import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Reasoned } from "~/components/toolbar";
 import { UpdateBadge } from "~/components/update";
-import { fileMark } from "~/backup/words";
 import { AccessChip } from "~/access/about";
 import { DumpChips } from "~/dump/status";
-import { DUMP_MARK, unfinished, useDump } from "~/dump/model";
+import { unfinished, useDump } from "~/dump/model";
 import { isWholeFile, wordOf } from "~/files/kinds";
+import { openLetters } from "~/files/letters";
 import { isDump, isFiles } from "~/files/model";
 import { Capability, McpAccess } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage } from "~/lib/api";
-import { can, engineMark, lacks } from "~/lib/engine";
+import { can, lacks } from "~/lib/engine";
 import { own, selectedValue } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import {
@@ -594,7 +594,7 @@ export function TopBar({
         >
           <span className="connection-switch-face">
             <span className="engine-mark" aria-hidden="true">
-              {dumped ? fileMark(connection, DUMP_MARK) : engineMark(connection.engine)}
+              {openLetters(connection)}
             </span>
             <span className="connection-switch-text">
               <strong className="truncate">{label(connection)}</strong>

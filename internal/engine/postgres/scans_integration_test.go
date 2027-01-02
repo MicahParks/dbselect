@@ -120,6 +120,12 @@ func testSuggestIndexes(t *testing.T, url string) {
 				Want: []string{"Orders: customer_id"}},
 			"a value as it was typed": {SQL: `SELECT * FROM suggest."Orders" o WHERE o.customer_id = 7 -- mine`, Typed: true,
 				Want: []string{"Orders: customer_id"}},
+			// pg_stat_statements puts a parameter where the server reads only a value written out.
+			"a value after its type's name": {SQL: `SELECT id, created_at + interval $1 hour, extract($2 from created_at), day - date $3 FROM suggest."Orders" WHERE customer_id = $4 AND created_at < timestamp with time zone $5`,
+				Run:  `SELECT id, created_at + interval '1' hour, extract(epoch from created_at), day - date '2020-01-01' FROM suggest."Orders" WHERE customer_id = 7 AND created_at < timestamp with time zone '2030-01-01'`,
+				Want: []string{"Orders: customer_id"}},
+			"a parameter the server reads nowhere":        {SQL: `SELECT * FROM suggest."Orders" WHERE customer_id IN ($1 $2)`, Passed: "pg_stat_statements keeps it with a number in place of a value"},
+			"a parameter the server reads nowhere, typed": {SQL: `SELECT * FROM suggest."Orders" WHERE customer_id IN ($1 $2)`, Typed: true, Passed: `The database could not plan it: syntax error at or near "$2"`},
 			"a name by the type its index has": {SQL: `SELECT * FROM suggest."Orders" WHERE code = $1`, Run: `SELECT * FROM suggest."Orders" WHERE code = 'k7'`,
 				Want: []string{"Orders: code"}},
 			"a value, a sort, and a limit": {SQL: `SELECT * FROM suggest."Orders" WHERE stage = $1 ORDER BY created_at DESC LIMIT $2`, Calls: 5, Returned: 20,

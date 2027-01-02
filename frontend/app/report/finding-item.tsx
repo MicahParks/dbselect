@@ -77,17 +77,24 @@ function Tried({ finding: f, cost }: { finding: IndexFinding; cost: Cost | undef
   );
 }
 
-/** Plan is what a suggestion rests on, each fact under its own name: the query, its plan now, and the index tried or not. */
+/**
+ * Plan is what a suggestion rests on, each fact under its own name: the query, its plan now, and the index tried or not.
+ * The query is one line until the finding is open, and whole then.
+ */
 function Plan({
   finding: f,
   allMillis,
   since,
   cautions,
+  open,
+  queryId,
 }: {
   finding: IndexFinding;
   allMillis: number;
   since?: Timestamp;
   cautions: readonly string[];
+  open: boolean;
+  queryId: string;
 }) {
   const first = f.queries[0]!;
   const share = shareOf(f, allMillis);
@@ -107,8 +114,12 @@ function Plan({
     <dl className="finding-plan">
       <div>
         <dt className="eyebrow">For {countOf(f.queries.length, "query", "queries")}</dt>
-        <dd>
-          <span className="finding-query mono">{oneLine(first.query?.query ?? "")}</span>
+        <dd id={queryId}>
+          {open ? (
+            <SqlText text={first.query?.query ?? ""} label="The query it is for" />
+          ) : (
+            <span className="finding-query mono">{oneLine(first.query?.query ?? "")}</span>
+          )}
           {beside.length > 0 && <span className="text-quiet">{beside.join(", ")}</span>}
         </dd>
       </div>
@@ -181,11 +192,15 @@ function Evidence({
   report,
   shared,
   allMillis,
+  open,
+  queryId,
 }: {
   finding: IndexFinding;
   report: IndexReport;
   shared: readonly string[];
   allMillis: number;
+  open: boolean;
+  queryId: string;
 }) {
   const since = report.indexUse?.sinceTime;
   const servers = report.indexUse?.counted ?? 0;
@@ -256,7 +271,14 @@ function Evidence({
         ) : (
           <span className="chip chip-quiet">comparison to change</span>
         )}
-        <Plan finding={f} allMillis={allMillis} since={since} cautions={own} />
+        <Plan
+          finding={f}
+          allMillis={allMillis}
+          since={since}
+          cautions={own}
+          open={open}
+          queryId={queryId}
+        />
       </>
     );
   }
@@ -289,8 +311,12 @@ function Evidence({
   );
 }
 
-/** Why is what a suggested index rests on: a sentence for each column, and the queries it came from. */
+/**
+ * Why is what a suggested index rests on beyond its first query, which stands whole over it with its own figures: a
+ * sentence for each column, and the other queries it came from.
+ */
 function Why({ finding: f, allMillis }: { finding: IndexFinding; allMillis: number }) {
+  const others = f.queries.slice(1);
   return (
     <>
       {f.reasons.length > 0 && (
@@ -303,25 +329,29 @@ function Why({ finding: f, allMillis }: { finding: IndexFinding; allMillis: numb
           </ol>
         </div>
       )}
-      <div className="finding-why">
-        <span className="eyebrow">{f.queries.length === 1 ? "Its query" : "Its queries"}</span>
-        <ul>
-          {f.queries.map((q, i) => {
-            const time = q.query?.totalMillis ?? 0;
-            const said = [
-              allMillis > 0 && time > 0 && `${partText(time / allMillis)} of the time`,
-              scanText(q),
-              costText(q),
-            ].filter((text) => text !== false && text !== "");
-            return (
-              <li key={i}>
-                <SqlText text={q.query?.query ?? ""} label="A query it is for" />
-                <span>{said.join("; ")}.</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {others.length > 0 && (
+        <div className="finding-why">
+          <span className="eyebrow">
+            {others.length === 1 ? "Its other query" : "Its other queries"}
+          </span>
+          <ul>
+            {others.map((q, i) => {
+              const time = q.query?.totalMillis ?? 0;
+              const said = [
+                allMillis > 0 && time > 0 && `${partText(time / allMillis)} of the time`,
+                scanText(q),
+                costText(q),
+              ].filter((text) => text !== false && text !== "");
+              return (
+                <li key={i}>
+                  <SqlText text={q.query?.query ?? ""} label="Another query it is for" />
+                  <span>{said.join("; ")}.</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </>
   );
 }
@@ -371,9 +401,18 @@ export function FindingItem({
   onOpen: (on: boolean) => void;
 }) {
   const detail = useId();
+  const query = useId();
   const statement = statementOf(f, form);
   const compares = f.coveringIndex !== "" && f.coveringDefinition !== "";
   const shows = statement !== undefined || f.definition !== "" || f.queries.length > 0;
+  // A comparison to change has one query and nothing else to open: the query opens whole where it stands.
+  const detailed =
+    statement !== undefined ||
+    f.definition !== "" ||
+    f.widensDefinition !== "" ||
+    f.reasons.length > 0 ||
+    f.queries.length > 1;
+  const opened = [f.queries.length > 0 && query, detailed && detail].filter((id) => id !== false);
   const what = f.kind === IndexFindingKind.MISMATCH ? "queries" : "SQL";
   const name = `${f.index} on ${f.schema}.${f.table}`;
   const named = (
@@ -411,14 +450,21 @@ export function FindingItem({
         ) : (
           <span className="finding-unboxed">{named}</span>
         )}
-        <Evidence finding={f} report={report} shared={shared} allMillis={allMillis} />
+        <Evidence
+          finding={f}
+          report={report}
+          shared={shared}
+          allMillis={allMillis}
+          open={open}
+          queryId={query}
+        />
         <span className="finding-actions">
           {shows && (
             <wa-button
               size="s"
               appearance="plain"
               aria-expanded={open}
-              aria-controls={open ? detail : undefined}
+              aria-controls={open ? opened.join(" ") : undefined}
               onClick={() => onOpen(!open)}
             >
               <span slot="start">
@@ -433,7 +479,7 @@ export function FindingItem({
             <span className="wa-visually-hidden"> {name}</span>
           </wa-button>
         </span>
-        {open && (
+        {open && detailed && (
           <div id={detail} className="diff-detail">
             {compares && (
               <>

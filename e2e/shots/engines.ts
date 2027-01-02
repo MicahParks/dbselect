@@ -142,7 +142,7 @@ async function checkResults(stage: Stage) {
 export const shots: Shot[] = [
   {
     name: "connect-screen",
-    viewport: { width: 1280, height: 1176 },
+    viewport: { width: 1280, height: 1228 },
     scene: ({ page }) => savedConnections(page),
   },
   {

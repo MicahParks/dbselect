@@ -673,8 +673,9 @@ export function Preflight({
                 ))}
               </wa-select>
               <p className="field-hint">
-                A paused routine keeps its locks. Left that long it is stopped and rolled back;
-                while it is paused you can ask for the time again.
+                A paused routine keeps its locks, so one that stands paused this long is stopped
+                {data.commitsItself ? "" : " and rolled back"}. While it is paused, More time starts
+                the count again.
                 {connection.confirmWrites &&
                   " This connection confirms writes, so it starts short."}
               </p>
@@ -827,7 +828,7 @@ export function Effects({ check, limit }: { check: CheckDebugResponse; limit?: n
       )}
       {limit !== undefined && limit > 0 && (
         <p className="stage-note">
-          Left paused for {minutesText(limit)}, it is stopped
+          Once it has stood paused for {minutesText(limit)}, it is stopped
           {check.commitsItself ? "" : " and rolled back"}.
         </p>
       )}

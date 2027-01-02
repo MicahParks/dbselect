@@ -3,16 +3,9 @@ import type { Connection } from "~/gen/dbselect/v1/connection_pb";
 import type { Dump, DumpTable } from "~/gen/dbselect/v1/dump_pb";
 import { countOf, listOf } from "~/lib/text";
 
-/** BACKUP_MARK is a SQL Server backup's two letters, where a connection's are its engine's. */
-const BACKUP_MARK = "BA";
-
 /** isBackup reports a connection that is a SQL Server backup, whose tables are read out of its pages. */
 export function isBackup(connection: Connection): boolean {
   return isDump(connection) && connection.files?.files[0]?.backup !== undefined;
-}
-
-export function fileMark(connection: Connection, dump: string): string {
-  return isBackup(connection) ? BACKUP_MARK : dump;
 }
 
 /** doubtful are a backup's tables that may not hold the rows a restore would give. */

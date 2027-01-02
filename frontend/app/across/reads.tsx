@@ -8,12 +8,12 @@ import type { CSSProperties } from "react";
 
 import type { AcrossSource, SourceRead } from "~/gen/dbselect/v1/across_pb";
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
-import { engineMark, engineName } from "~/lib/engine";
+import { engineName } from "~/lib/engine";
 import { markOf } from "~/lib/mark";
 import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
 import { ASKS_FROM, expects, howOf, howWords, large, tableOf, type How } from "./model";
-import { useColors } from "./open";
+import { useColors, useLetters } from "./open";
 
 /** Phase is when the reads are shown: before a run, during it, or after. */
 export type Phase = "plan" | "live" | "done";
@@ -71,6 +71,7 @@ export function ReadsList({
   asked?: number;
 }) {
   const colorOf = useColors();
+  const lettersOf = useLetters();
   return (
     <ol className="reads" aria-label="What each connection is asked">
       {reads.map((read, i) => {
@@ -112,7 +113,7 @@ export function ReadsList({
               <div className="read-facts">
                 <span className="read-source">
                   <span className="engine-mark read-engine" aria-hidden="true">
-                    {engineMark(engine)}
+                    {lettersOf({ connectionId: read.connectionId, name: read.connection, engine })}
                   </span>
                   <span className="truncate">
                     {read.connection}

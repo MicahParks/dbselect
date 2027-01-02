@@ -21,7 +21,8 @@ import {
   McpAccess,
   type SavedConnection,
 } from "~/gen/dbselect/v1/connection_pb";
-import { engineMark, engineName } from "~/lib/engine";
+import { savedLetters } from "~/files/letters";
+import { engineName } from "~/lib/engine";
 import { selectedValue } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import { accessText } from "~/lib/mcp";
@@ -109,7 +110,7 @@ export function SavedCard({
     >
       <header className="connection-card-head">
         <span className="engine-mark engine-mark-l" aria-hidden="true">
-          {engineMark(c.engine)}
+          {savedLetters(c)}
         </span>
         <div className="connection-card-title">
           <h2 className="truncate">{c.name}</h2>

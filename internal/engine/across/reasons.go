@@ -41,15 +41,20 @@ func (r *relation) unsent(all []zombiezen.IndexConstraint, at int) string {
 			return ""
 		}
 	}
-	said := of.name + " " + sign
+	return said(of, c) + " is checked by dbSelect: " + r.whyUnsent(of, c)
+}
+
+// said is a condition on a column as its statement writes it.
+func said(of *column, c zombiezen.IndexConstraint) string {
+	out := of.name + " " + writtenAs[c.Op]
 	if c.Op != zombiezen.IndexConstraintIsNull && c.Op != zombiezen.IndexConstraintIsNotNull {
 		value := "…"
 		if c.RValueKnown {
 			value = shownValue(argument(c.RValue))
 		}
-		said += " " + value
+		out += " " + value
 	}
-	return said + " is checked by dbSelect: " + r.whyUnsent(of, c)
+	return out
 }
 
 func (r *relation) whyUnsent(of *column, c zombiezen.IndexConstraint) string {

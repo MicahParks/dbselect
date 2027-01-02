@@ -31,8 +31,9 @@ type plan struct {
 	// on are the columns whose values the rows are looked up by, and served whether the server finds them by an index.
 	on     []int
 	served bool
-	// kept are the conditions the server is not asked by, each with why.
-	kept []string
+	// kept are the conditions the server is not asked by, each with why, and wider those it is asked by for more rows
+	// than they keep.
+	kept, wider []string
 	// looped is a scan begun once for each row of the tables before it.
 	looped bool
 	// rows is how many a scan, or a lookup, finds about, and scanned how many the conditions of where leave.
@@ -125,8 +126,11 @@ func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, e
 			// Nothing is equal to NULL, or less: SQLite says so itself.
 			continue
 		}
-		if f := r.filter(c.Column, op, v); f != nil {
+		if f, wider := r.filter(c.Column, op, v); f != nil {
 			p.where = append(p.where, f)
+			if why := said(of, c) + " is sent " + wider + " wider and checked by dbSelect: a server may round the value"; wider != "" && !slices.Contains(p.wider, why) {
+				p.wider = append(p.wider, why)
+			}
 			pass(i)
 			rows = max(rows*r.share(c.Column, op, all), 1)
 		}

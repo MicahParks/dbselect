@@ -403,7 +403,8 @@ const text: Record<Engine, EngineText> = {
   },
 };
 
-// marks are each engine's two letters, drawn in a block where a connection is named.
+// marks are each engine's two letters, drawn in a block where a connection is named. A connection to files has those
+// of the kind of file it is (files/letters.ts), and these where its files are of several.
 const marks: Record<Engine, string> = {
   [Engine.UNSPECIFIED]: "DB",
   [Engine.POSTGRESQL]: "PG",
@@ -422,7 +423,7 @@ const marks: Record<Engine, string> = {
   [Engine.VALKEY]: "VK",
   [Engine.ELASTICSEARCH]: "ES",
   [Engine.OPENSEARCH]: "OS",
-  [Engine.FILES]: "CS",
+  [Engine.FILES]: "FI",
   [Engine.ACCESS]: "AC",
   [Engine.ACROSS]: "AX",
 };

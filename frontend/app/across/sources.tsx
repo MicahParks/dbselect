@@ -14,26 +14,28 @@ import { useMatch, useNavigate } from "react-router";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import type { AcrossSource } from "~/gen/dbselect/v1/across_pb";
-import { engineMark, engineName } from "~/lib/engine";
+import { engineName } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import { catalogQuery } from "~/lib/session";
-import { Branch, relationIcons } from "~/workspace/catalog";
+import { Branch } from "~/workspace/catalog";
+import { relationIcons } from "~/workspace/kind-icons";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import { unquoted, written } from "./model";
-import { refreshSources, useColors, useListed, useSources } from "./open";
+import { refreshSources, useColors, useLetters, useListed, useSources } from "./open";
 import { useOpenSource } from "./open-sources";
 import { writeName } from "./written";
 
 /** SourceName is a connection as the sidebar names it: its color, its engine, its name in SQL, and as it is saved. */
 function SourceName({ source }: { source: AcrossSource }) {
   const colorOf = useColors();
+  const lettersOf = useLetters();
   return (
     <span className="across-source">
       <span className="mark-swatch" aria-hidden="true" {...markOf(colorOf(source))}></span>
       <span className="engine-mark across-source-engine" title={engineName(source.engine)}>
-        {engineMark(source.engine)}
+        {lettersOf(source)}
       </span>
       <span className="across-source-names">
         <span className="mono across-source-sql truncate">{source.sqlName}</span>

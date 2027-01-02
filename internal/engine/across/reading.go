@@ -235,7 +235,7 @@ func (d *reading) query(p *plan, later []value) query {
 		if later == nil || later[i].kind == null {
 			continue
 		}
-		if c := p.relation.filter(f.column, f.op, later[i]); c != nil {
+		if c, _ := p.relation.filter(f.column, f.op, later[i]); c != nil {
 			q.where = append(q.where, c)
 		}
 	}

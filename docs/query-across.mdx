@@ -69,9 +69,11 @@ While the query runs, the same list counts the rows and bytes that have arrived.
 
 dbSelect always asks for only the columns you use. It sends a condition if the server is sure to return every row that meets it, then checks each row again itself. If a condition compares one column with a value and stays here, the plan gives the reason. It doesn't list other conditions that stay here, such as `lower(email) = 'a@b.c'` or an `OR` of two columns.
 
+A server may round a date, a time, or a fraction. So dbSelect sends a range on one a little wider: a date by a day, a time by 2 minutes. The plan names each such range under the statement, and dbSelect's own check keeps only the rows you asked for.
+
 | Condition                                          | Sent to the server                                                        |
 | -------------------------------------------------- | ------------------------------------------------------------------------- |
-| `=`, `<`, `>`, and `BETWEEN` on a number or a date | Yes                                                                       |
+| `=`, `<`, `>`, and `BETWEEN` on a number or a date | Yes, a date's range a day wider                                           |
 | `=` or `IN` on text, or on a UUID                  | Yes, for most types of column                                             |
 | `IS NULL` and `IS NOT NULL`                        | Yes, except a few cases in which a server's empty value looks like `NULL` |
 | `<`, `>`, and `LIKE` on text                       | No: databases sort and match text differently                             |

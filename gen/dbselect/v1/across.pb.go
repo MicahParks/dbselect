@@ -1172,8 +1172,9 @@ type SourceRead_builder struct {
 	Times *uint64
 	// ended is a read that came to its last row.
 	Ended *bool
-	// kept says why the server is not asked for less: a sentence for each condition on the table that is not sent, and one
-	// for a table that whole keeps in memory. A condition on what a function makes of a column is not among them.
+	// kept says why the server is not asked for less: a sentence for each condition on the table that is not sent or is
+	// sent wider than it is, and one for a table that whole keeps in memory. A condition on what a function makes of a
+	// column is not among them.
 	Kept []string
 }
 

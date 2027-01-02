@@ -8,20 +8,13 @@ import "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
 import "@awesome.me/webawesome-pro/dist/components/tree/tree.js";
 import type WaTreeItem from "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
-import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
-import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
-import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
-import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
-import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faShapes } from "@fortawesome/sharp-solid-svg-icons/faShapes";
 import { faSliders } from "@fortawesome/sharp-solid-svg-icons/faSliders";
-import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
-import { faTableColumns } from "@fortawesome/sharp-solid-svg-icons/faTableColumns";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
@@ -35,12 +28,7 @@ import { DumpHead, DumpMark } from "~/dump/status";
 import { FileChanged } from "~/files/file-changed";
 import { fileIcon, fileName, isDataFiles, isDump, isFiles } from "~/files/model";
 import { openFiles } from "~/files/open";
-import {
-  type Package,
-  type Relation,
-  RelationKind,
-  type Routine,
-} from "~/gen/dbselect/v1/catalog_pb";
+import { type Package, type Relation, type Routine } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
 import { typed } from "~/lib/events";
@@ -49,17 +37,8 @@ import { typesColumns } from "~/table/import/types";
 import { NewTableDialog } from "~/table/new-table";
 import { filterSchemas, schemaSize } from "./catalog-filter";
 import { useWorkspace } from "./context";
+import { packageIcon, relationIcons, routineIcon } from "./kind-icons";
 import { routineHref, tabHref } from "./store";
-
-/** relationIcons is the icon of each kind of relation, in the catalog and at the head of its tab. */
-export const relationIcons = {
-  [RelationKind.TABLE]: faTable,
-  [RelationKind.PARTITIONED_TABLE]: faTableColumns,
-  [RelationKind.VIEW]: faEye,
-  [RelationKind.MATERIALIZED_VIEW]: faLayerGroup,
-  [RelationKind.FOREIGN_TABLE]: faPlug,
-  [RelationKind.UNSPECIFIED]: faTable,
-};
 
 export function Catalog() {
   const { connection, store } = useWorkspace();
@@ -312,7 +291,7 @@ export function Catalog() {
                   })}
                   {schema.routines.length > 0 && (
                     <Branch
-                      label={<GroupLabel icon={faFunction}>Functions</GroupLabel>}
+                      label={<GroupLabel icon={routineIcon}>Functions</GroupLabel>}
                       count={schema.routines.length}
                       expanded={needle !== ""}
                     >
@@ -327,7 +306,7 @@ export function Catalog() {
                   )}
                   {schema.packages.length > 0 && (
                     <Branch
-                      label={<GroupLabel icon={faBox}>Packages</GroupLabel>}
+                      label={<GroupLabel icon={packageIcon}>Packages</GroupLabel>}
                       count={schema.packages.length}
                       expanded={needle !== ""}
                     >

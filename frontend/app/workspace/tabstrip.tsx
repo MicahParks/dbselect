@@ -9,14 +9,12 @@ import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare"
 import { faChartNetwork } from "@fortawesome/sharp-solid-svg-icons/faChartNetwork";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
-import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faRightLongToLine } from "@fortawesome/sharp-solid-svg-icons/faRightLongToLine";
-import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -43,17 +41,17 @@ import { readRecipe, yours } from "~/test-data/model";
 import { fillingIn, forgetTestData } from "~/test-data/store";
 import { debuggingTab, debugs, stoppedSays, useDebugging } from "~/debug/store";
 import { DebugMark } from "~/debug/tab-mark";
+import { catalogQuery } from "~/lib/session";
 import { closeConsole, isOpen, useTransactions } from "./consoles";
 import { chartIcons, dashboardIcon } from "./chart-list";
 import { useWorkspace } from "./context";
+import { tabIcon } from "./kind-icons";
 import { hrefAfter, type Tab, tabHref, tabShown, tabTitle as titleOf, useTabs } from "./store";
 import { tabPlace } from "./tab-place";
 
 const icons = {
   query: faTerminal,
-  table: faTable,
   sequence: faListOl,
-  routine: faFunction,
   dump: faFileZipper,
   activity: faHeartPulse,
   jobs: faCalendarClock,
@@ -82,6 +80,9 @@ export function TabStrip() {
       .join(" "),
   ).split(" ");
   const transactions = useTransactions(connection.id);
+  const schemas = useQuery(catalogQuery(connection.id, false)).data?.schemas;
+  const iconOf = (tab: Tab) =>
+    tab.kind === "table" || tab.kind === "routine" ? tabIcon(tab, schemas) : icons[tab.kind];
   // The strip is drawn again as a debugger starts or ends, so what a close asks is true of it.
   useDebugging(connection.id);
   const navigate = useNavigate();
@@ -223,7 +224,7 @@ export function TabStrip() {
               className={tab === shown ? "tab-link active" : "tab-link"}
               aria-current={tab === shown ? "page" : undefined}
             >
-              <FontAwesomeIcon icon={icons[tab.kind]} className="tab-icon" fixedWidth />
+              <FontAwesomeIcon icon={iconOf(tab)} className="tab-icon" fixedWidth />
               <span className="tab-title truncate">{tabTitle(tab)}</span>
               {pendingOf(tab) > 0 && (
                 <span className="tab-pending">
@@ -300,7 +301,7 @@ export function TabStrip() {
           <span className="eyebrow menu-label">{tabs.length} open tabs</span>
           {tabs.map((tab) => (
             <wa-dropdown-item key={tab.id} value={tab.id} type="checkbox" checked={tab === shown}>
-              <FontAwesomeIcon slot="icon" icon={icons[tab.kind]} fixedWidth />
+              <FontAwesomeIcon slot="icon" icon={iconOf(tab)} fixedWidth />
               {tabTitle(tab)}
             </wa-dropdown-item>
           ))}

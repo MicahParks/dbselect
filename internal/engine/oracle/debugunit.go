@@ -455,10 +455,14 @@ func (d *DB) PlanPrepareDebug(ctx context.Context, units []*dbselectv1.DebugUnit
 	if len(changed) == 0 {
 		return out, nil
 	}
+	again := "Oracle compiles each of them again"
+	if len(changed) == 1 {
+		again = "Oracle compiles it again"
+	}
 	if putBack {
-		out.Effects = append(out.Effects, "Oracle compiles each of them again with the settings it had before.")
+		out.Effects = append(out.Effects, again+" with the settings it had before.")
 	} else {
-		out.Effects = append(out.Effects, "Oracle compiles each of them again with PLSQL_OPTIMIZE_LEVEL = 1: it does the same as before, and runs slower until it is put back.")
+		out.Effects = append(out.Effects, again+" with PLSQL_OPTIMIZE_LEVEL = 1: it does the same as before, and runs slower until it is put back.")
 	}
 	out.Effects = append(out.Effects, "Its LAST_DDL_TIME changes. The statement waits for the sessions that are running it, and others that call it meanwhile wait too.")
 	for _, u := range changed {

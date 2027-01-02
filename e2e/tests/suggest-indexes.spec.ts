@@ -56,6 +56,10 @@ test("suggests an index from a query's plan, runs nothing, and saves it as an un
     await found.getByRole("button", { name: /^Show SQL/ }).click();
     await expect(found).toContainText("Why these columns, in this order");
     await expect(found.getByLabel("To create it")).toContainText("CREATE INDEX");
+    // Its one query opens whole where it stands, and is not said again under its reasons.
+    await expect(found.getByLabel("The query it is for")).toContainText("WHERE customer_id = 7");
+    await expect(found.getByText("customer_id = 7")).toHaveCount(1);
+    await expect(found.getByText(/^Its (other )?quer/)).toHaveCount(0);
     await expectAccessible(page, "a suggested index with its reasons open");
     await page.emulateMedia({ colorScheme: "dark" });
     await expectAccessible(page, "a suggested index with its reasons open, in the dark");
@@ -211,6 +215,17 @@ test("plans the queries the server found slow, one or the slowest together", asy
     await expect(section.getByRole("status")).toContainText(/Planned \d+ queries/);
     await expect(found).toContainText("orders_customer_id_idx");
     await expectAccessible(page, "indexes suggested for the slowest queries");
+
+    // However long the report, the window itself has nothing to scroll, so a wheel past the report's end stays put.
+    for (const size of [
+      { width: 844, height: 390 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+      ).toBeLessThanOrEqual(0);
+    }
   } finally {
     await postgres(`DROP DATABASE ${name} WITH (FORCE)`);
   }

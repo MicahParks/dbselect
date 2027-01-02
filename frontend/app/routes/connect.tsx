@@ -18,9 +18,7 @@ import { Screen } from "~/components/screen";
 import { notify } from "~/components/toast";
 import { PasswordDialog } from "~/connect/password-dialog";
 import { FILTER_FROM, SavedCard, type SavedAction, describe } from "~/connect/saved-card";
-import { fileMark } from "~/backup/words";
-import { DUMP_MARK } from "~/dump/model";
-import { isDump } from "~/files/model";
+import { openLetters } from "~/files/letters";
 import { openFiles, sayUnopened } from "~/files/open";
 import { connect as connectFiles } from "~/files/unlock";
 import { Capability, ExternalTool, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
@@ -29,7 +27,7 @@ import { acrossIcon, useAcrossCommand } from "~/across/commands";
 import { ACROSS } from "~/across/model";
 import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
-import { engineMark, engineName, supports } from "~/lib/engine";
+import { engineName, supports } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { savedQueriesQuery } from "~/lib/saved-queries";
 import { fetchEngines, fetchSavedConnections, fetchSession, label, useOpened } from "~/lib/session";
@@ -199,7 +197,7 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
           {open.map((c) => (
             <Link key={c.id} to={`/c/${c.id}`} className="open-now-link" viewTransition>
               <span className="engine-mark" aria-hidden="true">
-                {isDump(c) ? fileMark(c, DUMP_MARK) : engineMark(c.engine)}
+                {openLetters(c)}
               </span>
               <span className="truncate">{label(c)}</span>
               <FontAwesomeIcon icon={faArrowRight} />

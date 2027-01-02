@@ -44,7 +44,13 @@ function About({ file }: { file: AccessFile }) {
     <>
       <button type="button" className="chip chip-button dump-chip" onClick={() => setOpen(true)}>
         {file.problems.length > 0 && <FontAwesomeIcon icon={faTriangleExclamation} />}{" "}
-        {file.version}
+        <span className="chip-long">{file.version}</span>
+        <span className="chip-short">
+          {file.version
+            .replace(/^Access /, "")
+            .replace(" to ", "–")
+            .replace(" or later", "+")}
+        </span>
       </button>
       <wa-dialog
         label={`About ${name}`}
