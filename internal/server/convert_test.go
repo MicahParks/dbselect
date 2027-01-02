@@ -223,3 +223,67 @@ func TestConvert(t *testing.T) {
 		t.Errorf("an unknown conversion answered %v", err)
 	}
 }
+
+// A connection closed under a conversion leaves no table that was part copied, as the window says it will.
+func TestConvertEndsWithItsConnection(t *testing.T) {
+	for name, closes := range map[string]func(s *testServer, b *browser, source, target string) error{
+		"the target disconnects": func(_ *testServer, b *browser, _, target string) error {
+			_, err := b.db.Disconnect(t.Context(), dbselectv1.DisconnectRequest_builder{ConnectionId: proto.String(target)}.Build())
+			return err
+		},
+		"the source disconnects": func(_ *testServer, b *browser, source, _ string) error {
+			_, err := b.db.Disconnect(t.Context(), dbselectv1.DisconnectRequest_builder{ConnectionId: proto.String(source)}.Build())
+			return err
+		},
+		"the app quits": func(s *testServer, _ *browser, _, _ string) error {
+			s.sessions.CloseAll()
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := start(t, sqliteConfig(newFile(t)))
+			b := s.browser(t)
+			ref := func(id string) *dbselectv1.SchemaRef {
+				return dbselectv1.SchemaRef_builder{ConnectionId: proto.String(id), Schema: proto.String("main")}.Build()
+			}
+			from, to := b.connect(t, byFile(newFile(t))).GetId(), newFile(t)
+			made, err := b.execute(t.Context(), query(from, `CREATE TABLE many (id integer PRIMARY KEY, v text);
+WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 800000) INSERT INTO many SELECT i, 'row ' || i FROM n;`))
+			if err != nil || strings.Contains(made.kinds(), "failed") {
+				t.Fatalf("seeding: %v: %v", err, made)
+			}
+			into := b.connect(t, byFile(to)).GetId()
+			stream, err := b.db.ConvertDatabase(t.Context(), dbselectv1.ConvertDatabaseRequest_builder{
+				Source: ref(from), Target: ref(into), Tables: []*dbselectv1.ConversionTableSpec{dbselectv1.ConversionTableSpec_builder{Source: proto.String("many")}.Build()},
+			}.Build())
+			if err != nil {
+				t.Fatal(err)
+			}
+			closed := false
+			err = drain(stream, func(event *dbselectv1.ConvertDatabaseResponse) {
+				if event.GetProgress().GetRows() > 0 && !closed {
+					closed = true
+					if err := closes(s, b, from, into); err != nil {
+						t.Error(err)
+					}
+				}
+				if event.HasDone() && event.GetDone().GetError() == "" {
+					t.Error("the conversion ended before its connection did")
+				}
+			})
+			if !closed {
+				t.Fatalf("the conversion ended before its connection did: %v", err)
+			}
+			again := s.browser(t)
+			got, err := again.execute(t.Context(), query(again.connect(t, byFile(to)).GetId(), "SELECT name FROM sqlite_schema"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, event := range got {
+				if event.HasRows() {
+					t.Errorf("the target is left with %v", event.GetRows().GetRows())
+				}
+			}
+		})
+	}
+}

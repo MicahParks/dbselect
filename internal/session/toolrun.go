@@ -21,6 +21,9 @@ type toolRun struct {
 func (c *Conn) BeginToolRun(id string, cancel context.CancelFunc) (func(), error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.closed {
+		return nil, ErrClosed
+	}
 	if c.run != nil {
 		return nil, ErrToolRunning
 	}

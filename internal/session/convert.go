@@ -73,6 +73,13 @@ func (s *Session) Conversion(id string) (*Conversion, bool) {
 	return s.conversions[i], true
 }
 
+// DropConversion lets go of one that made nothing.
+func (s *Session) DropConversion(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conversions = slices.DeleteFunc(s.conversions, func(c *Conversion) bool { return c.ID == id })
+}
+
 // endConversions cancels and lets go of a closed connection's conversions. The session's lock is held.
 func (s *Session) endConversions(conn string) {
 	s.conversions = slices.DeleteFunc(s.conversions, func(c *Conversion) bool {

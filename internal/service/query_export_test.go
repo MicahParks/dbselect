@@ -17,6 +17,7 @@ import (
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/files"
+	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/resultfile"
 	"github.com/MicahParks/dbselect/internal/session"
 )
@@ -130,6 +131,25 @@ func TestKeepsDumpFolder(t *testing.T) {
 		}
 		if err := keepsDataFiles(db, filepath.Join(t.TempDir(), "3476.dat.gz")); err != nil {
 			t.Errorf("a file elsewhere: %v", err)
+		}
+	}
+}
+
+// An export never replaces the database it reads, whose file the connection would go on reading unseen.
+func TestKeepsDatabaseFile(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "notes.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sqlite.Driver{}.Open(t.Context(), engine.Params{File: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for name, refused := range map[string]bool{"notes.db": true, "notes.csv": false} {
+		if err := keepsDataFiles(db, filepath.Join(folder, name)); (err != nil) != refused {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

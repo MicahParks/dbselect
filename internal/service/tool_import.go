@@ -241,6 +241,8 @@ func (s *ConfigService) ImportToolConnections(ctx context.Context, req *dbselect
 	}
 	ctx, cancel := s.bounded(ctx)
 	defer cancel()
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	cfg, err := s.save(ctx, puts, false, func() (config.Config, error) {
 		return s.store.Update(func(c *config.Config) error {
 			for _, entry := range entries {

@@ -19,7 +19,7 @@ import (
 // ExportSchemaDocument reads the schemas whole, then writes their document. It runs past the query timeout, until it
 // ends or the client closes the stream.
 func (s *Service) ExportSchemaDocument(ctx context.Context, req *dbselectv1.ExportSchemaDocumentRequest, stream dbselectv1connect.DbSelectServiceExportSchemaDocumentServerStream) error {
-	_, db, err := openAs[schemadoc.Database](ctx, req.GetConnectionId(), "documenting a schema")
+	conn, db, err := openAs[schemadoc.Database](ctx, req.GetConnectionId(), "documenting a schema")
 	if err != nil {
 		return err
 	}
@@ -35,6 +35,9 @@ func (s *Service) ExportSchemaDocument(ctx context.Context, req *dbselectv1.Expo
 	path, err := outfile.FullPath(req.GetPath())
 	if err != nil {
 		return exportFileError(err)
+	}
+	if err := keepsDataFiles(conn.DB, path); err != nil {
+		return err
 	}
 	file, finish, err := createFile(path, req.GetOverwrite())
 	if err != nil {

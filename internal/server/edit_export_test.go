@@ -15,7 +15,8 @@ import (
 func TestExportForEditing(t *testing.T) {
 	folder := t.TempDir()
 	browser := start(t, sqliteConfig(newFile(t))).browser(t)
-	id := browser.connect(t, byFile(newFile(t))).GetId()
+	database := newFile(t)
+	id := browser.connect(t, byFile(database)).GetId()
 	if _, err := browser.execute(t.Context(), query(id, comparedSQL+"INSERT INTO people VALUES (1, 'Ann'), (2, NULL); INSERT INTO loose VALUES ('a', 1)")); err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +49,8 @@ func TestExportForEditing(t *testing.T) {
 	wantCode(t, err, connect.CodeAlreadyExists)
 	_, err = export("loose", to, true)
 	wantCode(t, err, connect.CodeFailedPrecondition)
+	_, err = export("people", database, true)
+	wantCode(t, err, connect.CodeInvalidArgument)
 	if text, err := os.ReadFile(to); err != nil || string(text) != string(edited) {
 		t.Errorf("a refused export left %q, %v", text, err)
 	}

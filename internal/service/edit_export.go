@@ -22,13 +22,16 @@ import (
 // ExportForEditing runs past the query timeout, until every row is written or the client closes the stream. As
 // ExportQuery's, its file has its name once it is whole.
 func (s *Service) ExportForEditing(ctx context.Context, req *dbselectv1.ExportForEditingRequest, stream dbselectv1connect.DbSelectServiceExportForEditingServerStream) error {
-	_, db, err := openAs[engine.DataComparer](ctx, req.GetConnectionId(), "an export to edit")
+	conn, db, err := openAs[engine.DataComparer](ctx, req.GetConnectionId(), "an export to edit")
 	if err != nil {
 		return err
 	}
 	path, err := outfile.FullPath(req.GetPath())
 	if err != nil {
 		return exportFileError(err)
+	}
+	if err := keepsDataFiles(conn.DB, path); err != nil {
+		return err
 	}
 	file, finish, err := createFile(path, req.GetOverwrite())
 	if err != nil {

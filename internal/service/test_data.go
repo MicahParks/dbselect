@@ -263,6 +263,11 @@ func (s *Service) FillTestData(ctx context.Context, req *dbselectv1.FillTestData
 	if err := mayFill(conn, req, typedName(conn, plan)); err != nil {
 		return err
 	}
+	ctx, end, err := writing(ctx, conn.ID)
+	if err != nil {
+		return err
+	}
+	defer end()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	held := &session.TestDataFill{ID: session.NewID(), Conn: conn.ID, Cancel: stop}
@@ -348,6 +353,9 @@ func (s *Service) WriteTestData(ctx context.Context, req *dbselectv1.WriteTestDa
 	path, err := outfile.FullPath(req.GetPath())
 	if err != nil {
 		return exportFileError(err)
+	}
+	if err := keepsDataFiles(conn.DB, path); err != nil {
+		return err
 	}
 	planning, cancel := queryContext(ctx, s.store)
 	defer cancel()

@@ -224,6 +224,14 @@ func dataResult(plan *datacompare.Plan, table int, r *datacompare.TableResult) *
 
 // heldCompare finds a compare whose two connections are still open: closing one lets go of it.
 func heldCompare(ctx context.Context, id string) (*datacompare.Result, error) {
+	c, err := openCompare(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return c.Result, nil
+}
+
+func openCompare(ctx context.Context, id string) (*session.DataCompare, error) {
 	sess, ok := session.FromContext(ctx)
 	if !ok {
 		return nil, errNoConnection()
@@ -232,7 +240,7 @@ func heldCompare(ctx context.Context, id string) (*datacompare.Result, error) {
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, "this compare is no longer held: compare the tables again")
 	}
-	return c.Result, nil
+	return c, nil
 }
 
 func (s *Service) ListDataDifferences(ctx context.Context, req *dbselectv1.ListDataDifferencesRequest) (*dbselectv1.ListDataDifferencesResponse, error) {
@@ -366,10 +374,11 @@ func dataSelection(tables []*dbselectv1.DataTableSelection) (datacompare.Selecti
 
 // SyncData runs past the query timeout, until it commits or the client closes the stream, which keeps nothing.
 func (s *Service) SyncData(ctx context.Context, req *dbselectv1.SyncDataRequest, stream dbselectv1connect.DbSelectServiceSyncDataServerStream) error {
-	r, err := heldCompare(ctx, req.GetCompareId())
+	held, err := openCompare(ctx, req.GetCompareId())
 	if err != nil {
 		return err
 	}
+	r := held.Result
 	sel, err := dataSelection(req.GetTables())
 	if err != nil {
 		return err
@@ -380,6 +389,11 @@ func (s *Service) SyncData(ctx context.Context, req *dbselectv1.SyncDataRequest,
 			Schema: c.GetSchema(), Table: c.GetTable(), Constraint: c.GetConstraint(), Action: c.GetOnDelete(), Rows: c.GetRows(), More: c.GetMore(),
 		})
 	}
+	ctx, end, err := writing(ctx, held.Source, held.Target)
+	if err != nil {
+		return err
+	}
+	defer end()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	synced, err := r.Sync(ctx, sel, syncProgress(stop, func(p *dbselectv1.DataSyncProgress) error {

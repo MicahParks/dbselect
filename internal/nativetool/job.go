@@ -89,8 +89,13 @@ func (j Job) Dump(ctx context.Context, req *dbselectv1.DumpDatabaseRequest, even
 		if final, err = outfile.FullPath(req.GetPath()); err != nil {
 			return Done{}, invalidPath(err)
 		}
-		if _, err := os.Stat(final); err == nil && !req.GetOverwrite() {
-			return Done{}, fmt.Errorf("%w: %s", ErrExists, final)
+		if there, err := os.Stat(final); err == nil {
+			if !req.GetOverwrite() {
+				return Done{}, fmt.Errorf("%w: %s", ErrExists, final)
+			}
+			if open, err := os.Stat(j.Info.File); err == nil && os.SameFile(open, there) {
+				return Done{}, fmt.Errorf("%w: %s is the database itself: choose another file to write", ErrInvalid, final)
+			}
 		}
 		req.SetPath(final)
 	}

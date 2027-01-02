@@ -65,8 +65,10 @@ func TestJobDump(t *testing.T) {
 		planner   planner
 		existing  string
 		overwrite bool
-		path      func(dir string) string
-		cancel    bool
+		// open is whether the path is the open database's own file.
+		open   bool
+		path   func(dir string) string
+		cancel bool
 		// want is the file's content after, or empty for no file; err the error.
 		want string
 		err  func(error) bool
@@ -94,6 +96,10 @@ func TestJobDump(t *testing.T) {
 		"the save dialog's overwrite replaces it": {
 			body: `printf 'new'`, planner: planner{inv: engine.Invocation{Stdout: true}}, existing: "old", overwrite: true, want: "new",
 		},
+		"nor the database it dumps, whatever the save dialog says": {
+			body: `printf 'new'`, planner: planner{inv: engine.Invocation{Stdout: true}}, existing: "old", overwrite: true, open: true, want: "old",
+			err: func(err error) bool { return errors.Is(err, ErrInvalid) },
+		},
 		"a relative path is refused": {
 			body: `printf 'x'`, planner: planner{inv: engine.Invocation{Stdout: true}}, path: func(string) string { return "dump.dump" },
 			err: func(err error) bool { return errors.Is(err, ErrInvalid) },
@@ -118,6 +124,9 @@ func TestJobDump(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			job := jobOf(t, tc.body, tc.planner)
+			if tc.open {
+				job.Info.File = path
+			}
 			events := func(e *dbselectv1.ToolRunEvent) {
 				if tc.cancel && e.HasCommand() {
 					time.AfterFunc(200*time.Millisecond, cancel)

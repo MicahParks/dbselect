@@ -260,10 +260,20 @@ func (s *Service) ConvertDatabase(ctx context.Context, req *dbselectv1.ConvertDa
 	if err := mayConvert(conn, req.GetWritesConfirmed(), plan.Script()); err != nil {
 		return err
 	}
+	ctx, end, err := writing(ctx, req.GetSource().GetConnectionId(), req.GetTarget().GetConnectionId())
+	if err != nil {
+		return err
+	}
+	defer end()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	held := &session.Conversion{ID: session.NewID(), Source: req.GetSource().GetConnectionId(), Target: req.GetTarget().GetConnectionId(), Cancel: stop}
 	sess.HoldConversion(held)
+	defer func() {
+		if held.Outcome() == nil {
+			sess.DropConversion(held.ID)
+		}
+	}()
 	err = stream.Send(dbselectv1.ConvertDatabaseResponse_builder{
 		Started: dbselectv1.ConversionStarted_builder{ConversionId: proto.String(held.ID), Plan: conversionPlan(plan)}.Build(),
 	}.Build())

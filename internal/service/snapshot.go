@@ -27,6 +27,9 @@ func (s *Service) SaveSchemaSnapshot(ctx context.Context, req *dbselectv1.SaveSc
 		if path, err = outfile.FullPath(req.GetPath()); err != nil {
 			return nil, exportFileError(err)
 		}
+		if err := keepsDataFiles(conn.DB, path); err != nil {
+			return nil, err
+		}
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()

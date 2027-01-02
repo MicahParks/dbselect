@@ -58,6 +58,9 @@ func (s *Service) Connect(ctx context.Context, req *dbselectv1.ConnectRequest) (
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 		}
+		if savedName != "" {
+			marks.Aim = aimOf(params)
+		}
 		driver, ok := s.drivers.For(params.Engine)
 		if !ok {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "this build of dbSelect has no engine for that database")

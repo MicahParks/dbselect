@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -53,6 +55,52 @@ func (b *browser) whole(t *testing.T, name string) *dbselectv1.GetSavedConnectio
 		t.Fatal(err)
 	}
 	return resp
+}
+
+// meeting is a keyring whose first read of twin waits for another save to come and go, where one can.
+type meeting struct {
+	secret.Store
+	once      sync.Once
+	here, met chan struct{}
+}
+
+func (m *meeting) Get(ctx context.Context, name string) (string, error) {
+	value, err := m.Store.Get(ctx, name)
+	if name == "twin" {
+		m.once.Do(func() {
+			close(m.here)
+			select {
+			case <-m.met:
+			case <-time.After(300 * time.Millisecond):
+			}
+		})
+	}
+	return value, err
+}
+
+// Of two saves of one name at once, the keyring keeps the password of the one that was saved.
+func TestTwoSavesAtOnce(t *testing.T) {
+	keyring := &meeting{Store: secret.File(filepath.Join(t.TempDir(), "keyring.json")), here: make(chan struct{}), met: make(chan struct{})}
+	s := startOn(t, sqliteConfig(newFile(t)), drivers.All(nil), keyring)
+	b := s.browser(t)
+	create := func(password string) error {
+		_, err := b.configs.CreateSavedConnection(t.Context(), dbselectv1.CreateSavedConnectionRequest_builder{Connection: inKeyring(savedServer("twin", password))}.Build())
+		return err
+	}
+	first := make(chan error, 1)
+	go func() { first <- create("first") }()
+	<-keyring.here
+	second := create("second")
+	close(keyring.met)
+	want := "first"
+	if err := <-first; (err == nil) == (second == nil) {
+		t.Fatalf("the saves ended %v and %v, and one should have been refused", err, second)
+	} else if err != nil {
+		want = "second"
+	}
+	if got := s.keyringOf(t, "twin"); got != want {
+		t.Errorf("the keyring holds %q, and the %s was saved", got, want)
+	}
 }
 
 func TestKeyringConnections(t *testing.T) {

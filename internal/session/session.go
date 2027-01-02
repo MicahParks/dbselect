@@ -5,6 +5,7 @@ package session
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"slices"
 	"sync"
@@ -20,11 +21,13 @@ import (
 )
 
 // Marks are what a connection's windows show and ask, the saved connection's as it was opened or a Connect once
-// request's: a color, and a confirm before anything that may write.
+// request's: a color, and a confirm before anything that may write. Beside them is what the saved one was opened with.
 type Marks struct {
 	// Color is "#rrggbb", or empty for none.
 	Color         string
 	ConfirmWrites bool
+	// Aim is the sum of what the saved connection named as its database, to tell one edited since.
+	Aim [sha256.Size]byte
 }
 
 type Conn struct {
@@ -40,6 +43,10 @@ type Conn struct {
 	Debugs debugger.Runs
 
 	mu sync.Mutex
+	// closed is set as Close begins: nothing more is opened on the connection.
+	closed bool
+	// works are the requests that Close waits for.
+	works map[*work]struct{}
 	// imp is the connection's one open import, which holds a transaction between requests.
 	imp *openImport
 	// lastImport is the last one that ended, which CancelImport tells of.

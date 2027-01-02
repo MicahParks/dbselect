@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"sync"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -32,6 +33,9 @@ type ConfigService struct {
 	mcpCommand []string
 	mcpStatus  MCPStatus
 	l          *slog.Logger
+	// saving lets one save at a time change the keyring and the file: a save that fails puts back the secrets it
+	// found, which are then no other save's.
+	saving sync.Mutex
 }
 
 // MCPStatus is the MCP server's address while it serves, and why it does not while it is on and cannot.
@@ -215,6 +219,8 @@ func (s *ConfigService) CreateSavedConnection(ctx context.Context, req *dbselect
 	}
 	ctx, cancel := s.bounded(ctx)
 	defer cancel()
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	cfg, err := s.save(ctx, puts, false, func() (config.Config, error) {
 		return s.store.Update(func(c *config.Config) error {
 			if _, taken := c.Connection(entry.Name); taken {
@@ -252,6 +258,8 @@ func (s *ConfigService) UpdateSavedConnection(ctx context.Context, req *dbselect
 	}
 	ctx, cancel := s.bounded(ctx)
 	defer cancel()
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	was, _ := s.store.Config().Connection(req.GetName())
 	var old config.Connection
 	cfg, err := s.save(ctx, puts, inFile(was) > inFile(entry), func() (config.Config, error) {
@@ -299,6 +307,8 @@ func (s *ConfigService) UpdateSavedConnection(ctx context.Context, req *dbselect
 }
 
 func (s *ConfigService) DeleteSavedConnection(ctx context.Context, req *dbselectv1.DeleteSavedConnectionRequest) (*dbselectv1.DeleteSavedConnectionResponse, error) {
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	var old config.Connection
 	_, err := s.store.Update(func(c *config.Config) error {
 		i := savedIndex(c.Connections, req.GetName())
@@ -330,6 +340,8 @@ func (s *ConfigService) DeleteSavedConnection(ctx context.Context, req *dbselect
 func (s *ConfigService) MovePasswordsToKeyring(ctx context.Context, _ *dbselectv1.MovePasswordsToKeyringRequest) (*dbselectv1.MovePasswordsToKeyringResponse, error) {
 	ctx, cancel := s.bounded(ctx)
 	defer cancel()
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	// from is each entry as the file holds it and to as it will: a file changed since is not written over.
 	from, to, puts := map[string]config.Connection{}, map[string]config.Connection{}, map[string]string{}
 	moving := 0

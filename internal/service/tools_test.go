@@ -40,7 +40,8 @@ func toolSession(t *testing.T) (*Service, context.Context, map[string]string) {
 			t.Fatal(err)
 		}
 		ids[name] = session.NewID()
-		conn := sess.Add(ids[name], opened, saved, session.Marks{})
+		marks := session.Marks{Aim: aimOf(cfg.Connections[0].Params(cfg))}
+		conn := sess.Add(ids[name], opened, saved, marks)
 		t.Cleanup(conn.Close)
 	}
 	return s, session.NewContext(t.Context(), sess), ids
@@ -104,6 +105,38 @@ func TestToolRun(t *testing.T) {
 			})
 			if got := connect.CodeOf(err); err != nil && got != tc.code || err == nil && tc.code != 0 {
 				t.Errorf("toolRun = %v, want code %v.", err, tc.code)
+			}
+		})
+	}
+}
+
+// A saved connection that now names another database gives the open one's dialog no tool: it would write there.
+func TestToolRunOfAnEditedConnection(t *testing.T) {
+	for name, tt := range map[string]struct {
+		edit func(*config.Connection)
+		code connect.Code
+	}{
+		"another file": {edit: func(c *config.Connection) { c.File += "x" }, code: connect.CodeFailedPrecondition},
+		"another server": {edit: func(c *config.Connection) {
+			c.Engine, c.File, c.Host, c.Database, c.Username = "postgresql", "", "db", "notes", "app"
+		}, code: connect.CodeFailedPrecondition},
+		"a new color": {edit: func(c *config.Connection) { c.Color = "#112233" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, ctx, ids := toolSession(t)
+			if _, err := s.store.Update(func(c *config.Config) error {
+				tt.edit(&c.Connections[0])
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			ran := false
+			err := s.toolRun(ctx, ids["saved"], "r", func(context.Context, nativetool.Job) error {
+				ran = true
+				return nil
+			})
+			if err != nil && connect.CodeOf(err) != tt.code || ran != (tt.code == 0) {
+				t.Errorf("toolRun = %v, and ran = %t", err, ran)
 			}
 		})
 	}

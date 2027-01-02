@@ -39,6 +39,9 @@ type openImport struct {
 func (c *Conn) BeginImport(begin func() (engine.Import, *dbselectv1.RelationDetails, error)) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.closed {
+		return "", ErrClosed
+	}
 	if c.imp != nil {
 		return "", ErrImportOpen
 	}
@@ -130,9 +133,10 @@ func (c *Conn) sweepImport(now time.Time, idle time.Duration) {
 	c.forgetImport(o)
 }
 
-// Close stops the connection's dump or restore and its debugging, ends its import and closes its consoles, keeping
-// nothing, and closes its database.
+// Close stops the connection's work, its dump or restore, and its debugging, ends its import and closes its consoles,
+// keeping nothing, and closes its database.
 func (c *Conn) Close() {
+	wait := c.shut()
 	c.Undos.Clear()
 	c.stopToolRun()
 	for _, run := range c.Runs.All() {
@@ -148,6 +152,7 @@ func (c *Conn) Close() {
 		o.mu.Unlock()
 		c.forgetImport(o)
 	}
+	wait()
 	c.DB.Close()
 }
 

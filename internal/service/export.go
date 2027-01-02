@@ -148,6 +148,8 @@ func (s *ConfigService) ImportConfig(ctx context.Context, req *dbselectv1.Import
 		}
 		return nil
 	}
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	_, err = s.save(ctx, puts, false, func() (config.Config, error) {
 		if !req.GetLicenseKey() {
 			return s.store.Update(change)

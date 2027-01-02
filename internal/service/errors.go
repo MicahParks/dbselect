@@ -60,6 +60,8 @@ func rpcError(db engine.DB, err error) *connect.Error {
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	case errors.Is(err, engine.ErrEmptyQuery):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, session.ErrClosed):
+		return errNoConnection()
 	case errors.Is(err, session.ErrConsoleBusy), errors.Is(err, session.ErrTransactionEnded), errors.Is(err, engine.ErrTransactionFailed):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	case errors.Is(err, context.DeadlineExceeded):

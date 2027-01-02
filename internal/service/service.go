@@ -77,6 +77,24 @@ func openConn(ctx context.Context, id string) (*session.Conn, error) {
 	return conn, nil
 }
 
+// writing is a request that writes on the connections for as long as it takes: closing one of them stops it, and waits
+// until end is called.
+func writing(ctx context.Context, ids ...string) (_ context.Context, end func(), _ error) {
+	conns := make([]*session.Conn, len(ids))
+	for i, id := range ids {
+		conn, err := openConn(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		conns[i] = conn
+	}
+	ctx, end, err := session.Work(ctx, conns...)
+	if err != nil {
+		return nil, nil, errNoConnection()
+	}
+	return ctx, end, nil
+}
+
 // queryContext bounds a request that is not the editor's own query by the config's query timeout.
 func queryContext(ctx context.Context, store *config.Store) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, store.Config().QueryTimeout.Std())

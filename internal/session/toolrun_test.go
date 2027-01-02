@@ -11,6 +11,8 @@ func TestToolRun(t *testing.T) {
 		// run acts on a connection whose run "a" has begun.
 		run       func(t *testing.T, c *Conn)
 		cancelled bool
+		// next is what a run after this one is refused with.
+		next error
 	}{
 		"a second run is refused while one runs": {
 			run: func(t *testing.T, c *Conn) {
@@ -39,6 +41,7 @@ func TestToolRun(t *testing.T) {
 				c.Close()
 			},
 			cancelled: true,
+			next:      ErrClosed,
 		},
 	}
 	for name, tc := range tests {
@@ -55,8 +58,8 @@ func TestToolRun(t *testing.T) {
 				t.Errorf("Cancelled = %v, want %v.", got, tc.cancelled)
 			}
 			end()
-			if _, err := c.BeginToolRun("c", func() {}); err != nil {
-				t.Errorf("A run after the end was refused: %v", err)
+			if _, err := c.BeginToolRun("c", func() {}); !errors.Is(err, tc.next) {
+				t.Errorf("A run after the end = %v, want %v.", err, tc.next)
 			}
 		})
 	}

@@ -131,8 +131,8 @@ func keepsDataFiles(db engine.DB, path string) error {
 	var open []*dbselectv1.DataFile
 	if d, ok := db.(engine.DataFiles); ok {
 		open, _ = d.OpenFiles()
-	} else if d, ok := db.(engine.AccessFile); ok {
-		open = []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: proto.String(d.Info().File)}.Build()}
+	} else if file := db.Info().File; file != "" {
+		open = []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &file}.Build()}
 	} else {
 		return nil
 	}

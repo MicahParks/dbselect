@@ -55,6 +55,11 @@ func (s *Service) RunRoutine(ctx context.Context, req *dbselectv1.RunRoutineRequ
 	if conn.ConfirmWrites && !req.GetWritesConfirmed() {
 		return unconfirmed(routine.GetSchema() + "." + routine.GetName())
 	}
+	ctx, end, err := writing(ctx, conn.ID)
+	if err != nil {
+		return err
+	}
+	defer end()
 	if err := runner.RunRoutine(ctx, call, stream.Send); err != nil {
 		return planError(conn.DB, err)
 	}

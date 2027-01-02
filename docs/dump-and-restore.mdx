@@ -50,6 +50,8 @@ To see what a dump of PostgreSQL®, MySQL, or MariaDB® holds before you restore
 
 **Cancel the restore** stops the tool. What it had already committed stays, unless it ran in one transaction. A read-only connection can't restore.
 
+After you change which database a saved connection names, connect again before you dump or restore. Until you do, dbSelect refuses both, since the tool would reach another database than the dialog shows.
+
 One option decides how a restore ends after an error. Its default is in parentheses:
 
 | Database       | Option                           | With it on                                                                                                                       |

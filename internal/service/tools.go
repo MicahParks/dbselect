@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 
 	"connectrpc.com/connect/v2"
@@ -128,6 +130,9 @@ func (s *Service) toolJob(ctx context.Context, conn *session.Conn, tools engine.
 		return nativetool.Job{}, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	params := resolved.Params(cfg)
+	if aimOf(params) != conn.Aim {
+		return nativetool.Job{}, connect.NewError(connect.CodeFailedPrecondition, "the saved connection "+conn.SavedName+" was changed since this one was opened, and may name another database: connect again")
+	}
 	info := conn.DB.Info()
 	params.ReadOnly = params.ReadOnly || info.ReadOnly
 	traits, _ := s.drivers.TraitsOf(info.Engine)
@@ -140,6 +145,25 @@ func (s *Service) toolJob(ctx context.Context, conn *session.Conn, tools engine.
 		Locator: nativetool.System(cfg.ToolPaths),
 		L:       s.l,
 	}, nil
+}
+
+// aimOf is the sum of what says which database the parameters open, and as whom.
+func aimOf(p engine.Params) [sha256.Size]byte {
+	aim := struct {
+		Engine              dbselectv1.Engine
+		URL, Host, Database string
+		Port                uint32
+		Username, File      string
+		Oracle              *engine.Oracle
+		SSHHost, SSHUser    string
+		SSHPort             uint32
+		SSHJump             []string
+	}{Engine: p.Engine, URL: p.URL, Host: p.Host, Database: p.Database, Port: p.Port, Username: p.Username, File: p.File, Oracle: p.Oracle}
+	if p.SSH != nil {
+		aim.SSHHost, aim.SSHUser, aim.SSHPort, aim.SSHJump = p.SSH.Host, p.SSH.User, p.SSH.Port, p.SSH.Jump
+	}
+	told, _ := json.Marshal(aim)
+	return sha256.Sum256(told)
 }
 
 // toolError is a run's error for the caller. A tool that ran to an exit code other than 0 has sent its end, which

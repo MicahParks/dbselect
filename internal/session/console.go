@@ -58,9 +58,9 @@ type Console struct {
 // UseConsole runs use on the tab's console, opening its connection if it has none. With open false a console
 // with no connection is left without one and use is not called.
 func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ctx context.Context, console engine.Console) error) error {
-	o := c.console(id, open)
+	o, err := c.console(id, open)
 	if o == nil {
-		return nil
+		return err
 	}
 	if !o.mu.TryLock() {
 		return ErrConsoleBusy
@@ -92,7 +92,7 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 	}
 
 	before := engine.TransactionOf(o.console)
-	err := use(ctx, o.console)
+	err = use(ctx, o.console)
 	o.lastUsed = time.Now()
 	if o.console.Lost() {
 		if before != dbselectv1.TransactionState_TRANSACTION_STATE_NONE && !errors.Is(err, engine.ErrCommitUnheard) {
@@ -154,12 +154,15 @@ func txOf(console engine.Console) dbselectv1.TransactionState {
 	return engine.TransactionOf(console)
 }
 
-// console is the tab's console, made when create is set.
-func (c *Conn) console(id string, create bool) *openConsole {
+// console is the tab's console, made when create is set, and nil where there is none.
+func (c *Conn) console(id string, create bool) (*openConsole, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	o, ok := c.consoles[id]
 	if !ok && create {
+		if c.closed {
+			return nil, ErrClosed
+		}
 		if c.consoles == nil {
 			c.consoles = make(map[string]*openConsole)
 		}
@@ -167,7 +170,7 @@ func (c *Conn) console(id string, create bool) *openConsole {
 		o.tx.Store(int32(dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
 		c.consoles[id] = o
 	}
-	return o
+	return o, nil
 }
 
 // Consoles lists the open consoles, by id.
