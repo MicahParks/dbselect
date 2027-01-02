@@ -375,17 +375,19 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 		if err := holds(ctx, tx, stmts, watched); err != nil {
 			return err
 		}
-		_, err := tx.TxPipelined(ctx, func(p goredis.Pipeliner) error {
-			for _, st := range stmts {
-				args := make([]any, len(st.Args))
-				for i, a := range st.Args {
-					args[i] = a.GetText()
+		return engine.Commit(ctx, func(ctx context.Context) error {
+			_, err := tx.TxPipelined(ctx, func(p goredis.Pipeliner) error {
+				for _, st := range stmts {
+					args := make([]any, len(st.Args))
+					for i, a := range st.Args {
+						args[i] = a.GetText()
+					}
+					p.Do(ctx, args...)
 				}
-				p.Do(ctx, args...)
-			}
-			return nil
-		})
-		return err
+				return nil
+			})
+			return err
+		}, func(err error) bool { return errors.As(err, new(goredis.Error)) })
 	}, watched...)
 	if errors.Is(err, goredis.TxFailedErr) {
 		return refused("a key changed while the commit was applied, so nothing was changed")

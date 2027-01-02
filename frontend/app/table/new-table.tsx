@@ -19,7 +19,7 @@ import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } f
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import { client, errorMessage, parquetRefusalOf } from "~/lib/api";
+import { client, errorMessage, parquetRefusalOf, unheard } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { can, engineText } from "~/lib/engine";
 import { own, typed } from "~/lib/events";
@@ -582,7 +582,14 @@ export function NewTableDialog({
                   <ImportProgress every={read.found.count} sent={sent} />
                 )}
                 {create.error && !imported && (
-                  <ErrorCallout title="The table was not created" error={create.error} />
+                  <ErrorCallout
+                    title={
+                      unheard(create.error)
+                        ? "Whether the table was created is not known"
+                        : "The table was not created"
+                    }
+                    error={create.error}
+                  />
                 )}
                 {imported && (
                   <ErrorCallout

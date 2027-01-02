@@ -18,6 +18,10 @@ const (
 	// retryEvery is between two of either.
 	retryEvery = 100 * time.Millisecond
 
+	// unknownConcern and unmetConcern refuse a write concern that the servers can't meet, once the primary has the commit.
+	unknownConcern = 79
+	unmetConcern   = 100
+
 	labelTransient = "TransientTransactionError"
 	labelUnknown   = "UnknownTransactionCommitResult"
 )
@@ -80,7 +84,7 @@ func commitTransaction(ctx context.Context, session *mongo.Session) error {
 			}
 		}
 	}, func(err error) bool {
-		_, answered := errors.AsType[mongo.ServerError](err)
-		return answered && !labeled(err, labelUnknown)
+		answer, answered := errors.AsType[mongo.ServerError](err)
+		return answered && !labeled(err, labelUnknown) && !answer.HasErrorCode(unknownConcern) && !answer.HasErrorCode(unmetConcern)
 	})
 }

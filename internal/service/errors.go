@@ -37,6 +37,9 @@ func rpcError(db engine.DB, err error) *connect.Error {
 	var refused *engine.CommandsRefused
 	var value *engine.ValueError
 	switch {
+	// It may hold the error that ended the wait, which would say that nothing came of it.
+	case errors.Is(err, engine.ErrCommitUnheard):
+		return connect.NewError(connect.CodeUnknown, err.Error())
 	case errors.As(err, &value):
 		return connect.NewError(connect.CodeInvalidArgument, value.Error())
 	case errors.As(err, &cerr):

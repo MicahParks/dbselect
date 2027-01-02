@@ -27,7 +27,7 @@ import type {
 import { alarms, type Judged, loudest } from "~/impact/impact";
 import { ImpactChips, ImpactList, ImpactUnread, speaks } from "~/impact/impact-list";
 import { useImpact } from "~/impact/use-impact";
-import { client, queryErrorOf } from "~/lib/api";
+import { client, queryErrorOf, stoppedTitle, unchangedTitle } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { usePersistedNumber } from "~/lib/persist";
 import { invalidateCatalog } from "~/lib/session";
@@ -289,8 +289,12 @@ export function Differences({
                   lost
                     ? `A function or a procedure of ${targetName} was dropped and could not be put back`
                     : (refusal?.applied ?? 0) > 0
-                      ? `${targetName} was changed in part. The next statement was refused`
-                      : `Nothing was changed in ${targetName}`
+                      ? stoppedTitle(
+                          apply.error,
+                          `${targetName} was changed in part`,
+                          "The next statement",
+                        )
+                      : unchangedTitle(apply.error, ` in ${targetName}`)
                 }
                 error={apply.error}
               />

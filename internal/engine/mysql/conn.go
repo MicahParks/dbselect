@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
@@ -148,9 +150,22 @@ func (c *conn) kill(ended <-chan struct{}) {
 // cause is the error a statement stopped for its context reports: the context's, as the driver's own would be.
 func cause(ctx context.Context, err error) error {
 	if err != nil && !errors.Is(err, io.EOF) && ctx.Err() != nil {
+		if errors.As(err, new(*mysql.MySQLError)) && !sessionEnded(err) {
+			return &stopped{ctx.Err()}
+		}
 		return ctx.Err()
 	}
 	return err
+}
+
+// stopped is a context's error of a statement whose refusal the server answered.
+type stopped struct{ error }
+
+func (s *stopped) Unwrap() error { return s.error }
+
+// unmade reports the error of a statement that the server stopped, or that the driver had no connection to send on.
+func unmade(err error) bool {
+	return errors.As(err, new(*stopped)) || errors.Is(err, driver.ErrBadConn)
 }
 
 func (c *conn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {

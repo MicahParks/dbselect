@@ -21,7 +21,7 @@ import {
 import { alarms, blockedFact } from "~/impact/impact";
 import { warnTitle } from "~/impact/impact-warning";
 import { useImpact } from "~/impact/use-impact";
-import { client, errorMessage, writesToConfirm } from "~/lib/api";
+import { client, errorMessage, stoppedTitle, unchangedTitle, writesToConfirm } from "~/lib/api";
 import { downloadFile } from "~/lib/download";
 import { can } from "~/lib/engine";
 import { invalidateCatalog } from "~/lib/session";
@@ -315,7 +315,10 @@ export function DesignBar({
         {said &&
           (partly && partly.applied > 0 ? (
             <ErrorCallout
-              title={`${partly.changes.length} of ${apply.variables?.sent.parts.length} changes were applied and stay. The next was refused`}
+              title={stoppedTitle(
+                apply.error,
+                `${partly.changes.length} of ${apply.variables?.sent.parts.length} changes were applied and stay`,
+              )}
               error={apply.error}
             >
               <ul className="er-applied mono" aria-label="Statements that were applied">
@@ -325,7 +328,7 @@ export function DesignBar({
               </ul>
             </ErrorCallout>
           ) : (
-            <ErrorCallout title="Nothing was changed" error={apply.error} />
+            <ErrorCallout title={unchangedTitle(apply.error)} error={apply.error} />
           ))}
       </ChangesBar>
       <DangerDialog

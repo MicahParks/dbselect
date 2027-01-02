@@ -44,6 +44,7 @@ import { RoutineKind } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { DependencyKind } from "~/gen/dbselect/v1/dependency_pb";
 import { type CompileError, type RoutineDetails, RoutinePart } from "~/gen/dbselect/v1/routine_pb";
+import { unheard } from "~/lib/api";
 import { can, engineName, lacks } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { useLasting } from "~/lib/lasting";
@@ -626,7 +627,9 @@ function RoutineView({
             title={
               failure.lost
                 ? `${routine.name} is gone from the database: copy its old source from here`
-                : "Nothing was saved"
+                : unheard(failure.error)
+                  ? "Whether it was saved is not known"
+                  : "Nothing was saved"
             }
             error={failure.error}
           >

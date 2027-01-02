@@ -88,7 +88,7 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 	for applied, st := range stmts {
 		err := d.guarded(ctx, func(conn *sql.Conn) error {
 			_, err := conn.ExecContext(ctx, st.SQL)
-			return err
+			return engine.Alone(err, func(err error) bool { return d.Describe(err) != nil })
 		})
 		if err != nil {
 			return applied, err

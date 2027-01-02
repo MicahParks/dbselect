@@ -8,6 +8,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/convert"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 var file = server{name: "sqlite", engine: dbselectv1.Engine_ENGINE_SQLITE}
@@ -21,6 +22,36 @@ func planned(t *testing.T, source, target place, spec convert.Spec) *convert.Pla
 		t.Fatal(err)
 	}
 	return plan
+}
+
+// unheard is a database that makes each index, and whose answer to it is lost.
+type unheard struct{ engine.Converter }
+
+func (u unheard) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
+	applied, err := u.Converter.ApplyDDL(ctx, stmts)
+	if err == nil && strings.Contains(stmts[0].SQL, "INDEX") {
+		err = engine.Alone(errors.New("EOF"), func(error) bool { return false })
+	}
+	return applied, err
+}
+
+func TestUnheard(t *testing.T) {
+	source, target := file.place(t, "source"), file.place(t, "target")
+	source.run(t, "CREATE TABLE {s}.a (id INTEGER PRIMARY KEY, note TEXT)", "CREATE INDEX {s}.a_note ON a (note)")
+	side := target.side()
+	side.DB = unheard{side.DB}
+	plan, err := convert.NewPlan(t.Context(), source.source(), side, convert.Spec{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := plan.Run(t.Context(), ignore, nil)
+	if err != nil || out.Err != nil {
+		t.Fatal(err, out.Err)
+	}
+	left := out.Tables[0].Left
+	if len(left) != 1 || left[0].Name != "a_note" || left[0].Why != "SQLite did not answer, so it may be there" {
+		t.Errorf("left: %+v", left)
+	}
 }
 
 const tablesSQL = "SELECT COALESCE(group_concat(name, ' '), '') FROM (SELECT name FROM {s}.sqlite_schema WHERE type = 'table' ORDER BY name)"

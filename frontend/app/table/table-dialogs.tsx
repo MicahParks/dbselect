@@ -13,7 +13,7 @@ import { TouchedBlock } from "~/dependencies/touched-block";
 import { useDependents } from "~/dependencies/use-dependents";
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { DependencyKind } from "~/gen/dbselect/v1/dependency_pb";
-import { client } from "~/lib/api";
+import { client, unheard } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { own, typed } from "~/lib/events";
 import { useWorkspace } from "~/workspace/context";
@@ -211,7 +211,16 @@ export function DropDialog({
           </p>
         )}
         {touched.asked && <TouchedBlock touched={touched} subject={name} />}
-        {drop.error && <ErrorCallout title="The table was not dropped" error={drop.error} />}
+        {drop.error && (
+          <ErrorCallout
+            title={
+              unheard(drop.error)
+                ? "Whether the table was dropped is not known"
+                : "The table was not dropped"
+            }
+            error={drop.error}
+          />
+        )}
         <div className="drop-name">
           <wa-input
             label={`Type ${name} to drop it`}

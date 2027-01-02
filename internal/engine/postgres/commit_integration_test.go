@@ -49,3 +49,12 @@ func commitHeard(t *testing.T, raw string) {
 	}
 	enginetest.CommitHeard(t, c)
 }
+
+// CockroachDB runs each statement of a schema change alone.
+func TestCockroachAloneHeard(t *testing.T) {
+	raw := cockroachServers(t)["insecure"]
+	if raw == "" {
+		t.Skip("the insecure node is not there")
+	}
+	enginetest.AloneHeard(t, enginetest.AloneDDL(Driver{}, raw, "public", "CREATE TABLE %s (id INT PRIMARY KEY)", func(name string) string { return name }))
+}

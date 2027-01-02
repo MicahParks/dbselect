@@ -326,7 +326,7 @@ func (d *DB) cockroachApplyDDL(ctx context.Context, stmts []engine.Statement) (i
 	defer conn.Release()
 	for i, st := range stmts {
 		if _, err := conn.Exec(ctx, st.SQL, pgx.QueryExecModeSimpleProtocol); err != nil {
-			return i, err
+			return i, engine.Alone(err, answered)
 		}
 	}
 	return len(stmts), nil

@@ -38,3 +38,20 @@ func Commit(ctx context.Context, send func(ctx context.Context) error, answered 
 	}
 	return fmt.Errorf("%w (%v)", ErrCommitUnheard, err)
 }
+
+// Alone is err as a statement that commits itself ended with it: an ErrCommitUnheard in words of its own, unless
+// answered reports it.
+func Alone(err error, answered func(err error) bool) error {
+	if err == nil || errors.Is(err, ErrCommitUnheard) || answered(err) {
+		return err
+	}
+	return &aloneUnheard{err}
+}
+
+type aloneUnheard struct{ cause error }
+
+func (u *aloneUnheard) Error() string {
+	return fmt.Sprintf("the database did not answer, so whether the change was made is not known: look for it before you repeat it (%v)", u.cause)
+}
+
+func (*aloneUnheard) Is(target error) bool { return target == ErrCommitUnheard }

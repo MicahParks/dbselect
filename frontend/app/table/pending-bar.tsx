@@ -10,7 +10,7 @@ import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { DependentRows } from "~/gen/dbselect/v1/result_pb";
-import { client, queryClient, queryErrorOf } from "~/lib/api";
+import { client, queryClient, queryErrorOf, stoppedTitle, unchangedTitle } from "~/lib/api";
 import { can, speaksSql } from "~/lib/engine";
 import { relationQuery } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
@@ -223,13 +223,16 @@ function Bar({
       )}
       {refused ? (
         <ErrorCallout
-          title={`${refused.applied} of ${refused.of} changes were committed and stay. The next was refused`}
+          title={stoppedTitle(
+            refused.error,
+            `${refused.applied} of ${refused.of} changes were committed and stay`,
+          )}
           error={refused.error}
         />
       ) : (
         commit.error &&
         !dependents && (
-          <ErrorCallout title="Nothing was changed" error={commit.error}>
+          <ErrorCallout title={unchangedTitle(commit.error)} error={commit.error}>
             {blockedByKey && (
               <>
                 <p className="changes-next">
@@ -301,7 +304,9 @@ function Bar({
             {undoes &&
               " Undo commit can’t bring the dependent rows back: dbSelect never reads them."}
           </p>
-          {commit.error && <ErrorCallout title="Nothing was changed" error={commit.error} />}
+          {commit.error && (
+            <ErrorCallout title={unchangedTitle(commit.error)} error={commit.error} />
+          )}
           <div className="form-actions">
             <wa-button
               size="s"

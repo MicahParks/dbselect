@@ -2,6 +2,7 @@ package dynamodb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -164,6 +165,12 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 		}
 		statements[i] = types.ParameterizedStatement{Statement: &st.SQL, Parameters: params}
 	}
-	_, err := d.client.ExecuteTransaction(ctx, &dynamodb.ExecuteTransactionInput{TransactStatements: statements})
-	return err
+	return engine.Commit(ctx, func(ctx context.Context) error {
+		_, err := d.client.ExecuteTransaction(ctx, &dynamodb.ExecuteTransactionInput{TransactStatements: statements})
+		return err
+	}, func(err error) bool {
+		// The client asks again under one token, and this answers it while the first is still at work.
+		_, working := errors.AsType[*types.TransactionInProgressException](err)
+		return !working && describe(err) != nil
+	})
 }

@@ -183,7 +183,7 @@ func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *
 	sctx, stop := context.WithTimeout(context.WithoutCancel(ctx), settling)
 	defer stop()
 	_, err := p.Target.DB.ApplyDDL(sctx, t.Create[:1])
-	if err != nil && t.bare.SQL != "" {
+	if err != nil && t.bare.SQL != "" && !errors.Is(err, engine.ErrCommitUnheard) {
 		if _, again := p.Target.DB.ApplyDDL(sctx, []engine.Statement{t.bare}); again == nil {
 			for _, c := range t.copied() {
 				if c.unread {
@@ -199,7 +199,7 @@ func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *
 	m.Created = true
 	for _, st := range t.Create[1:] {
 		if _, err := p.Target.DB.ApplyDDL(sctx, []engine.Statement{st}); err != nil {
-			m.Left = append(m.Left, Left{Kind: "comment", Name: t.Source, Table: t.Source, Why: title(p.Target.DB) + " refused it", Err: err, Source: st.SQL})
+			m.Left = append(m.Left, Left{Kind: "comment", Name: t.Source, Table: t.Source, Why: p.why(err), Err: err, Source: st.SQL})
 		}
 	}
 	if err := p.fill(ctx, reader, t, m, func(rows uint64) { progress(StageRows, rows) }); err != nil {
@@ -220,13 +220,21 @@ func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *
 	return p.number(ctx, t, m)
 }
 
+// why is what became of a statement that the target failed.
+func (p *Plan) why(err error) string {
+	if errors.Is(err, engine.ErrCommitUnheard) {
+		return title(p.Target.DB) + " did not answer, so it may be there"
+	}
+	return title(p.Target.DB) + " refused it"
+}
+
 // object makes a key, an index, or a check. One the target refuses is left behind.
 func (p *Plan) object(ctx context.Context, t *Table, m *Made, o Object) error {
 	if _, err := p.Target.DB.ApplyDDL(ctx, []engine.Statement{o.SQL}); err != nil {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
-		m.Left = append(m.Left, Left{Kind: o.Kind, Name: o.Name, Table: t.Source, Why: title(p.Target.DB) + " refused it", Err: err, Source: o.SQL.SQL})
+		m.Left = append(m.Left, Left{Kind: o.Kind, Name: o.Name, Table: t.Source, Why: p.why(err), Err: err, Source: o.SQL.SQL})
 		return nil
 	}
 	m.Objects = append(m.Objects, o)

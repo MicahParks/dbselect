@@ -221,7 +221,9 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 	if len(stmts) != 1 {
 		return errors.New("MongoDB applies one change a request on a standalone server: it holds no transaction for more")
 	}
-	return apply(ctx, d.client, stmts[0])
+	return engine.Commit(ctx, func(ctx context.Context) error { return apply(ctx, d.client, stmts[0]) }, func(err error) bool {
+		return errors.Is(err, errGone) || describe(err) != nil
+	})
 }
 
 // Apply runs the commands in one transaction, each changing one document, or none is kept.
@@ -256,7 +258,7 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 			return i, err
 		}
 		if _, err := d.runOne(ctx, p.Database, bsonD(p.Command)); err != nil {
-			return i, err
+			return i, engine.Alone(err, func(err error) bool { return describe(err) != nil })
 		}
 		d.mu.Lock()
 		if name, ok := p.Command.Lookup("drop").StringValueOK(); ok {

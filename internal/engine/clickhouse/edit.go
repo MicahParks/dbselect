@@ -227,8 +227,18 @@ func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {
 		return err
 	}
 	defer conn.Close()
-	for _, st := range stmts {
-		if _, err := conn.ExecContext(inserting(ctx), st.SQL, sqldb.Args(st.Args)...); err != nil {
+	for i, st := range stmts {
+		send := func(ctx context.Context) error {
+			_, err := conn.ExecContext(inserting(ctx), st.SQL, sqldb.Args(st.Args)...)
+			return err
+		}
+		// Those before the last fill a temporary table.
+		if i < len(stmts)-1 {
+			err = send(ctx)
+		} else {
+			err = engine.Commit(ctx, send, func(err error) bool { return d.Describe(err) != nil })
+		}
+		if err != nil {
 			if len(stmts) > 1 {
 				_ = conn.Raw(func(any) error { return driver.ErrBadConn })
 			}

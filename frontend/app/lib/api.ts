@@ -1,4 +1,4 @@
-import { ConnectError, createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { QueryClient } from "@tanstack/react-query";
 
@@ -80,6 +80,30 @@ export function errorMessage(error: unknown): string {
     return error.message;
   }
   return String(error);
+}
+
+/**
+ * unheard reports a change that may have been made though it failed: the database did not answer its commit, which the
+ * server says by Unknown, or no answer of the server's own came, as from a proxy that gave up.
+ */
+export function unheard(error: unknown): boolean {
+  return (
+    !(error instanceof ConnectError) ||
+    error.code === Code.Unknown ||
+    (error.code === Code.Unavailable && /^HTTP \d+$/.test(error.rawMessage))
+  );
+}
+
+/** unchangedTitle heads the error of a change that is made whole or not at all. where is " in" a place, or nothing. */
+export function unchangedTitle(error: unknown, where = ""): string {
+  return unheard(error)
+    ? `Whether anything was changed${where} is not known`
+    : `Nothing was changed${where}`;
+}
+
+/** stoppedTitle heads the error that a change of several steps stopped at: how many of them stay is done. */
+export function stoppedTitle(error: unknown, done: string, next = "The next"): string {
+  return `${done}. ${next} was ${unheard(error) ? "not answered" : "refused"}`;
 }
 
 /** queryErrorOf returns the database's structured error when the server attached one. */

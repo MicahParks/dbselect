@@ -32,6 +32,48 @@ test("browses table rows with paging and a WHERE box", async ({ page }) => {
   await browseCustomers(page, "e2e", "customers");
 });
 
+test("does not say that a commit whose answer was lost changed nothing", async ({ page }) => {
+  await postgres(
+    "DROP TABLE IF EXISTS e2e.unheard",
+    "CREATE TABLE e2e.unheard (id serial PRIMARY KEY, label text NOT NULL)",
+    "INSERT INTO e2e.unheard (label) VALUES ('first')",
+  );
+  try {
+    await connect(page);
+    await openTable(page, "e2e", "unheard");
+    const bar = pendingBar(page);
+    const commits = /\/dbselect\.v1\.DbSelectService\/CommitChanges\b/;
+    const message = "the database did not answer the commit";
+    for (const [i, answer] of [
+      { status: 500, json: { code: "unknown", message } },
+      { status: 504, body: "<h1>504 Gateway Time-out</h1>" },
+      undefined,
+    ].entries()) {
+      // Each is committed, and its answer is lost on the way back.
+      await page.route(commits, async (route) => {
+        if (route.request().postDataJSON().validateOnly) {
+          return route.fallback();
+        }
+        await route.fetch();
+        return answer ? route.fulfill(answer) : route.abort();
+      });
+      await stageEdit(page, i === 0 ? "first" : `edit ${i - 1}`, `edit ${i}`);
+      await bar.getByRole("button", { name: "Commit", exact: true }).click();
+      await expect(bar.getByRole("alert")).toContainText(
+        "Whether anything was changed is not known",
+      );
+      await expect(bar).not.toContainText("Nothing was changed");
+      expect(await postgres("SELECT label FROM e2e.unheard")).toEqual([{ label: `edit ${i}` }]);
+      await page.unroute(commits);
+      await discardPending(page, bar);
+      await page.getByRole("button", { name: "Refresh rows" }).click();
+      await expect(page.getByText(`edit ${i}`, { exact: true })).toBeVisible();
+    }
+  } finally {
+    await postgres("DROP TABLE IF EXISTS e2e.unheard");
+  }
+});
+
 test("draws the pager's range when its page's rows land, its counts grouped and an estimate marked", async ({
   page,
 }) => {

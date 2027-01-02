@@ -16,7 +16,7 @@ import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar } from "~/components/toolbar";
 import type { SequenceDetails } from "~/gen/dbselect/v1/catalog_pb";
-import { client } from "~/lib/api";
+import { client, unchangedTitle } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { own, typed } from "~/lib/events";
 import { invalidateCatalog, sequenceQuery } from "~/lib/session";
@@ -368,7 +368,7 @@ function SequenceBar({
       }}
       onDiscard={() => structure.discard(id)}
     >
-      {apply.error && <ErrorCallout title="Nothing was changed" error={apply.error} />}
+      {apply.error && <ErrorCallout title={unchangedTitle(apply.error)} error={apply.error} />}
     </ChangesBar>
   );
 }

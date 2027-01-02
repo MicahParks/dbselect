@@ -35,6 +35,7 @@ import { SqlEditor, type RunTarget, type SqlEditorHandle } from "~/editor/sql-ed
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { ExplainMode, Misplacement } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { FileState } from "~/gen/dbselect/v1/folder_pb";
+import { unheard } from "~/lib/api";
 import { can, engineName, speaksSql } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { useLasting } from "~/lib/lasting";
@@ -793,7 +794,11 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const notice = refused ? (
     <ErrorCallout
       title={
-        refused.commit ? "The transaction was not committed" : "The transaction was not rolled back"
+        !refused.commit
+          ? "The transaction was not rolled back"
+          : unheard(refused.error)
+            ? "Whether the transaction was committed is not known"
+            : "The transaction was not committed"
       }
       error={refused.error}
     >

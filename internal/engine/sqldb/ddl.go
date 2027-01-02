@@ -36,7 +36,9 @@ func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, e
 				runs = context.WithoutCancel(ctx)
 			}
 			if _, err := conn.ExecContext(runs, st.SQL); err != nil {
-				return applied, err
+				return applied, engine.Alone(err, func(err error) bool {
+					return r.answered(err) || r.kit.Unmade != nil && r.kit.Unmade(err)
+				})
 			}
 		}
 		return len(stmts), nil

@@ -160,6 +160,8 @@ Whether a refusal keeps the changes before it depends on the database:
 | PostgreSQL®, SQLite, SQL Server, Firebird                 | None of the changes is kept: they apply in one transaction.                                 |
 | MySQL, MariaDB®, Oracle®, CockroachDB, ClickHouse®, Trino | The changes before it stay applied, and the rest stay pending: each one commits as it runs. |
 
+If the database doesn't answer, such as when the connection is lost, the error says that the change may have been made. The server may still be at work on a long one. Reload the structure before you apply the change again.
+
 ### Locks
 
 Before **Apply** changes a table that exists, dbSelect says what each change blocks, what it does to the rows, and how large the table is. A change that only touches the catalog says nothing.

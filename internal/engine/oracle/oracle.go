@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -198,6 +199,15 @@ func describe(err error) *dbselectv1.QueryError {
 	}.Build()
 }
 
+// unsettled are the errors that end a session, or that leave a transaction across databases in doubt.
+var unsettled = []int{28, 603, 1012, 1089, 1092, 2050, 2052, 2053, 2054, 3113, 3114, 3135, 25408}
+
+// sessionEnded reports an error that says no more of a commit than a lost connection does.
+func sessionEnded(err error) bool {
+	refused, ok := errors.AsType[*network.OracleError](err)
+	return ok && slices.Contains(unsettled, refused.ErrCode)
+}
+
 // offset is where in its statement Oracle found an error, from 0, or -1: in the customer's text, where dbselect sent
 // its own before it.
 func offset(err error) int {
@@ -267,6 +277,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		ExecVerbs:     []string{"INSERT", "UPDATE", "DELETE", "MERGE"},
 		Transaction:   transaction,
 		Describe:      describe,
+		Ended:         sessionEnded,
 		Offset:        offset,
 		MaxParams:     maxParams,
 		OneConnection: p.OneConnection,

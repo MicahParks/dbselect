@@ -47,5 +47,10 @@ func (t *KeptTx) Rollback() error {
 }
 
 func (r *Runner) sendCommit(ctx context.Context, send func(ctx context.Context) error) error {
-	return engine.Commit(ctx, send, func(err error) bool { return r.kit.Describe(err) != nil })
+	return engine.Commit(ctx, send, r.answered)
+}
+
+// answered reports an error that is the database's answer to a commit.
+func (r *Runner) answered(err error) bool {
+	return r.kit.Describe(err) != nil && (r.kit.Ended == nil || !r.kit.Ended(err))
 }

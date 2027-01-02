@@ -23,12 +23,16 @@ const (
 	// severAfter is how long it has before its connection is closed. A server whose BREAK_POLL_SKIP is the default
 	// hears a break within three looks, three seconds apart.
 	severAfter = 12 * time.Second
+	// unheardAfter is how long a statement that commits itself has to say what became of it, once Oracle was asked to stop
+	// it.
+	unheardAfter = 30 * time.Second
 )
 
 // watched is a connection whose statements end with their contexts. go-ora breaks a statement by a packet, which one
 // that waits for another session's lock reads as its server looks for it now and then: never, in effect, where
 // BREAK_POLL_SKIP is high, as Oracle's container images have it. So a second session stops the statement, where the
 // login has ALTER SYSTEM, and else the connection is closed under a statement whose transaction Oracle then rolls back.
+// Under any other it is closed only where Oracle stopped the statement, or can't be reached, and no answer came.
 type watched struct {
 	*goora.Connection
 	connector connector
@@ -134,7 +138,14 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 			return
 		}
 		canceled = c.cancel(returned)
-		if c.kept || !c.undone(query) || !outlasts(returned, severAfter-cancelAfter) {
+		wait := severAfter - cancelAfter
+		if !c.undone(query) {
+			if c.connector.refused.Load() {
+				return
+			}
+			wait = unheardAfter
+		}
+		if c.kept || !outlasts(returned, wait) {
 			return
 		}
 		c.severed.Store(true)

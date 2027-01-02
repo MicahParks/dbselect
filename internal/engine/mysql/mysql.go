@@ -243,6 +243,20 @@ func describe(err error) *dbselectv1.QueryError {
 	}.Build()
 }
 
+// sessionEnded reports an error that says no more of a commit than a lost connection does: the server's as it shuts down or
+// ends the session, and a proxy's that lost the server. MaxScale gives the server's number for an ended session,
+// ProxySQL the clients' own, from 2000, or one from 9000, and Vitess 1105 for whatever it has no number for. TiDB says by
+// 8501 that it does not know, and by 9007 that another's write took the commit back.
+func sessionEnded(err error) bool {
+	const shutdown, unknown, killed, undetermined, conflict = 1053, 1105, 1927, 8501, 9007
+	refused, ok := errors.AsType[*mysql.MySQLError](err)
+	if !ok || refused.Number == conflict {
+		return false
+	}
+	return slices.Contains([]uint16{shutdown, unknown, killed, undetermined}, refused.Number) ||
+		refused.Number >= 2000 && refused.Number < 3000 || refused.Number >= 9000 && refused.Number < 10000
+}
+
 func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	if p.ReadOnly {
 		return dr.open(ctx, p, "SET SESSION TRANSACTION READ ONLY")
@@ -344,6 +358,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		Affected:      affected,
 		Transaction:   transaction,
 		Describe:      describe,
+		Ended:         sessionEnded,
+		Unmade:        unmade,
 		Empty:         empty,
 		SaveSession:   saveModes,
 		// The protocol counts a prepared statement's parameters in two bytes.

@@ -46,6 +46,12 @@ type Kit struct {
 	// Transaction reports conn's transaction. A cancelled context stops a statement and keeps the connection.
 	Transaction func(ctx context.Context, conn *sql.Conn) (dbselectv1.TransactionState, error)
 	Describe    func(err error) *dbselectv1.QueryError
+	// Ended reports the error a session ends with, which is no answer to its commit: that may have been kept before it.
+	// Nil is none.
+	Ended func(err error) bool
+	// Unmade reports the error of a statement that was not run, or that the database said it stopped, where Describe knows
+	// neither. Nil is none.
+	Unmade func(err error) bool
 	// Empty reports the refusal of a statement that held nothing for this server: MySQL's /*!99999 … */ alone.
 	Empty func(err error) bool
 	// MaxParams is the most parameters one statement takes.
