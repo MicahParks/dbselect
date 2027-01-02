@@ -15,13 +15,14 @@ import {
 } from "electron";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import http2 from "node:http2";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { Duplex, Readable } from "node:stream";
+import { Duplex, pipeline, Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
+import { fileKinds, saveKinds } from "./file-kinds.mjs";
 import { whyItStopped } from "./why-it-stopped.mjs";
 
 const BINARY_NAME = process.platform === "win32" ? "dbselect.exe" : "dbselect";
@@ -33,6 +34,7 @@ const HOST = "app";
 const ORIGIN = `${SCHEME}://${HOST}`;
 // The one origin a window may hand to the system's browser: the site, whose pages the app links to.
 const SITE_ORIGIN = "https://dbselect.app";
+const COPY = "clipboard-sanitized-write";
 const ICON = path.join(import.meta.dirname, "icon.png");
 // Connection headers HTTP/2 refuses; the pipe is its own connection.
 const HOP_BY_HOP = new Set([
@@ -43,11 +45,21 @@ const HOP_BY_HOP = new Set([
   "transfer-encoding",
   "upgrade",
 ]);
-const START_TIMEOUT_MS = 15_000;
+// A virus scanner reads the whole binary before its first start, and a slow disk takes its time.
+const START_TIMEOUT_MS = 60_000;
+// How long the binary has to end once its pipe is closed, longer than it gives its calls and its databases.
+const STOP_TIMEOUT_MS = 15_000;
+// How much the pipe may hold of requests not yet sent, in MB: more than the largest the binary reads.
+const PIPE_MEMORY_MB = 512;
 // How long the binary's last lines may take to arrive after its exit.
 const LAST_LINES_MS = 1_000;
 const KEPT_LOG_LINES = 12;
+const NOT_STARTED = "dbSelect could not start";
+const CUT_OFF = "dbSelect stopped before it answered";
+// How long a window has to close once the system says to go.
 const LEAVE_MS = 3_000;
+// How long after the system said it shuts down it is taken to have changed its mind.
+const SHUTDOWN_MS = 60_000;
 const PORTAL = [
   "--session",
   "--dest",
@@ -55,18 +67,25 @@ const PORTAL = [
   "--object-path",
   "/org/freedesktop/portal/desktop",
 ];
+// gdbus knows nothing of the shell's end, and holds every file the shell had open: after a crash the window's own
+// processes would take the shell for alive. So it goes as its input closes, which any end of the shell does.
+const MONITOR = 'gdbus monitor "$@" & read -r _; kill $!';
 const SCHEME_CHANGED = /'org\.freedesktop\.appearance', 'color-scheme', <uint32 (\d)>/;
 const THEME_SOURCES = { 1: "dark", 2: "light" };
 
 let server;
 let pipe;
 let schemeMonitor;
-let quitting = false;
+// The binary's end, once the shell has asked for it.
+let stopped;
+// A start that came while the binary was ending, which opens the app again once it has.
+let reopen = false;
 // What is pending was asked about, or there is no time to ask: the window goes.
 let leaving = false;
-// The window's question is open, and whether the window was closed, not reloaded.
+// The window's question is open.
 let asking = false;
-let closing = false;
+// The windows asked to close that have neither closed nor refused.
+const closing = new Set();
 let restarting = false;
 let mainWindow;
 let docsWindow;
@@ -74,9 +93,18 @@ let docsWindow;
 let writeNotice;
 let noticedWrite = "";
 
-function fail(message, detail) {
-  dialog.showErrorBox(message, detail);
-  app.exit(1);
+// fail says why the app can't go on, then ends it. Electron's showErrorBox would stop the shell while it is open, and
+// with it the signal of a system that shuts down.
+async function fail(message, detail) {
+  void stopBinary();
+  process.stderr.write(`${message}: ${detail}\n`);
+  const title = app.getName();
+  await dialog.showMessageBox({ type: "error", title, message, detail, buttons: ["Quit"] });
+  await end(1);
+}
+
+function alive(window) {
+  return window !== undefined && !window.isDestroyed();
 }
 
 // The page's own origin: dbselect://app. A WHATWG URL gives a custom scheme no origin, so it is read by its parts.
@@ -93,14 +121,15 @@ function startServer() {
       () => reject(new Error(`${BINARY_NAME} did not answer.\n${recent.join("\n")}`)),
       START_TIMEOUT_MS,
     );
-    server = spawn(BINARY, ["desktop"], { stdio: ["pipe", "pipe", "pipe"] });
+    server = spawn(BINARY, ["desktop"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     server.on("error", (error) => {
       clearTimeout(timeout);
       reject(new Error(`${BINARY} could not be started: ${error.message}`));
     });
     server.on("exit", (code, signal) => {
       clearTimeout(timeout);
-      if (quitting) return;
+      // The system that ends a session ends the binary too.
+      if (stopped || leaving) return;
       if (!answered) {
         const late = new Promise((done) => setTimeout(done, LAST_LINES_MS));
         void Promise.race([read, late]).then(() =>
@@ -120,6 +149,7 @@ function startServer() {
     const read = once(lines, "close");
     const connection = http2.connect(`http://${HOST}`, {
       createConnection: () => Duplex.from({ readable: server.stdout, writable: server.stdin }),
+      maxSessionMemory: PIPE_MEMORY_MB,
     });
     // The binary's stdout ending means it is gone, so the session closes before the pipe reads that end. A pipe
     // half-closed under a live session throws on the session's next write, and the uncaught error's box blocks the
@@ -170,7 +200,7 @@ async function stoppedUnexpectedly() {
     message: "dbSelect stopped unexpectedly",
     detail: "Its crash report was kept on this machine. Restart opens dbSelect again.",
   };
-  const { response } = await (mainWindow && !mainWindow.isDestroyed()
+  const { response } = await (alive(mainWindow)
     ? dialog.showMessageBox(mainWindow, options)
     : dialog.showMessageBox(options));
   if (response !== 0) {
@@ -182,13 +212,40 @@ async function stoppedUnexpectedly() {
   try {
     await startServer();
   } catch (error) {
-    fail("dbSelect could not start", error.message);
+    await fail(NOT_STARTED, error.message);
     return;
   }
   restarting = true;
-  for (const window of [mainWindow, docsWindow]) {
-    if (window && !window.isDestroyed()) window.reload();
+  for (const window of [mainWindow, docsWindow]) if (alive(window)) window.reload();
+}
+
+// stopBinary closes the pipe, at which the binary stops what it runs, a database's tool and its files with it, and
+// ends. Killed, it would leave them.
+function stopBinary() {
+  stopped ??= (async () => {
+    schemeMonitor?.stdin.destroy();
+    if (!server?.pid || server.exitCode !== null || server.signalCode !== null) return;
+    const ended = once(server, "exit");
+    const late = setTimeout(() => server.kill("SIGKILL"), STOP_TIMEOUT_MS);
+    pipe.destroy();
+    await ended;
+    clearTimeout(late);
+  })();
+  return stopped;
+}
+
+// end waits for the binary and leaves, unless the app was started again meanwhile.
+async function end(code) {
+  await stopBinary();
+  if (!reopen || leaving) {
+    app.exit(code);
+    return;
   }
+  reopen = false;
+  stopped = undefined;
+  asking = false;
+  cookies.clear();
+  await start();
 }
 
 // cookies is the window's cookie jar: the session cookie the binary sets, sent back with every request.
@@ -202,9 +259,9 @@ function keepCookies(setCookie) {
   }
 }
 
-// body is a response stream as the page reads it, pausing the pipe while the page is behind and cancelling the
-// request when the page gives up on it. Readable.toWeb's stream does not reach the page.
-function body(stream) {
+// body is connection's response stream as the page reads it, pausing the pipe while the page is behind and cancelling
+// the request when the page gives up on it. Readable.toWeb's stream does not reach the page.
+function body(connection, stream) {
   // The stream still tells of data and of its end after the page gave up on the answer, and a closed controller throws at
   // either, which nothing would catch.
   let open = true;
@@ -221,7 +278,10 @@ function body(stream) {
       });
       stream.on(
         "end",
-        last(() => controller.close()),
+        // A binary that dies ends its answers as if they were whole.
+        last(() =>
+          connection.destroyed ? controller.error(new Error(CUT_OFF)) : controller.close(),
+        ),
       );
       stream.on(
         "error",
@@ -248,13 +308,15 @@ function forward(request) {
   if (cookies.size > 0) {
     headers.cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
   }
-  const stream = pipe.request(headers);
-  if (request.body) Readable.fromWeb(request.body).pipe(stream);
+  const connection = pipe;
+  const stream = connection.request(headers);
+  // A request cut off ends its stream, which the answer's own handlers tell of.
+  if (request.body) pipeline(Readable.fromWeb(request.body), stream, () => {});
   else stream.end();
   return new Promise((resolve, reject) => {
     stream.on("error", reject);
     // A session destroyed when the binary stops closes its streams with no error, and one not yet answered would wait.
-    stream.on("close", () => reject(new Error("dbSelect stopped before it answered")));
+    stream.on("close", () => reject(new Error(CUT_OFF)));
     stream.on("response", (answer) => {
       const status = answer[":status"];
       keepCookies(answer["set-cookie"]);
@@ -264,7 +326,7 @@ function forward(request) {
         for (const v of [value].flat()) out.append(name, String(v));
       }
       const empty = request.method === "HEAD" || status === 204 || status === 304;
-      resolve(new Response(empty ? null : body(stream), { status, headers: out }));
+      resolve(new Response(empty ? null : body(connection, stream), { status, headers: out }));
     });
   });
 }
@@ -276,7 +338,9 @@ function setThemeSource(colorScheme) {
 // Electron on Linux does not read the desktop's light or dark preference from the settings portal. Unread, it is dark.
 function followDesktopScheme() {
   if (process.platform !== "linux") return Promise.resolve();
-  schemeMonitor = spawn("gdbus", ["monitor", ...PORTAL], { stdio: ["ignore", "pipe", "ignore"] });
+  schemeMonitor = spawn("sh", ["-c", MONITOR, "sh", ...PORTAL], {
+    stdio: ["pipe", "pipe", "ignore"],
+  });
   schemeMonitor.on("error", () => {});
   createInterface({ input: schemeMonitor.stdout }).on("line", (line) => {
     const colorScheme = SCHEME_CHANGED.exec(line)?.[1];
@@ -285,6 +349,8 @@ function followDesktopScheme() {
   const read = [
     "call",
     ...PORTAL,
+    "--timeout",
+    "2",
     "--method",
     "org.freedesktop.portal.Settings.Read",
     "org.freedesktop.appearance",
@@ -299,135 +365,18 @@ function followDesktopScheme() {
   });
 }
 
-// The window reaches the binary through the pipe alone, so it sends nothing to the network.
+// The window reaches the binary through the pipe alone, so it sends nothing to the network. Of what a page may ask of
+// the machine it gets one thing, to copy: a camera, a microphone, or a place is nothing a database client needs.
 function stayOffline() {
   session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setPermissionCheckHandler((_page, permission) => permission === COPY);
+  session.defaultSession.setPermissionRequestHandler((_page, permission, respond) =>
+    respond(permission === COPY),
+  );
   session.defaultSession.webRequest.onBeforeRequest((details, respond) => {
     respond({ cancel: /^(https?|wss?):$/.test(new URL(details.url).protocol) });
   });
 }
-
-// Each file the page may ask for, by the kind it names: the dialog's title and the files it shows first.
-const fileKinds = {
-  database: {
-    title: "Open a database file",
-    filter: { name: "SQLite databases", extensions: ["db", "sqlite", "sqlite3", "db3"] },
-  },
-  access: {
-    title: "Open an Access database",
-    filter: {
-      name: "Microsoft Access databases",
-      extensions: ["accdb", "mdb", "accde", "mde", "accdt", "accdr"],
-    },
-  },
-  certificate: {
-    title: "Choose the client certificate",
-    filter: { name: "PEM certificates", extensions: ["pem", "crt", "cer"] },
-  },
-  key: {
-    title: "Choose the client key",
-    filter: { name: "PEM keys", extensions: ["pem", "key"] },
-  },
-  // What opens an encrypted SQL Server backup, as BACKUP CERTIFICATE writes it.
-  "backup-certificate": {
-    title: "Choose the backup's certificate",
-    filter: { name: "Certificates", extensions: ["cer", "crt", "der"] },
-  },
-  "backup-key": {
-    title: "Choose the certificate's private key",
-    filter: { name: "Private keys", extensions: ["pvk", "key"] },
-  },
-  // A dump to restore, whichever database's tool wrote it.
-  dump: {
-    title: "Choose the dump to restore",
-    filter: {
-      name: "Database dumps",
-      extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
-    },
-  },
-  "dump-to-open": {
-    title: "Choose the dump or the backup",
-    filter: {
-      name: "Database dumps and backups",
-      extensions: [
-        "sql",
-        "dump",
-        "backup",
-        "bak",
-        "dmp",
-        "gz",
-        "zst",
-        "lz4",
-        "bz2",
-        "xz",
-        "tar",
-        "dat",
-      ],
-    },
-  },
-  // Data files, and what opens by itself: a database's dump or backup, and an Access database.
-  data: {
-    title: "Open files",
-    filter: {
-      name: "Data files, dumps, backups, and Access databases",
-      extensions: [
-        "csv",
-        "tsv",
-        "tab",
-        "psv",
-        "txt",
-        "xlsx",
-        "xlsm",
-        "xlsb",
-        "xls",
-        "ods",
-        "json",
-        "jsonl",
-        "ndjson",
-        "geojson",
-        "dbf",
-        "accdb",
-        "mdb",
-        "sql",
-        "dump",
-        "gz",
-        "zst",
-        "lz4",
-        "bz2",
-        "xz",
-        "backup",
-        "bak",
-        "dmp",
-        "tar",
-        "dat",
-      ],
-    },
-  },
-  dbml: {
-    title: "Choose the DBML file",
-    filter: { name: "DBML files", extensions: ["dbml"] },
-  },
-  snapshot: {
-    title: "Choose the schema snapshot",
-    filter: { name: "Schema snapshots", extensions: ["json"] },
-  },
-  // A database's own tool, which Windows knows by its extension and the others by nothing.
-  tool: {
-    title: "Choose the database tool",
-    filter: {
-      name: "Programs",
-      extensions: process.platform === "win32" ? ["exe", "cmd", "bat"] : ["*"],
-    },
-  },
-};
-
-// Each file the page may ask to save, by the kind it names: the dialog's title, and what its files are called.
-const saveKinds = {
-  dump: { title: "Save the dump as", files: "Database dumps" },
-  export: { title: "Export the rows to", files: "Exported rows" },
-  snapshot: { title: "Save the schema snapshot as", files: "Schema snapshots" },
-  migration: { title: "Save the migration as", files: "SQL files" },
-};
 
 // A file's extension as the page gives it for a save: a dot, then letters, digits, and dots, as ".sql.gz".
 const EXTENSION = /^\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$/;
@@ -453,7 +402,7 @@ let takesFiles = false;
 
 function openFiles(paths) {
   if (paths.length === 0) return;
-  if (takesFiles && mainWindow && !mainWindow.isDestroyed()) {
+  if (takesFiles && alive(mainWindow)) {
     mainWindow.webContents.send("open-files", paths);
   } else {
     asked.push(...paths);
@@ -584,12 +533,18 @@ function guard(window) {
   window.webContents.on("will-navigate", (event, target) => {
     if (!ours(target)) event.preventDefault();
   });
+  window.on("close", () => closing.add(window));
+  window.once("closed", () => closing.delete(window));
+  // Chromium drops a close when a page that was already on its way in takes the place of the one it asked.
+  const closeAgain = () => closing.has(window) && window.close();
+  window.webContents.on("did-navigate", closeAgain);
+  window.webContents.on("did-fail-load", closeAgain);
 }
 
 // The docs open beside the app, so a workspace keeps its tabs, results, and pending changes. One window serves
 // every page of them.
 function openDocs(url) {
-  if (docsWindow && !docsWindow.isDestroyed()) {
+  if (alive(docsWindow)) {
     void docsWindow.loadURL(url.href);
     docsWindow.focus();
     return;
@@ -601,6 +556,8 @@ function openDocs(url) {
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   guard(docsWindow);
+  const window = docsWindow;
+  window.webContents.on("render-process-gone", () => window.destroy());
   void docsWindow.loadURL(url.href);
 }
 
@@ -634,14 +591,62 @@ function openWindow() {
   mainWindow = window;
   // Windows ends the session soon after, whatever is open.
   window.on("session-end", () => (leaving = true));
-  window.on("close", () => (closing = true));
   // A page with work that would go with it refuses to unload. A browser asks; Electron keeps the window open and
   // says nothing, so the shell asks, on a quit too: the binary runs until the window is gone.
   window.webContents.on("will-prevent-unload", (event) => {
     if (leaving || restarting) event.preventDefault();
     else void askToLeave(window);
   });
+  window.webContents.on("render-process-gone", (_event, { reason }) => {
+    if (reason !== "clean-exit" && !leaving && !restarting) void pageStopped(window);
+  });
+  window.on("unresponsive", () => void pageHangs(window));
   void window.loadURL(`${ORIGIN}/`);
+}
+
+// The page's own process died, which leaves the window blank, and the binary runs on.
+async function pageStopped(window) {
+  const { response } = await dialog.showMessageBox(window, {
+    type: "error",
+    buttons: ["Reload", "Quit"],
+    defaultId: 0,
+    cancelId: 1,
+    message: "dbSelect's window stopped unexpectedly",
+    detail: "Pending changes are lost. Open transactions stay open.",
+  });
+  if (window.isDestroyed()) return;
+  closing.delete(window);
+  if (response === 0) window.reload();
+  else window.destroy();
+}
+
+// A page that hangs is asked nothing: Electron neither closes nor reloads its window before the page has agreed.
+async function pageHangs(window) {
+  if (asking || leaving) return;
+  asking = true;
+  const answers = new AbortController();
+  const goesOn = () => answers.abort();
+  window.once("responsive", goesOn);
+  const { response } = await dialog.showMessageBox(window, {
+    type: "warning",
+    buttons: ["Wait", "Reload", "Quit"],
+    defaultId: 0,
+    cancelId: 0,
+    message: "dbSelect's window is not responding",
+    detail: "Reload or Quit loses pending changes. Open transactions stay open on Reload.",
+    signal: answers.signal,
+  });
+  asking = false;
+  if (window.isDestroyed()) return;
+  closing.delete(window);
+  window.off("responsive", goesOn);
+  if (response === 1) {
+    restarting = true;
+    window.webContents.forcefullyCrashRenderer();
+    window.webContents.reload();
+  } else if (response === 2) {
+    window.destroy();
+  }
 }
 
 // askToLeave asks once, however often the window is closed meanwhile. It leaves the shell running, which a box that
@@ -649,7 +654,7 @@ function openWindow() {
 async function askToLeave(window) {
   if (asking) return;
   asking = true;
-  const closes = closing;
+  const closes = closing.has(window);
   const { response } = await dialog.showMessageBox(window, {
     type: "question",
     defaultId: 1,
@@ -668,7 +673,8 @@ async function askToLeave(window) {
             "Pending changes will be lost, and work still running stops. Open transactions stay open.",
         }),
   });
-  asking = closing = false;
+  asking = false;
+  closing.delete(window);
   if (response !== 0 || window.isDestroyed()) return;
   if (closes) {
     // A second close is dropped while the page still hears that the first was refused.
@@ -679,20 +685,34 @@ async function askToLeave(window) {
   }
 }
 
-function stopBinary() {
-  quitting = true;
-  server?.kill();
-  schemeMonitor?.kill();
-}
-
 // leave quits with no question, and with one open that nobody answers.
 function leave() {
   leaving = true;
   app.quit();
-  setTimeout(() => {
-    stopBinary();
-    app.exit(0);
-  }, LEAVE_MS);
+  setTimeout(() => void end(0), LEAVE_MS);
+}
+
+// start opens the app: the binary, then its window.
+async function start() {
+  try {
+    await Promise.all([startServer(), followDesktopScheme()]);
+  } catch (error) {
+    await fail(NOT_STARTED, error.message);
+    return;
+  }
+  openWindow();
+}
+
+// unwritable is why the shell's own folder can't be used, if it can't: Electron says nothing of it, and takes it for
+// another dbSelect that is open.
+function unwritable() {
+  const folder = app.getPath("userData");
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    accessSync(folder, constants.R_OK | constants.W_OK | constants.X_OK);
+  } catch (error) {
+    return `dbSelect keeps its files in ${folder}, and can't write there: ${error.message}`;
+  }
 }
 
 // A standard, secure scheme gives the page an origin of its own, storage, and fetch with streamed answers.
@@ -718,13 +738,27 @@ if (process.platform === "win32") app.setAppUserModelId("app.dbselect.desktop");
 // A Flatpak's desktop file is named for its ID, which the window's app ID and WM_CLASS must match.
 if (process.env.FLATPAK_ID) app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`);
 
-if (!app.requestSingleInstanceLock()) {
+// Started from a terminal that has closed, the shell logs to nobody, which is no error.
+for (const output of [process.stdout, process.stderr]) output.on("error", () => {});
+
+// Node loads what fetch is made of at its first use. Loaded here, it is whole before a debugger, such as the specs',
+// can break in on it: half loaded, it would answer no request, and leave the window empty.
+void Headers;
+
+const closed = unwritable();
+if (closed) {
+  void app.whenReady().then(() => fail(NOT_STARTED, closed));
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", (_event, argv, cwd) => {
     openFiles(filesOf(argv, cwd));
-    if (mainWindow?.isMinimized()) mainWindow.restore();
-    mainWindow?.focus();
+    if (alive(mainWindow)) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    } else if (stopped) {
+      reopen = true;
+    }
   });
   // macOS names each file by an event, which can come before the app is ready.
   app.on("open-file", (event, file) => {
@@ -733,8 +767,12 @@ if (!app.requestSingleInstanceLock()) {
   });
   asked.push(...filesOf(process.argv, process.cwd()));
   app.on("window-all-closed", () => app.quit());
-  // The binary stops once the windows are gone: until then a quit can still be refused, to commit what is pending.
-  app.on("will-quit", stopBinary);
+  // The binary stops once the windows are gone: until then a quit can still be refused, to commit what is pending. The
+  // shell outlives it, as Windows ends a process' children with it.
+  app.on("will-quit", (event) => {
+    event.preventDefault();
+    void end(0);
+  });
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
@@ -744,19 +782,18 @@ if (!app.requestSingleInstanceLock()) {
       { role: "windowMenu" },
     ]),
   );
-  app
-    .whenReady()
-    .then(() => Promise.all([startServer(), followDesktopScheme()]))
-    .then(() => {
-      protocol.handle(SCHEME, forward);
-      stayOffline();
-      answerFileDialog();
-      answerWaitingWrites();
-      // A question nobody answers would hold up the machine's shutdown. Electron takes the signals for its own when
-      // it is ready, so they are taken back after.
-      powerMonitor.on("shutdown", () => (leaving = true));
-      for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, leave);
-      openWindow();
-    })
-    .catch((error) => fail("dbSelect could not start", error.message));
+  void app.whenReady().then(() => {
+    protocol.handle(SCHEME, forward);
+    stayOffline();
+    answerFileDialog();
+    answerWaitingWrites();
+    // A question nobody answers would hold up the machine's shutdown. Electron takes the signals for its own when it is
+    // ready, so they are taken back after.
+    powerMonitor.on("shutdown", () => {
+      leaving = true;
+      setTimeout(() => (leaving = false), SHUTDOWN_MS);
+    });
+    for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, leave);
+    return start();
+  });
 }

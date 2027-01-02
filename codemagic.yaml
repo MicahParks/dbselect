@@ -20,6 +20,12 @@ workflows:
         - $HOME/.npm/_cacache
         - $HOME/go/pkg/mod/cache/download
     scripts:
+      # Without a credential electron-builder leaves the app unsigned or not notarized and only logs it, and a build
+      # without a key trusts no license.
+      - name: Settings
+        script: |
+          : "${LICENSE_PUBLIC_KEY:?}" "${RELEASE_PUBLIC_KEY:?}" "${CSC_LINK:?}" "${CSC_KEY_PASSWORD:?}"
+          : "${APPLE_API_KEY_BASE64:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_ISSUER:?}"
       - name: Tools
         script: |
           set -eo pipefail

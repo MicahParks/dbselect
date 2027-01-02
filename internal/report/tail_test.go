@@ -146,4 +146,27 @@ func TestTail(t *testing.T) {
 			t.Fatalf("the last line is %q", lines[len(lines)-1])
 		}
 	})
+
+	t.Run("the file is cut where it is, its folder closed to a new one", func(t *testing.T) {
+		dir := t.TempDir()
+		tail := Tail(slog.DiscardHandler)
+		if err := tail.keep(filepath.Join(dir, "current.txt"), filepath.Join(dir, "previous.txt")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dir, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+		l := slog.New(tail)
+		for range 1000 {
+			l.Info(strings.Repeat("x", 450))
+		}
+		info, err := os.Stat(filepath.Join(dir, "current.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Size() > maxLog {
+			t.Fatalf("the log is %d bytes", info.Size())
+		}
+	})
 }

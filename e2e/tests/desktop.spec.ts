@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -94,6 +95,19 @@ function shellEnv(config: string) {
   // Without WAYLAND_DISPLAY a toolkit beneath Electron does not find the compositor either.
   const { WAYLAND_DISPLAY: _, ...inherited } = process.env;
   return { ...inherited, DBSELECT_CONFIG: config, XDG_CONFIG_HOME: configHome };
+}
+
+// startAgain starts the shell as the system does, with nothing attached to it.
+function startAgain(config: string, ...files: string[]) {
+  // Playwright starts Electron without its sandbox on Linux, which a development install of it cannot have.
+  const unboxed = process.platform === "linux" ? ["--no-sandbox"] : [];
+  const started = spawn(electronPath, [...unboxed, ...display, desktopDir, ...files], {
+    env: shellEnv(config),
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let said = "";
+  started.stderr.on("data", (text) => (said += text));
+  return { ended: once(started, "exit"), said: () => said, stop: () => started.kill() };
 }
 
 test.beforeEach(async ({}, testInfo) => {
@@ -478,18 +492,14 @@ test("the files the shell is started with open, and a second start's join the fi
   const window = await shell.firstWindow();
   await expect(pageRange(window)).toHaveText("1–2 of 2");
 
-  // Playwright starts Electron without its sandbox on Linux, which a development install of it cannot have.
-  const unboxed = process.platform === "linux" ? ["--no-sandbox"] : [];
   // The system's Open with names a file by its URL on some desktops.
-  const urls = ["file://elsewhere/gone.csv", pathToFileURL(second).href];
-  const again = spawn(electronPath, [...unboxed, ...display, desktopDir, ...urls], {
-    env: shellEnv(desktopConfigPath),
-    stdio: ["ignore", "ignore", "pipe"],
-  });
-  let said = "";
-  again.stderr.on("data", (text) => (said += text));
+  const again = startAgain(
+    desktopConfigPath,
+    "file://elsewhere/gone.csv",
+    pathToFileURL(second).href,
+  );
   // It ends once it has handed its file over.
-  expect(await once(again, "exit"), said).toEqual([0, null]);
+  expect(await again.ended, again.said()).toEqual([0, null]);
   await expect(pageRange(window)).toHaveText("1–1 of 1");
   await expect(fileTable(window, "my orders")).toBeVisible();
 });
@@ -844,7 +854,7 @@ test("the binary's one port serves MCP alone, with its token", async () => {
 // ownReports starts the shell again on a copy of the config file in the test's own directory, so the crashes it
 // leaves reach no other test, and answers the reports folder beside it.
 async function ownReports(testInfo: { outputPath: (name: string) => string }): Promise<string> {
-  // A shell closed while it starts can leave the next one on its profile with an empty window.
+  // A quit by the debugger while Electron makes its window crashes Electron.
   await connectScreen();
   await shell.close();
   const dir = testInfo.outputPath("own");
@@ -874,14 +884,20 @@ function crashes(reports: string): Crash[] {
 // button's index.
 async function holdBox(): Promise<{
   shown: () => Promise<string[] | undefined>;
+  detail: () => Promise<string | undefined>;
   press: (response: number) => Promise<void>;
 }> {
   await shell.evaluate(({ dialog }) => {
-    const state = globalThis as { boxes?: string[]; press?: (response: number) => void };
+    const state = globalThis as {
+      boxes?: string[];
+      detail?: string;
+      press?: (response: number) => void;
+    };
     state.boxes = [];
     dialog.showMessageBox = ((...args: unknown[]) => {
-      const options = args.at(-1) as { message: string; buttons: string[] };
+      const options = args.at(-1) as { message: string; buttons: string[]; detail: string };
       state.boxes?.push(`${options.message}: ${options.buttons.join(", ")}`);
+      state.detail = options.detail;
       return new Promise((resolve) => {
         state.press = (response) => resolve({ response, checkboxChecked: false });
       });
@@ -889,6 +905,7 @@ async function holdBox(): Promise<{
   });
   return {
     shown: () => shell.evaluate(() => (globalThis as { boxes?: string[] }).boxes),
+    detail: () => shell.evaluate(() => (globalThis as { detail?: string }).detail),
     press: (response) =>
       shell.evaluate((_, response) => {
         (globalThis as { press?: (response: number) => void }).press?.(response);
@@ -917,25 +934,21 @@ test("a binary that crashes shows the box, and Restart reports its FATAL crash w
 test("a binary that refuses its config file is told of in a sentence, not in its log's line", async ({}, testInfo) => {
   const reports = await ownReports(testInfo);
   const box = await holdBox();
-  await shell.evaluate(({ app, dialog }) => {
-    const state = globalThis as { refused?: string[] };
-    dialog.showErrorBox = (title: string, content: string) => (state.refused = [title, content]);
-    app.exit = () => {};
-  });
+  const closed = shell.waitForEvent("close");
   const config = join(dirname(reports), "config.json");
   const held = JSON.parse(readFileSync(config, "utf8")) as Record<string, unknown>;
   writeFileSync(config, JSON.stringify({ ...held, version: "99.0.0" }));
   process.kill(binaryPID(reports), "SIGKILL");
   await expect.poll(box.shown).toEqual(stoppedBox);
   await box.press(0);
-  const refused = () => shell.evaluate(() => (globalThis as { refused?: string[] }).refused);
-  await expect.poll(refused).toBeTruthy();
-  const [title, content] = (await refused())!;
-  expect(title).toBe("dbSelect could not start");
-  expect(content).toMatch(
+  await expect.poll(box.shown).toEqual([...stoppedBox, "dbSelect could not start: Quit"]);
+  const detail = await box.detail();
+  expect(detail).toMatch(
     /^This is dbSelect \S+, and the newer 99\.0\.0 last used its config file, /,
   );
-  expect(content).toContain(`, ${config}. Install 99.0.0 or later, or move the file away `);
+  expect(detail).toContain(`, ${config}. Install 99.0.0 or later, or move the file away `);
+  await box.press(0).catch(() => {});
+  await closed;
 });
 
 test("a binary killed leaves the shell's record beside its own, which its next start reports as EXITED", async ({}, testInfo) => {
@@ -1024,6 +1037,154 @@ test("a write an AI client asks for behind other windows is told of once, by its
   );
   await shell.evaluate(() => (globalThis as unknown as { last: Told }).last.emit("click"));
   await expect(openDialog(window, "AI writes").getByText("Nothing waiting")).toBeVisible();
+});
+
+/** post sends the window's server body, and is the answer's status, or the error fetch gave. */
+const post = (window: Page, megabytes: number) =>
+  window.evaluate(
+    (bytes) =>
+      fetch("/dbselect.v1.ConfigService/GetSettings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: `{"${"x".repeat(bytes)}": 1}`,
+      }).then(
+        (response) => response.status,
+        (error: unknown) => String(error),
+      ),
+    megabytes << 20,
+  );
+
+test("a request as large as a long script reaches the server, and one beside it", async () => {
+  const window = await connectScreen();
+  expect(await Promise.all([post(window, 24), post(window, 0)])).toEqual([200, 200]);
+});
+
+test("an answer the binary's end cuts off is an error, not a whole one", async ({}, testInfo) => {
+  const reports = await ownReports(testInfo);
+  const window = await shell.firstWindow();
+  const box = await holdBox();
+  await window.evaluate(async () => {
+    const response = await fetch("/dbselect.v1.ApprovalService/WatchApprovals", {
+      method: "POST",
+      headers: { "Content-Type": "application/connect+json", "Connect-Protocol-Version": "1" },
+      body: new Uint8Array([0, 0, 0, 0, 2, 123, 125]),
+    });
+    const reader = response.body!.getReader();
+    await reader.read();
+    const rest = async () => {
+      while (!(await reader.read()).done);
+    };
+    Object.assign(globalThis, {
+      ended: rest().then(
+        () => "whole",
+        () => "cut off",
+      ),
+    });
+  });
+  process.kill(binaryPID(reports), "SIGKILL");
+  await expect.poll(box.shown).toEqual(stoppedBox);
+  expect(await window.evaluate(() => (globalThis as { ended?: Promise<string> }).ended)).toBe(
+    "cut off",
+  );
+});
+
+test("a page whose process dies is told of, and Reload opens it again", async () => {
+  await connectScreen();
+  const box = await holdBox();
+  await shell.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer(),
+  );
+  await expect.poll(box.shown).toEqual(["dbSelect's window stopped unexpectedly: Reload, Quit"]);
+  await box.press(0);
+  const heading = () =>
+    shell.evaluate(({ BrowserWindow }) => {
+      const page = BrowserWindow.getAllWindows()[0]!.webContents;
+      if (page.isCrashed()) return "";
+      return page.executeJavaScript(
+        "document.querySelector('h1, h2')?.textContent",
+      ) as Promise<string>;
+    });
+  await expect.poll(heading).toBe("Connect to a database");
+});
+
+test("a page that hangs while its window is closed is told of, and Quit leaves it", async () => {
+  const window = await connectScreen();
+  const box = await holdBox();
+  const hangs = window.waitForEvent("console", (message) => message.text() === "it hangs");
+  await window.evaluate(
+    () =>
+      void setTimeout(() => {
+        console.log("it hangs");
+        for (;;);
+      }),
+  );
+  await hangs;
+  await shell.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await expect
+    .poll(box.shown, { timeout: 30_000 })
+    .toEqual(["dbSelect's window is not responding: Wait, Reload, Quit"]);
+  const closed = shell.waitForEvent("close");
+  await box.press(2).catch(() => {});
+  await closed;
+});
+
+test("a window closed while its page is loaded again closes, and dbSelect quits", async () => {
+  const window = await connectScreen();
+  // The page that leaves is busy until the next one waits for its place, so it never answers the close.
+  await window.evaluate(() =>
+    addEventListener("beforeunload", () =>
+      setTimeout(() => {
+        const until = Date.now() + 1_000;
+        while (Date.now() < until);
+      }),
+    ),
+  );
+  const closed = shell.waitForEvent("close");
+  await shell.evaluate(({ app, BrowserWindow }) => {
+    const page = BrowserWindow.getAllWindows()[0]!.webContents;
+    page.once("did-start-navigation", () => setTimeout(() => app.quit(), 300));
+    page.reload();
+  });
+  await closed;
+});
+
+test("a folder dbSelect can't write in is told of, not taken for a second start", async ({}, testInfo) => {
+  await connectScreen();
+  await shell.close();
+  configHome = testInfo.outputPath("closed");
+  mkdirSync(configHome, { mode: 0o500 });
+  const started = startAgain(desktopConfigPath);
+  await expect
+    .poll(started.said, { timeout: 15_000 })
+    .toContain(`dbSelect could not start: dbSelect keeps its files in ${configHome}`);
+  started.stop();
+  await started.ended;
+  chmodSync(configHome, 0o700);
+});
+
+test("quitting waits for the binary, and a start meanwhile opens the app again", async ({}, testInfo) => {
+  const reports = await ownReports(testInfo);
+  const binary = binaryPID(reports);
+  process.kill(binary, "SIGSTOP");
+  await shell.evaluate(({ app }) => app.quit());
+  await expect
+    .poll(() => shell.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length))
+    .toBe(0);
+  const second = startAgain(join(dirname(reports), "config.json"));
+  expect(await second.ended, second.said()).toEqual([0, null]);
+  const opened = shell.waitForEvent("window");
+  process.kill(binary, "SIGCONT");
+  const window = await opened;
+  await expect(window.getByRole("heading", { name: "Connect to a database" })).toBeVisible();
+  expect(binaryPID(reports)).not.toBe(binary);
+});
+
+test("a shell that dies leaves nothing it started running", async () => {
+  await connectScreen();
+  // The close comes once no process holds the shell's pipes, which each one it started was handed.
+  const closed = shell.waitForEvent("close");
+  shell.process().kill("SIGKILL");
+  await closed;
 });
 
 test("quitting stops the binary", async () => {

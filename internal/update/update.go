@@ -181,10 +181,11 @@ func (c *Checker) forget() {
 	}
 }
 
-// dueLocked reports that a check may run now: none today, and no failure's wait running.
+// dueLocked reports that a check may run now: none today, and no failure's wait running. A check in the future was
+// made while the clock was wrong.
 func (c *Checker) dueLocked() bool {
 	now := c.now()
-	return config.DayOf(c.checked).Time().Before(config.DayOf(now).Time()) && !now.Before(c.next)
+	return config.DayOf(c.checked) != config.DayOf(now) && !now.Before(c.next)
 }
 
 // read takes the list kept, a file the check wrote: empty is a check that found no release, and one that does not

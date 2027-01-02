@@ -28,9 +28,7 @@ func crashChild(dir, kind string) {
 	store := config.New(filepath.Join(dir, "config.json"), config.Default())
 	tail := Tail(slog.DiscardHandler)
 	r := newReports(store, tail, slog.New(tail), time.Now, buildOf("1.0.0", time.Time{}), currentPlatform())
-	if err := r.open(); err != nil {
-		panic(err)
-	}
+	r.open()
 	if err := r.Capture(); err != nil {
 		panic(err)
 	}
@@ -142,9 +140,7 @@ func TestCollect(t *testing.T) {
 		r, c := folder(t, answered)
 		slog.New(r.tail).InfoContext(t.Context(), "first run")
 		r = newReports(r.store, Tail(slog.DiscardHandler), slog.New(slog.DiscardHandler), c.now, r.build, r.platform)
-		if err := r.open(); err != nil {
-			t.Fatal(err)
-		}
+		r.open()
 		if lines := lastLines(r.path("log", "previous.txt")); len(lines) != 1 || !strings.HasSuffix(lines[0], "INFO first run") {
 			t.Fatalf("previous = %q", lines)
 		}

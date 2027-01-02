@@ -29,11 +29,19 @@
     },
     "artifactName": "dbSelect-${version}-${os}-${arch}.${ext}",
     "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
     "directories": {
       "output": "dist"
     },
     "files": [
       "main.mjs",
+      "file-kinds.mjs",
       "preload.cjs",
       "why-it-stopped.mjs",
       "icon.png"
@@ -283,6 +291,6 @@
   },
   "allowScripts": {
     "electron-winstaller": false,
-    "electron@45.7.0": true
+    "electron@45.8.3": true
   }
 }

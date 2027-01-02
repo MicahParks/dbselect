@@ -2,7 +2,8 @@
 # release.sh: add desktop/package.json's version to the release tree, RELEASES_DIR, from desktop/dist/ (after the
 # packages and the macOS files from Codemagic), signed with REPO_SIGN_KEY; both from the environment or .env.
 #   builds/<version>/  every file but the Linux packages, SHA256SUMS of every file of the version, release.json
-#   apt/  pool/main/ the .debs, every version kept; dists/stable/ regenerated and signed; dbselect.asc, .sources
+#   apt/  pool/main/ the .debs, every version kept; dists/stable/ regenerated and signed, its indexes by their hashes
+#       too, so a client between two releases finds the index its signed file names; dbselect.asc, .sources
 #   rpm/  the .rpms, each signed, every version kept; repodata/ regenerated, repomd.xml signed; dbselect.asc, .repo
 #   flatpak/  an OSTree repository: the Flatpak built from the .debs (desktop/flatpak/build.sh), a signed commit of
 #       each version on app/app.dbselect.dbSelect/<arch>/stable, every version kept; the summary signed, with static
@@ -10,7 +11,8 @@
 # Append-only: a file of the tree whose bytes would change is refused before anything is written. Only the
 # repositories' metadata, dbselect.sources, dbselect.repo, and the .flatpakrepo and .flatpakref are replaced.
 # The version's entry in CHANGELOG.md, dated its release's UTC day, comes first; the Flatpak's metainfo lists every
-# entry's notes. RELEASE_TESTING_WITHOUT_MAC=1 leaves out missing macOS files, for testing only.
+# entry's notes. check-builds.sh refuses a file that is not the release's own build.
+# RELEASE_TESTING_WITHOUT_MAC=1, for testing only, leaves out missing macOS files and warns of such a build.
 set -euo pipefail
 umask 022
 . "$(dirname "$0")/lib.sh"
@@ -30,6 +32,13 @@ dist=$(realpath "$desktop/dist")
 key=$(realpath "$REPO_SIGN_KEY")
 mkdir -p "$RELEASES_DIR"
 rel=$(realpath "$RELEASES_DIR")
+exec {lock}>"$rel/.lock"
+flock --nonblock "$lock" || die "another release is writing $rel"
+# What a run that was stopped left: its stage, and the old Flatpak repository it was putting the new one in place of.
+rm -rf "$rel"/.release.*
+if [ -d "$rel/.flatpak.old" ]; then
+    if [ -d "$rel/flatpak" ]; then rm -rf "$rel/.flatpak.old"; else mv "$rel/.flatpak.old" "$rel/flatpak"; fi
+fi
 time=$(jq -r '.releaseTime // empty' "$rel/builds/$v/release.json" 2>/dev/null || true)
 time=${time:-$(date -u -d "${RELEASED:?RELEASED, the release time of the build, is unset}" +%Y-%m-%dT%H:%M:%SZ)}
 (cd "$root" && go run ./cmd/changelog check "$v" "${time:0:10}") || die "CHANGELOG.md: write $v's notes, dated its release's UTC day"
@@ -53,6 +62,11 @@ done
 
 stage=$(mktemp -d "$rel/.release.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
+
+echo "checking that the files are $v's own builds"
+TMPDIR=$stage "$(dirname "$0")/check-builds.sh" "$v" "$time" "${debs[@]/#/$dist/}" "${rpms[@]/#/$dist/}" "${builds[@]/#/$dist/}" ||
+    [ "${RELEASE_TESTING_WITHOUT_MAC-}" = 1 ] || exit 1
+
 mounts=(-v "$dist:/dist:ro" -v "$key:/key/secret.asc:ro" -v "$linux:/linux:ro" -v "$stage:/stage")
 run() {
     docker run --rm --network none --user "$user" -e GNUPGHOME=/tmp/gnupg -e HOME=/tmp "${mounts[@]}" "$@"
@@ -213,6 +227,8 @@ for f in dbselect.flatpakrepo dbselect.flatpakref; do
     sed "s|{{gpgKey}}|$gpg_key|" "$desktop/flatpak/$f" >"$stage/$f"
 done
 
+# Until the last signature is made the tree is half a release, which upload-release refuses.
+: >"$rel/.unfinished"
 for ((i = 0; i < ${#places[@]}; i += 2)); do
     src=${places[i]} dest=${places[i + 1]}
     mkdir -p "$(dirname "$dest")"
@@ -227,8 +243,9 @@ done
 install -m 644 "$linux/dbselect.sources" "$rel/apt/dbselect.sources"
 install -m 644 "$linux/dbselect.repo" "$rel/rpm/dbselect.repo"
 if [ -n "$arches" ]; then
-    [ ! -d "$rel/flatpak" ] || mv "$rel/flatpak" "$stage/flatpak.old"
+    [ ! -d "$rel/flatpak" ] || mv "$rel/flatpak" "$rel/.flatpak.old"
     mv "$stage/flatpak" "$rel/flatpak"
+    rm -rf "$rel/.flatpak.old"
     echo "added the Flatpak's $v for" $arches
 fi
 for f in dbselect.flatpakrepo dbselect.flatpakref; do
@@ -250,9 +267,15 @@ AWK
 done
 o=APT::FTPArchive::Release
 apt-ftparchive -o $o::Origin=dbSelect -o $o::Label=dbSelect -o $o::Suite=stable -o $o::Codename=stable \
-    -o "$o::Architectures=amd64 arm64" -o $o::Components=main -o "$o::Description=dbSelect, a database client" \
+    -o "$o::Architectures=amd64 arm64" -o $o::Components=main -o $o::Acquire-By-Hash=yes -o "$o::Description=dbSelect, a database client" \
     release dists.new/stable >dists.new/Release
 mv dists.new/Release dists.new/stable/Release
+for index in dists.new/stable/main/binary-*/Packages*; do
+    for sum in SHA256 SHA512; do
+        mkdir -p "${index%/*}/by-hash/$sum"
+        cp "$index" "${index%/*}/by-hash/$sum/$(${sum,,}sum "$index" | cut -d " " -f 1)"
+    done
+done
 cd dists.new/stable
 gpg --batch --local-user "$fpr" --digest-algo SHA512 --clearsign -o InRelease Release
 gpg --batch --local-user "$fpr" --digest-algo SHA512 --armor --detach-sign -o Release.gpg Release
@@ -272,4 +295,5 @@ createrepo_c --quiet --update --general-compress-type gz /rpm
 gpg --batch --yes --local-user "$fpr" --digest-algo SHA512 --armor --detach-sign -o /rpm/repodata/repomd.xml.asc /rpm/repodata/repomd.xml
 gpg --batch --quiet --verify /rpm/repodata/repomd.xml.asc /rpm/repodata/repomd.xml 2>/dev/null
 '
+rm "$rel/.unfinished"
 echo "released $v into $rel"

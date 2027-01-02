@@ -69,14 +69,16 @@ type Reports struct {
 }
 
 // Open is the reports folder beside store's config file: the last run's crash collected into a report, the last
-// run's log kept as the previous one, and this run's begun. Capture then arms this run's crash output.
+// run's log kept as the previous one, and this run's begun. Capture then arms this run's crash output. A folder that
+// can't be written, on a full disk or a read-only one, keeps nothing, and the app works without it.
 func Open(store *config.Store, tail *Tailer, l *slog.Logger) (*Reports, error) {
 	released, err := license.ReleaseTime()
 	if err != nil {
 		return nil, err
 	}
 	r := newReports(store, tail, l, time.Now, buildOf(license.Version(), released), currentPlatform())
-	return r, r.open()
+	r.open()
+	return r, nil
 }
 
 func newReports(store *config.Store, tail *Tailer, l *slog.Logger, now func() time.Time, build *reportv1.Build, platform *reportv1.Platform) *Reports {
@@ -139,18 +141,24 @@ func (r *Reports) path(parts ...string) string {
 	return filepath.Join(append([]string{r.dir}, parts...)...)
 }
 
-func (r *Reports) open() error {
+func (r *Reports) open() {
 	if r.dir == "" {
 		r.l.WarnContext(context.Background(), "the config file has no directory: crash reports, usage counts, and support messages are not kept")
-		return nil
+		return
 	}
 	for _, sub := range []string{"", "outbox", "sent", "crashes", "usage", "log"} {
 		if err := os.MkdirAll(r.path(sub), dirMode); err != nil {
-			return fmt.Errorf("make the reports folder: %w", err)
+			r.l.WarnContext(context.Background(), "the reports folder could not be made: crash reports, usage counts, and support messages are not kept",
+				"error", err,
+			)
+			r.dir = ""
+			return
 		}
 	}
 	if err := r.tail.keep(r.path("log", "current.txt"), r.path("log", "previous.txt")); err != nil {
-		return err
+		r.l.WarnContext(context.Background(), "this run's log is not kept",
+			"error", err,
+		)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -158,14 +166,21 @@ func (r *Reports) open() error {
 		r.record(crash)
 	}
 	if err := r.begin(); err != nil {
-		return err
+		// Left, the last run's crash would be collected again at every start.
+		_ = os.Remove(r.path("crashes", runFile))
+		r.l.WarnContext(context.Background(), "this run's crash output has no place",
+			"error", err,
+		)
 	}
 	r.prune()
-	return nil
 }
 
-// Write replaces path in one rename, readable by its owner alone, making its folder, which only its owner opens.
+// Write replaces path in one rename, readable by its owner alone, making its folder, which only its owner opens. An
+// empty path, a file of no folder, is refused.
 func Write(path string, data []byte) error {
+	if path == "" {
+		return errNoFolder
+	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err

@@ -14,9 +14,12 @@ dest=va1:dbselect.app/releases/
 for f in apt/dists/stable/InRelease rpm/repodata/repomd.xml.asc flatpak/summary.sig; do
     [ -f "$src/$f" ] || die "$src/$f is missing: run release first"
 done
-rsync=(rsync --recursive --links --times '--chmod=D755,F644' --exclude='/.*' --itemize-changes)
+exec {lock}>>"$src/.lock"
+flock --shared --nonblock "$lock" || die "a release is writing $src"
+[ ! -e "$src/.unfinished" ] || die "the last release into $src did not finish: run release again"
+rsync=(rsync --recursive --links --times '--chmod=D755,F644' --exclude='.*' --itemize-changes)
 
-"${rsync[@]}" --ignore-existing --exclude=/apt/dists/ --exclude=/apt/dbselect.sources --exclude=/rpm/dbselect.repo \
+"${rsync[@]}" --ignore-existing --exclude='/apt/dists*/' --exclude=/apt/dbselect.sources --exclude=/rpm/dbselect.repo \
     --exclude='/rpm/repodata/repomd.xml*' --exclude=/flatpak/ "$src/" "$dest"
 "${rsync[@]}" --relative --ignore-existing "$src/./flatpak/objects/" "$src/./flatpak/deltas/" "$dest"
 "${rsync[@]}" --relative --delay-updates "$src/./apt/dists/stable/main/" "$src/./flatpak/summaries/" \

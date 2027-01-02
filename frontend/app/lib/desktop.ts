@@ -32,8 +32,6 @@ interface DesktopBridge {
   pickSaveFile(kind: SaveKind, defaultName: string, extension: string): Promise<string | null>;
   /** pickDataFiles shows the OS file dialog for data files, several at once, and resolves to their paths. */
   pickDataFiles(): Promise<string[]>;
-  /** pathOf is where a file dropped on the page is on this machine. */
-  pathOf(file: File): string;
   /** onOpenFiles calls back with the files the system asked the app to open: its Open with, or a second start. */
   onOpenFiles(open: (paths: string[]) => void): void;
   /** pickFolder shows the OS folder dialog and resolves to the folder's path, or to null when dismissed. */

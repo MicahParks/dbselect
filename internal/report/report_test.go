@@ -71,9 +71,7 @@ func folder(t *testing.T, reporting config.Reporting) (*Reports, *clock) {
 func reopen(t *testing.T, store *config.Store, c *clock) *Reports {
 	t.Helper()
 	r := newReports(store, nil, slog.New(slog.DiscardHandler), c.now, buildOf("1.0.0", day0.Truncate(24*time.Hour)), testPlatform())
-	if err := r.open(); err != nil {
-		t.Fatal(err)
-	}
+	r.open()
 	return r
 }
 
@@ -174,9 +172,7 @@ func TestCheckSite(t *testing.T) {
 func TestNoFolder(t *testing.T) {
 	store := config.New("", config.Default())
 	r := newReports(store, nil, slog.New(slog.DiscardHandler), time.Now, buildOf("", time.Time{}), testPlatform())
-	if err := r.open(); err != nil {
-		t.Fatal(err)
-	}
+	r.open()
 	r.Recovered(errors.New("boom"), "/x")
 	if len(r.Crashes()) != 0 || len(r.Items()) != 0 {
 		t.Fatal("a folder with no place kept something")
@@ -184,4 +180,39 @@ func TestNoFolder(t *testing.T) {
 	if _, err := r.Queue(supportItem(t, r)); err == nil {
 		t.Fatal("a support message was queued nowhere")
 	}
+}
+
+func TestFolderThatCannotBeWritten(t *testing.T) {
+	tests := map[string]func(t *testing.T, home string){
+		"none can be made": func(t *testing.T, home string) { chmod(t, home, 0o500) },
+		"the one there": func(t *testing.T, home string) {
+			reopen(t, config.New(filepath.Join(home, "config.json"), config.Default()), &clock{t: day0})
+			for _, sub := range []string{"outbox", "sent", "crashes", "usage", "log", ""} {
+				chmod(t, filepath.Join(home, "reports", sub), 0o500)
+			}
+		},
+	}
+	for name, closed := range tests {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			closed(t, home)
+			cfg := config.Default()
+			cfg.Reporting = config.Reporting{CrashReports: true, UsageAnalytics: true, Chosen: config.DayOf(day0)}
+			r := newReports(config.New(filepath.Join(home, "config.json"), cfg), nil, slog.New(slog.DiscardHandler), func() time.Time { return day0 }, buildOf("1.0.0", day0), testPlatform())
+			r.open()
+			r.Recovered(errors.New("boom"), "/x")
+			flush(NewUsage(r, organizationLicense))
+			if _, err := r.Queue(supportItem(t, r)); err == nil {
+				t.Error("a support message was queued nowhere")
+			}
+		})
+	}
+}
+
+func chmod(t *testing.T, dir string, mode os.FileMode) {
+	t.Helper()
+	if err := os.Chmod(dir, mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 }

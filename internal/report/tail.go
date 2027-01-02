@@ -1,9 +1,11 @@
 package report
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"slices"
@@ -40,7 +42,6 @@ type Tailer struct {
 type tailCore struct {
 	mu   sync.Mutex
 	ring []string
-	path string
 	file *os.File
 	size int64
 }
@@ -110,14 +111,14 @@ func (t *Tailer) keep(current, previous string) error {
 	if err := os.Rename(current, previous); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("keep the last run's log: %w", err)
 	}
-	f, err := os.OpenFile(current, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	f, err := os.OpenFile(current, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("begin this run's log: %w", err)
 	}
 	if c.file != nil {
 		_ = c.file.Close()
 	}
-	c.path, c.file, c.size = current, f, 0
+	c.file, c.size = f, 0
 	for _, line := range c.ring {
 		c.write(line)
 	}
@@ -139,22 +140,30 @@ func (c *tailCore) add(line string) {
 // write appends a line to the file, which keeps its newer half once it reaches 256 KiB. c.mu is held.
 func (c *tailCore) write(line string) {
 	if c.size+int64(len(line))+1 > maxLog {
-		data, err := os.ReadFile(c.path)
-		if err == nil {
-			half := data[len(data)/2:]
-			if at := strings.IndexByte(string(half), '\n'); at >= 0 {
-				half = half[at+1:]
-			}
-			if Write(c.path, half) == nil {
-				_ = c.file.Close()
-				if f, err := os.OpenFile(c.path, os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
-					c.file, c.size = f, int64(len(half))
-				}
-			}
-		}
+		c.halve()
 	}
 	n, _ := c.file.WriteString(line + "\n")
 	c.size += int64(n)
+}
+
+// halve writes the file's newer half over it, in place: Windows lets nothing replace a file that is open. c.mu is held.
+func (c *tailCore) halve() {
+	data := make([]byte, c.size)
+	n, _ := c.file.ReadAt(data, 0)
+	half := data[n/2 : n]
+	if at := bytes.IndexByte(half, '\n'); at >= 0 {
+		half = half[at+1:]
+	}
+	if _, err := c.file.WriteAt(half, 0); err != nil {
+		return
+	}
+	size := int64(len(half))
+	if c.file.Truncate(size) != nil {
+		return
+	}
+	if _, err := c.file.Seek(size, io.SeekStart); err == nil {
+		c.size = size
+	}
 }
 
 // scrubbed writes an attribute as the scrubbed log keeps it.

@@ -237,7 +237,7 @@ func (r *Reports) capOutbox() {
 		total += info.Size()
 	}
 	for _, kind := range []string{kindUsage, kindCrash} {
-		for _, f := range files {
+		for _, f := range slices.Clone(files) {
 			if len(files) <= maxOutbox && total <= maxOutboxLen {
 				return
 			}

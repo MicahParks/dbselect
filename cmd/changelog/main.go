@@ -1,5 +1,5 @@
 // Command changelog reads CHANGELOG.md for a release: `check <version> <YYYY-MM-DD>` refuses a release without its
-// notes, `json` prints every release's notes as a protojson release manifest for the site to sign, and `appstream`
+// notes, `json` prints every release's notes as a protojson release manifest for the site to sign, `appstream`
 // prints the Flatpak metainfo's releases element, and `github <version>` prints that version's GitHub Release.
 package main
 

@@ -21,6 +21,10 @@ import (
 // the port.
 const SessionCookieName = "dbselect_app_session"
 
+// maxRequest is the largest request the app reads, past any script run, cell committed, or file imported. The
+// library's own limit, 4 MiB, is for a server that strangers reach.
+const maxRequest = 256 << 20
+
 // Services are the RPC handlers the app mounts.
 type Services struct {
 	DbSelect     dbselectv1connect.DbSelectServiceHandler
@@ -59,7 +63,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterDebugServiceHandler(rpc, services.Debug)
 
 	api := http.NewServeMux()
-	connecthttp.Mount(api, rpc)
+	connecthttp.Mount(api, rpc, connecthttp.WithReadMaxBytes(maxRequest))
 	mux := http.NewServeMux()
 	for _, service := range []string{
 		dbselectv1connect.DbSelectServiceName,

@@ -62,7 +62,7 @@ scoop install micahparks/dbselect
 
 [Download](https://dbselect.app/download) has each version's files: a `.deb` and an `.rpm` for Linux, a `.dmg` for macOS, and an `.exe` for Windows. Each shows its SHA-256 checksum.
 
-A `.deb` or `.rpm` adds dbSelect's repository as it installs, so apt or dnf updates it from then on. Nothing updates a `.dmg` or an `.exe`: download the next version yourself.
+A `.deb` or `.rpm` adds dbSelect's repository as it installs, so apt or dnf updates it from then on. An upgrade of Ubuntu turns that repository off, and installing the next `.deb` turns it on again. Nothing updates a `.dmg` or an `.exe`: download the next version yourself.
 
 ### Update dbSelect
 
@@ -92,9 +92,15 @@ dbSelect is a Go program whose screens run in an Electron window. Closing its ma
 
 Quitting loses changes you haven't committed, rolls back open transactions, and stops work still running, such as a conversion. dbSelect asks once before it does, with **Leave** and **Stay**. Query tabs come back with their SQL the next time. When the computer shuts down, dbSelect closes without asking.
 
-If dbSelect can't start, an error box titled "dbSelect could not start" says why. One cause is a [config file](/docs/config-file#the-config-file) edited by hand that no longer reads, and another is one [a later version used](/docs/config-file#go-back-to-an-earlier-version). Where dbSelect can't tell the cause, the box shows its last log lines.
+If dbSelect can't start, an error box titled "dbSelect could not start" says why. Where dbSelect can't tell the cause, the box shows its last log lines. The usual causes are:
+
+- a [config file](/docs/config-file#the-config-file) edited by hand that no longer reads
+- a config file [a later version used](/docs/config-file#go-back-to-an-earlier-version)
+- a home folder that dbSelect can't write in
 
 If dbSelect stops while it runs, it says "dbSelect stopped unexpectedly", with **Restart** and **Quit**. It keeps a crash report on your machine ([After a crash](/docs/privacy#after-a-crash)).
+
+If only its window stops or hangs, dbSelect says so and offers **Reload**. That loses your pending changes, and keeps your connections and open transactions.
 
 ## Choose your license
 

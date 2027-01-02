@@ -2,11 +2,14 @@ package server
 
 import (
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -288,5 +291,77 @@ func TestMCPListener(t *testing.T) {
 	})
 	if off.GetMcpUrl() != "" || off.GetMcpError() != "" || token() != regenerated.GetToken() {
 		t.Errorf("turned off: %v", off)
+	}
+}
+
+// freePort is a port nothing has on either loopback address.
+func freePort(t *testing.T) string {
+	t.Helper()
+	listeners, err := listen("localhost:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range listeners {
+		defer l.Close()
+	}
+	return strconv.Itoa(portOf(listeners[0]))
+}
+
+func TestMCPListensOnEveryLoopback(t *testing.T) {
+	if !has("tcp6", "::1") {
+		t.Skip("this machine has no ::1")
+	}
+	port := freePort(t)
+	m := NewMCP(http.NotFoundHandler(), slog.New(slog.DiscardHandler))
+	defer m.Close()
+	cfg := config.Default()
+	cfg.MCPEnabled, cfg.MCPListenAddr = true, "localhost:"+port
+	m.Apply(cfg)
+	if url, err := m.Status(); url != "http://localhost:"+port+mcpserver.Path || err != nil {
+		t.Fatalf("Status = %q, %v", url, err)
+	}
+	for _, host := range []string{"127.0.0.1", "::1"} {
+		if taken, err := net.Listen("tcp", net.JoinHostPort(host, port)); err == nil {
+			_ = taken.Close()
+			t.Errorf("another program can take %s's port %s, where a client sends the token", host, port)
+		}
+	}
+	m.Close()
+	m.Apply(cfg)
+	if url, err := m.Status(); url != "" || err != nil {
+		t.Errorf("Status = %q, %v, once the app quits", url, err)
+	}
+}
+
+func TestMCPTakesAPortOnceItIsFree(t *testing.T) {
+	for _, host := range []string{"127.0.0.1", "::1"} {
+		t.Run(host, func(t *testing.T) {
+			if host == "::1" && !has("tcp6", host) {
+				t.Skip("this machine has no ::1")
+			}
+			port := freePort(t)
+			other, err := net.Listen("tcp", net.JoinHostPort(host, port))
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := NewMCP(http.NotFoundHandler(), slog.New(slog.DiscardHandler))
+			m.every = 10 * time.Millisecond
+			defer m.Close()
+			cfg := config.Default()
+			cfg.MCPEnabled, cfg.MCPListenAddr = true, "localhost:"+port
+			m.Apply(cfg)
+			if url, err := m.Status(); url != "" || err == nil {
+				t.Fatalf("Status = %q, %v, with the port another program's", url, err)
+			}
+			_ = other.Close()
+			for range 500 {
+				if url, _ := m.Status(); url != "" {
+					return
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			_, err = m.Status()
+			t.Errorf("the port was not taken once it was free: %v", err)
+		})
 	}
 }

@@ -32,7 +32,7 @@ Each setting here is saved as you set it, and the server follows at once, with n
 | **Listen address**    | `localhost:7432` | The host and port it listens on. It must be this machine's own, such as `localhost` or `127.0.0.1`. **Apply**, or <Kbd>Enter</Kbd>, saves it. |
 | **Require the token** | on               | An AI client sends the token with each call. Off, every program on this machine can call the server.                                          |
 
-If the server can't listen on the address, such as a port another program holds, the address is still saved. Step 1 then says **Cannot listen** and why, with **Try again**. Give the server another port in **Listen address**.
+If the server can't listen on the address, such as a port another program holds, the address is still saved. Step 1 then says **Cannot listen** and why, with **Try again**. dbSelect also tries again by itself every few seconds. Give the server another port in **Listen address**.
 
 ## Turn a connection on
 

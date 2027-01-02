@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -139,6 +140,24 @@ func TestOutbox(t *testing.T) {
 		}
 		if _, err := r.Queue(extra); !errors.Is(err, ErrSupportFull) {
 			t.Fatalf("the 51st support message: %v", err)
+		}
+	})
+
+	t.Run("several past the cap: the oldest go", func(t *testing.T) {
+		r, c := folder(t, answered)
+		for range maxOutbox + 4 {
+			name := c.now().UTC().Format(timeName) + "-crash-x.json"
+			if err := writeMessage(r.path("outbox", name), crashItem("x", nil)); err != nil {
+				t.Fatal(err)
+			}
+			c.add(time.Second)
+		}
+		want := files(t, r.path("outbox"))[4:]
+		r.mu.Lock()
+		r.prune()
+		r.mu.Unlock()
+		if got := files(t, r.path("outbox")); !slices.Equal(got, want) {
+			t.Fatalf("%d are left, from %s, want the newest %d, from %s", len(got), got[0], len(want), want[0])
 		}
 	})
 

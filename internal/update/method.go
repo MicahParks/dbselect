@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -27,13 +28,21 @@ func Method() dbselectv1.UpdateMethod {
 	return method(runtime.GOOS, hostcmd.Detect().AppID != "", exe, scoop, func(path string) bool {
 		_, err := os.Stat(path)
 		return err == nil
-	})
+	}, os.ReadFile)
 }
+
+// turnedOff is the line that turns a repository off, in apt's .sources file or in dnf's .repo.
+var turnedOff = regexp.MustCompile(`(?im)^enabled[ \t]*[:=][ \t]*(no|0|false|off)[ \t]*\r?$`)
 
 // method is Method on what it reads. A Windows install is the NSIS installer's whether Scoop ran it or not, so Scoop's
 // own folder for the app, scoop, tells the two apart, as a cask's Caskroom folder does on macOS. A .deb or .rpm
-// installs under /opt/dbSelect and adds its repository's file, without which its manager would offer no update.
-func method(goos string, flatpak bool, exe, scoop string, exists func(string) bool) dbselectv1.UpdateMethod {
+// installs under /opt/dbSelect and adds its repository's file, without which its manager would offer no update, as with
+// one turned off: an upgrade of Ubuntu turns off every repository but its own.
+func method(goos string, flatpak bool, exe, scoop string, exists func(string) bool, readFile func(string) ([]byte, error)) dbselectv1.UpdateMethod {
+	serves := func(path string) bool {
+		repository, err := readFile(path)
+		return err == nil && !turnedOff.Match(repository)
+	}
 	switch {
 	case goos == "windows":
 		if scoop != "" && exists(scoop) {
@@ -46,10 +55,10 @@ func method(goos string, flatpak bool, exe, scoop string, exists func(string) bo
 			return dbselectv1.UpdateMethod_UPDATE_METHOD_HOMEBREW
 		}
 	case goos == "linux" && strings.HasPrefix(exe, "/opt/dbSelect/"):
-		if exists("/etc/apt/sources.list.d/dbselect.sources") {
+		if serves("/etc/apt/sources.list.d/dbselect.sources") {
 			return dbselectv1.UpdateMethod_UPDATE_METHOD_APT
 		}
-		if exists("/etc/yum.repos.d/dbselect.repo") {
+		if serves("/etc/yum.repos.d/dbselect.repo") {
 			return dbselectv1.UpdateMethod_UPDATE_METHOD_DNF
 		}
 	}

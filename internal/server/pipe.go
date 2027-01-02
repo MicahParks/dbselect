@@ -10,14 +10,23 @@ import (
 	"time"
 )
 
+// callsEnd is how long the calls cut off have to end: one that runs a tool stops it and deletes its files.
+const callsEnd = 5 * time.Second
+
 // ServePipe serves h over HTTP/2 on in and out: the one connection the desktop shell holds to the binary it
-// spawned, its stdin and stdout, which no other process can open. It returns when the shell closes it, or when ctx
-// ends and the calls under way have had grace to finish.
-func ServePipe(ctx context.Context, h http.Handler, in io.ReadCloser, out io.WriteCloser, grace func() time.Duration) error {
+// spawned, its stdin and stdout, which no other process can open. It serves until the shell closes it, which ends
+// the calls under way and is told to left, or until ctx ends, which gives them grace to finish first.
+func ServePipe(ctx context.Context, h http.Handler, in io.ReadCloser, out io.WriteCloser, left func(), grace func() time.Duration) error {
 	conn := &pipeConn{in: in, out: out, gone: make(chan struct{})}
 	protocols := new(http.Protocols)
 	protocols.SetUnencryptedHTTP2(true)
-	srv := &http.Server{Handler: h, Protocols: protocols}
+	// A call holds it to read, so a lock waits for the calls under way and lets no other begin.
+	var calls sync.RWMutex
+	srv := &http.Server{Protocols: protocols, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.RLock()
+		defer calls.RUnlock()
+		h.ServeHTTP(w, r)
+	})}
 	listener := &pipeListener{conn: conn, closed: make(chan struct{})}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(listener) }()
@@ -25,12 +34,24 @@ func ServePipe(ctx context.Context, h http.Handler, in io.ReadCloser, out io.Wri
 	case err := <-served:
 		return err
 	case <-conn.gone:
-		return srv.Close()
+		left()
 	case <-ctx.Done():
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), grace())
+	// Shutdown waits for the connection, which a call may outlast.
+	graceCtx, cancel := context.WithTimeout(context.Background(), grace())
 	defer cancel()
-	return errors.Join(srv.Shutdown(shutdownCtx), conn.Close())
+	_ = srv.Shutdown(graceCtx)
+	_ = conn.Close()
+	ended := make(chan struct{})
+	go func() {
+		calls.Lock()
+		close(ended)
+	}()
+	select {
+	case <-ended:
+	case <-time.After(callsEnd):
+	}
+	return nil
 }
 
 // pipeConn is stdin and stdout as one connection. Neither takes a deadline: the connection lasts as long as the

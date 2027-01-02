@@ -123,7 +123,9 @@ func TestMethod(t *testing.T) {
 		exe     string
 		scoop   string
 		exists  func(string) bool
-		want    dbselectv1.UpdateMethod
+		// repository is what each file that exists holds.
+		repository string
+		want       dbselectv1.UpdateMethod
 	}{
 		"a Windows install":                  {goos: "windows", exe: nsis, scoop: scoop, exists: files(), want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
 		"a Scoop install":                    {goos: "windows", exe: nsis, scoop: scoop, exists: files(scoop), want: dbselectv1.UpdateMethod_UPDATE_METHOD_SCOOP},
@@ -135,13 +137,23 @@ func TestMethod(t *testing.T) {
 		"a disk image":                       {goos: "darwin", exe: "/Applications/dbSelect.app/Contents/Resources/dbselect", exists: files(), want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
 		"a .deb with its repository":         {goos: "linux", exe: opt, exists: files("/etc/apt/sources.list.d/dbselect.sources"), want: dbselectv1.UpdateMethod_UPDATE_METHOD_APT},
 		"an .rpm with its repository":        {goos: "linux", exe: opt, exists: files("/etc/yum.repos.d/dbselect.repo"), want: dbselectv1.UpdateMethod_UPDATE_METHOD_DNF},
+		"a .deb with its repository off":     {goos: "linux", exe: opt, exists: files("/etc/apt/sources.list.d/dbselect.sources"), repository: "Types: deb\nEnabled: no\nURIs: https://dl.dbselect.app/apt\n", want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
+		"a .deb with its repository on":      {goos: "linux", exe: opt, exists: files("/etc/apt/sources.list.d/dbselect.sources"), repository: "Enabled: yes\nTypes: deb\n", want: dbselectv1.UpdateMethod_UPDATE_METHOD_APT},
+		"an .rpm with its repository off":    {goos: "linux", exe: opt, exists: files("/etc/yum.repos.d/dbselect.repo"), repository: "[dbselect]\nenabled = 0\ngpgcheck=1\n", want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
+		"an .rpm with its repository on":     {goos: "linux", exe: opt, exists: files("/etc/yum.repos.d/dbselect.repo"), repository: "[dbselect]\nenabled=1\n", want: dbselectv1.UpdateMethod_UPDATE_METHOD_DNF},
 		"a package without its repository":   {goos: "linux", exe: opt, exists: files(), want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
 		"an AppImage beside a repository":    {goos: "linux", exe: "/tmp/.mount_dbSeleXYZ/resources/dbselect", exists: files("/etc/apt/sources.list.d/dbselect.sources"), want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
 		"a build run from its source folder": {goos: "linux", exe: "/home/a/dbselect/bin/dbselect", exists: files("/etc/yum.repos.d/dbselect.repo"), want: dbselectv1.UpdateMethod_UPDATE_METHOD_DOWNLOAD},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			if got := method(tt.goos, tt.flatpak, tt.exe, tt.scoop, tt.exists); got != tt.want {
+			readFile := func(path string) ([]byte, error) {
+				if !tt.exists(path) {
+					return nil, os.ErrNotExist
+				}
+				return []byte(tt.repository), nil
+			}
+			if got := method(tt.goos, tt.flatpak, tt.exe, tt.scoop, tt.exists, readFile); got != tt.want {
 				t.Fatalf("method = %v, want %v", got, tt.want)
 			}
 		})
@@ -336,6 +348,21 @@ func TestChecker(t *testing.T) {
 		c.pass(t.Context())
 		if s.count() != 2 {
 			t.Fatalf("%d requests the next day", s.count())
+		}
+	})
+
+	t.Run("a clock that ran ahead does not hold the next check back", func(t *testing.T) {
+		f := newFixture(t)
+		s := newSite(t, serve(sign(t, f.private, list)))
+		f.clock.t = at("2031-01-01T00:00:00Z")
+		f.checker(s).pass(t.Context())
+		f.clock.t = at("2026-12-09T09:14:00Z")
+		c := f.checker(s)
+		for range 2 {
+			c.pass(t.Context())
+		}
+		if s.count() != 2 || !c.Update().GetCheckTime().AsTime().Equal(f.clock.t) {
+			t.Fatalf("%d requests, the last check %v", s.count(), c.Update().GetCheckTime().AsTime())
 		}
 	})
 

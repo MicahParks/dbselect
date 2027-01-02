@@ -146,16 +146,26 @@ func desktop(l *slog.Logger, tail *report.Tailer, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	return run(l, tail, *configPath, report.Site(), secret.Keyring(), func(ctx context.Context, app http.Handler, grace func() time.Duration) error {
+	// The shell's leaving closes stdout and stderr, and the next write to either would end the process where it stands,
+	// with a tool still running and its files, a password in one, still on the disk. Taken, the signal is a failed write.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+	return run(l, tail, *configPath, report.Site(), secret.Keyring(), func(ctx context.Context, stop func(), app http.Handler, grace func() time.Duration) error {
 		l.InfoContext(ctx, "serving the desktop shell")
-		return server.ServePipe(ctx, app, os.Stdin, os.Stdout, grace)
+		return server.ServePipe(ctx, app, os.Stdin, os.Stdout, stop, grace)
 	})
 }
 
+// endWithin is how long a stopped app waits for its databases to let go: nobody is left to end one that hangs, and it
+// would keep the MCP server's port from the next start.
+const endWithin = 7 * time.Second
+
+// serveFunc serves app until ctx ends, and its calls have had grace to finish, or until its client is gone, when it
+// calls stop, which ends ctx.
+type serveFunc func(ctx context.Context, stop func(), app http.Handler, grace func() time.Duration) error
+
 // run starts the app on the config file at configPath, with secrets for what the file does not keep and site for
-// where reports go, and hands its handler to serve, which returns once ctx ends and its calls have had grace to
-// finish, or once its client is gone.
-func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets secret.Store, serve func(ctx context.Context, app http.Handler, grace func() time.Duration) error) error {
+// where reports go, and hands its handler to serve.
+func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets secret.Store, serve serveFunc) error {
 	if err := report.CheckSite(site); err != nil {
 		return err
 	}
@@ -178,7 +188,8 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		)
 	}
 	cfg := store.Started()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// A terminal that closes hangs up on the binary as on the shell.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	if (cfg.FilePasswords() > 0 || cfg.MCPToken != "") && store.GroupOrWorldReadable() {
@@ -225,8 +236,6 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	files := folder.New(store)
 	charts := chart.New(store, files)
 	approvals := approval.New()
-	// A quit refuses what waits for a person, before the calls that wait are cut off.
-	context.AfterFunc(ctx, approvals.Close)
 	mcp := mcpserver.New(store, secrets, drivers, charts, files, approvals, reporter{reports, usage}, l)
 	mcpDone := make(chan struct{})
 	go func() {
@@ -236,7 +245,12 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	listener := server.NewMCP(mcp.Handler(), l)
 	store.Watch(listener.Apply)
 	listener.Apply(cfg)
-	defer listener.Close()
+	// A quit refuses what waits for a person before the calls that wait are cut off, and gives the port up at once: the
+	// next start may come before the last call has ended.
+	context.AfterFunc(ctx, func() {
+		approvals.Close()
+		listener.Close()
+	})
 
 	app := server.App(sessions, server.Services{
 		DbSelect:     service.New(store, secrets, drivers, l),
@@ -253,14 +267,23 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		Approval:     service.NewApproval(approvals),
 		Debug:        service.NewDebug(store, l),
 	}, webui.FS(), reports.Recover, usage.Intercept)
-	err = serve(ctx, app, func() time.Duration { return store.Config().ShutdownTimeout.Std() })
+	err = serve(ctx, stop, app, func() time.Duration { return store.Config().ShutdownTimeout.Std() })
 	stop()
 	l.InfoContext(ctx, "shutting down")
 	approvals.Close()
 	listener.Close()
-	<-janitorDone
-	<-mcpDone
-	<-reportsDone
+	ended := make(chan struct{})
+	go func() {
+		<-janitorDone
+		<-mcpDone
+		<-reportsDone
+		close(ended)
+	}()
+	select {
+	case <-ended:
+	case <-time.After(endWithin):
+		l.WarnContext(ctx, "a database did not let go of its connection: dbSelect ends without it")
+	}
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

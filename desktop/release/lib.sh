@@ -30,6 +30,15 @@ DOCKERFILE
     echo localhost/dbselect-release-apt
 }
 
+# What takes a package apart and reads its signature: 7-Zip for NSIS, .zip, and .dmg, and osslsigncode.
+check_image() {
+    docker build -q -t localhost/dbselect-release-check - >/dev/null <<'DOCKERFILE'
+FROM debian:13
+RUN apt-get update && apt-get install -y --no-install-recommends 7zip ca-certificates osslsigncode cpio rpm2cpio && rm -rf /var/lib/apt/lists/*
+DOCKERFILE
+    echo localhost/dbselect-release-check
+}
+
 # Fedora's createrepo_c, rpmsign, and gpg.
 rpm_image() {
     docker build -q -t localhost/dbselect-release-rpm - >/dev/null <<'DOCKERFILE'

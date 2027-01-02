@@ -36,7 +36,7 @@ func standalone(l *slog.Logger, tail *report.Tailer, args []string) error {
 	if *keyring != "" {
 		secrets = secret.File(*keyring)
 	}
-	return run(l, tail, *configPath, *site, secrets, func(ctx context.Context, app http.Handler, grace func() time.Duration) error {
+	return run(l, tail, *configPath, *site, secrets, func(ctx context.Context, _ func(), app http.Handler, grace func() time.Duration) error {
 		listener, err := net.Listen("tcp", *ui)
 		if err != nil {
 			return err
