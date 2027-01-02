@@ -17,12 +17,22 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
+// address names the server as a report's first read does.
+func address(t *testing.T, d *MySQL) string {
+	t.Helper()
+	var s string
+	if err := d.db.QueryRowContext(t.Context(), addressSQL).Scan(&s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 // testReplicas follows the server's binary log as a replica does and as other programs do. It is part of
 // TestIndexReport, since a replica holds back the DROPs that one wants.
 func testReplicas(t *testing.T, d *MySQL, raw string) {
 	replicas := func(t *testing.T) uint32 {
 		t.Helper()
-		f := &engine.IndexFacts{}
+		f := &engine.IndexFacts{Instance: address(t, d)}
 		if err := d.replicas(t.Context(), f); err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +87,7 @@ func TestIndexReportCountsACluster(t *testing.T) {
 	if err := d.db.QueryRowContext(t.Context(), "SHOW GLOBAL STATUS LIKE 'wsrep_cluster_size'").Scan(&name, &size); err != nil {
 		t.Fatal(err)
 	}
-	f := &engine.IndexFacts{}
+	f := &engine.IndexFacts{Instance: address(t, d)}
 	if err := d.replicas(t.Context(), f); err != nil {
 		t.Fatal(err)
 	}

@@ -58,6 +58,9 @@ func ReportIndexes(ctx context.Context, db IndexReporter, facts *IndexFacts, sch
 			return nil, err
 		}
 	}
+	if said := facts.counsel(); said != "" {
+		facts.Notes = append(facts.Notes, said)
+	}
 	report := dbselectv1.IndexReport_builder{
 		ReadTime:   timestamppb.New(facts.ReadTime),
 		Schemas:    schemas,
@@ -138,6 +141,8 @@ func (f *IndexFacts) uncounted() string {
 	switch {
 	case f.missed != "":
 		return f.missed
+	case f.unlisted != "":
+		return f.unlisted
 	case !f.primary:
 		return "This server is a standby, and what its primary reads is not counted."
 	case f.attached == 0 || replicas >= f.attached:
@@ -313,6 +318,9 @@ func (f *IndexFacts) unused(indexes []*IndexFact, keys []KeyFact, spelling Index
 		}
 		if x.Made.IsZero() && spelling.NoMadeDate != "" {
 			d.b.Cautions = append(d.b.Cautions, spelling.NoMadeDate)
+		}
+		if spelling.NoClearDate != "" {
+			d.b.Cautions = append(d.b.Cautions, spelling.NoClearDate)
 		}
 		if spelling.ExpressionCaution != "" && slices.ContainsFunc(x.Keys, func(k IndexPart) bool { return k.Column == "" }) {
 			d.b.Cautions = append(d.b.Cautions, spelling.ExpressionCaution)

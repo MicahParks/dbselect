@@ -49,7 +49,9 @@ An index that fails the first three is still listed, marked **too early to say**
 
 30 days can miss a yearly report. Before you drop an index, check that nothing rare depends on it.
 
-MySQL®, MariaDB®, and Oracle® can hide an index from queries first: choose **Hide before dropping** under **More** (⋯) > **Statements**. A hidden index is kept up to date, so it comes back at once.
+MySQL and MariaDB® don't record when someone cleared their counters or turned them on. If that was less than 30 days ago, an index can be listed as unused too soon.
+
+MySQL®, MariaDB, and Oracle® can hide an index from queries first: choose **Hide before dropping** under **More** (⋯) > **Statements**. A hidden index is kept up to date, so it comes back at once.
 
 ### Count your replicas
 
@@ -63,11 +65,19 @@ dbSelect opens each one, reads its counters, and closes it. It refuses a server 
 
 In MySQL's group replication and in a Galera cluster, every other member counts as a replica. Save a connection to each, and check them the same way.
 
-dbSelect can't see the readers of an Amazon Aurora cluster. If yours has any, look at what they read before you drop an index.
+If the database doesn't let dbSelect list the replicas, the report writes no DROP either. **What was read** shows the database's answer.
 
 On MySQL and MariaDB, a backup or another program that reads the binary log can look like a replica. Where the server can say which sessions it counted, **What was read** names them. Check those that aren't replicas, and choose **Run again**.
 
 Each name is of one session. A backup that connects again is listed anew.
+
+### Count the readers of Amazon Aurora
+
+Every other instance of an Aurora cluster counts as a replica. So does every instance in another region of a global database. While one isn't counted, the report writes no DROP, and **What was read** names them all.
+
+Save a connection to each instance by its own endpoint. The cluster's reader endpoint leads to any of the readers, so it can't count them all.
+
+If your cluster adds and removes readers by itself, a reader that's gone took its counters with it. Look at what those readers run before you drop an index.
 
 ## Find slow queries
 

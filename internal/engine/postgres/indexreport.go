@@ -37,7 +37,10 @@ SELECT pg_catalog.now(), pg_catalog.current_setting('server_version_num')::int4,
        (SELECT pg_catalog.count(*) FROM pg_catalog.pg_stat_replication r
         WHERE COALESCE(r.state, '') <> 'backup' AND COALESCE(r.application_name, '') NOT IN ('pg_receivewal', 'pg_basebackup')
           AND NOT EXISTS (SELECT FROM pg_catalog.pg_replication_slots s WHERE s.active_pid = r.pid AND s.slot_type = 'logical')),
-       pg_catalog.date_part('epoch', pg_catalog.pg_postmaster_start_time())::text`
+       ` + startedSQL
+
+// startedSQL names one server, which shares its system identifier with its replicas.
+const startedSQL = `pg_catalog.date_part('epoch', pg_catalog.pg_postmaster_start_time())::text`
 
 const systemIdentifierSQL = `SELECT system_identifier::text FROM pg_catalog.pg_control_system()`
 
@@ -226,6 +229,7 @@ func (d *PostgreSQL) IndexFacts(ctx context.Context, schemas []string, step func
 	}
 	// A managed service may keep the function for itself: a replica is then not checked.
 	_ = d.briefly(ctx, func(tx pgx.Tx) error { return tx.QueryRow(ctx, systemIdentifierSQL).Scan(&f.Server) })
+	d.aurora(ctx, f)
 
 	tables := map[int64]*engine.TableFact{}
 	err = d.briefly(ctx, func(tx pgx.Tx) error {
@@ -269,7 +273,7 @@ func (d *PostgreSQL) IndexFacts(ctx context.Context, schemas []string, step func
 			Remedy:  new("ALTER SYSTEM SET track_counts = on;\nSELECT pg_reload_conf();"),
 			Setting: new(true),
 		}.Build())
-	} else if err := d.indexUse(ctx, schemas, version, f.Indexes, tables); err != nil {
+	} else if err := d.indexUse(ctx, schemas, version, f, tables); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -397,13 +401,16 @@ func direction(option int32) string {
 }
 
 // indexUse reads the counters of each index and table, by its oid.
-func (d *DB) indexUse(ctx context.Context, schemas []string, version int32, indexes []*engine.IndexFact, tables map[int64]*engine.TableFact) error {
+func (d *DB) indexUse(ctx context.Context, schemas []string, version int32, f *engine.IndexFacts, tables map[int64]*engine.TableFact) error {
 	last := "NULL::timestamptz"
 	if version >= 160000 {
 		last = "pg_catalog.pg_stat_get_lastscan(w.part)"
 	}
 	writes := map[engine.TableName]*uint64{}
 	err := d.briefly(ctx, func(tx pgx.Tx) error {
+		if err := sameServer(ctx, tx, f.Instance); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, tableUseSQL, schemas)
 		if err != nil {
 			return err
@@ -421,11 +428,14 @@ func (d *DB) indexUse(ctx context.Context, schemas []string, version int32, inde
 	if err != nil {
 		return err
 	}
-	byID := make(map[uint64]*engine.IndexFact, len(indexes))
-	for _, x := range indexes {
+	byID := make(map[uint64]*engine.IndexFact, len(f.Indexes))
+	for _, x := range f.Indexes {
 		byID[x.ID] = x
 	}
 	return d.briefly(ctx, func(tx pgx.Tx) error {
+		if err := sameServer(ctx, tx, f.Instance); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, fmt.Sprintf(indexUseSQL, last), schemas)
 		if err != nil {
 			return err

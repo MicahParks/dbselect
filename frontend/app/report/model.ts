@@ -250,8 +250,11 @@ const partNames: Partial<Record<IndexReportStep, string>> = {
   [IndexReportStep.REPLICA]: "Index use",
 };
 
-/** gapTitle says which part was not read, and on which replica. */
+/** gapTitle says which part was not read, and on which replica: with none named, it is the list of them. */
 export function gapTitle(gap: ReportGap): string {
+  if (gap.step === IndexReportStep.REPLICA && gap.server === "") {
+    return "The list of replicas was not read";
+  }
   const part = partNames[gap.step] ?? "A part of the report";
   const plural = gap.step === IndexReportStep.INDEX_USE || gap.step === IndexReportStep.REPLICA;
   const where = gap.server === "" ? "" : ` on ${gap.server}`;

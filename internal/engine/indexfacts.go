@@ -44,8 +44,9 @@ type IndexSpelling struct {
 	Show func(*IndexFact) string
 	// ExpressionCaution is what an index on an expression does beside serving queries, empty where nothing.
 	ExpressionCaution string
-	// NoMadeDate is what is said of an unused index on an engine that keeps no date an index was made.
-	NoMadeDate string
+	// NoMadeDate is what is said of an unused index on an engine that keeps no date an index was made, and NoClearDate on
+	// one whose counters can begin again with no trace.
+	NoMadeDate, NoClearDate string
 }
 
 // The forms of a finding's statements.
@@ -253,6 +254,9 @@ type IndexFacts struct {
 	// how many others it has. Every member counts the same others, where a replica's own replicas are its alone.
 	Group string
 	Peers int
+	// Readers are the sessions of an Aurora cluster's readers, this server's own among them where it is one. They are its
+	// Group: the cluster has no name of its own that no other shares.
+	Readers []string
 	// LogReaders are what the server took for its replicas, by name, where it can say. Each it names is one of Replicas.
 	LogReaders []LogReader
 	Gaps       []*dbselectv1.ReportGap
@@ -266,8 +270,10 @@ type IndexFacts struct {
 	instances []string
 	// notReplicas are the readers the customer said are none.
 	notReplicas []string
-	// missed says a replica that was asked for could not be counted.
-	missed string
+	// missed says a replica that was asked for could not be counted, and unlisted that there may be others.
+	missed, unlisted string
+	// others names the other instances of an Aurora cluster.
+	others []string
 }
 
 // LogReader is a session that reads the server's log of changes, as a replica does. Its Name is that session's alone: a
@@ -295,6 +301,9 @@ var (
 	ErrNotReplica = errors.New("it is not a replica of this server")
 	ErrCounted    = errors.New("it leads to a server this report already counts")
 )
+
+// ErrServersMixed is a connection that led to another server halfway, as an address that several share does.
+var ErrServersMixed = errors.New("this connection leads to more than one server, as a cluster's reader endpoint does, and each counts its own reads: connect by one server's own address")
 
 // Table is a table's fact, an empty one where it was not read.
 func (f *IndexFacts) Table(schema, name string) *TableFact {
@@ -328,7 +337,8 @@ func (f *IndexFacts) AddServer(name string, other *IndexFacts) error {
 		return ErrCounted
 	}
 	// Two primaries that share a name are one server, or one that was made a primary of its own since.
-	if peer := f.Group != "" && f.Group == other.Group; !peer && (f.Server != other.Server || f.primary && !other.Standby) {
+	peer := f.Group != "" && f.Group == other.Group || f.clustered(other)
+	if !peer && (f.Server != other.Server || f.primary && !other.Standby) {
 		return ErrNotReplica
 	}
 	for i := range other.LogReaders {
@@ -348,11 +358,18 @@ func (f *IndexFacts) AddServer(name string, other *IndexFacts) error {
 	if other.UseHeld != "" && f.UseHeld == "" {
 		f.UseHeld = name + ": " + other.UseHeld
 	}
+	if other.unlisted != "" && f.unlisted == "" {
+		f.unlisted = name + ": " + other.unlisted
+	}
 	f.counted++
 	f.primary = f.primary || !other.Standby
 	f.instances = append(f.instances, other.Instance)
-	f.attached += other.Replicas + max(0, other.Peers-f.peers)
+	f.attached += other.Replicas + other.Peers
+	if peer {
+		f.attached -= min(f.peers, other.Peers)
+	}
 	f.peers = max(f.peers, other.Peers)
+	f.Readers = append(f.Readers, other.Readers...)
 	if other.UseSince.IsZero() || f.UseSince.IsZero() {
 		f.UseSince = time.Time{}
 	} else if other.UseSince.After(f.UseSince) {

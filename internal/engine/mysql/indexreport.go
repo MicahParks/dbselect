@@ -180,6 +180,9 @@ func (d *MySQL) IndexFacts(ctx context.Context, schemas []string, step func(dbse
 		if f.ReadTime, err = time.Parse(time.DateTime, now); err != nil {
 			return err
 		}
+		if err := conn.QueryRowContext(ctx, addressSQL).Scan(&f.Instance); err != nil {
+			return err
+		}
 		// MySQL lets every login read this table of the performance schema.
 		return conn.QueryRowContext(ctx, "SELECT VARIABLE_VALUE FROM "+status+" WHERE VARIABLE_NAME = 'UPTIME'").Scan(&uptime)
 	})
@@ -386,6 +389,9 @@ func (d *MySQL) indexUse(ctx context.Context, schemas []string, f *engine.IndexF
 	step := dbselectv1.IndexReportStep_INDEX_REPORT_STEP_INDEX_USE
 	query, args := in(indexUseSQL, schemas)
 	err := d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
+		if err := sameServer(ctx, conn, f.Instance); err != nil {
+			return err
+		}
 		status := instrumentedSQL
 		if d.mariadb() {
 			status = strings.Replace(status, "performance_schema.global_status", "information_schema.GLOBAL_STATUS", 1)
@@ -453,7 +459,8 @@ func (d *MySQL) indexUse(ctx context.Context, schemas []string, f *engine.IndexF
 			x.Uses, x.Writes = new(n), new(tables[name].writes)
 		}
 	}
-	return d.replicas(ctx, f)
+	d.beside(ctx, f)
+	return nil
 }
 
 // userstat reads MariaDB's own counters, which it keeps where its performance schema is off.
@@ -511,7 +518,8 @@ func (d *MySQL) userstat(ctx context.Context, schemas []string, f *engine.IndexF
 	for _, x := range f.Indexes {
 		x.Uses, x.Writes = new(uses[[3]string{x.Schema, x.Table, x.Name}]), new(tables[engine.TableName{Schema: x.Schema, Name: x.Table}].writes)
 	}
-	return d.replicas(ctx, f)
+	d.beside(ctx, f)
+	return nil
 }
 
 func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
@@ -520,6 +528,9 @@ func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
 		query, readers = mariadbReplicasSQL, mariadbReadersSQL
 	}
 	return d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
+		if err := sameServer(ctx, conn, f.Instance); err != nil {
+			return err
+		}
 		var follows int
 		if err := conn.QueryRowContext(ctx, query).Scan(&f.Replicas, &follows, &f.Server, &f.Instance); err != nil {
 			return err
@@ -543,7 +554,7 @@ func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
 			f.Replicas = len(f.LogReaders)
 		}
 		f.LogReaders = ofReplicas(f.LogReaders, f.Replicas)
-		return nil
+		return d.aurora(ctx, conn, f)
 	})
 }
 
@@ -678,10 +689,11 @@ func (d *MySQL) IndexSpelling() engine.IndexSpelling {
 		hide, show = "IGNORED", "NOT IGNORED"
 	}
 	return engine.IndexSpelling{
-		Forms:      []dbselectv1.IndexStatementForm{engine.PlainForm, engine.HideForm},
-		NameLimit:  64,
-		KeyLimit:   keyLimit,
-		NoMadeDate: d.product() + " keeps no date an index was made, and a change of the table may clear its counters: either looks the same as an index nobody reads.",
+		Forms:       []dbselectv1.IndexStatementForm{engine.PlainForm, engine.HideForm},
+		NameLimit:   64,
+		KeyLimit:    keyLimit,
+		NoMadeDate:  d.product() + " keeps no date an index was made, and a change of the table may clear its counters: either looks the same as an index nobody reads.",
+		NoClearDate: d.product() + " does not say when its counters were last cleared, or their instrument turned on: they may be younger than the server, and then miss reads from before.",
 		Create: func(x engine.NewIndex) []*dbselectv1.IndexStatement {
 			rel := quote(x.Schema, x.Table)
 			return []*dbselectv1.IndexStatement{engine.CreatesIndex(engine.PlainForm,

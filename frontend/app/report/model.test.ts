@@ -305,6 +305,7 @@ it("says which part was not read, and where", () => {
   expect(gap(IndexReportStep.INDEX_USE)).toBe("Index use was not read");
   expect(gap(IndexReportStep.QUERIES)).toBe("Slow queries were not read");
   expect(gap(IndexReportStep.REPLICA, "reports")).toBe("Index use on reports was not read");
+  expect(gap(IndexReportStep.REPLICA)).toBe("The list of replicas was not read");
 });
 
 it("keeps a short time's fraction", () => {
