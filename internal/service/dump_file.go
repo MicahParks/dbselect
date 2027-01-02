@@ -25,11 +25,8 @@ func (s *Service) FindDumps(_ context.Context, req *dbselectv1.FindDumpsRequest)
 }
 
 func dumpFile(ctx context.Context, connectionID string) (engine.DumpFile, error) {
-	conn, err := openConn(ctx, connectionID)
-	if err != nil {
-		return nil, err
-	}
-	return has[engine.DumpFile](conn.DB, dumpFiles)
+	_, dump, err := openAs[engine.DumpFile](ctx, connectionID, dumpFiles)
+	return dump, err
 }
 
 func (s *Service) GetDump(ctx context.Context, req *dbselectv1.GetDumpRequest) (*dbselectv1.GetDumpResponse, error) {

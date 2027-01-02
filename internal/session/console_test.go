@@ -24,10 +24,15 @@ type consoles struct {
 	opened []*fakeConsole
 	// waiting is told when a console starts to WAIT.
 	waiting chan struct{}
+	// opening is called as a console opens, and placing as one is asked for its database.
+	opening, placing func()
 }
 
 func (d *consoles) Console(context.Context) (engine.Console, error) {
-	c := &fakeConsole{tx: none, waiting: d.waiting}
+	if d.opening != nil {
+		d.opening()
+	}
+	c := &fakeConsole{tx: none, waiting: d.waiting, placing: d.placing}
 	d.opened = append(d.opened, c)
 	return c, nil
 }
@@ -41,6 +46,7 @@ type fakeConsole struct {
 	closed  bool
 	runs    []string
 	waiting chan struct{}
+	placing func()
 	unheard error
 	kept    engine.RunCommits
 }
@@ -76,7 +82,12 @@ func (c *fakeConsole) Commit(context.Context) error {
 func (c *fakeConsole) Rollback(context.Context) error { c.tx = none; return nil }
 func (c *fakeConsole) Lost() bool                     { return c.lost }
 func (c *fakeConsole) Close()                         { c.closed = true }
-func (c *fakeConsole) CurrentDatabase() string        { return c.current }
+func (c *fakeConsole) CurrentDatabase() string {
+	if c.placing != nil {
+		c.placing()
+	}
+	return c.current
+}
 
 func run(conn *Conn, id, sql string) error {
 	return conn.UseConsole(context.Background(), id, true, func(ctx context.Context, console engine.Console) error {
@@ -111,6 +122,32 @@ func TestConsoles(t *testing.T) {
 		})
 		if err != nil || called || len(db.opened) != 0 || len(c.Consoles()) != 0 {
 			t.Errorf("err = %v, called = %t, opened %d", err, called, len(db.opened))
+		}
+	})
+
+	t.Run("a tab closed while its console opens stops its run", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		db.opening = func() { c.CloseConsole("tab") }
+		stopped := false
+		_ = c.UseConsole(context.Background(), "tab", true, func(ctx context.Context, _ engine.Console) error {
+			stopped = ctx.Err() != nil
+			return nil
+		})
+		if !stopped || !db.opened[0].closed {
+			t.Errorf("stopped = %t, closed = %t", stopped, db.opened[0].closed)
+		}
+	})
+
+	t.Run("a tab closed as its run ends leaves no console", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		db.placing = func() { c.CloseConsole("tab") }
+		if err := run(c, "tab", "BEGIN"); err != nil {
+			t.Fatal(err)
+		}
+		if !db.opened[0].closed {
+			t.Error("the console of a closed tab is open, in its transaction")
 		}
 	})
 

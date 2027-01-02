@@ -135,7 +135,7 @@ func (c *client) sqlplus(i int) int {
 	case "REMARK":
 		return end
 	case "DEFINE":
-		return c.plusDefine(arg, end, does)
+		return c.plusDefine(arg, does)
 	case "UNDEFINE":
 		for _, name := range strings.Fields(arg) {
 			c.vars = c.vars.without("&" + strings.ToLower(name))
@@ -149,7 +149,7 @@ func (c *client) sqlplus(i int) int {
 		c.vars = c.vars.without("&" + strings.ToLower(name))
 		return does(CommandSays, "the value of &"+name+" is asked for under the editor")
 	case "SET":
-		return c.plusSet(i, end, arg, does)
+		return c.plusSet(i, arg, does)
 	case "WHENEVER":
 		words := strings.Fields(strings.ToUpper(arg))
 		if len(words) > 1 && words[0] == "SQLERROR" && words[1] == "CONTINUE" {
@@ -242,7 +242,7 @@ func (c *client) plusExecute(i, j, end int, does func(Does, string) int) int {
 var assigns = regexp.MustCompile(`^:\w+\s*:=`)
 
 // plusDefine sets a variable. Alone, or with a name alone, it shows what is set.
-func (c *client) plusDefine(arg string, end int, does func(Does, string) int) int {
+func (c *client) plusDefine(arg string, does func(Does, string) int) int {
 	name, value, sets := strings.Cut(arg, "=")
 	name = strings.TrimSpace(name)
 	if !sets {
@@ -284,7 +284,7 @@ func (c *client) plusFill(text string) string {
 
 // plusSet reads the settings of one SET: the character that starts a variable is taken, a setting that would change
 // how the script is read or what is committed is refused, and the rest is passed over. SQL's own SET is i.
-func (c *client) plusSet(i, end int, arg string, does func(Does, string) int) int {
+func (c *client) plusSet(i int, arg string, does func(Does, string) int) int {
 	words := strings.Fields(arg)
 	if len(words) == 0 || plusSetting(words[0]) == "" {
 		return i

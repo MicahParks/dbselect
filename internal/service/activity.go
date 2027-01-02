@@ -3,18 +3,12 @@ package service
 import (
 	"context"
 
-	"google.golang.org/protobuf/types/known/timestamppb"
-
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 func (s *Service) ListActivity(ctx context.Context, req *dbselectv1.ListActivityRequest) (*dbselectv1.ListActivityResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	lister, err := has[engine.ActivityLister](conn.DB, "the activity view")
+	conn, lister, err := openAs[engine.ActivityLister](ctx, req.GetConnectionId(), "the activity view")
 	if err != nil {
 		return nil, err
 	}
@@ -24,11 +18,7 @@ func (s *Service) ListActivity(ctx context.Context, req *dbselectv1.ListActivity
 	if err != nil {
 		return nil, rpcError(conn.DB, err)
 	}
-	resp := dbselectv1.ListActivityResponse_builder{Backends: activity.Backends}.Build()
-	if !activity.ReadTime.IsZero() {
-		resp.SetReadTime(timestamppb.New(activity.ReadTime))
-	}
-	return resp, nil
+	return dbselectv1.ListActivityResponse_builder{Backends: activity.Backends, ReadTime: stamp(activity.ReadTime)}.Build(), nil
 }
 
 func (s *Service) CancelBackend(ctx context.Context, req *dbselectv1.CancelBackendRequest) (*dbselectv1.CancelBackendResponse, error) {

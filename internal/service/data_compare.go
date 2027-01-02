@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -27,8 +26,6 @@ import (
 )
 
 const (
-	// dataProgress is how often a compare or a sync says how far it is.
-	dataProgress = 200 * time.Millisecond
 	// scriptText is the longest script handed to the SQL editor rather than written to a file.
 	scriptText = 1 << 20
 	// differencePage and maxDifferencePage are how many differences a page lists where none is asked for, and at most.
@@ -177,13 +174,9 @@ func (s *Service) CompareData(ctx context.Context, req *dbselectv1.CompareDataRe
 	// The compare's own context, which a client that no longer reads ends: progress is sent from inside a read.
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	var sent time.Time
+	said := pace{every: dataProgress}
 	result, err := plan.Compare(ctx, func(table int, p datacompare.Progress) {
-		if time.Since(sent) < dataProgress {
-			return
-		}
-		sent = time.Now()
-		if stream.Send(dbselectv1.CompareDataResponse_builder{
+		if said.due() && stream.Send(dbselectv1.CompareDataResponse_builder{
 			Progress: dbselectv1.DataCompareProgress_builder{
 				Table: proto.Uint32(uint32(table)), SourceRows: proto.Uint64(p.Source), TargetRows: proto.Uint64(p.Target), Done: proto.Float64(p.Done),
 			}.Build(),
@@ -213,6 +206,7 @@ func dataResult(plan *datacompare.Plan, table int, r *datacompare.TableResult) *
 		RepeatedKeys: proto.Uint64(r.Repeated),
 		NotCompared:  proto.Uint64(r.Skipped),
 		NoSyncReason: proto.String(r.NoSync()),
+		Rounded:      byColumn(r.Table, r.Rounded),
 		Edits:        dataEdits(r),
 		Unproven:     proto.Bool(r.Unproven()),
 	}
@@ -223,11 +217,6 @@ func dataResult(plan *datacompare.Plan, table int, r *datacompare.TableResult) *
 			if b.Refusal = db.Describe(r.Err); b.Refusal != nil {
 				break
 			}
-		}
-	}
-	for i, n := range r.Rounded {
-		if n > 0 {
-			b.Rounded = append(b.Rounded, dbselectv1.RoundedColumn_builder{Column: proto.String(r.Table.Compared()[i].Target.Name), Values: proto.Uint64(n)}.Build())
 		}
 	}
 	return b.Build()
@@ -420,13 +409,9 @@ func (s *Service) SyncData(ctx context.Context, req *dbselectv1.SyncDataRequest,
 }
 
 func syncProgress(stop func(), send func(*dbselectv1.DataSyncProgress) error) func(table int, rows uint64) {
-	var sent time.Time
+	said := pace{every: dataProgress}
 	return func(table int, rows uint64) {
-		if time.Since(sent) < dataProgress {
-			return
-		}
-		sent = time.Now()
-		if send(dbselectv1.DataSyncProgress_builder{Table: proto.Uint32(uint32(table)), Rows: proto.Uint64(rows)}.Build()) != nil {
+		if said.due() && send(dbselectv1.DataSyncProgress_builder{Table: proto.Uint32(uint32(table)), Rows: proto.Uint64(rows)}.Build()) != nil {
 			stop()
 		}
 	}
@@ -434,12 +419,6 @@ func syncProgress(stop func(), send func(*dbselectv1.DataSyncProgress) error) fu
 
 // syncError says why a sync kept nothing, with what the client needs to say it by the row.
 func syncError(plan *datacompare.Plan, err error) *connect.Error {
-	detailed := func(cerr *connect.Error, detail proto.Message) *connect.Error {
-		if d, derr := connectproto.NewErrorDetail(detail); derr == nil {
-			cerr = cerr.WithDetail(d)
-		}
-		return cerr
-	}
 	var cascades *datacompare.CascadeError
 	var changed *datacompare.ChangedError
 	var refused *datacompare.RefusedError
@@ -457,17 +436,17 @@ func syncError(plan *datacompare.Plan, err error) *connect.Error {
 				OnDelete: proto.String(c.Action), Rows: proto.Uint64(c.Rows), More: proto.Bool(c.More),
 			}.Build())
 		}
-		return detailed(connect.NewError(connect.CodeFailedPrecondition, err.Error()), b.Build())
+		return withDetail(connect.NewError(connect.CodeFailedPrecondition, err.Error()), b.Build())
 	case errors.As(err, &changed):
-		return detailed(connect.NewError(connect.CodeFailedPrecondition, err.Error()), dbselectv1.DataSyncRefusal_builder{
+		return withDetail(connect.NewError(connect.CodeFailedPrecondition, err.Error()), dbselectv1.DataSyncRefusal_builder{
 			Table: proto.String(changed.Table), Kind: differenceKinds[changed.Kind].Enum(), Changed: proto.Bool(true), ChangedRows: proto.Uint64(changed.Rows),
 		}.Build())
 	case errors.As(err, &refused):
-		cerr := detailed(connect.NewError(connect.CodeInvalidArgument, err.Error()), dbselectv1.DataSyncRefusal_builder{
+		cerr := withDetail(connect.NewError(connect.CodeInvalidArgument, err.Error()), dbselectv1.DataSyncRefusal_builder{
 			Table: proto.String(refused.Table), Kind: differenceKinds[refused.Kind].Enum(), Key: refused.Key,
 		}.Build())
 		if qe := plan.Target.DB.Describe(refused.Err); qe != nil {
-			cerr = withQueryError(cerr, qe)
+			cerr = withDetail(cerr, qe)
 		}
 		return cerr
 	}
@@ -524,13 +503,7 @@ func (s *Service) WriteDataSync(ctx context.Context, req *dbselectv1.WriteDataSy
 	written, err := r.Script(ctx, sel, header, buf, syncProgress(stop, func(p *dbselectv1.DataSyncProgress) error {
 		return stream.Send(dbselectv1.WriteDataSyncResponse_builder{Progress: p}.Build())
 	}))
-	if err == nil {
-		err = buf.Flush()
-	}
-	if ferr := finish(err == nil); err == nil {
-		err = ferr
-	}
-	if err != nil {
+	if err := flushed(buf, finish, err); err != nil {
 		return syncError(r.Plan, err)
 	}
 	var rows uint64
@@ -566,13 +539,7 @@ func (s *Service) WriteDataReport(ctx context.Context, req *dbselectv1.WriteData
 	found, err := writeReport(ctx, r, int(req.GetTable()), buf, syncProgress(stop, func(p *dbselectv1.DataSyncProgress) error {
 		return stream.Send(dbselectv1.WriteDataReportResponse_builder{Progress: p}.Build())
 	}))
-	if err == nil {
-		err = buf.Flush()
-	}
-	if ferr := finish(err == nil); err == nil {
-		err = ferr
-	}
-	if err != nil {
+	if err := flushed(buf, finish, err); err != nil {
 		return syncError(r.Plan, err)
 	}
 	return stream.Send(dbselectv1.WriteDataReportResponse_builder{
@@ -611,11 +578,6 @@ func keepsCompared(r *datacompare.Result, path string) error {
 		return err
 	}
 	return keepsDataFiles(r.Plan.Target.DB, path)
-}
-
-func createFile(path string, overwrite bool) (io.Writer, func(ok bool) error, error) {
-	file, finish, err := outfile.Create(path, path+".part", overwrite)
-	return file, finish, err
 }
 
 func (s *Service) DeleteDataCompare(ctx context.Context, req *dbselectv1.DeleteDataCompareRequest) (*dbselectv1.DeleteDataCompareResponse, error) {

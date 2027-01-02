@@ -15,11 +15,7 @@ import (
 )
 
 func (s *Service) CommitChanges(ctx context.Context, req *dbselectv1.CommitChangesRequest) (*dbselectv1.CommitChangesResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	editor, err := has[engine.Editor](conn.DB, "editing rows")
+	conn, editor, err := openAs[engine.Editor](ctx, req.GetConnectionId(), "editing rows")
 	if err != nil {
 		return nil, err
 	}
@@ -156,11 +152,7 @@ var stagedKinds = map[undo.Kind]dbselectv1.StagedKind{
 }
 
 func (s *Service) StageUndo(ctx context.Context, req *dbselectv1.StageUndoRequest) (*dbselectv1.StageUndoResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	undoable, err := has[engine.UndoableEditor](conn.DB, "undoing a commit")
+	conn, undoable, err := openAs[engine.UndoableEditor](ctx, req.GetConnectionId(), "undoing a commit")
 	if err != nil {
 		return nil, err
 	}
@@ -189,11 +181,7 @@ func (s *Service) StageUndo(ctx context.Context, req *dbselectv1.StageUndoReques
 }
 
 func (s *Service) PreviewDelete(ctx context.Context, req *dbselectv1.PreviewDeleteRequest) (*dbselectv1.PreviewDeleteResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	cascader, err := has[engine.CascadeDeleter](conn.DB, "previewing dependent rows")
+	conn, cascader, err := openAs[engine.CascadeDeleter](ctx, req.GetConnectionId(), "previewing dependent rows")
 	if err != nil {
 		return nil, err
 	}
@@ -211,11 +199,7 @@ func (s *Service) PreviewDelete(ctx context.Context, req *dbselectv1.PreviewDele
 }
 
 func (s *Service) BeginImport(ctx context.Context, req *dbselectv1.BeginImportRequest) (*dbselectv1.BeginImportResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	importer, err := has[engine.Importer](conn.DB, "importing")
+	conn, importer, err := openAs[engine.Importer](ctx, req.GetConnectionId(), "importing")
 	if err != nil {
 		return nil, err
 	}

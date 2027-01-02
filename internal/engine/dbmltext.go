@@ -444,10 +444,10 @@ func (d *dbmlWriter) indexLine(table string, i *dbselectv1.Index) (string, bool)
 		return "", false
 	}
 	parts := make([]string, len(i.GetColumns()))
-	r := d.relation(table)
+	r := d.schema.relation(table)
 	for n, c := range i.GetColumns() {
 		column := unquoted(c)
-		if slices.ContainsFunc(r.GetColumns(), func(rc *dbselectv1.ColumnDetails) bool { return rc.GetName() == column }) {
+		if ColumnOf(r, column) != nil {
 			parts[n] = dbmlName(column)
 			continue
 		}
@@ -473,11 +473,6 @@ func (d *dbmlWriter) indexLine(table string, i *dbselectv1.Index) (string, bool)
 		kind = "unique"
 	}
 	return d.indexText(parts, kind, i.GetName(), method), true
-}
-
-func (d *dbmlWriter) relation(name string) *dbselectv1.RelationDetails {
-	i := slices.IndexFunc(d.schema.Relations, func(r *dbselectv1.RelationDetails) bool { return r.GetName() == name })
-	return d.schema.Relations[i]
 }
 
 // references writes a table's foreign keys, but one to a table that is not written: DBML has none without it.

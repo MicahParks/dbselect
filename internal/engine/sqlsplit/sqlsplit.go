@@ -182,6 +182,7 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 					break
 				}
 			}
+			comment, quote := skipComment(r, i, syntax), skipQuote(r, i, syntax)
 			switch {
 			case string(term) != ";" && runesAt(r, i, term):
 				end = i
@@ -191,33 +192,13 @@ func divideFrom(r []rune, syntax Syntax, commands bool, from place) ([]Item, err
 					end = i
 				}
 				i++
-			case lineComment(r, i, syntax):
-				i = skipLine(r, i)
-			case c == '/' && at(r, i+1) == '*':
-				i = skipBlockComment(r, i, syntax.NestedComments)
+			case comment > i:
+				i = comment
 			case c == '/' && syntax.SlashUnits && aloneOnLine(r, i, i+1):
 				end = i
 				i = skipLine(r, i+1)
-			case syntax.QQuotes && !identRune(at(r, i-1)) && isQQuote(r, i):
-				i = skipQQuote(r, i)
-				token = true
-			case c == '\'':
-				i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-				token = true
-			case c == '"':
-				i = skipQuoted(r, i, c, syntax.nameEscapes())
-				token = true
-			case c == '`' && syntax.Backticks:
-				i = skipQuoted(r, i, c, syntax.EscapedNames)
-				token = true
-			case c == '[' && syntax.Brackets:
-				i = skipQuoted(r, i, ']', false)
-				token = true
-			case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'' && !identRune(at(r, i-1)):
-				i = skipQuoted(r, i+1, '\'', true)
-				token = true
-			case c == '$' && syntax.DollarQuotes:
-				i = skipDollar(r, i)
+			case quote > i:
+				i = quote
 				token = true
 			case c == '\\' && !token && syntax.MetaCommands:
 				if !commands {
@@ -591,14 +572,12 @@ func CutName(sql string, syntax Syntax) (parts []Name, rest string) {
 // skipSpace is the index of the first character at or after i that is neither space nor inside a comment.
 func skipSpace(r []rune, i int, syntax Syntax) int {
 	for i < len(r) {
-		c := r[i]
+		next := skipComment(r, i, syntax)
 		switch {
-		case unicode.IsSpace(c):
+		case unicode.IsSpace(r[i]):
 			i++
-		case lineComment(r, i, syntax):
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
+		case next > i:
+			i = next
 		default:
 			return i
 		}
@@ -632,16 +611,30 @@ func eachWord(sql string, syntax Syntax, f func(string) bool) {
 
 // skipOpaque is the index after the comment, the string, or the quoted name that opens at i, and i where none does.
 func skipOpaque(r []rune, i int, syntax Syntax) int {
-	c := r[i]
-	bare := !identRune(at(r, i-1))
+	if next := skipComment(r, i, syntax); next > i {
+		return next
+	}
+	return skipQuote(r, i, syntax)
+}
+
+// skipComment is skipOpaque of a comment alone.
+func skipComment(r []rune, i int, syntax Syntax) int {
 	switch {
 	case lineComment(r, i, syntax):
 		return skipLine(r, i)
-	case c == '/' && at(r, i+1) == '*':
+	case r[i] == '/' && at(r, i+1) == '*':
 		return skipBlockComment(r, i, syntax.NestedComments)
-	case syntax.QQuotes && bare && isQQuote(r, i):
+	}
+	return i
+}
+
+// skipQuote is skipOpaque of a string or a quoted name alone.
+func skipQuote(r []rune, i int, syntax Syntax) int {
+	c := r[i]
+	switch {
+	case syntax.QQuotes && isQQuote(r, i) && !identRune(at(r, i-1)):
 		return skipQQuote(r, i)
-	case syntax.EscapeStrings && bare && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
+	case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'' && !identRune(at(r, i-1)):
 		return skipQuoted(r, i+1, '\'', true)
 	case c == '\'':
 		return skipQuoted(r, i, c, syntax.BackslashEscapes)
@@ -655,6 +648,11 @@ func skipOpaque(r []rune, i int, syntax Syntax) int {
 		return skipDollar(r, i)
 	}
 	return i
+}
+
+// quotesName reports a quote of skipQuote's that opens a name, and no string.
+func quotesName(c rune, syntax Syntax) bool {
+	return c == '`' || c == '[' || c == '"' && !syntax.StringQuotes
 }
 
 // Name is an identifier in SQL text, its quotes and escapes taken off.
@@ -671,30 +669,14 @@ type Name struct {
 func Names(sql string, syntax Syntax) []Name {
 	r := []rune(sql)
 	var names []Name
-	quoted := func(i int, close rune, escapes bool) int {
-		j := skipQuoted(r, i, close, escapes)
-		names = append(names, Name{Text: unquote(r[i+1:max(j-1, i+1)], close, escapes), Quoted: true})
-		return j
-	}
 	for i := 0; i < len(r); {
-		c := r[i]
+		c, next := r[i], skipOpaque(r, i, syntax)
 		switch {
-		case lineComment(r, i, syntax):
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case syntax.QQuotes && isQQuote(r, i), syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
-			i = skipOpaque(r, i, syntax)
-		case c == '\'' || c == '"' && syntax.StringQuotes:
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-		case c == '"':
-			i = quoted(i, '"', syntax.EscapedNames)
-		case c == '`' && syntax.Backticks:
-			i = quoted(i, '`', syntax.EscapedNames)
-		case c == '[' && syntax.Brackets:
-			i = quoted(i, ']', false)
-		case c == '$' && syntax.DollarQuotes:
-			i = skipDollar(r, i)
+		case next > i:
+			if quotesName(c, syntax) {
+				names = append(names, quotedName(r[i:next], syntax))
+			}
+			i = next
 		case c == '_' || unicode.IsLetter(c):
 			j := wordEnd(r, i, syntax)
 			k := j
@@ -712,6 +694,15 @@ func Names(sql string, syntax Syntax) []Name {
 		}
 	}
 	return names
+}
+
+// quotedName is a name written in its quotes.
+func quotedName(r []rune, syntax Syntax) Name {
+	last := r[0]
+	if last == '[' {
+		last = ']'
+	}
+	return Name{Text: unquote(r[1:max(len(r)-1, 1)], last, syntax.EscapedNames), Quoted: true}
 }
 
 // unquote is a quoted name's text: a doubled closing quote is one, and with escapes a backslash keeps the
@@ -925,6 +916,7 @@ func skipQQuote(r []rune, i int) int {
 	return len(r)
 }
 
+// skipDollar is the index after the $tag$…$tag$ that opens at i, and i where none does.
 func skipDollar(r []rune, i int) int {
 	j := i + 1
 	if j < len(r) && (r[j] == '_' || unicode.IsLetter(r[j])) {
@@ -933,7 +925,7 @@ func skipDollar(r []rune, i int) int {
 		}
 	}
 	if at(r, j) != '$' {
-		return i + 1
+		return i
 	}
 	tag := r[i : j+1]
 	for k := j + 1; k+len(tag) <= len(r); k++ {

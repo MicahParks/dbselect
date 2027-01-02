@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -17,12 +16,8 @@ import (
 	"github.com/MicahParks/dbselect/internal/parquetfile"
 )
 
-const (
-	// previewRows bounds the rows a request may ask of a Parquet file.
-	previewRows = 1000
-	// parquetProgress is how often a file being read, or imported, says how far it is.
-	parquetProgress = 250 * time.Millisecond
-)
+// previewRows bounds the rows a request may ask of a Parquet file.
+const previewRows = 1000
 
 // errEnough ends a read of a Parquet file that has given what it was asked for.
 var errEnough = errors.New("enough rows are read")
@@ -42,7 +37,7 @@ func (s *Service) ReadParquetFile(ctx context.Context, req *dbselectv1.ReadParqu
 	most := int(min(req.GetMaxRows(), previewRows))
 	var rows []*dbselectv1.Row
 	var read uint64
-	sent := time.Now()
+	said := pace{every: fileProgress, last: time.Now()}
 	err = file.Read(ctx, columns, req.GetSkipRows(), nil, func(batch []*dbselectv1.Row) error {
 		rows = append(rows, batch[:min(len(batch), most-len(rows))]...)
 		if !req.GetMeasure() {
@@ -59,10 +54,9 @@ func (s *Service) ReadParquetFile(ctx context.Context, req *dbselectv1.ReadParqu
 			}
 		}
 		read += uint64(len(batch))
-		if time.Since(sent) < parquetProgress {
+		if !said.due() {
 			return nil
 		}
-		sent = time.Now()
 		return stream.Send(dbselectv1.ReadParquetFileResponse_builder{
 			Progress: dbselectv1.ParquetProgress_builder{Rows: &read, TotalRows: &file.Rows}.Build(),
 		}.Build())
@@ -124,7 +118,7 @@ func (s *Service) ImportParquetFile(ctx context.Context, req *dbselectv1.ImportP
 	if len(columns) == 0 {
 		return connect.NewError(connect.CodeInvalidArgument, "columns must name at least one of the file's")
 	}
-	var sent time.Time
+	said := pace{every: fileProgress}
 	err = file.Read(ctx, columns, 0, fit, func(rows []*dbselectv1.Row) error {
 		qctx, cancel := queryContext(ctx, s.store)
 		defer cancel()
@@ -132,10 +126,9 @@ func (s *Service) ImportParquetFile(ctx context.Context, req *dbselectv1.ImportP
 		if err != nil {
 			return importError(conn.DB, err)
 		}
-		if time.Since(sent) < parquetProgress && inserted < file.Rows {
+		if !said.due() && inserted < file.Rows {
 			return nil
 		}
-		sent = time.Now()
 		return stream.Send(dbselectv1.ImportParquetFileResponse_builder{RowsInserted: &inserted}.Build())
 	})
 	if err != nil {
@@ -208,9 +201,5 @@ func parquetError(err error, file *parquetfile.File) *connect.Error {
 	default:
 		return connect.NewError(connect.CodeUnavailable, err.Error())
 	}
-	refusal := connect.NewError(connect.CodeInvalidArgument, err.Error())
-	if detail, derr := connectproto.NewErrorDetail(out); derr == nil {
-		refusal = refusal.WithDetail(detail)
-	}
-	return refusal
+	return withDetail(connect.NewError(connect.CodeInvalidArgument, err.Error()), out)
 }

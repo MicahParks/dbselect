@@ -70,9 +70,6 @@ func (s *ChartService) UpdateChart(ctx context.Context, req *dbselectv1.UpdateCh
 	sent := chartConfig(req.GetChart())
 	sent.Author = authorOf(req.GetChart().GetAuthor())
 	c, err := s.charts.Update(sent, req.GetChart().GetSaved(), placeOf(req.HasPlace(), req.GetPlace()), req.GetChart().GetFile().GetRevision())
-	if errors.Is(err, chart.ErrNotFound) {
-		return nil, errNoChart()
-	}
 	if err != nil {
 		return nil, saveError(ctx, s.l, s.store, err)
 	}
@@ -85,9 +82,6 @@ func (s *ChartService) UpdateChart(ctx context.Context, req *dbselectv1.UpdateCh
 
 func (s *ChartService) DeleteChart(ctx context.Context, req *dbselectv1.DeleteChartRequest) (*dbselectv1.DeleteChartResponse, error) {
 	err := s.charts.Delete(req.GetId(), req.GetRevision())
-	if errors.Is(err, chart.ErrNotFound) {
-		return nil, errNoChart()
-	}
 	if err != nil {
 		return nil, saveError(ctx, s.l, s.store, err)
 	}

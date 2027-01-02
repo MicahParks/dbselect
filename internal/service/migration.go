@@ -33,11 +33,7 @@ func (s *Service) readSide(ctx context.Context, side *dbselectv1.SchemaSide) (sn
 	case side.GetLive().GetSchema() == "":
 		return snapshotSide{}, connect.NewError(connect.CodeInvalidArgument, "a compare needs a schema on each side")
 	}
-	conn, err := openConn(ctx, side.GetLive().GetConnectionId())
-	if err != nil {
-		return snapshotSide{}, err
-	}
-	db, err := has[engine.Snapshotter](conn.DB, "comparing a schema with a snapshot")
+	conn, db, err := openAs[engine.Snapshotter](ctx, side.GetLive().GetConnectionId(), "comparing a schema with a snapshot")
 	if err != nil {
 		return snapshotSide{}, err
 	}
@@ -200,7 +196,7 @@ func (s *Service) WriteSchemaMigration(ctx context.Context, req *dbselectv1.Writ
 	}
 	up, down := migration.Texts(title)
 	if !req.GetValidateOnly() {
-		if err := writeFiles([]writtenFile{{upPath, up, req.GetOverwriteUp()}, {downPath, down, req.GetOverwriteDown()}}); err != nil {
+		if err := writeFiles(writtenFile{upPath, up, req.GetOverwriteUp()}, writtenFile{downPath, down, req.GetOverwriteDown()}); err != nil {
 			return nil, exportFileError(err)
 		}
 	}
@@ -215,38 +211,4 @@ func migrationFile(f engine.MigrationFile, path, text string) *dbselectv1.Migrat
 		out.SetGaps(append(out.GetGaps(), dbselectv1.MigrationGap_builder{Kind: g.Kind.Enum(), Text: new(g.Text)}.Build()))
 	}
 	return out
-}
-
-type writtenFile struct {
-	path, text string
-	overwrite  bool
-}
-
-// writeFiles writes every file whole, or none.
-func writeFiles(files []writtenFile) error {
-	finishes := make([]func(bool) error, 0, len(files))
-	defer func() {
-		for _, finish := range finishes {
-			_ = finish(false)
-		}
-	}()
-	for _, f := range files {
-		out, finish, err := outfile.Create(f.path, f.path+".part", f.overwrite)
-		if err != nil {
-			return err
-		}
-		finishes = append(finishes, finish)
-		if _, err := out.WriteString(f.text); err != nil {
-			return err
-		}
-	}
-	for i, finish := range finishes {
-		if err := finish(true); err != nil {
-			if i > 0 {
-				return fmt.Errorf("%s was written, and not %s: %w", files[0].path, files[i].path, err)
-			}
-			return err
-		}
-	}
-	return nil
 }

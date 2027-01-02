@@ -17,11 +17,7 @@ const (
 )
 
 func (s *Service) ListServerJobs(ctx context.Context, req *dbselectv1.ListServerJobsRequest) (*dbselectv1.ListServerJobsResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	keeper, err := has[engine.JobKeeper](conn.DB, "the server's scheduled jobs")
+	conn, keeper, err := openAs[engine.JobKeeper](ctx, req.GetConnectionId(), "the server's scheduled jobs")
 	if err != nil {
 		return nil, err
 	}
@@ -35,11 +31,7 @@ func (s *Service) ListServerJobs(ctx context.Context, req *dbselectv1.ListServer
 }
 
 func (s *Service) ListServerJobRuns(ctx context.Context, req *dbselectv1.ListServerJobRunsRequest) (*dbselectv1.ListServerJobRunsResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	keeper, err := has[engine.JobKeeper](conn.DB, "the server's scheduled jobs")
+	conn, keeper, err := openAs[engine.JobKeeper](ctx, req.GetConnectionId(), "the server's scheduled jobs")
 	if err != nil {
 		return nil, err
 	}
@@ -57,11 +49,7 @@ func (s *Service) ListServerJobRuns(ctx context.Context, req *dbselectv1.ListSer
 }
 
 func (s *Service) RunServerJob(ctx context.Context, req *dbselectv1.RunServerJobRequest) (*dbselectv1.RunServerJobResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	runner, err := has[engine.JobRunner](conn.DB, "running a scheduled job now")
+	conn, runner, err := openAs[engine.JobRunner](ctx, req.GetConnectionId(), "running a scheduled job now")
 	if err != nil {
 		return nil, err
 	}
@@ -78,11 +66,7 @@ func (s *Service) RunServerJob(ctx context.Context, req *dbselectv1.RunServerJob
 }
 
 func (s *Service) SetServerJobEnabled(ctx context.Context, req *dbselectv1.SetServerJobEnabledRequest) (*dbselectv1.SetServerJobEnabledResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	keeper, err := has[engine.JobKeeper](conn.DB, "the server's scheduled jobs")
+	conn, keeper, err := openAs[engine.JobKeeper](ctx, req.GetConnectionId(), "the server's scheduled jobs")
 	if err != nil {
 		return nil, err
 	}

@@ -102,16 +102,24 @@ func ReadSchema(ctx context.Context, db DB, schema string) (*SchemaSnapshot, err
 
 // ReadWhole is a schema as the catalog lists it, and all that ReadSchema reads of it.
 func ReadWhole(ctx context.Context, db DB, schema string) (*dbselectv1.Schema, *SchemaSnapshot, error) {
-	schemas, err := db.Catalog(ctx, false)
+	listed, err := listedSchema(ctx, db, schema)
 	if err != nil {
 		return nil, nil, err
 	}
-	i := slices.IndexFunc(schemas, func(s *dbselectv1.Schema) bool { return s.GetName() == schema })
-	if i < 0 {
-		return nil, nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, schema)
+	snapshot, err := ReadListed(ctx, db, listed, func(_ string, err error) error { return err })
+	return listed, snapshot, err
+}
+
+func listedSchema(ctx context.Context, db DB, name string) (*dbselectv1.Schema, error) {
+	schemas, err := db.Catalog(ctx, false)
+	if err != nil {
+		return nil, err
 	}
-	snapshot, err := ReadListed(ctx, db, schemas[i], func(_ string, err error) error { return err })
-	return schemas[i], snapshot, err
+	listed, ok := firstOf(schemas, named[*dbselectv1.Schema](name))
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, name)
+	}
+	return listed, nil
 }
 
 // ReadListed reads the tables, views, and sequences a catalog lists for a schema, as ReadSchema does. each is told

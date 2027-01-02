@@ -110,7 +110,7 @@ func checkValue(o *dbselectv1.CreateOption, v *dbselectv1.CreateOptionValue, tab
 			return fmt.Errorf("%s takes at most %s", o.GetLabel(), columnCount(most))
 		}
 		for i, name := range names {
-			if !slices.ContainsFunc(table.GetColumns(), func(c *dbselectv1.ColumnSpec) bool { return c.GetName() == name }) {
+			if !slices.ContainsFunc(table.GetColumns(), named[*dbselectv1.ColumnSpec](name)) {
 				return fmt.Errorf("%s names %s, which is not a column of the table", o.GetLabel(), name)
 			}
 			if slices.Contains(names[:i], name) {

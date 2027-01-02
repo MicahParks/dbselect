@@ -105,15 +105,13 @@ func Placeholders(sql string, syntax Syntax) []Placeholder {
 	last := tokenStart
 	word := ""
 	for i := 0; i < len(r); {
-		c := r[i]
+		c, comment, quote := r[i], skipComment(r, i, syntax), skipQuote(r, i, syntax)
 		here := &inside[len(inside)-1]
 		switch {
 		case unicode.IsSpace(c):
 			i++
-		case lineComment(r, i, syntax):
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
+		case comment > i:
+			i = comment
 		case syntax.ampersand != 0 && (c == '\'' || c == '"' || isQQuote(r, i)):
 			end := 0
 			if isQQuote(r, i) {
@@ -139,26 +137,8 @@ func Placeholders(sql string, syntax Syntax) []Placeholder {
 			out = append(out, ph)
 			i += ph.Length
 			last, word = tokenValue, ""
-		case syntax.QQuotes && isQQuote(r, i):
-			i = skipQQuote(r, i)
-			last, word = tokenValue, ""
-		case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
-			i = skipQuoted(r, i+1, '\'', true)
-			last, word = tokenValue, ""
-		case c == '\'':
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-			last, word = tokenValue, ""
-		case c == '"':
-			i = skipQuoted(r, i, c, syntax.nameEscapes())
-			last, word = tokenValue, ""
-		case c == '`' && syntax.Backticks:
-			i = skipQuoted(r, i, c, syntax.EscapedNames)
-			last, word = tokenValue, ""
-		case c == '[' && syntax.Brackets:
-			i = skipQuoted(r, i, ']', false)
-			last, word = tokenValue, ""
-		case c == '$' && syntax.DollarQuotes && skipDollar(r, i) > i+1:
-			i = skipDollar(r, i)
+		case quote > i:
+			i = quote
 			last, word = tokenValue, ""
 		case c == '[':
 			subscript := last == tokenValue || last == tokenWord && word != "ARRAY"
@@ -408,29 +388,14 @@ func isModule(sql string, first []string, syntax Syntax) bool {
 func OwnParameter(sql string, syntax Syntax) string {
 	r := []rune(sql)
 	for i := 0; i < len(r); {
-		c := r[i]
-		switch {
-		case lineComment(r, i, syntax):
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'' && !identRune(at(r, i-1)):
-			i = skipQuoted(r, i+1, '\'', true)
-		case c == '\'':
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-		case c == '"':
-			i = skipQuoted(r, i, c, syntax.nameEscapes())
-		case c == '$' && unicode.IsDigit(at(r, i+1)) && !identRune(at(r, i-1)):
+		if r[i] == '$' && unicode.IsDigit(at(r, i+1)) && !identRune(at(r, i-1)) {
 			end := i + 1
 			for unicode.IsDigit(at(r, end)) {
 				end++
 			}
 			return string(r[i:end])
-		case c == '$':
-			i = skipDollar(r, i)
-		default:
-			i++
 		}
+		i = max(skipOpaque(r, i, syntax), i+1)
 	}
 	return ""
 }

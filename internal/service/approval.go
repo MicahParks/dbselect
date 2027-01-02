@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -112,12 +111,4 @@ func approvalProto(a approval.Approval) *dbselectv1.Approval {
 		Failure:    proto.String(a.Failure),
 		ClientLeft: proto.Bool(a.ClientLeft),
 	}.Build()
-}
-
-// stamp is a time as the API carries it, unset where it has not come.
-func stamp(t time.Time) *timestamppb.Timestamp {
-	if t.IsZero() {
-		return nil
-	}
-	return timestamppb.New(t)
 }

@@ -58,9 +58,6 @@ func (c *EditConn) set(ctx context.Context, statements []string) error {
 	return nil
 }
 
-// Conn is the transaction's connection, for an engine's own InsertRow.
-func (c *EditConn) Conn() *sql.Conn { return c.conn }
-
 func (c *EditConn) InsertRow(ctx context.Context, rel string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
 	if c.edit.InsertRow != nil {
 		return c.edit.InsertRow(ctx, c, rel, st, key)

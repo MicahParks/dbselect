@@ -22,11 +22,7 @@ import (
 // ExportForEditing runs past the query timeout, until every row is written or the client closes the stream. As
 // ExportQuery's, its file has its name once it is whole.
 func (s *Service) ExportForEditing(ctx context.Context, req *dbselectv1.ExportForEditingRequest, stream dbselectv1connect.DbSelectServiceExportForEditingServerStream) error {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return err
-	}
-	db, err := has[engine.DataComparer](conn.DB, "an export to edit")
+	_, db, err := openAs[engine.DataComparer](ctx, req.GetConnectionId(), "an export to edit")
 	if err != nil {
 		return err
 	}
@@ -43,25 +39,16 @@ func (s *Service) ExportForEditing(ctx context.Context, req *dbselectv1.ExportFo
 	defer stop()
 	counted := &countingWriter{w: file}
 	buf := bufio.NewWriterSize(counted, exportBuffer)
-	sent := time.Now()
+	said := pace{every: fileProgress, last: time.Now()}
 	what := datacompare.EditExport{Table: req.GetTable(), Filters: req.GetFilters(), Where: req.GetWhere()}
 	rows, left, hidden, err := datacompare.Export(ctx, datacompare.Side{DB: db, Schema: req.GetSchema()}, what, buf, func(rows int) {
-		if time.Since(sent) < exportProgress {
-			return
-		}
-		sent = time.Now()
-		if stream.Send(dbselectv1.ExportForEditingResponse_builder{
+		if said.due() && stream.Send(dbselectv1.ExportForEditingResponse_builder{
 			Progress: dbselectv1.ExportProgress_builder{Rows: proto.Uint64(uint64(rows)), Bytes: proto.Uint64(counted.n)}.Build(),
 		}.Build()) != nil {
 			stop()
 		}
 	})
-	if err == nil {
-		err = buf.Flush()
-	}
-	if ferr := finish(err == nil); err == nil {
-		err = ferr
-	}
+	err = flushed(buf, finish, err)
 	switch {
 	case slices.ContainsFunc([]error{datacompare.ErrNoKey, editbook.ErrRows, editbook.ErrBytes, editbook.ErrCells}, func(refused error) bool { return errors.Is(err, refused) }):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())

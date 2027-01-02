@@ -52,11 +52,8 @@ func (s *Service) OpenAcross(ctx context.Context, _ *dbselectv1.OpenAcrossReques
 }
 
 func acrossConn(ctx context.Context, id string) (*across.DB, error) {
-	conn, err := openConn(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return has[*across.DB](conn.DB, "a query across connections")
+	_, db, err := openAs[*across.DB](ctx, id, "a query across connections")
+	return db, err
 }
 
 func (s *Service) ListAcrossSources(ctx context.Context, req *dbselectv1.ListAcrossSourcesRequest) (*dbselectv1.ListAcrossSourcesResponse, error) {

@@ -295,11 +295,6 @@ func (k *comparer) routine(d *difference, s, t *dbselectv1.RoutineDetails) bool 
 	return true
 }
 
-// routineTexts are the statements of a change, in the order they run.
-func routineTexts(c *dbselectv1.RoutineChange) []string {
-	return slices.DeleteFunc([]string{c.GetSource(), c.GetBody()}, func(s string) bool { return s == "" })
-}
-
 // changedRoutine is the routine a change of a schema makes or replaces, or nil.
 func changedRoutine(c *dbselectv1.SchemaChange) *dbselectv1.RoutineChange {
 	switch c.WhichChange() {

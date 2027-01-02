@@ -232,7 +232,7 @@ func (f *fileReader) table(t *dbml.Table, name string) *dbselectv1.RelationDetai
 		if exists {
 			before = old.GetColumns()[slices.Index(oldColumns, column)]
 		}
-		made := f.column(t, c, name, column, before, slices.Contains(key, c.Name), len(key) == 1)
+		made := f.column(c, name, column, before, slices.Contains(key, c.Name), len(key) == 1)
 		if made == nil {
 			continue
 		}
@@ -311,7 +311,7 @@ func (f *fileReader) leaveOut(c *dbml.Column, table, column, text, reason string
 
 // column is a file's column as the target would have it, before being the target's own: nil for one left out that
 // the target has not.
-func (f *fileReader) column(t *dbml.Table, c *dbml.Column, table, name string, before *dbselectv1.ColumnDetails, key, alone bool) *dbselectv1.ColumnDetails {
+func (f *fileReader) column(c *dbml.Column, table, name string, before *dbselectv1.ColumnDetails, key, alone bool) *dbselectv1.ColumnDetails {
 	what := table + "." + name
 	dataType, serial, reason := f.dataType(c.Type, before)
 	if reason != "" {
@@ -457,14 +457,14 @@ func (f *fileReader) enums(tables []*dbml.Table) {
 			seen[e] = true
 			d := difference{kind: dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_ENUM, object: e.Name, id: "enum:" + e.Name,
 				action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, source: strings.Join(e.Labels, ", "), phase: phaseSequences}
-			i := slices.IndexFunc(f.Listed.GetEnumTypes(), func(l *dbselectv1.EnumType) bool { return l.GetName() == e.Name })
+			listed, ok := firstOf(f.Listed.GetEnumTypes(), named[*dbselectv1.EnumType](e.Name))
 			switch {
 			case !f.w.Enums:
 				d.reason = f.w.Engine + " has no enum type to create: give the column a type of its own"
-			case i < 0:
+			case !ok:
 				d.change = dbselectv1.SchemaChange_builder{CreateEnum: dbselectv1.NewEnum_builder{Name: new(e.Name), Labels: e.Labels}.Build()}.Build()
-			case !slices.Equal(f.Listed.GetEnumTypes()[i].GetLabels(), e.Labels):
-				d.action, d.target, d.reason = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, strings.Join(f.Listed.GetEnumTypes()[i].GetLabels(), ", "), byHandEnumValues
+			case !slices.Equal(listed.GetLabels(), e.Labels):
+				d.action, d.target, d.reason = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, strings.Join(listed.GetLabels(), ", "), byHandEnumValues
 			default:
 				continue
 			}

@@ -55,9 +55,7 @@ func (s *ReportingService) GetReporting(_ context.Context, _ *dbselectv1.GetRepo
 		if sendErr != "" {
 			b.SendError = proto.String(sendErr)
 		}
-		if !next.IsZero() {
-			b.NextAttemptTime = timestamppb.New(next)
-		}
+		b.NextAttemptTime = stamp(next)
 	}
 	return b.Build(), nil
 }

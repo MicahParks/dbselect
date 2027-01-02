@@ -31,8 +31,7 @@ type Conn struct {
 	ID        string
 	SavedName string
 	Marks
-	Opened time.Time
-	DB     engine.DB
+	DB engine.DB
 	// Undos are the old values of the connection's commits, which end with it.
 	Undos undo.Held
 	// Runs are its tabs' runs on many databases, by query id, which end with it.
@@ -104,7 +103,7 @@ func (s *Session) DropCompare(id string) {
 }
 
 func (s *Session) Add(id string, db engine.DB, savedName string, marks Marks) *Conn {
-	c := &Conn{ID: id, SavedName: savedName, Marks: marks, Opened: time.Now(), DB: db}
+	c := &Conn{ID: id, SavedName: savedName, Marks: marks, DB: db}
 	s.mu.Lock()
 	s.conns = append(s.conns, c)
 	s.mu.Unlock()
@@ -120,7 +119,7 @@ func (s *Session) AddOnce(same func(engine.DB) bool, id string, open func() engi
 			return c
 		}
 	}
-	c := &Conn{ID: id, Opened: time.Now(), DB: open()}
+	c := &Conn{ID: id, DB: open()}
 	s.conns = append(s.conns, c)
 	return c
 }
@@ -159,12 +158,10 @@ func (s *Session) Conns() []*Conn {
 }
 
 func (s *Session) close() {
-	s.mu.Lock()
-	conns := s.conns
-	s.conns, s.compares = nil, nil
-	s.mu.Unlock()
-	for _, c := range conns {
-		c.Close()
+	for _, c := range s.Conns() {
+		if c, ok := s.Remove(c.ID); ok {
+			c.Close()
+		}
 	}
 }
 
@@ -318,10 +315,7 @@ func (m *Manager) Run(ctx context.Context, interval time.Duration) {
 
 func (m *Manager) CloseAll() {
 	m.mu.Lock()
-	entries := make([]*entry, 0, len(m.sessions))
-	for _, e := range m.sessions {
-		entries = append(entries, e)
-	}
+	entries := m.sessions
 	m.sessions = make(map[string]*entry)
 	m.mu.Unlock()
 	for _, e := range entries {

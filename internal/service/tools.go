@@ -24,11 +24,7 @@ func (s *Service) ListDatabaseTools(ctx context.Context, req *dbselectv1.ListDat
 	names := nativetool.Names()
 	var info engine.Info
 	if req.GetConnectionId() != "" {
-		conn, err := openConn(ctx, req.GetConnectionId())
-		if err != nil {
-			return nil, err
-		}
-		tools, err := has[engine.DumpRestorer](conn.DB, "a dump through the database's own tool")
+		conn, tools, err := openAs[engine.DumpRestorer](ctx, req.GetConnectionId(), "a dump through the database's own tool")
 		if err != nil {
 			return nil, err
 		}
@@ -93,11 +89,7 @@ func (s *Service) toolRun(ctx context.Context, connectionID, runID string, run f
 	if runID == "" {
 		return connect.NewError(connect.CodeInvalidArgument, "run_id must name the run, which CancelToolRun stops by it")
 	}
-	conn, err := openConn(ctx, connectionID)
-	if err != nil {
-		return err
-	}
-	tools, err := has[engine.DumpRestorer](conn.DB, "a dump through the database's own tool")
+	conn, tools, err := openAs[engine.DumpRestorer](ctx, connectionID, "a dump through the database's own tool")
 	if err != nil {
 		return err
 	}

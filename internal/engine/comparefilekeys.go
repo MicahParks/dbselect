@@ -31,11 +31,7 @@ func (f *fileReader) ownedBy(old *dbselectv1.RelationDetails) *ownedKeys {
 		o.constraints[key] = append(o.constraints[key], c)
 	}
 	for _, i := range o.all {
-		columns := make([]string, len(i.GetColumns()))
-		for n, c := range i.GetColumns() {
-			columns[n] = unquoted(c)
-		}
-		key, loose := strings.Join(columns, "\x00"), f.looseParts(i.GetColumns())
+		key, loose := strings.Join(indexedColumns(i), "\x00"), f.looseParts(i.GetColumns())
 		o.indexes[key] = append(o.indexes[key], i)
 		o.loose[loose] = append(o.loose[loose], i)
 	}

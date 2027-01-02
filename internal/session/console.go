@@ -65,9 +65,12 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 	if !o.mu.TryLock() {
 		return ErrConsoleBusy
 	}
-	defer o.mu.Unlock()
+	defer c.release(o)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	c.mu.Lock()
 	closed := o.closed
+	o.cancel = cancel
 	c.mu.Unlock()
 	if closed {
 		return ErrConsoleBusy
@@ -88,24 +91,10 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 		o.console = console
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	c.mu.Lock()
-	o.cancel = cancel
-	c.mu.Unlock()
 	before := engine.TransactionOf(o.console)
 	err := use(ctx, o.console)
 	o.lastUsed = time.Now()
-	c.mu.Lock()
-	o.cancel = nil
-	closed = o.closed
-	c.mu.Unlock()
-
-	switch {
-	case closed:
-		o.console.Close()
-		o.console = nil
-	case o.console.Lost():
+	if o.console.Lost() {
 		if before != dbselectv1.TransactionState_TRANSACTION_STATE_NONE && !errors.Is(err, engine.ErrCommitUnheard) {
 			o.ended = lostWith(o.console)
 		}
@@ -120,6 +109,26 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 		o.database.Store(nil)
 	}
 	return err
+}
+
+// release ends the use of o by what holds its lock, and closes one whose tab has closed.
+func (c *Conn) release(o *openConsole) {
+	c.mu.Lock()
+	o.cancel = nil
+	closed := o.closed
+	if !closed {
+		// Under the connection's lock: a tab that closes now finds its console free, and closes it itself.
+		o.mu.Unlock()
+	}
+	c.mu.Unlock()
+	if !closed {
+		return
+	}
+	if o.console != nil {
+		o.console.Close()
+		o.console = nil
+	}
+	o.mu.Unlock()
 }
 
 // lostWith is why the tab's transaction ended with console's connection, nil where the run has said that whether it was
@@ -199,11 +208,7 @@ func (c *Conn) CloseConsole(id string) {
 	}
 	c.mu.Unlock()
 	if ok && o.mu.TryLock() {
-		if o.console != nil {
-			o.console.Close()
-			o.console = nil
-		}
-		o.mu.Unlock()
+		c.release(o)
 	}
 }
 
@@ -232,6 +237,6 @@ func (c *Conn) sweepConsoles(now time.Time, idle time.Duration) {
 			o.ended = fmt.Errorf("%w after %s without a request, and its connection closed: run again to go on without it", ErrTransactionEnded, config.Duration(idle))
 			o.tx.Store(int32(dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
 		}
-		o.mu.Unlock()
+		c.release(o)
 	}
 }

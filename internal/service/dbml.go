@@ -19,11 +19,8 @@ import (
 )
 
 func (s *Service) exportDBML(ctx context.Context, req *dbselectv1.ExportSchemaDiagramRequest) (*dbselectv1.ExportSchemaDiagramResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
+	conn, _, err := openAs[engine.SchemaDiagrammer](ctx, req.GetConnectionId(), "an ER diagram")
 	if err != nil {
-		return nil, err
-	}
-	if _, err := has[engine.SchemaDiagrammer](conn.DB, "an ER diagram"); err != nil {
 		return nil, err
 	}
 	ctx, cancel := queryContext(ctx, s.store)
@@ -42,11 +39,7 @@ func (s *Service) exportDBML(ctx context.Context, req *dbselectv1.ExportSchemaDi
 // compareDBML compares a schema with what a DBML file says. A file that cannot be is the answer's problem, not
 // an error: the person mends it and compares again.
 func (s *Service) compareDBML(ctx context.Context, req *dbselectv1.CompareSchemasRequest) (*dbselectv1.CompareSchemasResponse, error) {
-	target, err := openConn(ctx, req.GetTarget().GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	comparer, err := has[engine.SchemaComparer](target.DB, "comparing schemas")
+	target, comparer, err := openAs[engine.SchemaComparer](ctx, req.GetTarget().GetConnectionId(), "comparing schemas")
 	if err != nil {
 		return nil, err
 	}

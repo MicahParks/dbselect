@@ -85,15 +85,10 @@ func kindOf[K comparable](words map[K]string, word string) K {
 // gives of each. What the database refuses the login is named in Unread, and any other failure is the error.
 func TakeSnapshot(ctx context.Context, db Snapshotter, schema string, taken time.Time, savedBy string) (*snapshot.File, error) {
 	info, words := db.Info(), db.SnapshotWords()
-	schemas, err := db.Catalog(ctx, false)
+	listed, err := listedSchema(ctx, db, schema)
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(schemas, func(s *dbselectv1.Schema) bool { return s.GetName() == schema })
-	if i < 0 {
-		return nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, schema)
-	}
-	listed := schemas[i]
 	f := &snapshot.File{
 		Format: snapshot.Format, Engine: Name(info.Engine), ServerVersion: info.ServerVersion, Schema: schema,
 		Taken: taken, SavedBy: savedBy, LeavesOut: words.LeavesOut,
@@ -429,7 +424,7 @@ func cloneSchema(s *SchemaSnapshot) *SchemaSnapshot {
 func unread(f *snapshot.File, own, other *SchemaSnapshot) []*dbselectv1.SchemaFileAbsence {
 	var absent []*dbselectv1.SchemaFileAbsence
 	blank := func(s *SchemaSnapshot, name string, blank func(*dbselectv1.RelationDetails) bool) bool {
-		i := slices.IndexFunc(s.Relations, func(r *dbselectv1.RelationDetails) bool { return r.GetName() == name })
+		i := slices.IndexFunc(s.Relations, named[*dbselectv1.RelationDetails](name))
 		if i < 0 {
 			return false
 		}

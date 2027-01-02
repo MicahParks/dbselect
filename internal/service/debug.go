@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -19,7 +18,6 @@ import (
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/debugger"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/session"
 )
 
@@ -45,15 +43,7 @@ func NewDebug(store *config.Store, l *slog.Logger) *DebugService {
 
 // debugger is the connection of id and its debugger.
 func (s *DebugService) debugger(ctx context.Context, id string) (*session.Conn, engine.Debugger, error) {
-	conn, err := openConn(ctx, id)
-	if err != nil {
-		return nil, nil, err
-	}
-	db, err := has[engine.Debugger](conn.DB, debugging)
-	if err != nil {
-		return nil, nil, err
-	}
-	return conn, db, nil
+	return openAs[engine.Debugger](ctx, id, debugging)
 }
 
 // run is the run a request names, and its connection.
@@ -176,7 +166,7 @@ func (s *DebugService) StartDebug(ctx context.Context, req *dbselectv1.StartDebu
 		return err
 	}
 	if conn.ConfirmWrites && !req.GetWritesConfirmed() {
-		return writesError(&engine.WritesNeedConfirming{Statements: []sqlsplit.Statement{{SQL: name, Length: utf8.RuneCountInString(name)}}})
+		return unconfirmed(name)
 	}
 	check, err := db.CheckDebug(checkCtx, req.GetCall())
 	if err != nil {

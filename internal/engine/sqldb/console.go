@@ -114,17 +114,13 @@ func (c *console) end(ctx context.Context, statement string) error {
 	case c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_FAILED && statement == "COMMIT":
 		return engine.ErrTransactionFailed
 	}
-	send := func(ctx context.Context) error {
-		_, err := c.conn.ExecContext(ctx, statement)
-		return err
-	}
 	c.kept = engine.RunCommits{}
 	var err error
 	if statement == "COMMIT" {
-		err = c.r.sendCommit(ctx, send)
+		err = c.r.commitOn(ctx, c.conn)
 		c.kept.Some = err == nil
 	} else {
-		err = send(ctx)
+		_, err = c.conn.ExecContext(ctx, statement)
 	}
 	c.refresh(ctx)
 	if c.lost && !c.kept.Some && !errors.Is(err, engine.ErrCommitUnheard) {
@@ -133,14 +129,9 @@ func (c *console) end(ctx context.Context, statement string) error {
 	return err
 }
 
-// closeRollback bounds the rollback a driver that commits on close needs first.
-const closeRollback = 5 * time.Second
-
 func (c *console) Close() {
 	if c.r.kit.CommitsOnClose && !c.lost {
-		ctx, cancel := context.WithTimeout(context.Background(), closeRollback)
-		_, _ = c.conn.ExecContext(ctx, "ROLLBACK")
-		cancel()
+		rollBackToClose(c.conn)
 	}
 	_ = c.conn.Close()
 	_ = c.db.Close()

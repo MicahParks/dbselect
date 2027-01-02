@@ -20,9 +20,7 @@ type RoutineRun struct {
 
 	r       *Runner
 	maxRows int
-	sets    uint32
-	// ended is the last result set sent, which the next one's start or the run's end ends.
-	ended *resultCount
+	results
 }
 
 // RunRoutine opens a connection for c, and sends the events of call around those call sends: what it returns is the
@@ -60,10 +58,7 @@ func (r *Runner) HoldRoutine(ctx context.Context) (*HeldRoutine, error) {
 
 // Commit commits what the call left, where the driver would not.
 func (r *RoutineRun) Commit(ctx context.Context) error {
-	return r.r.sendCommit(ctx, func(ctx context.Context) error {
-		_, err := r.Conn.ExecContext(ctx, "COMMIT")
-		return err
-	})
+	return r.r.commitOn(ctx, r.Conn)
 }
 
 func (h *HeldRoutine) Conn() *sql.Conn { return h.opened.conn }
@@ -102,7 +97,7 @@ func (h *HeldRoutine) Run(ctx context.Context, c engine.RoutineCall, readOnly bo
 			return err
 		}
 		if err != nil {
-			if sendErr := run.endResult(); sendErr != nil {
+			if sendErr := run.end(run.Send.Event); sendErr != nil {
 				return sendErr
 			}
 			return fail(err)
@@ -124,20 +119,6 @@ func (h *HeldRoutine) Run(ctx context.Context, c engine.RoutineCall, readOnly bo
 	return send.Event(engine.Finished(start, stopped && !kept.Unheard && running.Cancelled(qctx), 1, dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
 }
 
-func (run *RoutineRun) endResult() error {
-	if run.ended == nil {
-		return nil
-	}
-	count := *run.ended
-	run.ended = nil
-	return run.Send.Event(dbselectv1.ExecuteQueryResponse_builder{ResultDone: dbselectv1.ResultDone_builder{
-		Result:         proto.Uint32(run.sets - 1),
-		RowCount:       proto.Uint64(count.rows),
-		Truncated:      proto.Bool(count.truncated),
-		RowCountCapped: proto.Bool(count.capped),
-	}.Build()}.Build())
-}
-
 // Result sends the result set rows is at, its first rows alone. Those past them are read and counted, so that the
 // routine runs to its end, but where they are a cursor's, which leaves them.
 func (run *RoutineRun) Result(rows *sql.Rows, cursor bool) error {
@@ -149,7 +130,7 @@ func (run *RoutineRun) Result(rows *sql.Rows, cursor bool) error {
 	if len(reader.columns) == 0 {
 		return nil
 	}
-	if err := run.endResult(); err != nil {
+	if err := run.end(run.Send.Event); err != nil {
 		return err
 	}
 	limit := stopAt{each: true}

@@ -271,20 +271,15 @@ func (s *Service) FillTestData(ctx context.Context, req *dbselectv1.FillTestData
 	// The counts it read are not those it leaves.
 	defer conn.KeepFacts(req.GetSchema(), nil)
 	began := time.Now()
-	var sent time.Time
-	last, stage := -1, testdata.StageTrying
+	said := pace{every: dataProgress}
 	counts, err := testdata.Fill(ctx, facts, recipe, testdata.Watch{
 		Started: func(tables []testdata.Count) error {
 			return stream.Send(dbselectv1.FillTestDataResponse_builder{
 				Started: dbselectv1.TestDataStarted_builder{FillId: proto.String(held.ID), Tables: testDataCounts(tables)}.Build(),
 			}.Build())
 		},
-		Progress: func(now testdata.Stage, table int, rows uint64) {
-			if table == last && now == stage && time.Since(sent) < dataProgress {
-				return
-			}
-			sent, last, stage = time.Now(), table, now
-			if stream.Send(dbselectv1.FillTestDataResponse_builder{Progress: testDataProgress(now, table, rows)}.Build()) != nil {
+		Progress: func(stage testdata.Stage, table int, rows uint64) {
+			if said.due(table, int(stage)) && stream.Send(dbselectv1.FillTestDataResponse_builder{Progress: testDataProgress(stage, table, rows)}.Build()) != nil {
 				stop()
 			}
 		},
@@ -360,21 +355,16 @@ func (s *Service) WriteTestData(ctx context.Context, req *dbselectv1.WriteTestDa
 	if err != nil {
 		return err
 	}
-	file, finish, err := outfile.Create(path, path+".part", req.GetOverwrite())
+	file, finish, err := createFile(path, req.GetOverwrite())
 	if err != nil {
 		return exportFileError(err)
 	}
 	defer func() { _ = finish(false) }()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	var sent time.Time
-	last := -1
+	said := pace{every: dataProgress}
 	rows, err := testdata.Write(ctx, facts, testDataRecipe(req.GetRecipe()), file, func(table int, rows uint64) {
-		if table == last && time.Since(sent) < dataProgress {
-			return
-		}
-		sent, last = time.Now(), table
-		if stream.Send(dbselectv1.WriteTestDataResponse_builder{Progress: testDataProgress(testdata.StageRows, table, rows)}.Build()) != nil {
+		if said.due(table) && stream.Send(dbselectv1.WriteTestDataResponse_builder{Progress: testDataProgress(testdata.StageRows, table, rows)}.Build()) != nil {
 			stop()
 		}
 	})
@@ -382,7 +372,7 @@ func (s *Service) WriteTestData(ctx context.Context, req *dbselectv1.WriteTestDa
 		return testDataError(conn.DB, err)
 	}
 	if err := finish(true); err != nil {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the file %s was not written: %v", path, err))
+		return notWritten(path, err)
 	}
 	return stream.Send(dbselectv1.WriteTestDataResponse_builder{
 		Done: dbselectv1.WrittenTestData_builder{Path: proto.String(path), Rows: proto.Uint64(rows)}.Build(),

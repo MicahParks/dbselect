@@ -3,9 +3,7 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
-	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -16,7 +14,6 @@ import (
 	"github.com/MicahParks/dbselect/internal/convert"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/outfile"
 	"github.com/MicahParks/dbselect/internal/session"
 )
@@ -62,11 +59,7 @@ func planConversion(ctx context.Context, req conversion) (*convert.Plan, error) 
 	if err != nil {
 		return nil, err
 	}
-	conn, err := openConn(ctx, req.GetTarget().GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	db, err := has[engine.Converter](conn.DB, "converting a database")
+	_, db, err := openAs[engine.Converter](ctx, req.GetTarget().GetConnectionId(), "converting a database")
 	if err != nil {
 		return nil, err
 	}
@@ -203,13 +196,9 @@ func (s *Service) CheckConversion(ctx context.Context, req *dbselectv1.CheckConv
 	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	var sent time.Time
+	said := pace{every: dataProgress}
 	err = plan.Check(ctx, places, func(table int, rows uint64) {
-		if time.Since(sent) < dataProgress {
-			return
-		}
-		sent = time.Now()
-		if stream.Send(dbselectv1.CheckConversionResponse_builder{
+		if said.due() && stream.Send(dbselectv1.CheckConversionResponse_builder{
 			Progress: dbselectv1.ConversionCheckProgress_builder{Table: proto.Uint32(uint32(table)), Rows: proto.Uint64(rows)}.Build(),
 		}.Build()) != nil {
 			stop()
@@ -244,7 +233,7 @@ func mayConvert(conn *session.Conn, confirmed bool, script string) error {
 		return connect.NewError(connect.CodeFailedPrecondition, "the target's connection is read-only")
 	}
 	if conn.ConfirmWrites && !confirmed {
-		return writesError(&engine.WritesNeedConfirming{Statements: []sqlsplit.Statement{{SQL: script, Length: len(script)}}})
+		return unconfirmed(script)
 	}
 	return nil
 }
@@ -281,16 +270,10 @@ func (s *Service) ConvertDatabase(ctx context.Context, req *dbselectv1.ConvertDa
 	if err != nil {
 		return err
 	}
-	var sent time.Time
-	last := -1
-	stage := convert.StageCreate
-	outcome, err := plan.Run(ctx, func(table int, now convert.Stage, rows uint64) {
-		if table == last && now == stage && time.Since(sent) < dataProgress {
-			return
-		}
-		sent, last, stage = time.Now(), table, now
-		if stream.Send(dbselectv1.ConvertDatabaseResponse_builder{
-			Progress: dbselectv1.ConversionProgress_builder{Table: proto.Uint32(uint32(table)), Stage: conversionStages[now].Enum(), Rows: proto.Uint64(rows)}.Build(),
+	said := pace{every: dataProgress}
+	outcome, err := plan.Run(ctx, func(table int, stage convert.Stage, rows uint64) {
+		if said.due(table, int(stage)) && stream.Send(dbselectv1.ConvertDatabaseResponse_builder{
+			Progress: dbselectv1.ConversionProgress_builder{Table: proto.Uint32(uint32(table)), Stage: conversionStages[stage].Enum(), Rows: proto.Uint64(rows)}.Build(),
 		}.Build()) != nil {
 			stop()
 		}
@@ -366,14 +349,10 @@ func (s *Service) ProveConversion(ctx context.Context, req *dbselectv1.ProveConv
 	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	var sent time.Time
+	said := pace{every: dataProgress}
 	compared := 0
 	proof, err := outcome.Prove(ctx, func(table int, source, target uint64) {
-		if time.Since(sent) < dataProgress {
-			return
-		}
-		sent = time.Now()
-		if stream.Send(dbselectv1.ProveConversionResponse_builder{
+		if said.due() && stream.Send(dbselectv1.ProveConversionResponse_builder{
 			Progress: dbselectv1.ConversionProofProgress_builder{Table: proto.Uint32(uint32(table)), SourceRows: proto.Uint64(source), TargetRows: proto.Uint64(target)}.Build(),
 		}.Build()) != nil {
 			stop()
@@ -441,7 +420,7 @@ func (s *Service) WriteConversionReport(ctx context.Context, req *dbselectv1.Wri
 	if err != nil {
 		return nil, exportFileError(err)
 	}
-	file, finish, err := outfile.Create(path, path+".part", req.GetOverwrite())
+	file, finish, err := createFile(path, req.GetOverwrite())
 	if err != nil {
 		return nil, exportFileError(err)
 	}
@@ -451,7 +430,7 @@ func (s *Service) WriteConversionReport(ctx context.Context, req *dbselectv1.Wri
 		err = finish(true)
 	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the file %s was not written: %v", path, err))
+		return nil, notWritten(path, err)
 	}
 	return dbselectv1.WriteConversionReportResponse_builder{Path: proto.String(path)}.Build(), nil
 }

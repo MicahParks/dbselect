@@ -194,7 +194,7 @@ func (b *becoming) table(create *dbselectv1.NewTable) {
 	r.SetColumns(slices.DeleteFunc(r.GetColumns(), func(c *dbselectv1.ColumnDetails) bool {
 		c.SetComment("")
 		b.without(c)
-		return !slices.ContainsFunc(create.GetTable().GetColumns(), func(spec *dbselectv1.ColumnSpec) bool { return spec.GetName() == c.GetName() })
+		return !slices.ContainsFunc(create.GetTable().GetColumns(), named[*dbselectv1.ColumnSpec](c.GetName()))
 	}))
 	for _, c := range from.GetConstraints() {
 		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY && b.k.byHandKey(c) == "" {

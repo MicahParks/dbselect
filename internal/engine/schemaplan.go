@@ -578,12 +578,12 @@ func renamed(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 func dropAndAdd(c Comparison, r *dbselectv1.RelationDetails, rename *dbselectv1.TableChange) ([]*dbselectv1.TableChange, error) {
 	if rename.HasRenameIndex() {
 		from := rename.GetRenameIndex()
-		i := slices.IndexFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool { return i.GetName() == from.GetName() })
-		if i < 0 {
+		index, ok := firstOf(r.GetIndexes(), named[*dbselectv1.Index](from.GetName()))
+		if !ok {
 			return nil, fmt.Errorf("%s has no index %s", r.GetName(), from.GetName())
 		}
 		k := comparer{c: c}
-		spec := k.indexSpec(r, r.GetIndexes()[i])
+		spec := k.indexSpec(r, index)
 		if spec == nil {
 			return nil, fmt.Errorf("index %s cannot be renamed here: %s", from.GetName(), byHandIndex)
 		}
@@ -594,11 +594,10 @@ func dropAndAdd(c Comparison, r *dbselectv1.RelationDetails, rename *dbselectv1.
 		}, nil
 	}
 	from := rename.GetRenameConstraint()
-	i := slices.IndexFunc(r.GetConstraints(), func(c *dbselectv1.Constraint) bool { return c.GetName() == from.GetName() })
-	if i < 0 {
+	constraint, ok := firstOf(r.GetConstraints(), named[*dbselectv1.Constraint](from.GetName()))
+	if !ok {
 		return nil, fmt.Errorf("%s has no constraint %s", r.GetName(), from.GetName())
 	}
-	constraint := r.GetConstraints()[i]
 	if constraint.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION {
 		return nil, fmt.Errorf("constraint %s cannot be renamed here: %s", from.GetName(), byHandExclusion)
 	}

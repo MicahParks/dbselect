@@ -94,11 +94,7 @@ func withParameters(p *engine.ExecParams, db engine.DB, parameters []*dbselectv1
 }
 
 func (s *Service) ListPlaceholders(ctx context.Context, req *dbselectv1.ListPlaceholdersRequest) (*dbselectv1.ListPlaceholdersResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	binder, err := has[engine.ParameterBinder](conn.DB, "a query's parameters")
+	_, binder, err := openAs[engine.ParameterBinder](ctx, req.GetConnectionId(), "a query's parameters")
 	if err != nil {
 		return nil, err
 	}
@@ -154,11 +150,8 @@ func (s *Service) RollbackTransaction(ctx context.Context, req *dbselectv1.Rollb
 }
 
 func (s *Service) endTransaction(ctx context.Context, connectionID, consoleID string, rollback bool) (dbselectv1.TransactionState, error) {
-	conn, err := openConn(ctx, connectionID)
+	conn, _, err := openAs[engine.Transactional](ctx, connectionID, "transactions")
 	if err != nil {
-		return 0, err
-	}
-	if _, err := has[engine.Transactional](conn.DB, "transactions"); err != nil {
 		return 0, err
 	}
 	end := engine.Transactor.Commit

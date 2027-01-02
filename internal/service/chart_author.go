@@ -36,9 +36,6 @@ func (s *ChartService) ClaimCharts(ctx context.Context, req *dbselectv1.ClaimCha
 		claims[i] = chart.Claim{ID: c.GetId(), SQL: c.GetSql(), Revision: c.GetRevision()}
 	}
 	charts, err := s.charts.Claim(claims)
-	if errors.Is(err, chart.ErrNotFound) {
-		return nil, errNoChart()
-	}
 	if err != nil {
 		return nil, saveError(ctx, s.l, s.store, err)
 	}

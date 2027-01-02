@@ -21,11 +21,7 @@ import (
 )
 
 func (s *Service) RunOnMany(ctx context.Context, req *dbselectv1.RunOnManyRequest, stream dbselectv1connect.DbSelectServiceRunOnManyServerStream) error {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return err
-	}
-	runner, err := has[engine.ManyRunner](conn.DB, "a run on many databases")
+	conn, runner, err := openAs[engine.ManyRunner](ctx, req.GetConnectionId(), "a run on many databases")
 	if err != nil {
 		return err
 	}

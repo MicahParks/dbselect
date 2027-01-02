@@ -17,11 +17,7 @@ const mostPlanned = 100
 
 // SuggestIndexes runs past the query timeout, as RunIndexReport does: each plan has a short one of its own.
 func (s *Service) SuggestIndexes(ctx context.Context, req *dbselectv1.SuggestIndexesRequest, stream dbselectv1connect.DbSelectServiceSuggestIndexesServerStream) error {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return err
-	}
-	planner, err := has[engine.QueryPlanner](conn.DB, "indexes suggested from a query's plan")
+	conn, planner, err := openAs[engine.QueryPlanner](ctx, req.GetConnectionId(), "indexes suggested from a query's plan")
 	if err != nil {
 		return err
 	}

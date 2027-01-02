@@ -14,11 +14,7 @@ import (
 )
 
 func (s *Service) AlterTable(ctx context.Context, req *dbselectv1.AlterTableRequest) (*dbselectv1.AlterTableResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	alterer, err := has[engine.TableAlterer](conn.DB, "altering a table")
+	conn, alterer, err := openAs[engine.TableAlterer](ctx, req.GetConnectionId(), "altering a table")
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +39,7 @@ func (s *Service) AlterTable(ctx context.Context, req *dbselectv1.AlterTableRequ
 }
 
 func (s *Service) CreateTable(ctx context.Context, req *dbselectv1.CreateTableRequest) (*dbselectv1.CreateTableResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	creator, err := has[engine.TableCreator](conn.DB, "creating a table")
+	conn, creator, err := openAs[engine.TableCreator](ctx, req.GetConnectionId(), "creating a table")
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +63,7 @@ func (s *Service) CreateTable(ctx context.Context, req *dbselectv1.CreateTableRe
 }
 
 func (s *Service) GetSequence(ctx context.Context, req *dbselectv1.GetSequenceRequest) (*dbselectv1.GetSequenceResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	alterer, err := has[engine.SequenceAlterer](conn.DB, "reading a sequence")
+	conn, alterer, err := openAs[engine.SequenceAlterer](ctx, req.GetConnectionId(), "reading a sequence")
 	if err != nil {
 		return nil, err
 	}
@@ -89,11 +77,7 @@ func (s *Service) GetSequence(ctx context.Context, req *dbselectv1.GetSequenceRe
 }
 
 func (s *Service) AlterSequence(ctx context.Context, req *dbselectv1.AlterSequenceRequest) (*dbselectv1.AlterSequenceResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	alterer, err := has[engine.SequenceAlterer](conn.DB, "changing a sequence")
+	conn, alterer, err := openAs[engine.SequenceAlterer](ctx, req.GetConnectionId(), "changing a sequence")
 	if err != nil {
 		return nil, err
 	}
@@ -113,11 +97,7 @@ func (s *Service) AlterSequence(ctx context.Context, req *dbselectv1.AlterSequen
 }
 
 func (s *Service) DropTable(ctx context.Context, req *dbselectv1.DropTableRequest) (*dbselectv1.DropTableResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	dropper, err := has[engine.TableDropper](conn.DB, "dropping a table")
+	conn, dropper, err := openAs[engine.TableDropper](ctx, req.GetConnectionId(), "dropping a table")
 	if err != nil {
 		return nil, err
 	}
@@ -134,11 +114,7 @@ func (s *Service) DropTable(ctx context.Context, req *dbselectv1.DropTableReques
 }
 
 func (s *Service) GenerateReadOnlyLoginScript(ctx context.Context, req *dbselectv1.GenerateReadOnlyLoginScriptRequest) (*dbselectv1.GenerateReadOnlyLoginScriptResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	scripter, err := has[engine.LoginScripter](conn.DB, "a read-only login script")
+	conn, scripter, err := openAs[engine.LoginScripter](ctx, req.GetConnectionId(), "a read-only login script")
 	if err != nil {
 		return nil, err
 	}
@@ -166,13 +142,14 @@ func (s *Service) applyDDL(ctx context.Context, conn *session.Conn, applier engi
 	applied, err := applier.ApplyDDL(ctx, stmts)
 	if err != nil {
 		applied = engine.StaysApplied(stmts, applied)
+		withApplied := func(cerr *connect.Error) *connect.Error {
+			return withDetail(cerr, dbselectv1.QueryError_builder{Message: proto.String(cerr.Message()), Applied: proto.Uint32(uint32(applied))}.Build())
+		}
 		if lost, ok := errors.AsType[*engine.RoutineLost](err); ok {
-			return withQueryError(connect.NewError(connect.CodeDataLoss, lost.Error()),
-				dbselectv1.QueryError_builder{Message: proto.String(lost.Error()), Applied: proto.Uint32(uint32(applied))}.Build())
+			return withApplied(connect.NewError(connect.CodeDataLoss, lost.Error()))
 		}
 		if left, ok := errors.AsType[*engine.LeftOut](err); ok {
-			return withQueryError(connect.NewError(connect.CodeDataLoss, left.Error()),
-				dbselectv1.QueryError_builder{Message: proto.String(left.Error()), Applied: proto.Uint32(uint32(applied))}.Build())
+			return withApplied(connect.NewError(connect.CodeDataLoss, left.Error()))
 		}
 		if qe := conn.DB.Describe(err); qe != nil {
 			if refused, ok := errors.AsType[*engine.RoutineRefused](err); ok && refused.What != "" {
@@ -184,7 +161,7 @@ func (s *Service) applyDDL(ctx context.Context, conn *session.Conn, applier engi
 		cerr := rpcError(conn.DB, err)
 		if applied > 0 {
 			// A connection lost midway keeps what was applied before it too.
-			cerr = withQueryError(cerr, dbselectv1.QueryError_builder{Message: proto.String(cerr.Message()), Applied: proto.Uint32(uint32(applied))}.Build())
+			return withApplied(cerr)
 		}
 		return cerr
 	}

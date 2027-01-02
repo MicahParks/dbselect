@@ -125,13 +125,9 @@ func (l *InsertLoad) Rollback() {
 
 // Again commits what the transaction holds and begins another.
 func (c *DataConn) Again(ctx context.Context, begin string) error {
-	err := c.r.sendCommit(ctx, func(ctx context.Context) error {
-		_, err := c.conn.ExecContext(ctx, "COMMIT")
-		return err
-	})
-	if err != nil || begin == "" {
+	if err := c.r.commitOn(ctx, c.conn); err != nil || begin == "" {
 		return err
 	}
-	_, err = c.conn.ExecContext(ctx, begin)
+	_, err := c.conn.ExecContext(ctx, begin)
 	return err
 }

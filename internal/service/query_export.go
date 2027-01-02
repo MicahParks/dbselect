@@ -23,12 +23,8 @@ import (
 	"github.com/MicahParks/dbselect/internal/resultfile"
 )
 
-const (
-	// exportBuffer is how much of an export's file waits in memory for the disk.
-	exportBuffer = 256 << 10
-	// exportProgress is how often a running export says how far it is.
-	exportProgress = 250 * time.Millisecond
-)
+// exportBuffer is how much of an export's file waits in memory for the disk.
+const exportBuffer = 256 << 10
 
 // ExportQuery runs one statement again, on a console of its own, and writes every row it returns to a file on this
 // machine as the rows arrive: the query tab stays free, and the result is never held whole. The file is written
@@ -63,7 +59,7 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	if err := keepsDataFiles(conn.DB, path); err != nil {
 		return err
 	}
-	file, finish, err := outfile.Create(path, path+".part", req.GetOverwrite())
+	file, finish, err := createFile(path, req.GetOverwrite())
 	if err != nil {
 		return exportFileError(err)
 	}
@@ -77,7 +73,7 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	}
 	counted := &countingWriter{w: file}
 	buf.Reset(counted)
-	run := &exportRun{rows: rows, path: path, send: stream.Send, written: func() uint64 { return counted.n + uint64(buf.Buffered()) }}
+	run := &exportRun{rows: rows, path: path, send: stream.Send, said: pace{every: fileProgress}, written: func() uint64 { return counted.n + uint64(buf.Buffered()) }}
 	if parquet {
 		run.written = written
 	}
@@ -192,7 +188,7 @@ type exportRun struct {
 	partial   bool
 	refused   *dbselectv1.QueryError
 	cancelled bool
-	sent      time.Time
+	said      pace
 }
 
 // page writes the rows a data file's grid pages through.
@@ -219,10 +215,9 @@ func (e *exportRun) write(rows []*dbselectv1.Row) error {
 	if err := e.wrote(e.rows.Rows(rows)); err != nil {
 		return err
 	}
-	if time.Since(e.sent) < exportProgress {
+	if !e.said.due() {
 		return nil
 	}
-	e.sent = time.Now()
 	return e.send(dbselectv1.ExportQueryResponse_builder{
 		Progress: dbselectv1.ExportProgress_builder{
 			Rows:  proto.Uint64(e.rows.Count()),
@@ -276,7 +271,7 @@ func (e *exportRun) wrote(err error) error {
 	if err == nil {
 		return nil
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the file %s was not written: %v", e.path, err))
+	return notWritten(e.path, err)
 }
 
 // countingWriter counts the bytes that reached the file.

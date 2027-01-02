@@ -13,11 +13,7 @@ import (
 const previewedRows = 20
 
 func (s *Service) SetOpenFiles(ctx context.Context, req *dbselectv1.SetOpenFilesRequest) (*dbselectv1.SetOpenFilesResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	files, err := has[engine.DataFiles](conn.DB, "data files")
+	conn, files, err := openAs[engine.DataFiles](ctx, req.GetConnectionId(), "data files")
 	if err != nil {
 		return nil, err
 	}
@@ -29,11 +25,7 @@ func (s *Service) SetOpenFiles(ctx context.Context, req *dbselectv1.SetOpenFiles
 }
 
 func (s *Service) GetOpenFile(ctx context.Context, req *dbselectv1.GetOpenFileRequest) (*dbselectv1.GetOpenFileResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	files, err := has[engine.DataFiles](conn.DB, "data files")
+	conn, files, err := openAs[engine.DataFiles](ctx, req.GetConnectionId(), "data files")
 	if err != nil {
 		return nil, err
 	}
@@ -45,11 +37,7 @@ func (s *Service) GetOpenFile(ctx context.Context, req *dbselectv1.GetOpenFileRe
 }
 
 func (s *Service) ListFileProblems(ctx context.Context, req *dbselectv1.ListFileProblemsRequest) (*dbselectv1.ListFileProblemsResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	files, err := has[engine.DataFiles](conn.DB, "data files")
+	conn, files, err := openAs[engine.DataFiles](ctx, req.GetConnectionId(), "data files")
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +51,7 @@ func (s *Service) ListFileProblems(ctx context.Context, req *dbselectv1.ListFile
 }
 
 func (s *Service) SummarizeFileColumn(ctx context.Context, req *dbselectv1.SummarizeFileColumnRequest) (*dbselectv1.SummarizeFileColumnResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	files, err := has[engine.DataFiles](conn.DB, "data files")
+	conn, files, err := openAs[engine.DataFiles](ctx, req.GetConnectionId(), "data files")
 	if err != nil {
 		return nil, err
 	}
@@ -81,11 +65,7 @@ func (s *Service) SummarizeFileColumn(ctx context.Context, req *dbselectv1.Summa
 }
 
 func (s *Service) FindFileRow(ctx context.Context, req *dbselectv1.FindFileRowRequest) (*dbselectv1.FindFileRowResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	files, err := has[engine.DataFiles](conn.DB, "data files")
+	conn, files, err := openAs[engine.DataFiles](ctx, req.GetConnectionId(), "data files")
 	if err != nil {
 		return nil, err
 	}

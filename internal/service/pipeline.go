@@ -11,12 +11,7 @@ import (
 )
 
 func openPipelines(ctx context.Context, connectionID string) (*session.Conn, engine.PipelineEditor, error) {
-	conn, err := openConn(ctx, connectionID)
-	if err != nil {
-		return nil, nil, err
-	}
-	editor, err := has[engine.PipelineEditor](conn.DB, "a pipeline's stages")
-	return conn, editor, err
+	return openAs[engine.PipelineEditor](ctx, connectionID, "a pipeline's stages")
 }
 
 func (s *Service) ReadPipeline(ctx context.Context, req *dbselectv1.ReadPipelineRequest) (*dbselectv1.ReadPipelineResponse, error) {

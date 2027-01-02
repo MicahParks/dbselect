@@ -192,11 +192,7 @@ func (c *DataConn) Commit(ctx context.Context) error {
 	if c.done {
 		return errors.New("the transaction has ended")
 	}
-	err := c.r.sendCommit(ctx, func(ctx context.Context) error {
-		_, err := c.conn.ExecContext(ctx, "COMMIT")
-		return err
-	})
-	if err != nil {
+	if err := c.r.commitOn(ctx, c.conn); err != nil {
 		c.Close()
 		return err
 	}
@@ -206,14 +202,12 @@ func (c *DataConn) Commit(ctx context.Context) error {
 
 func (c *DataConn) Rollback() { c.Close() }
 
-// Close rolls back, so a driver that commits as it closes keeps nothing, and closes the connection.
+// Close rolls back, and closes the connection.
 func (c *DataConn) Close() {
 	if c.done {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), closeRollback)
-	_, _ = c.conn.ExecContext(ctx, "ROLLBACK")
-	cancel()
+	rollBackToClose(c.conn)
 	c.close()
 }
 

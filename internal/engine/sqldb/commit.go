@@ -3,6 +3,7 @@ package sqldb
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -48,6 +49,24 @@ func (t *KeptTx) Rollback() error {
 
 func (r *Runner) sendCommit(ctx context.Context, send func(ctx context.Context) error) error {
 	return engine.Commit(ctx, send, r.answered)
+}
+
+// commitOn sends COMMIT on conn.
+func (r *Runner) commitOn(ctx context.Context, conn *sql.Conn) error {
+	return r.sendCommit(ctx, func(ctx context.Context) error {
+		_, err := conn.ExecContext(ctx, "COMMIT")
+		return err
+	})
+}
+
+// closeRollback bounds the rollback before a connection that may hold a transaction is closed.
+const closeRollback = 5 * time.Second
+
+// rollBackToClose has a driver that commits as it closes conn keep nothing.
+func rollBackToClose(conn *sql.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), closeRollback)
+	defer cancel()
+	_, _ = conn.ExecContext(ctx, "ROLLBACK")
 }
 
 // answered reports an error that is the database's answer to a commit.

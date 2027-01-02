@@ -1,10 +1,7 @@
 package service
 
 import (
-	"time"
-
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/chart"
@@ -50,18 +47,10 @@ func chartProto(c chart.Chart) *dbselectv1.Chart {
 		Sql:        proto.String(c.SQL),
 		Spec:       specProto(c.ChartSpec),
 		Saved:      proto.Bool(c.Saved),
-		CreateTime: createTime(c.Created),
+		CreateTime: stamp(c.Created),
 		File:       fileProto(c.File),
 		Author:     chartAuthors[c.Author].Enum(),
 	}.Build()
-}
-
-// createTime is unset for what the folder keeps: when a file was made is Git's to say.
-func createTime(t time.Time) *timestamppb.Timestamp {
-	if t.IsZero() {
-		return nil
-	}
-	return timestamppb.New(t)
 }
 
 func specProto(s config.ChartSpec) *dbselectv1.ChartSpec {

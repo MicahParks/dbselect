@@ -38,29 +38,16 @@ func Tokens(sql string, syntax Syntax) []Token {
 		return j
 	}
 	for i := 0; i < len(r); {
-		c := r[i]
-		bare := !identRune(at(r, i-1))
+		c, comment, quote := r[i], skipComment(r, i, syntax), skipQuote(r, i, syntax)
 		switch {
 		case unicode.IsSpace(c):
 			i++
-		case lineComment(r, i, syntax):
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case syntax.QQuotes && bare && isQQuote(r, i):
-			i = add(Literal, i, skipQQuote(r, i))
-		case syntax.EscapeStrings && bare && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
-			i = add(Literal, i, skipQuoted(r, i+1, '\'', true))
-		case c == '\'' || c == '"' && syntax.StringQuotes:
-			i = add(Literal, i, skipQuoted(r, i, c, syntax.BackslashEscapes))
-		case c == '"':
-			i = add(Quoted, i, skipQuoted(r, i, '"', syntax.EscapedNames))
-		case c == '`' && syntax.Backticks:
-			i = add(Quoted, i, skipQuoted(r, i, '`', syntax.EscapedNames))
-		case c == '[' && syntax.Brackets:
-			i = add(Quoted, i, skipQuoted(r, i, ']', false))
-		case c == '$' && syntax.DollarQuotes && skipDollar(r, i) > i+1:
-			i = add(Literal, i, skipDollar(r, i))
+		case comment > i:
+			i = comment
+		case quote > i && quotesName(c, syntax):
+			i = add(Quoted, i, quote)
+		case quote > i:
+			i = add(Literal, i, quote)
 		case unicode.IsDigit(c):
 			j := i
 			for j < len(r) && identRune(r[j]) {
@@ -99,10 +86,5 @@ func (t Token) Name(syntax Syntax) Name {
 	if t.Kind != Quoted {
 		return Name{Text: t.Text}
 	}
-	r := []rune(t.Text)
-	last := r[0]
-	if last == '[' {
-		last = ']'
-	}
-	return Name{Text: unquote(r[1:max(len(r)-1, 1)], last, syntax.EscapedNames), Quoted: true}
+	return quotedName([]rune(t.Text), syntax)
 }

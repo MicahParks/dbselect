@@ -154,8 +154,6 @@ type Value struct {
 	// Zone is a date and time with an offset, and Fraction the digits of its second's.
 	Zone     bool
 	Fraction int
-	// After is the word before the placeholder.
-	After string
 }
 
 // Integer is a number that is whole and fits 64 bits.
@@ -190,7 +188,7 @@ var countWords = []string{"LIMIT", "OFFSET", "TOP", "FIRST", "NEXT", "SKIP", "FE
 
 // valueOf reads a placeholder's value by its type. The error says nothing of the value.
 func valueOf(param *dbselectv1.QueryParameter, ph sqlsplit.Placeholder) (Value, error) {
-	v := Value{Type: param.GetType(), Null: param.GetIsNull(), Text: param.GetText(), After: ph.After}
+	v := Value{Type: param.GetType(), Null: param.GetIsNull(), Text: param.GetText()}
 	if v.Type == dbselectv1.ParameterType_PARAMETER_TYPE_UNSPECIFIED {
 		v.Type = auto
 	}

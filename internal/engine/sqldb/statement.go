@@ -140,32 +140,13 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	}
 	defer done()
 	defer rows.Close()
-	// total counts the rows of every result set, which the count limit and the tag take. ended is the last result
-	// set read to its end or passed at its limit, which the next one's start or the statement's failure ends with a
-	// ResultDone, and the statement's StatementDone otherwise. passed is a result set left at its limit: the
-	// statement's rows were not all counted, so it has no tag.
+	// total counts the rows of every result set, which the count limit and the tag take. passed is a result set left at
+	// its limit: the statement's rows were not all counted, so it has no tag.
 	var total uint64
-	var sets uint32
-	var ended *resultCount
 	passed := false
-	endResult := func() error {
-		if ended == nil {
-			return nil
-		}
-		count := *ended
-		ended = nil
-		return send(dbselectv1.ExecuteQueryResponse_builder{
-			ResultDone: dbselectv1.ResultDone_builder{
-				Index:          proto.Uint32(index),
-				Result:         proto.Uint32(sets - 1),
-				RowCount:       proto.Uint64(count.rows),
-				Truncated:      proto.Bool(count.truncated),
-				RowCountCapped: proto.Bool(count.capped),
-			}.Build(),
-		}.Build())
-	}
+	out := results{index: index}
 	failed := func(err error) error {
-		if sendErr := endResult(); sendErr != nil {
+		if sendErr := out.end(send); sendErr != nil {
 			return sendErr
 		}
 		return fail(err)
@@ -178,14 +159,14 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 		// A result set of no columns is a count or a status between the ones that hold rows: MySQL's CALL ends
 		// with one, and a SQL Server batch's UPDATE is one.
 		if len(reader.columns) > 0 {
-			if err := endResult(); err != nil {
+			if err := out.end(send); err != nil {
 				return err
 			}
-			count, err := r.stream(rows, reader, index, sets, p, limit, &total, fail, send)
+			count, err := r.stream(rows, reader, index, out.sets, p, limit, &total, fail, send)
 			if err != nil {
 				return err
 			}
-			sets++
+			out.sets++
 			if count.capped && r.kit.Checks {
 				if err := rows.Close(); err != nil {
 					return failed(err)
@@ -208,7 +189,7 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 					}.Build(),
 				}.Build())
 			}
-			ended = &count
+			out.ended = &count
 			if count.capped {
 				passed = true
 				continue
@@ -226,13 +207,13 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	}
 
 	var last resultCount
-	if ended != nil {
-		last = *ended
+	if out.ended != nil {
+		last = *out.ended
 	}
 	verb := Verb(query)
 	tag := verb
 	var affected uint64
-	if sets > 0 {
+	if out.sets > 0 {
 		tag = fmt.Sprintf("%s %d", verb, total)
 	} else {
 		n, err := r.kit.Affected(context.WithoutCancel(ctx), conn, verb)
@@ -263,6 +244,31 @@ type resultCount struct {
 	rows      uint64
 	truncated bool
 	capped    bool
+}
+
+// results are a statement's result sets as they are sent.
+type results struct {
+	index, sets uint32
+	// ended is the last one read to its end, or passed at its limit: the next one's start or the statement's failure ends
+	// it with a ResultDone, and the statement's StatementDone otherwise.
+	ended *resultCount
+}
+
+func (r *results) end(send engine.Send) error {
+	if r.ended == nil {
+		return nil
+	}
+	count := *r.ended
+	r.ended = nil
+	return send(dbselectv1.ExecuteQueryResponse_builder{
+		ResultDone: dbselectv1.ResultDone_builder{
+			Index:          proto.Uint32(r.index),
+			Result:         proto.Uint32(r.sets - 1),
+			RowCount:       proto.Uint64(count.rows),
+			Truncated:      proto.Bool(count.truncated),
+			RowCountCapped: proto.Bool(count.capped),
+		}.Build(),
+	}.Build())
 }
 
 // stopAt is where a statement's read ends: at rows, counted across its result sets or, with each, in each one.
@@ -364,14 +370,7 @@ func (r *Runner) runExec(ctx context.Context, conn *sql.Conn, index uint32, quer
 	if err != nil {
 		return fail(err)
 	}
-	return send(dbselectv1.ExecuteQueryResponse_builder{
-		Done: dbselectv1.StatementDone_builder{
-			Index:          proto.Uint32(index),
-			CommandTag:     proto.String(fmt.Sprintf("%s %d", verb, n)),
-			RowsAffected:   proto.Uint64(uint64(max(n, 0))),
-			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
-		}.Build(),
-	}.Build())
+	return send(dbselectv1.ExecuteQueryResponse_builder{Done: doneWith(index, fmt.Sprintf("%s %d", verb, n), n, start)}.Build())
 }
 
 // lineStart is the 1-based character of the first word on the statement's line, from 1; zero for a line it lacks.

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"time"
 
@@ -20,11 +19,7 @@ import (
 // ExportSchemaDocument reads the schemas whole, then writes their document. It runs past the query timeout, until it
 // ends or the client closes the stream.
 func (s *Service) ExportSchemaDocument(ctx context.Context, req *dbselectv1.ExportSchemaDocumentRequest, stream dbselectv1connect.DbSelectServiceExportSchemaDocumentServerStream) error {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return err
-	}
-	db, err := has[schemadoc.Database](conn.DB, "documenting a schema")
+	_, db, err := openAs[schemadoc.Database](ctx, req.GetConnectionId(), "documenting a schema")
 	if err != nil {
 		return err
 	}
@@ -41,19 +36,18 @@ func (s *Service) ExportSchemaDocument(ctx context.Context, req *dbselectv1.Expo
 	if err != nil {
 		return exportFileError(err)
 	}
-	file, finish, err := outfile.Create(path, path+".part", req.GetOverwrite())
+	file, finish, err := createFile(path, req.GetOverwrite())
 	if err != nil {
 		return exportFileError(err)
 	}
 	defer func() { _ = finish(false) }()
 
 	start := time.Now()
-	var sent time.Time
+	said := pace{every: fileProgress}
 	progress := func(read, total int) error {
-		if time.Since(sent) < exportProgress {
+		if !said.due() {
 			return nil
 		}
-		sent = time.Now()
 		return stream.Send(dbselectv1.ExportSchemaDocumentResponse_builder{
 			Progress: dbselectv1.SchemaDocumentProgress_builder{Read: proto.Uint32(uint32(read)), Total: proto.Uint32(uint32(total))}.Build(),
 		}.Build())
@@ -79,7 +73,7 @@ func (s *Service) ExportSchemaDocument(ctx context.Context, req *dbselectv1.Expo
 		if ctx.Err() != nil {
 			return rpcError(db, ctx.Err())
 		}
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the file %s was not written: %v", path, err))
+		return notWritten(path, err)
 	}
 	tables, views := 0, 0
 	for _, schema := range doc.Schemas {

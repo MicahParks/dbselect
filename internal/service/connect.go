@@ -226,7 +226,7 @@ func connectError(describe func(error) *dbselectv1.QueryError, err error) *conne
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
 	if qe := describe(err); qe != nil {
-		return withQueryError(connect.NewError(connect.CodeInvalidArgument, err.Error()), qe)
+		return withDetail(connect.NewError(connect.CodeInvalidArgument, err.Error()), qe)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return connect.NewError(connect.CodeDeadlineExceeded, "timed out connecting to the database")

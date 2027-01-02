@@ -117,18 +117,17 @@ func (c *Conn) ImportTable(id string) (*dbselectv1.RelationDetails, error) {
 }
 
 // sweepImport rolls back an import that has had no request for idle. One in use is left for the next sweep.
-func (c *Conn) sweepImport(now time.Time, idle time.Duration) bool {
+func (c *Conn) sweepImport(now time.Time, idle time.Duration) {
 	o := c.openImport()
 	if o == nil || !o.mu.TryLock() {
-		return false
+		return
 	}
 	defer o.mu.Unlock()
 	if o.ended || now.Sub(o.lastUsed) <= idle {
-		return false
+		return
 	}
 	o.rollback()
 	c.forgetImport(o)
-	return true
 }
 
 // Close stops the connection's dump or restore and its debugging, ends its import and closes its consoles, keeping

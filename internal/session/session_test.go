@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -128,5 +129,20 @@ func TestContext(t *testing.T) {
 	s := &Session{ID: "s"}
 	if got, ok := FromContext(NewContext(t.Context(), s)); !ok || got != s {
 		t.Fatal("session not round-tripped")
+	}
+}
+
+func TestASessionThatEndsStopsItsWork(t *testing.T) {
+	hour := func() time.Duration { return time.Hour }
+	m := NewManager(Idle{Session: hour, Import: hour, Transaction: hour})
+	s := m.Create()
+	c := s.Add("conn", &database{}, "", Marks{})
+	converting, stopConversion := context.WithCancel(t.Context())
+	filling, stopFill := context.WithCancel(t.Context())
+	s.HoldConversion(&Conversion{ID: "conversion", Source: c.ID, Target: c.ID, Cancel: stopConversion})
+	s.HoldFill(&TestDataFill{ID: "fill", Conn: c.ID, Cancel: stopFill})
+	m.CloseAll()
+	if converting.Err() == nil || filling.Err() == nil {
+		t.Fatalf("The session ended, and its conversion (%v) or its fill (%v) runs on.", converting.Err(), filling.Err())
 	}
 }

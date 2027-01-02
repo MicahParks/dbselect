@@ -11,11 +11,8 @@ import (
 )
 
 func (s *Service) ListDependencies(ctx context.Context, req *dbselectv1.ListDependenciesRequest) (*dbselectv1.ListDependenciesResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
+	conn, _, err := openAs[engine.DependencyReader](ctx, req.GetConnectionId(), "listing dependencies")
 	if err != nil {
-		return nil, err
-	}
-	if _, err := has[engine.DependencyReader](conn.DB, "listing dependencies"); err != nil {
 		return nil, err
 	}
 	switch {
@@ -39,11 +36,8 @@ func (s *Service) ListDependencies(ctx context.Context, req *dbselectv1.ListDepe
 }
 
 func (s *Service) AssessDependents(ctx context.Context, req *dbselectv1.AssessDependentsRequest) (*dbselectv1.AssessDependentsResponse, error) {
-	conn, err := openConn(ctx, req.GetTarget().GetConnectionId())
+	conn, _, err := openAs[engine.DependencyReader](ctx, req.GetTarget().GetConnectionId(), "listing dependencies")
 	if err != nil {
-		return nil, err
-	}
-	if _, err := has[engine.DependencyReader](conn.DB, "listing dependencies"); err != nil {
 		return nil, err
 	}
 	if req.GetTarget().GetSchema() == "" {

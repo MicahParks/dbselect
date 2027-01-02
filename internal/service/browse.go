@@ -88,11 +88,7 @@ func (s *Service) ExportSchemaDiagram(ctx context.Context, req *dbselectv1.Expor
 }
 
 func (s *Service) schemaDiagram(ctx context.Context, connectionID, schema string) (*dbselectv1.SchemaDiagram, error) {
-	conn, err := openConn(ctx, connectionID)
-	if err != nil {
-		return nil, err
-	}
-	diagrammer, err := has[engine.SchemaDiagrammer](conn.DB, "an ER diagram")
+	conn, diagrammer, err := openAs[engine.SchemaDiagrammer](ctx, connectionID, "an ER diagram")
 	if err != nil {
 		return nil, err
 	}
@@ -214,11 +210,7 @@ func (s *Service) CountRows(ctx context.Context, req *dbselectv1.CountRowsReques
 }
 
 func (s *Service) GetRowsProgress(ctx context.Context, req *dbselectv1.GetRowsProgressRequest) (*dbselectv1.GetRowsProgressResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	reader, err := has[engine.RowsProgresser](conn.DB, "the progress of a read")
+	_, reader, err := openAs[engine.RowsProgresser](ctx, req.GetConnectionId(), "the progress of a read")
 	if err != nil {
 		return nil, err
 	}

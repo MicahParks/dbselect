@@ -120,8 +120,8 @@ func TestValueOf(t *testing.T) {
 	}{
 		"text as typed":           {text, "", " a ", Value{Type: text, Text: " a "}, false},
 		"auto":                    {auto, "", "7", Value{Type: auto, Text: "7"}, false},
-		"auto for a row count":    {auto, "LIMIT", " 7 ", Value{Type: number, Text: "7", Precision: 1, After: "LIMIT"}, false},
-		"a word for a row count":  {auto, "LIMIT", "all", Value{Type: auto, Text: "all", After: "LIMIT"}, false},
+		"auto for a row count":    {auto, "LIMIT", " 7 ", Value{Type: number, Text: "7", Precision: 1}, false},
+		"a word for a row count":  {auto, "LIMIT", "all", Value{Type: auto, Text: "all"}, false},
 		"a number":                {number, "", " +007.50 ", Value{Type: number, Text: "7.50", Precision: 3, Scale: 2}, false},
 		"below one":               {number, "", "-.5", Value{Type: number, Text: "-0.5", Precision: 1, Scale: 1}, false},
 		"zero":                    {number, "", "0", Value{Type: number, Text: "0", Precision: 1}, false},

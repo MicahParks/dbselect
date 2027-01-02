@@ -18,11 +18,7 @@ import (
 // SaveSchemaSnapshot reads a schema whole, then writes its file. One that holds the same structure is left as it
 // is, so its date and its history say when the structure changed.
 func (s *Service) SaveSchemaSnapshot(ctx context.Context, req *dbselectv1.SaveSchemaSnapshotRequest) (*dbselectv1.SaveSchemaSnapshotResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	db, err := has[engine.Snapshotter](conn.DB, "a schema snapshot")
+	conn, db, err := openAs[engine.Snapshotter](ctx, req.GetConnectionId(), "a schema snapshot")
 	if err != nil {
 		return nil, err
 	}
@@ -55,23 +51,10 @@ func (s *Service) SaveSchemaSnapshot(ctx context.Context, req *dbselectv1.SaveSc
 	if len(text) > snapshot.MaxSize {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the snapshot is larger than %d MB, which no compare would read", snapshot.MaxSize>>20))
 	}
-	if err := writeFile(path, text, req.GetOverwrite()); err != nil {
+	if err := writeFiles(writtenFile{path, string(text), req.GetOverwrite()}); err != nil {
 		return nil, exportFileError(err)
 	}
 	return resp, nil
-}
-
-// writeFile writes a file whole or not at all.
-func writeFile(path string, text []byte, overwrite bool) error {
-	out, finish, err := outfile.Create(path, path+".part", overwrite)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = finish(false) }()
-	if _, err := out.Write(text); err != nil {
-		return err
-	}
-	return finish(true)
 }
 
 // readSnapshot reads the snapshot at path, or is what keeps it from being compared.

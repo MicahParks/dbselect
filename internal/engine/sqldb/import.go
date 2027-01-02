@@ -197,32 +197,39 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	return nil
 }
 
-// insertStaged reports whether the stage inserted rows. Where the database refused them it has taken them back, and the
-// inserts by parameters find the row at fault.
+// insertStaged reports whether the stage inserted rows. Where the database refused them the inserts by parameters find the
+// row at fault.
 func (i *importer) insertStaged(ctx context.Context, rows []*dbselectv1.Row) (bool, error) {
-	if _, err := i.tx.ExecContext(ctx, i.save.Set); err != nil {
-		return false, err
-	}
-	err := i.stage.Insert(ctx, rows)
-	if err == nil {
-		if i.save.Release != "" {
-			_, err = i.tx.ExecContext(ctx, i.save.Release)
-		}
-		return err == nil, err
-	}
+	takenBack, err := i.try(ctx, func() error { return i.stage.Insert(ctx, rows) })
 	var refused *engine.RowError
 	if errors.As(err, &refused) {
 		return false, &engine.RowError{Row: i.rows + refused.Row, Err: refused.Err}
 	}
+	if takenBack {
+		i.unstaged = true
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// try runs insert behind a savepoint, and reports one that failed and was taken back, so that the import goes on.
+func (i *importer) try(ctx context.Context, insert func() error) (takenBack bool, err error) {
+	if _, err := i.tx.ExecContext(ctx, i.save.Set); err != nil {
+		return false, err
+	}
+	if err = insert(); err == nil {
+		if i.save.Release != "" {
+			_, err = i.tx.ExecContext(ctx, i.save.Release)
+		}
+		return false, err
+	}
 	if ctx.Err() != nil {
 		return false, err
 	}
-	// As in insertBatch.
-	if _, gone := i.tx.ExecContext(ctx, i.save.RollbackTo); gone != nil {
-		return false, err
-	}
-	i.unstaged = true
-	return false, nil
+	// A database that ended the transaction itself, as on a deadlock, has no savepoint left. Rows inserted now
+	// would be kept one by one.
+	_, gone := i.tx.ExecContext(ctx, i.save.RollbackTo)
+	return gone == nil, err
 }
 
 // insertBatch inserts rows in one statement. When the database refuses it, the error does not say which row was
@@ -231,22 +238,8 @@ func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) erro
 	if i.kept {
 		return i.insertKept(ctx, rows)
 	}
-	if _, err := i.tx.ExecContext(ctx, i.save.Set); err != nil {
-		return err
-	}
-	err := i.insert(ctx, rows)
-	if err == nil {
-		if i.save.Release != "" {
-			_, err = i.tx.ExecContext(ctx, i.save.Release)
-		}
-		return err
-	}
-	if ctx.Err() != nil {
-		return err
-	}
-	// A database that ended the transaction itself, as on a deadlock, has no savepoint left. Rows inserted now
-	// would be kept one by one.
-	if _, gone := i.tx.ExecContext(ctx, i.save.RollbackTo); gone != nil {
+	takenBack, err := i.try(ctx, func() error { return i.insert(ctx, rows) })
+	if !takenBack {
 		return err
 	}
 	for n := range rows {

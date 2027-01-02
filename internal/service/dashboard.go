@@ -77,9 +77,6 @@ func (s *DashboardService) CreateDashboard(ctx context.Context, req *dbselectv1.
 
 func (s *DashboardService) UpdateDashboard(ctx context.Context, req *dbselectv1.UpdateDashboardRequest) (*dbselectv1.UpdateDashboardResponse, error) {
 	d, err := s.charts.UpdateDashboard(dashboardConfig(req.GetDashboard()), req.GetDashboard().GetSaved(), placeOf(req.HasPlace(), req.GetPlace()), req.GetDashboard().GetFile().GetRevision())
-	if errors.Is(err, chart.ErrNoDashboard) {
-		return nil, errNoDashboard()
-	}
 	if err != nil {
 		return nil, saveError(ctx, s.l, s.store, err)
 	}
@@ -92,9 +89,6 @@ func (s *DashboardService) UpdateDashboard(ctx context.Context, req *dbselectv1.
 
 func (s *DashboardService) DeleteDashboard(ctx context.Context, req *dbselectv1.DeleteDashboardRequest) (*dbselectv1.DeleteDashboardResponse, error) {
 	err := s.charts.DeleteDashboard(req.GetId(), req.GetRevision())
-	if errors.Is(err, chart.ErrNoDashboard) {
-		return nil, errNoDashboard()
-	}
 	if err != nil {
 		return nil, saveError(ctx, s.l, s.store, err)
 	}
@@ -116,7 +110,7 @@ func dashboardProto(d chart.Dashboard) *dbselectv1.Dashboard {
 		Tiles:      tiles,
 		Refresh:    dashboardRefreshes[d.Refresh].Enum(),
 		Saved:      proto.Bool(d.Saved),
-		CreateTime: createTime(d.Created),
+		CreateTime: stamp(d.Created),
 		File:       fileProto(d.File),
 	}.Build()
 }

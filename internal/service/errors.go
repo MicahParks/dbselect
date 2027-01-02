@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -108,6 +109,11 @@ func writesError(w *engine.WritesNeedConfirming) *connect.Error {
 	return withDetail(cerr, b.Build())
 }
 
+// unconfirmed refuses a write that the customer has not agreed to and that sql shows whole.
+func unconfirmed(sql string) *connect.Error {
+	return writesError(&engine.WritesNeedConfirming{Statements: []sqlsplit.Statement{{SQL: sql, Length: utf8.RuneCountInString(sql)}}})
+}
+
 // parametersError refuses a run whose placeholders need values, with their names for the client to ask by.
 func parametersError(needed *engine.ParametersNeeded) *connect.Error {
 	cerr := connect.NewError(connect.CodeFailedPrecondition, needed.Error())
@@ -148,14 +154,10 @@ func appliedError(err error, changes []*dbselectv1.SchemaChange, stmts []engine.
 
 // refusedError carries a database's own refusal to the client, which renders its code, detail, and position.
 func refusedError(qe *dbselectv1.QueryError) *connect.Error {
-	return withQueryError(connect.NewError(connect.CodeInvalidArgument, qe.GetMessage()), qe)
+	return withDetail(connect.NewError(connect.CodeInvalidArgument, qe.GetMessage()), qe)
 }
 
-// withQueryError attaches the database's refusal to cerr, for the client to render.
-func withQueryError(cerr *connect.Error, qe *dbselectv1.QueryError) *connect.Error {
-	return withDetail(cerr, qe)
-}
-
+// withDetail attaches msg to cerr, for the client to render.
 func withDetail(cerr *connect.Error, msg proto.Message) *connect.Error {
 	if detail, derr := connectproto.NewErrorDetail(msg); derr == nil {
 		cerr = cerr.WithDetail(detail)
@@ -170,6 +172,10 @@ func saveError(ctx context.Context, l *slog.Logger, store *config.Store, err err
 	switch {
 	case errors.As(err, &cerr):
 		return cerr
+	case errors.Is(err, chart.ErrNotFound):
+		return errNoChart()
+	case errors.Is(err, chart.ErrNoDashboard):
+		return errNoDashboard()
 	case errors.Is(err, config.ErrInvalid), errors.Is(err, folder.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case errors.Is(err, folder.ErrExists):

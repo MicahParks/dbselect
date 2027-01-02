@@ -306,7 +306,7 @@ func (f *MigrationFile) plan(ctx context.Context, offline func(*Blueprint) (Migr
 			f.Gaps = append(f.Gaps, Gap{Kind: gapNotKept, Text: text})
 		}
 	}
-	f.Gaps = append(f.Gaps, refusals(plan, changes, f.words)...)
+	f.Gaps = append(f.Gaps, refusals(changes, f.words)...)
 	if f.words.Refuses != nil {
 		for _, text := range f.words.Refuses(plan, changes) {
 			f.Gaps = append(f.Gaps, Gap{Kind: gapRefused, Text: text})
@@ -531,7 +531,7 @@ func notRestored(up *Blueprint, changes []*dbselectv1.SchemaChange, words Migrat
 }
 
 // refusals are the changes that a table's rows may keep the database from making.
-func refusals(plan *Blueprint, changes []*dbselectv1.SchemaChange, words MigrationWords) []Gap {
+func refusals(changes []*dbselectv1.SchemaChange, words MigrationWords) []Gap {
 	var out []Gap
 	add := func(text string, args ...any) {
 		out = append(out, Gap{Kind: gapRefused, Text: fmt.Sprintf(text, args...)})

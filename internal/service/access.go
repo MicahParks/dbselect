@@ -8,13 +8,9 @@ import (
 )
 
 func (*Service) GetAccessFile(ctx context.Context, req *dbselectv1.GetAccessFileRequest) (*dbselectv1.GetAccessFileResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
+	_, db, err := openAs[engine.AccessFile](ctx, req.GetConnectionId(), "being read as an Access database")
 	if err != nil {
 		return nil, err
-	}
-	db, lacks := has[engine.AccessFile](conn.DB, "being read as an Access database")
-	if lacks != nil {
-		return nil, lacks
 	}
 	return dbselectv1.GetAccessFileResponse_builder{File: db.AccessFile()}.Build(), nil
 }

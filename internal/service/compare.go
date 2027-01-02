@@ -61,11 +61,7 @@ func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSch
 }
 
 func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplySchemaChangesRequest) (*dbselectv1.ApplySchemaChangesResponse, error) {
-	conn, err := openConn(ctx, req.GetTarget().GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	comparer, err := has[engine.SchemaComparer](conn.DB, "comparing schemas")
+	conn, comparer, err := openAs[engine.SchemaComparer](ctx, req.GetTarget().GetConnectionId(), "comparing schemas")
 	if err != nil {
 		return nil, err
 	}
@@ -129,11 +125,8 @@ func (a schemaApplier) ApplyDDL(ctx context.Context, stmts []engine.Statement) (
 }
 
 func (s *Service) AssessSchemaChanges(ctx context.Context, req *dbselectv1.AssessSchemaChangesRequest) (*dbselectv1.AssessSchemaChangesResponse, error) {
-	conn, err := openConn(ctx, req.GetTarget().GetConnectionId())
+	conn, _, err := openAs[engine.ImpactAssessor](ctx, req.GetTarget().GetConnectionId(), "saying what a structure change locks")
 	if err != nil {
-		return nil, err
-	}
-	if _, err := has[engine.ImpactAssessor](conn.DB, "saying what a structure change locks"); err != nil {
 		return nil, err
 	}
 	if req.GetTarget().GetSchema() == "" {

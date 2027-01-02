@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"slices"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
@@ -60,22 +59,16 @@ func (b *Blueprint) Column(table, name string) (now, becomes *dbselectv1.ColumnD
 
 // ColumnOf is a relation's column, or nil.
 func ColumnOf(r *dbselectv1.RelationDetails, name string) *dbselectv1.ColumnDetails {
-	i := slices.IndexFunc(r.GetColumns(), func(c *dbselectv1.ColumnDetails) bool { return c.GetName() == name })
-	if i < 0 {
-		return nil
-	}
-	return r.GetColumns()[i]
+	c, _ := firstOf(r.GetColumns(), named[*dbselectv1.ColumnDetails](name))
+	return c
 }
 
 func (s *SchemaSnapshot) relation(name string) *dbselectv1.RelationDetails {
 	if s == nil {
 		return nil
 	}
-	i := slices.IndexFunc(s.Relations, func(r *dbselectv1.RelationDetails) bool { return r.GetName() == name })
-	if i < 0 {
-		return nil
-	}
-	return s.Relations[i]
+	r, _ := firstOf(s.Relations, named[*dbselectv1.RelationDetails](name))
+	return r
 }
 
 // blueprintOf is what db's planners read in a server's place, or nil.

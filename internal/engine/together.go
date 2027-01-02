@@ -71,11 +71,7 @@ func indexed(r *dbselectv1.RelationDetails, drop *dbselectv1.TableChange) []stri
 		return c.GetColumns()
 	}
 	i, _ := firstOf(r.GetIndexes(), named[*dbselectv1.Index](drop.GetDropIndex()))
-	out := make([]string, len(i.GetColumns()))
-	for n, c := range i.GetColumns() {
-		out[n] = unquoted(c)
-	}
-	return out
+	return indexedColumns(i)
 }
 
 // together is steps on an engine that keeps each statement as it runs: a key or an index that changes is one

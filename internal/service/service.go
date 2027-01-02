@@ -6,9 +6,11 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
@@ -80,6 +82,14 @@ func queryContext(ctx context.Context, store *config.Store) (context.Context, co
 	return context.WithTimeout(ctx, store.Config().QueryTimeout.Std())
 }
 
+// stamp is t as the API carries it, unset where it is zero: a time that has not come, or one that the folder leaves to Git.
+func stamp(t time.Time) *timestamppb.Timestamp {
+	if t.IsZero() {
+		return nil
+	}
+	return timestamppb.New(t)
+}
+
 func connectionProto(c *session.Conn) *dbselectv1.Connection {
 	info := c.DB.Info()
 	var files *dbselectv1.DataFiles
@@ -116,6 +126,17 @@ func has[T any](db engine.DB, what string) (T, error) {
 		return c, errUnsupported(what)
 	}
 	return c, nil
+}
+
+// openAs is the connection under id, and its database as has gives it.
+func openAs[T any](ctx context.Context, id, what string) (*session.Conn, T, error) {
+	conn, err := openConn(ctx, id)
+	if err != nil {
+		var none T
+		return nil, none, err
+	}
+	db, err := has[T](conn.DB, what)
+	return conn, db, err
 }
 
 // keyOf is the config file's value for an enum value; the zero value and an unknown one are empty.

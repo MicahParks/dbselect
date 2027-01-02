@@ -129,7 +129,7 @@ func TestCompareRoutines(t *testing.T) {
 			}
 			if tt.writes != "" {
 				c := changedRoutine(ds[0].GetChange())
-				wrote := strings.Join(routineTexts(c), "\n")
+				wrote := strings.Trim(c.GetSource()+"\n"+c.GetBody(), "\n")
 				if c.GetDropBody() {
 					wrote += "drop"
 				}

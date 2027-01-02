@@ -12,16 +12,11 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/session"
 )
 
 func (s *Service) GetRoutine(ctx context.Context, req *dbselectv1.GetRoutineRequest) (*dbselectv1.GetRoutineResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	reader, err := has[engine.RoutineReader](conn.DB, "reading a routine")
+	conn, reader, err := openAs[engine.RoutineReader](ctx, req.GetConnectionId(), "reading a routine")
 	if err != nil {
 		return nil, err
 	}
@@ -45,11 +40,7 @@ func (s *Service) routine(ctx context.Context, conn *session.Conn, reader engine
 // RunRoutine asks before every run on a connection that confirms writes: nothing tells a routine that writes from
 // one that does not.
 func (s *Service) RunRoutine(ctx context.Context, req *dbselectv1.RunRoutineRequest, stream dbselectv1connect.DbSelectServiceRunRoutineServerStream) error {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return err
-	}
-	runner, err := has[engine.RoutineRunner](conn.DB, "running a routine")
+	conn, runner, err := openAs[engine.RoutineRunner](ctx, req.GetConnectionId(), "running a routine")
 	if err != nil {
 		return err
 	}
@@ -62,8 +53,7 @@ func (s *Service) RunRoutine(ctx context.Context, req *dbselectv1.RunRoutineRequ
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	if conn.ConfirmWrites && !req.GetWritesConfirmed() {
-		sql := routine.GetSchema() + "." + routine.GetName()
-		return writesError(&engine.WritesNeedConfirming{Statements: []sqlsplit.Statement{{SQL: sql, Length: utf8.RuneCountInString(sql)}}})
+		return unconfirmed(routine.GetSchema() + "." + routine.GetName())
 	}
 	if err := runner.RunRoutine(ctx, call, stream.Send); err != nil {
 		return planError(conn.DB, err)
@@ -72,11 +62,7 @@ func (s *Service) RunRoutine(ctx context.Context, req *dbselectv1.RunRoutineRequ
 }
 
 func (s *Service) AlterRoutine(ctx context.Context, req *dbselectv1.AlterRoutineRequest) (*dbselectv1.AlterRoutineResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	alterer, err := has[engine.RoutineAlterer](conn.DB, "changing a routine")
+	conn, alterer, err := openAs[engine.RoutineAlterer](ctx, req.GetConnectionId(), "changing a routine")
 	if err != nil {
 		return nil, err
 	}

@@ -24,11 +24,7 @@ var errOtherEngine = errors.New("it is a connection to another kind of database"
 
 // RunIndexReport runs past the query timeout: each of its reads has a short one of its own.
 func (s *Service) RunIndexReport(ctx context.Context, req *dbselectv1.RunIndexReportRequest, stream dbselectv1connect.DbSelectServiceRunIndexReportServerStream) error {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return err
-	}
-	reporter, err := has[engine.IndexReporter](conn.DB, "the index report")
+	conn, reporter, err := openAs[engine.IndexReporter](ctx, req.GetConnectionId(), "the index report")
 	if err != nil {
 		return err
 	}
@@ -133,11 +129,7 @@ func readTexts(ctx context.Context, lister engine.QueryLister, live bool, counte
 
 // MeasureQueries waits past the query timeout, until its interval is over or the client goes.
 func (s *Service) MeasureQueries(ctx context.Context, req *dbselectv1.MeasureQueriesRequest) (*dbselectv1.MeasureQueriesResponse, error) {
-	conn, err := openConn(ctx, req.GetConnectionId())
-	if err != nil {
-		return nil, err
-	}
-	lister, err := has[engine.QueryLister](conn.DB, "statistics of its statements")
+	conn, lister, err := openAs[engine.QueryLister](ctx, req.GetConnectionId(), "statistics of its statements")
 	if err != nil {
 		return nil, err
 	}

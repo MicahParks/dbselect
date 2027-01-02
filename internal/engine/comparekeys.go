@@ -299,14 +299,19 @@ func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
 	}
 	var out []*dbselectv1.Index
 	for _, i := range r.GetIndexes() {
-		columns := make([]string, len(i.GetColumns()))
-		for n, c := range i.GetColumns() {
-			columns[n] = unquoted(c)
-		}
-		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && keyColumns[strings.Join(columns, "\x00")] && !slices.ContainsFunc(partOrders(i), hasOrder) {
+		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && keyColumns[strings.Join(indexedColumns(i), "\x00")] && !slices.ContainsFunc(partOrders(i), hasOrder) {
 			continue
 		}
 		out = append(out, i)
+	}
+	return out
+}
+
+// indexedColumns are the columns an index is on, by their names, an expression as it is written.
+func indexedColumns(i *dbselectv1.Index) []string {
+	out := make([]string, len(i.GetColumns()))
+	for n, c := range i.GetColumns() {
+		out[n] = unquoted(c)
 	}
 	return out
 }
@@ -453,7 +458,7 @@ func (k *comparer) indexSpec(r *dbselectv1.RelationDetails, i *dbselectv1.Index)
 	var descending []string
 	for n, c := range i.GetColumns() {
 		columns[n] = unquoted(c)
-		if !slices.ContainsFunc(r.GetColumns(), func(rc *dbselectv1.ColumnDetails) bool { return rc.GetName() == columns[n] }) {
+		if ColumnOf(r, columns[n]) == nil {
 			return nil
 		}
 		switch orders[n] {
