@@ -3,7 +3,6 @@ package convert_test
 import (
 	"maps"
 	"testing"
-	"time"
 
 	"github.com/MicahParks/dbselect/internal/convert"
 )
@@ -26,20 +25,14 @@ func TestRegionsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := map[string]uint64{}
-	for again := true; again; {
-		err = plan.Check(t.Context(), []int{0}, func(int, uint64) {}, func(_ int, c *convert.Checked) error {
-			if again = c.Err != nil && young(c.Err); again {
-				time.Sleep(time.Second)
-				return nil
-			}
-			for _, f := range c.Findings {
-				found[f.Column+" "+issues[f.Issue]] = f.Rows
-			}
-			return c.Err
-		})
-		if err != nil {
-			t.Fatal(err)
+	err = plan.Check(t.Context(), []int{0}, func(int, uint64) {}, func(_ int, c *convert.Checked) error {
+		for _, f := range c.Findings {
+			found[f.Column+" "+issues[f.Issue]] = f.Rows
 		}
+		return c.Err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	if want := map[string]uint64{"KEPT unreadable": 1, "LESS rounded": 1}; !maps.Equal(found, want) {
 		t.Errorf("the check found %v, want %v", found, want)

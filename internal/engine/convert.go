@@ -228,8 +228,6 @@ type ConvertTarget struct {
 	Actions []string
 	// OneCascade is an engine that refuses a key whose action would reach one table by two ways, or its own.
 	OneCascade bool
-	// Young reports the error of a snapshot that reads a table made only seconds before it; nil where there is none.
-	Young func(err error) bool
 	// Expressions are the engine's own spellings of what a default or a check may call.
 	Expressions ConvertExpressions
 }

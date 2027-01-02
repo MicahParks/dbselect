@@ -122,6 +122,11 @@ func oracleFloat(o *out, base, text string) {
 
 // oracleText writes a text as one literal, or as the CLOB that several make.
 func oracleText(o *out, base, text string) {
+	if text == "" && (base == "clob" || base == "nclob") {
+		// '' is NULL.
+		o.str("EMPTY_CLOB()")
+		return
+	}
 	cut := textPieces(text, oracleChars, utf8.RuneLen)
 	if len(cut) == 1 {
 		sqlText(o, dbselectv1.Engine_ENGINE_ORACLE, text)

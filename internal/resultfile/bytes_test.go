@@ -31,6 +31,8 @@ func TestBytes(t *testing.T) {
 		"SQL Server's text":                      {dbselectv1.Engine_ENGINE_SQLSERVER, "nvarchar", text, `\x00ff`, `N'\x00ff'`},
 		"Oracle's":                               {dbselectv1.Engine_ENGINE_ORACLE, "raw", bytes, `\x00ff`, `HEXTORAW('00ff')`},
 		"Oracle's, empty":                        {dbselectv1.Engine_ENGINE_ORACLE, "blob", bytes, `\x`, `EMPTY_BLOB()`},
+		"Oracle's empty text":                    {dbselectv1.Engine_ENGINE_ORACLE, "clob", text, "", `EMPTY_CLOB()`},
+		"Oracle's empty national text":           {dbselectv1.Engine_ENGINE_ORACLE, "nclob", text, "", `EMPTY_CLOB()`},
 		"Oracle's, of two lines":                 {dbselectv1.Engine_ENGINE_ORACLE, "raw", bytes, `\x` + line + "cd", "HEXTORAW('" + line + "' ||\n    'cd')"},
 		"Trino's":                                {dbselectv1.Engine_ENGINE_TRINO, "varbinary", bytes, `\x00ff`, `X'00ff'`},
 		"Trino's sketch":                         {dbselectv1.Engine_ENGINE_TRINO, "HyperLogLog", bytes, `\x00ff`, `CAST(X'00ff' AS hyperloglog)`},

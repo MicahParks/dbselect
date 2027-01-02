@@ -3,7 +3,6 @@ package convert_test
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/MicahParks/dbselect/internal/convert"
 )
@@ -27,22 +26,16 @@ func TestJulianDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for again := true; again; {
-		err = plan.Check(t.Context(), []int{0}, func(int, uint64) {}, func(_ int, c *convert.Checked) error {
-			if again = c.Err != nil && young(c.Err); again {
-				time.Sleep(time.Second)
-				return nil
-			}
-			if c.Err != nil || len(c.Findings) != 1 {
-				t.Fatalf("found %v, %v", c.Findings, c.Err)
-			}
-			if f := c.Findings[0]; f.Issue != convert.IssueUnreadable || f.Rows != 1 || !f.Blocks || string(f.Example) != "1500-02-29 00:00:00" {
-				t.Errorf("found %s in %d rows, as %q", issues[f.Issue], f.Rows, f.Example)
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
+	err = plan.Check(t.Context(), []int{0}, func(int, uint64) {}, func(_ int, c *convert.Checked) error {
+		if c.Err != nil || len(c.Findings) != 1 {
+			t.Fatalf("found %v, %v", c.Findings, c.Err)
 		}
+		if f := c.Findings[0]; f.Issue != convert.IssueUnreadable || f.Rows != 1 || !f.Blocks || string(f.Example) != "1500-02-29 00:00:00" {
+			t.Errorf("found %s in %d rows, as %q", issues[f.Issue], f.Rows, f.Example)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

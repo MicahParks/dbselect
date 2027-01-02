@@ -126,16 +126,27 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 		return nil, false, fmt.Errorf("column %s is not in %s.%s", column, schema, name)
 	}
 	value := groupable(columns[i])
-	query := fmt.Sprintf("SELECT %s AS v, COUNT(*) AS n FROM %s GROUP BY %s ORDER BY n DESC, v FETCH FIRST %d ROWS ONLY",
-		value, quote(schema, name), value, limit+1)
+	selected, group := value+" AS v, COUNT(*) AS n", value
+	empty := emptyShown(columns[i].declared)
+	if empty != nil {
+		// The text of an empty LOB is NULL.
+		which := "CASE SYS.DBMS_LOB.GETLENGTH(" + quote(column) + ") WHEN 0 THEN 1 END"
+		selected, group = selected+", "+which+" AS e", group+", "+which
+	}
+	query := fmt.Sprintf("SELECT %s FROM %s GROUP BY %s ORDER BY n DESC, v FETCH FIRST %d ROWS ONLY", selected, quote(schema, name), group, limit+1)
 	result, err := d.ReadAll(ctx, d.db, query)
 	if err != nil {
 		return nil, false, err
+	}
+	for _, row := range result.GetRows() {
+		if cells := row.GetCells(); empty != nil && !cells[2].GetIsNull() {
+			cells[0] = empty
+		}
 	}
 	values, truncated := engine.Distinct(result, limit)
 	return values, truncated, nil
 }
 
 func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
-	return d.Import(ctx, schema, name, columns)
+	return d.ImportWith(ctx, schema, name, columns, sqldb.ImportSpec{Exec: execLong})
 }

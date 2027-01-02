@@ -1033,7 +1033,7 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 	typed := k.read(s.GetDataType(), true) != k.read(t.GetDataType(), false)
 	nullable := s.GetNullable() != t.GetNullable()
 	defaulted := k.read(s.GetDefaultValue(), true) != k.read(t.GetDefaultValue(), false)
-	special := s.GetIdentity() != t.GetIdentity() || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
+	special := k.identity(s) != k.identity(t) || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
 	apart := func(part, source, target, reason string) {
 		k.add(difference{kind: d.kind, object: d.object, id: d.id + "/" + part, part: d.part, action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
 			source: source, target: target, reason: reason, phase: phaseColumns})
@@ -1097,6 +1097,16 @@ func (k *comparer) columnComment(r *dbselectv1.RelationDetails, s, t *dbselectv1
 		source: s.GetComment(), target: t.GetComment(), destructive: s.GetComment() == "",
 		change: alterTable(r.GetName(), columnComment(s.GetName(), s.GetComment())),
 	})
+}
+
+// identity is c's identity as a new column is given it: what makes no difference there, a file saved earlier may not say.
+func (k *comparer) identity(c *dbselectv1.ColumnDetails) string {
+	if k.c.Identity != nil {
+		if clause, ok := k.c.Identity(c.GetIdentity()); ok {
+			return clause
+		}
+	}
+	return c.GetIdentity()
 }
 
 // identities are the columns of a schema's identities, as schema.table.column: the sequence behind one is the

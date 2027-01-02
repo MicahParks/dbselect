@@ -37,16 +37,16 @@ The plan is everything the conversion will do, before anything is written.
 
 Some values don't fit another database's types. The check finds each one, with a count and an example.
 
-| The target can't hold                                    | You can choose to                                             |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| Text or bytes longer than its column                     | Use a longer type, cut the values, or leave the rows out      |
-| A number out of range, or with more digits               | Use a larger type, round, store `NULL`, or leave the rows out |
-| A date it has no form for, such as `0000-00-00`          | Keep it as text, store `NULL`, or leave the rows out          |
-| A character outside its character set                    | Use a wider type, write `?`, or leave the rows out            |
-| Empty text on Oracle, which stores it as `NULL`          | Accept `NULL`, or leave the rows out                          |
-| JSON with a name twice in one object, or nested too deep | Keep it as text, store `NULL`, or leave the rows out          |
-| JSON that is one value, in SQL Server's `json`           | Keep it as text, store `NULL`, or leave the rows out          |
-| Two rows that its primary key takes for one              | Copy only one of them with a `WHERE`, or change the source    |
+| The target can't hold                                           | You can choose to                                             |
+| --------------------------------------------------------------- | ------------------------------------------------------------- |
+| Text or bytes longer than its column                            | Use a longer type, cut the values, or leave the rows out      |
+| A number out of range, or with more digits                      | Use a larger type, round, store `NULL`, or leave the rows out |
+| A date it has no form for, such as `0000-00-00`                 | Keep it as text, store `NULL`, or leave the rows out          |
+| A character outside its character set                           | Use a wider type, write `?`, or leave the rows out            |
+| Empty text on Oracle, which stores it as `NULL` but in a `CLOB` | Accept `NULL`, or leave the rows out                          |
+| JSON with a name twice in one object, or nested too deep        | Keep it as text, store `NULL`, or leave the rows out          |
+| JSON that is one value, in SQL Server's `json`                  | Keep it as text, store `NULL`, or leave the rows out          |
+| Two rows that its primary key takes for one                     | Copy only one of them with a `WHERE`, or change the source    |
 
 The check also finds rows that another unique key or a foreign key would refuse. They are copied, and the key is listed as left behind.
 
@@ -95,7 +95,7 @@ Convert works between any two of these databases, and between two of the same on
 | MySQL, MariaDB® | An `enum` becomes text with a check, and a `set` becomes text. A table can't be made in a transaction, so a crash can leave an unfinished table.                                                                                                                                                                              |
 | SQLite          | A column holds any type of value, so a value that doesn't match its column's declared type is one to decide on. Its `CURRENT_TIMESTAMP` is in UTC, and the new default is too. A time with an offset is stored in UTC, so `12:00:00+02:00` becomes `10:00:00`.                                                                |
 | SQL Server      | It refuses a foreign key whose deletes reach a table by two ways. That key is made without its `ON DELETE`, which is listed as left behind. A login without `VIEW DEFINITION` can't see whether a policy hides rows, and the plan says so. A `vector` copied as text keeps the eight digits SQL Server writes of each number. |
-| Oracle          | Empty text becomes `NULL`. A `DATE` holds a time too, so it becomes a timestamp in another database.                                                                                                                                                                                                                          |
+| Oracle          | Empty text becomes `NULL`, except in a `CLOB`. A `DATE` holds a time too, so it becomes a timestamp in another database.                                                                                                                                                                                                      |
 
 The [capability table](/docs/capabilities) shows convert for every database.
 

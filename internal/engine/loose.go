@@ -21,10 +21,30 @@ type Loose struct {
 	// customer, or nothing where it is shown as any text is.
 	Value   func(param, text string) string
 	Literal func(text string) string
+	// Empty writes an empty value to the column, for a type that keeps one and a server that takes a parameter of it as
+	// NULL.
+	Empty string
+	// Long is the most bytes of text that a parameter in a statement of several rows holds as it is, 0 for any.
+	Long int
+	// Whole renders a parameter as the column's type, for a statement of several rows, one of which holds an empty value,
+	// a longer one, or one that Value renders as more than its parameter: a UNION takes one type.
+	Whole func(param string) string
 	// Text renders the column as text in place of Dialect.Text.
 	Text func(expr string) string
 	// By is what = compares it by.
 	By Compared
+}
+
+// empty reports an empty value of a column that does not take it as a parameter.
+func (d Dialect) empty(column string, c *dbselectv1.Cell) bool {
+	if d.loose[column].Empty == "" || c == nil || c.GetIsNull() {
+		return false
+	}
+	text := c.GetText()
+	if _, ok := d.bytes[column]; ok {
+		text = strings.TrimPrefix(text, `\x`)
+	}
+	return text == ""
 }
 
 // WithLoose is d for a relation whose loose columns are those named.

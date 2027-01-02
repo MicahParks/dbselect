@@ -64,27 +64,53 @@ func (e *RowError) Unwrap() error {
 
 // InsertSQL is one statement that inserts rows of a value per column, whatever the values are.
 func (d Dialect) InsertSQL(rel string, columns []string, rows int) string {
-	return d.insertSQL(rel, columns, rows, func(int, int) string { return "" })
+	return d.insertSQL(rel, columns, rows, nil)
 }
 
 // InsertRowsSQL is InsertSQL for these rows, for columns that OwnValues reports.
 func (d Dialect) InsertRowsSQL(rel string, columns []string, rows []*dbselectv1.Row) string {
-	return d.insertSQL(rel, columns, len(rows), func(row, column int) string { return rows[row].GetCells()[column].GetText() })
+	return d.insertSQL(rel, columns, len(rows), rows)
 }
 
 // OwnValues reports whether what a statement writes to one of columns depends on the value's text.
 func (d Dialect) OwnValues(columns []string) bool {
-	return slices.ContainsFunc(columns, func(c string) bool { return d.loose[c].Value != nil })
+	return slices.ContainsFunc(columns, func(c string) bool { return d.loose[c].Value != nil || d.loose[c].Empty != "" })
 }
 
-func (d Dialect) insertSQL(rel string, columns []string, rows int, text func(row, column int) string) string {
+// ownValue reports a value that Value renders as more than its parameter.
+func (d Dialect) ownValue(column string, c *dbselectv1.Cell) bool {
+	value := d.loose[column].Value
+	return value != nil && !c.GetIsNull() && value("?", c.GetText()) != "?"
+}
+
+// insertSQL writes the statement for cells, nil where they are not known.
+func (d Dialect) insertSQL(rel string, columns []string, rows int, cells []*dbselectv1.Row) string {
+	whole := make([]bool, len(columns))
+	for _, row := range cells {
+		for j, c := range row.GetCells() {
+			loose := d.loose[columns[j]]
+			whole[j] = whole[j] || loose.Whole != nil && (d.empty(columns[j], c) || d.ownValue(columns[j], c) || loose.Long > 0 && len(c.GetText()) > loose.Long)
+		}
+	}
 	params := make([][]string, rows)
 	n := 0
 	for i := range params {
 		params[i] = make([]string, len(columns))
-		for j := range params[i] {
+		for j, column := range columns {
 			n++
-			params[i][j] = d.value(columns[j], d.Param(n), text(i, j))
+			param, text := d.Param(n), ""
+			if cells != nil {
+				c := cells[i].GetCells()[j]
+				if d.empty(column, c) {
+					// It names the parameter, which the statement is given all the same.
+					params[i][j] = d.loose[column].Whole("CASE WHEN " + d.value(column, param, "") + " IS NULL THEN " + d.loose[column].Empty + " END")
+					continue
+				}
+				text = c.GetText()
+			}
+			if params[i][j] = d.value(column, param, text); whole[j] && !d.ownValue(column, cells[i].GetCells()[j]) {
+				params[i][j] = d.loose[column].Whole(params[i][j])
+			}
 		}
 	}
 	into := "INSERT INTO " + rel + " (" + d.Columns(columns) + ") "

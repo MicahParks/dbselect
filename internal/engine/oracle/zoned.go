@@ -11,13 +11,13 @@ import (
 
 const (
 	// zonedForm reads what zonedText writes, whatever the session's own formats and time zone are.
-	zonedForm = "'YYYY-MM-DD HH24:MI:SS.FF TZR TZD'"
+	zonedForm = "'SYYYY-MM-DD HH24:MI:SS.FF TZR TZD'"
 	// regionFormat reads and writes a zone by its name, and by its abbreviation too in the hour a clock goes through twice.
 	regionFormat = "'SYYYY-MM-DD HH24:MI:SS.FF9 TZR TZD'"
 )
 
 var (
-	zonedParts = regexp.MustCompile(`^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:(?:\s+|T)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?)?\s*` +
+	zonedParts = regexp.MustCompile(`^\s*(-?\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:(?:\s+|T)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?)?\s*` +
 		`(Z|[+-]\d{1,2}(?::?\d{2})?|[A-Za-z][\w/+-]*(?:\s+[A-Za-z]+|\s+[+-]\d+)?)?\s*$`)
 	offsetParts = regexp.MustCompile(`^([+-])(\d{1,2}):?(\d{2})?$`)
 	// twiceNumbered is a region's time in an hour it has twice, where its abbreviation is a number.

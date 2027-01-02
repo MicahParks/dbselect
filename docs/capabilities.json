@@ -2347,7 +2347,7 @@
       },
       "alter_triggers": {
         "level": "partial",
-        "note": "a trigger is replaced by dropping it first, and one that does not compile is dropped, so a statement Oracle refuses leaves it dropped"
+        "note": "a trigger is dropped and made again in one block, so a write at that moment runs none; where Oracle refuses the new one, or it does not compile, the old one is made again"
       },
       "alter_views": {
         "level": "partial",

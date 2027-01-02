@@ -33,6 +33,7 @@ func testCopies(t *testing.T, s server) {
 		{Type: "ROWID", Value: "CHARTOROWID('AAAAB0AABAAAAOhAAA')"}, {Type: "UROWID", Value: "CHARTOROWID('AAAAB0AABAAAAOhAAA')"},
 		{Type: "LONG", Value: "'a b'"}, {Type: "LONG RAW", Value: "HEXTORAW('00FF')"},
 		{Type: "CLOB", Value: "'it''s a b'"}, {Type: "NCLOB", Value: "N'日本'"}, {Type: "BLOB", Value: "HEXTORAW('00FF')"},
+		{Type: "CLOB", Value: "EMPTY_CLOB()"}, {Type: "NCLOB", Value: "EMPTY_CLOB()"}, {Type: "BLOB", Value: "EMPTY_BLOB()"},
 		{Type: "CLOB", Value: "TO_CLOB(RPAD('it''s', 4000, 'é'' ')) || RPAD('b', 4000, 'bé')"}, {Type: "NCLOB", Value: "TO_NCLOB(RPAD(N'é', 2000, N'日')) || RPAD(N'b', 2000, N'b')"},
 		{Type: "BLOB", Value: "TO_BLOB(HEXTORAW(RPAD('00FF', 4000, '00FF')))"},
 		{Type: "XMLTYPE", Value: "XMLTYPE('<a> x<b/></a>')"}, {Type: "BFILE", Value: "BFILENAME('NOWHERE', 'a.txt')"},
@@ -80,10 +81,13 @@ func testCopies(t *testing.T, s server) {
 
 func TestCopiesFilled(t *testing.T) {
 	eachServer(t, func(t *testing.T, s server) {
-		for _, identity := range []string{"ALWAYS", "BY DEFAULT"} {
+		for identity, made := range map[string]enginetest.Filled{
+			"ALWAYS":     {Given: "n", Values: "21", Left: []string{"ID", "TWICE"}},
+			"BY DEFAULT": {Given: "id, n", Values: "7, 21", Left: []string{"TWICE"}},
+		} {
 			t.Run(identity, func(t *testing.T) {
 				enginetest.Fills(t, enginetest.Filled{
-					DB: open(t, s), Schema: schema, Fold: strings.ToUpper, Given: "n", Values: "21", Left: []string{"ID", "TWICE"},
+					DB: open(t, s), Schema: schema, Fold: strings.ToUpper, Given: made.Given, Values: made.Values, Left: made.Left,
 					Create: func(table string) string {
 						return "CREATE TABLE " + table + " (id NUMBER(9) GENERATED " + identity + " AS IDENTITY, n NUMBER(9), twice NUMBER(9) AS (n * 2))"
 					},

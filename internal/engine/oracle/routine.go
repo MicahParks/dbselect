@@ -461,9 +461,9 @@ func typeOf(dataType string, named namedType, schema string) plsqlType {
 	case "BINARY_FLOAT", "BINARY_DOUBLE":
 		t.in = "TO_" + dataType + "(%s)"
 	case "DATE":
-		t.in = "TO_DATE(%s)"
+		t.in = "TO_DATE(%s, " + dateFormat + ")"
 	case "TIMESTAMP":
-		t.declare, t.in = "TIMESTAMP(9)", "TO_TIMESTAMP(%s)"
+		t.declare, t.in = "TIMESTAMP(9)", "TO_TIMESTAMP(%s, 'SYYYY-MM-DD HH24:MI:SSXFF')"
 	case "TIMESTAMP WITH TIME ZONE":
 		t.declare, t.in = "TIMESTAMP(9) WITH TIME ZONE", zonedValue("%s", "")
 	case "TIMESTAMP WITH LOCAL TIME ZONE":

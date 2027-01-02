@@ -163,7 +163,12 @@ func formatTime(t time.Time, typeName string) string {
 		return formatZoned(t)
 	case "TIMESTAMP WITH LOCAL TIME ZONE":
 		// It keeps no zone: UTC, which says the moment whatever the session's zone is.
-		return formatZoned(t.UTC())
+		t = t.UTC()
+		if t.Year() > 9999 {
+			// Oracle reads no later year, and the last hours of 9999 are past it in UTC.
+			t = t.In(time.FixedZone("-12:00", -12*60*60))
+		}
+		return formatZoned(t)
 	}
 	return t.Format("2006-01-02 15:04:05.999999999")
 }

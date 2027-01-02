@@ -33,8 +33,7 @@ BEGIN
   DBMS_LOB.WRITEAPPEND(scan, 1, HEXTORAW('42'));
 END;`,
 			},
-			// An empty LOB is read as NULL, so it is written as one.
-			Stored: "id || '|' || NVL(RAWTOHEX(photo), 'NULL') || '|' || NVL(SUBSTR(RAWTOHEX(longest), 1, 20) || LENGTH(RAWTOHEX(longest)), 'NULL') || '|' || NULLIF(DBMS_LOB.GETLENGTH(big), 0) || '|' || RAWTOHEX(DBMS_LOB.SUBSTR(big, 20, 1)) || '|' || NULLIF(DBMS_LOB.GETLENGTH(scan), 0) || '|' || RAWTOHEX(DBMS_LOB.SUBSTR(scan, 20, 1)) || '|' || label",
+			Stored: "id || '|' || NVL(RAWTOHEX(photo), 'NULL') || '|' || NVL(SUBSTR(RAWTOHEX(longest), 1, 20) || LENGTH(RAWTOHEX(longest)), 'NULL') || '|' || NVL(TO_CHAR(DBMS_LOB.GETLENGTH(big)), 'NULL') || '|' || RAWTOHEX(DBMS_LOB.SUBSTR(big, 20, 1)) || '|' || NVL(TO_CHAR(DBMS_LOB.GETLENGTH(scan)), 'NULL') || '|' || RAWTOHEX(DBMS_LOB.SUBSTR(scan, 20, 1)) || '|' || label",
 			Found:  []string{"photo", "longest", "label"},
 		})
 	})

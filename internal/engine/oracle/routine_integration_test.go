@@ -222,39 +222,42 @@ func testRoutines(t *testing.T, s server) {
 			7: "2024-01-15 10:30:00.123456", 8: "2024-01-15 10:30:00.5 +05:30", 9: "+04 05:06:07.890000",
 			10: strings.Repeat("clob é ", 10000), 11: `\x00ff10`, 12: `\x00ff`, 13: "true", 14: "<a>1</a>",
 		}
+		ancient := maps.Clone(every)
+		ancient[6], ancient[7], ancient[8] = "-0044-03-15 12:30:01", "-4712-01-02 10:30:00.123456", "-0044-03-15 10:30:00.5 +05:30"
 		for name, tt := range map[string]struct {
 			id      string
 			values  map[int]string
 			output  map[string]string
 			results []string
 		}{
-			"a default":      {id: "ADD_IT", values: map[int]string{0: "1"}, output: map[string]string{"": "11"}},
-			"null":           {id: "ADD_IT", values: map[int]string{0: enginetest.Null}, output: map[string]string{"": enginetest.Null}},
-			"an overload":    {id: packaged(t, "TOOLS", "SAME", 1), values: map[int]string{0: "1"}, output: map[string]string{"": "number 1"}},
-			"another":        {id: packaged(t, "TOOLS", "SAME", 2), values: map[int]string{0: "1"}, output: map[string]string{"": "text 1"}},
-			"a date":         {id: packaged(t, "TOOLS", "SAME", 3), values: map[int]string{0: "2024-01-15"}, output: map[string]string{"": "date 2024-01-15 00:00:00"}},
-			"not spliced":    {id: packaged(t, "TOOLS", "SAME", 2), values: map[int]string{0: "'); DELETE FROM log; --"}, output: map[string]string{"": "text '); DELETE FROM log; --"}},
-			"a quoted name":  {id: "Odd Name", values: map[int]string{0: "1.5", 1: "2"}, output: map[string]string{"TOTAL": "3.5", "WORDS": enginetest.Null}},
-			"every type":     {id: "EVERY_TYPE", values: every},
-			"a long clob":    {id: "LONG_TEXT", values: map[int]string{0: "50"}, output: map[string]string{"": strings.Repeat("é"+strings.Repeat("x", 999), 50)}},
-			"long words":     {id: "LONG_WORDS", output: map[string]string{"": "é" + strings.Repeat("x", 29999)}},
-			"a boolean":      {id: "IS_BIG", values: map[int]string{0: "11"}, output: map[string]string{"": "true"}},
-			"cursors":        {id: "CURSORS", values: map[int]string{0: "2"}, output: map[string]string{"M": "2"}, results: []string{"1|row 1\n2|row 2", "x"}},
-			"a cursor":       {id: "A_CURSOR", results: []string{"1"}},
-			"implicit":       {id: "IMPLICIT", results: []string{"implied"}},
-			"pipelined":      {id: "PIPED", values: map[int]string{0: "2"}, results: []string{"row 1\nrow 2"}},
-			"a write":        {id: "WRITE_IT", values: map[int]string{0: "a"}},
-			"a record spare": {id: packaged(t, "TOOLS", "SPARE", 1), values: map[int]string{0: "1"}},
-			"records":        {id: packaged(t, "TOOLS", "RECORDS", 1), output: map[string]string{"N": "3"}},
-			"a row":          {id: "A_ROW", output: map[string]string{"N": "1"}},
-			"an object":      {id: "PAIR_OF", values: map[int]string{0: "1"}},
+			"a default":                 {id: "ADD_IT", values: map[int]string{0: "1"}, output: map[string]string{"": "11"}},
+			"null":                      {id: "ADD_IT", values: map[int]string{0: enginetest.Null}, output: map[string]string{"": enginetest.Null}},
+			"an overload":               {id: packaged(t, "TOOLS", "SAME", 1), values: map[int]string{0: "1"}, output: map[string]string{"": "number 1"}},
+			"another":                   {id: packaged(t, "TOOLS", "SAME", 2), values: map[int]string{0: "1"}, output: map[string]string{"": "text 1"}},
+			"a date":                    {id: packaged(t, "TOOLS", "SAME", 3), values: map[int]string{0: "2024-01-15"}, output: map[string]string{"": "date 2024-01-15 00:00:00"}},
+			"not spliced":               {id: packaged(t, "TOOLS", "SAME", 2), values: map[int]string{0: "'); DELETE FROM log; --"}, output: map[string]string{"": "text '); DELETE FROM log; --"}},
+			"a quoted name":             {id: "Odd Name", values: map[int]string{0: "1.5", 1: "2"}, output: map[string]string{"TOTAL": "3.5", "WORDS": enginetest.Null}},
+			"every type":                {id: "EVERY_TYPE", values: every},
+			"every type, before Christ": {id: "EVERY_TYPE", values: ancient},
+			"a long clob":               {id: "LONG_TEXT", values: map[int]string{0: "50"}, output: map[string]string{"": strings.Repeat("é"+strings.Repeat("x", 999), 50)}},
+			"long words":                {id: "LONG_WORDS", output: map[string]string{"": "é" + strings.Repeat("x", 29999)}},
+			"a boolean":                 {id: "IS_BIG", values: map[int]string{0: "11"}, output: map[string]string{"": "true"}},
+			"cursors":                   {id: "CURSORS", values: map[int]string{0: "2"}, output: map[string]string{"M": "2"}, results: []string{"1|row 1\n2|row 2", "x"}},
+			"a cursor":                  {id: "A_CURSOR", results: []string{"1"}},
+			"implicit":                  {id: "IMPLICIT", results: []string{"implied"}},
+			"pipelined":                 {id: "PIPED", values: map[int]string{0: "2"}, results: []string{"row 1\nrow 2"}},
+			"a write":                   {id: "WRITE_IT", values: map[int]string{0: "a"}},
+			"a record spare":            {id: packaged(t, "TOOLS", "SPARE", 1), values: map[int]string{0: "1"}},
+			"records":                   {id: packaged(t, "TOOLS", "RECORDS", 1), output: map[string]string{"N": "3"}},
+			"a row":                     {id: "A_ROW", output: map[string]string{"N": "1"}},
+			"an object":                 {id: "PAIR_OF", values: map[int]string{0: "1"}},
 		} {
 			t.Run(name, func(t *testing.T) {
 				enginetest.Exec(t, db, "TRUNCATE TABLE log")
 				r := routine(t, tt.id)
 				ran := enginetest.MustCall(t, db, r, tt.values)
 				want := maps.Clone(tt.output)
-				if name == "every type" {
+				if tt.id == "EVERY_TYPE" {
 					want = map[string]string{}
 					for i, a := range r.GetArguments() {
 						want[a.GetName()] = tt.values[i]

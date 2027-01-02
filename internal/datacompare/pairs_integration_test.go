@@ -392,6 +392,9 @@ func (s server) literal(kind, value string) string {
 		if s.engine == dbselectv1.Engine_ENGINE_SQLSERVER {
 			return "N" + quoted
 		}
+		if s.oracle() && kind == "text" && value == "" {
+			return "EMPTY_CLOB()"
+		}
 	case "uuid":
 		if s.typed(kind) == "binary(16)" {
 			return "x'" + strings.ReplaceAll(value, "-", "") + "'"
@@ -405,6 +408,8 @@ func (s server) literal(kind, value string) string {
 			return `'\x` + value + "'"
 		case s.engine == dbselectv1.Engine_ENGINE_SQLSERVER:
 			return "0x" + value
+		case s.oracle() && kind == "blob" && value == "":
+			return "EMPTY_BLOB()"
 		case s.oracle() && len(value) > 4000:
 			return "TO_BLOB(HEXTORAW('" + value + "'))"
 		case s.oracle():
@@ -460,23 +465,11 @@ func compare(t *testing.T, source, target place, specs ...datacompare.Spec) *dat
 
 func compared(t *testing.T, plan *datacompare.Plan) *datacompare.Result {
 	t.Helper()
-	for {
-		r, err := plan.Compare(t.Context(), nil, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Oracle reads no table in a snapshot for a few seconds after it is made.
-		if !slices.ContainsFunc(r.Tables, func(r *datacompare.TableResult) bool {
-			return r.Err != nil && strings.Contains(r.Err.Error(), "ORA-01466")
-		}) {
-			return r
-		}
-		select {
-		case <-t.Context().Done():
-			t.Fatal(t.Context().Err())
-		case <-time.After(250 * time.Millisecond):
-		}
+	r, err := plan.Compare(t.Context(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return r
 }
 
 // counts are a table's inserts, updates, deletes, and rows alike.
@@ -590,9 +583,10 @@ func TestPairs(t *testing.T) {
 	eachPair(t, "a", fill, func(t *testing.T, source place, to server) {
 		target := to.place(t, "b_"+source.name+"_"+to.name)
 		shared := slices.DeleteFunc(has(source.server), func(f field) bool { return to.typed(f.kind) == "" })
-		emptyNull := source.oracle() || to.oracle()
+		// Oracle keeps an empty LOB, and no other empty text.
+		emptyNull := func(f field) bool { return (source.oracle() || to.oracle()) && f.kind != "text" && f.kind != "blob" }
 		same := func(f field, a, b string) bool {
-			if emptyNull {
+			if emptyNull(f) {
 				if a == "" {
 					a = null
 				}
@@ -674,11 +668,13 @@ func TestPairs(t *testing.T) {
 			wheres := []string{fmt.Sprintf("id = %d", id)}
 			for _, f := range shared {
 				switch v := r[f.name]; {
-				case emptyNull && !to.oracle() && (v == null || v == "") && slices.Contains([]string{"varchar", "text", "blob"}, f.kind):
+				case emptyNull(f) && !to.oracle() && (v == null || v == "") && f.kind == "varchar":
 					// Oracle says one for the other, so the target keeps which it had.
 					wheres = append(wheres, "("+f.name+"_ IS NULL OR "+f.name+"_ = "+target.literal(f.kind, "")+")")
-				case v == null || (emptyNull && v == ""):
+				case v == null || (emptyNull(f) && v == ""):
 					wheres = append(wheres, f.name+"_ IS NULL")
+				case to.oracle() && v == "":
+					wheres = append(wheres, "DBMS_LOB.GETLENGTH("+f.name+"_) = 0")
 				case !f.loose:
 					wheres = append(wheres, f.name+"_ = "+target.literal(f.kind, v))
 				}

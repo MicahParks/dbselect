@@ -27,7 +27,8 @@ describe("a row's INSERT", () => {
         { beyond: "GENERATED ALWAYS AS ROW START" },
         `${filled}[id]\n`,
       ],
-      "Oracle's identity": [Engine.ORACLE, { identity: "identity" }, `${filled}"id"\n`],
+      "Oracle's own identity": [Engine.ORACLE, { identity: "always" }, `${filled}"id"\n`],
+      "Oracle's identity by default": [Engine.ORACLE, { identity: "identity" }, ""],
       "a computed column": [Engine.CLICKHOUSE, { generated: "n * 2" }, `${filled}\`id\`\n`],
       "a name of two lines": [
         Engine.ORACLE,

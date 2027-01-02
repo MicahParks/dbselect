@@ -239,9 +239,6 @@ func (p place) fill(t *testing.T) {
 	}
 }
 
-// young is a table Oracle has only just made, which it reads in no snapshot for a few seconds.
-func young(err error) bool { return strings.Contains(err.Error(), "ORA-01466") }
-
 // settled plans the conversion and answers whatever its values say as a person would: a type that holds them where
 // one is offered, else the first choice.
 func settled(t *testing.T, source from, target place, spec convert.Spec) *convert.Plan {
@@ -276,11 +273,6 @@ func settled(t *testing.T, source from, target place, spec convert.Spec) *conver
 			continue
 		}
 		err = plan.Check(t.Context(), places, func(int, uint64) {}, func(i int, c *convert.Checked) error {
-			if c.Err != nil && young(c.Err) {
-				again = true
-				time.Sleep(time.Second)
-				return nil
-			}
 			if c.Err != nil {
 				t.Errorf("%s was not checked: %v", c.Table.Source, c.Err)
 			}
@@ -420,25 +412,9 @@ func converted(t *testing.T, source from, target place) *convert.Plan {
 	if why := plan.Ready(); why != "" {
 		t.Fatal(why)
 	}
-	var out *convert.Outcome
-	for {
-		var err error
-		if out, err = plan.Run(t.Context(), func(int, convert.Stage, uint64) {}, nil); err != nil {
-			t.Fatal(err)
-		}
-		if !slices.ContainsFunc(out.Tables, func(m *convert.Made) bool { return m != nil && m.Err != nil && young(m.Err) }) {
-			break
-		}
-		var made []int
-		for i, m := range out.Tables {
-			if m.Created {
-				made = append(made, i)
-			}
-		}
-		if err := out.Drop(t.Context(), made); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(time.Second)
+	out, err := plan.Run(t.Context(), func(int, convert.Stage, uint64) {}, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if os.Getenv("DBSELECT_TEST_SHOW") != "" {
 		t.Logf("%s\n%s", plan.Script(), strings.Join(lefts(out), "\n"))

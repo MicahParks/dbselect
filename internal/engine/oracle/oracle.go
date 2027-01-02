@@ -95,6 +95,8 @@ type DB struct {
 	booleans bool
 	// plan is what the planners read in the server's place: a file's.
 	plan *engine.Blueprint
+	// described are the schemas whose tables a data compare, a conversion, or a query across databases may read.
+	described described
 	// putsBackWithin is a test's putBackWithin.
 	putsBackWithin time.Duration
 }
@@ -157,7 +159,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "V$SESSION's BLOCKING_SESSION"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "a view's, by CREATE OR REPLACE VIEW, which keeps its columns' names; a materialized view's query stays, since replacing it drops it"),
-	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is replaced by dropping it first, and one that does not compile is dropped, so a statement Oracle refuses leaves it dropped"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is dropped and made again in one block, so a write at that moment runs none; where Oracle refuses the new one, or it does not compile, the old one is made again"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "Restart with from Oracle 18c on"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "packages and their bodies too; a wrapped one shows no source"),
@@ -172,6 +174,13 @@ func (*DB) OpensReadOnly()     {}
 
 func (Driver) Describe(err error) *dbselectv1.QueryError {
 	return describe(err)
+}
+
+func hintOf(code int) *string {
+	if code == tableChanged {
+		return proto.String("A table was made, truncated, or altered after this read began, or just before it. Try again.")
+	}
+	return nil
 }
 
 func (d *DB) Describe(err error) *dbselectv1.QueryError {
@@ -198,6 +207,7 @@ func describe(err error) *dbselectv1.QueryError {
 		Detail:   proto.String(strings.TrimSpace(rest)),
 		// ORA-02292 is a delete or an update of a row that rows of another table reference.
 		Referenced: proto.Bool(refused.ErrCode == 2292),
+		Hint:       hintOf(refused.ErrCode),
 	}.Build()
 }
 

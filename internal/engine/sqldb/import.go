@@ -36,6 +36,8 @@ type importer struct {
 	// unstaged is an import whose stage was refused once: the table takes its rows only as parameters, or one by one.
 	unstaged bool
 	kept     bool
+	// exec is the spec's.
+	exec func(ctx context.Context, conn *sql.Conn, query string, args []any) (sql.Result, error)
 	// keeps are the columns', nil for one that keeps every value whole, and cut what they lost so far.
 	keeps []Keep
 	cut   engine.Cuts
@@ -62,6 +64,8 @@ type ImportSpec struct {
 	// Stage makes what moves many rows faster than parameters do, before the import's transaction, on its connection and
 	// with the dialect that writes its values. It is nil, or makes nil, where the engine or the table has no such way.
 	Stage func(ctx context.Context, conn *sql.Conn, dialect engine.Dialect) Stage
+	// Exec runs a statement of its rows on its connection, where the engine has more to do than to run it.
+	Exec func(ctx context.Context, conn *sql.Conn, query string, args []any) (sql.Result, error)
 }
 
 // Stage inserts many rows in one statement through a table of its own, by the engine's bulk protocol.
@@ -146,7 +150,7 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	return &importer{
 		dialect: dialect, save: r.savepoint(importSavepoint), conn: conn, tx: tx, rel: rel, columns: columns, batch: batch,
 		full: dialect.InsertSQL(rel, columns, batch), own: dialect.OwnValues(columns), release: r.release, kept: spec.Kept,
-		keeps: keeps, cut: engine.NewCuts(columns, types), stage: stage,
+		keeps: keeps, cut: engine.NewCuts(columns, types), stage: stage, exec: spec.Exec,
 	}, nil
 }
 
@@ -308,6 +312,10 @@ func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
 		query = i.dialect.InsertRowsSQL(i.rel, i.columns, rows)
 	case len(rows) != i.batch:
 		query = i.dialect.InsertSQL(i.rel, i.columns, len(rows))
+	}
+	if i.exec != nil {
+		_, err := i.exec(ctx, i.conn, query, args)
+		return err
 	}
 	_, err := i.tx.ExecContext(ctx, query, args...)
 	return err

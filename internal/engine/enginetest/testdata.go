@@ -177,21 +177,11 @@ func (f *filler) recipe(rows uint64, own ...testdata.TableSpec) testdata.Recipe 
 // held is what every table holds: its count, and a sum over its rows that no order of theirs changes.
 func (f *filler) held(t *testing.T) string {
 	t.Helper()
-	rules, err := f.db.FillRules(t.Context(), f.Schema)
+	out, err := f.read(t)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for {
-		out, err := f.read(t)
-		if err == nil {
-			return out
-		}
-		if rules.Young == nil || !rules.Young(err) {
-			t.Fatal(err)
-		}
-		// The tables were made too short a time before the snapshot.
-		time.Sleep(time.Second)
-	}
+	return out
 }
 
 func (f *filler) read(t *testing.T) (string, error) {

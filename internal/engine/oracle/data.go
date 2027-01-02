@@ -45,6 +45,9 @@ var dataDialect = engine.DataDialect{
 	// The wait is the longest a statement of go-ora's may be left in: it cancels none that waits for a lock.
 	LockTable: func(rel string) string { return "LOCK TABLE " + rel + " IN SHARE MODE WAIT 10" },
 	Literal: func(c engine.DataColumn, value []byte) (string, error) {
+		if empty := emptyOf(c.Declared); empty != "" && len(value) == 0 {
+			return empty, nil
+		}
 		switch c.Type.Kind {
 		case engine.KindBytes:
 			if len(value) > rawBytes {
@@ -135,9 +138,6 @@ func misread(before, after string) bool {
 
 func (*DB) DataDialect() engine.DataDialect { return dataDialect }
 
-const alwaysIdentitySQL = `
-SELECT column_name FROM sys.all_tab_identity_cols WHERE owner = :1 AND table_name = :2 AND generation_type = 'ALWAYS'`
-
 // policiesSQL counts the policies on a table's reads that this login is not exempt from.
 const policiesSQL = `
 SELECT COUNT(*) FROM sys.all_policies
@@ -145,19 +145,17 @@ WHERE object_owner = :1 AND object_name = :2 AND enable = 'YES' AND sel = 'YES'
   AND USER <> 'SYS' AND NOT EXISTS (SELECT 1 FROM sys.session_privs WHERE privilege = 'EXEMPT ACCESS POLICY')`
 
 func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
+	d.described.add(schema)
 	r, err := d.Relation(ctx, schema, name)
 	if err != nil {
 		return engine.DataTable{}, err
 	}
 	always := ""
-	err = d.one(ctx, alwaysIdentitySQL, schema, name).Scan(&always)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return engine.DataTable{}, fmt.Errorf("failed to read the table's identity: %w", err)
-	}
 	t := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
 		out := dataColumn(c.GetDataType())
 		out.Identity = c.GetIdentity() != ""
-		if c.GetName() == always && always != "" {
+		if c.GetIdentity() == alwaysIdentity {
+			always = c.GetName()
 			out.Fixed = "Oracle updates no identity made GENERATED ALWAYS"
 		}
 		return out
@@ -238,13 +236,14 @@ func dataColumn(declared string) engine.DataColumn {
 		return out
 	case "NVARCHAR2":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, EmptyNull: true}, Order: inCharset}
-	case "CLOB", "NCLOB", "LONG":
+	case "CLOB", "NCLOB":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText}, Arg: lobArg, Alone: true}
+	case "LONG":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, EmptyNull: true}, Alone: true}
 	case "RAW":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes, Length: max(precision, 0), EmptyNull: true}}
 	case "BLOB":
-		// go-ora reads an empty one as NULL, as the grid shows it.
-		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes, EmptyNull: true}, Alone: true}
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes}, Arg: blobArg, Alone: true}
 	case "DATE":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindTimestamp}, Write: in("TO_DATE", dateFormat)}
 	case "TIMESTAMP":
@@ -292,10 +291,6 @@ func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.For
 
 // dataSession reads instants in UTC, and sorts and compares text by its bytes, as Oracle's own indexes hold it.
 const dataSession = "ALTER SESSION SET TIME_ZONE = '+00:00' NLS_SORT = BINARY NLS_COMP = BINARY"
-
-func (d *DB) DataReader(ctx context.Context, _ bool) (engine.DataReader, error) {
-	return d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession, "SET TRANSACTION READ ONLY"}})
-}
 
 func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 	return d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession}, Exec: execData})

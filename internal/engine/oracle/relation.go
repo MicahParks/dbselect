@@ -37,7 +37,7 @@ FETCH FIRST 1 ROWS ONLY`
 SELECT c.column_name, NVL(c.column_id, 0), c.data_type, c.data_length, NVL(c.char_length, 0), c.char_used,
        c.data_precision, c.data_scale, c.nullable, c.virtual_column, NVL(c.identity_column, 'NO'), m.comments,
        c.data_default, NVL(c.default_on_null, 'NO'), NVL(c.collation, ' '),
-       CASE WHEN c.identity_column = 'YES' THEN (SELECT i.identity_options FROM sys.all_tab_identity_cols i
+       CASE WHEN c.identity_column = 'YES' THEN (SELECT i.generation_type || ': ' || i.identity_options FROM sys.all_tab_identity_cols i
         WHERE i.owner = c.owner AND i.table_name = c.table_name AND i.column_name = c.column_name) END, c.hidden_column, {newer}
 FROM sys.all_tab_cols c
 LEFT JOIN sys.all_col_comments m ON m.owner = c.owner AND m.table_name = c.table_name AND m.column_name = c.column_name
@@ -535,6 +535,9 @@ func (d *DB) definition(ctx context.Context, schema, name, kind string) string {
 	return ddl
 }
 
+// alwaysIdentity is an identity GENERATED ALWAYS, which takes no number but its own.
+const alwaysIdentity = "always"
+
 // identitySettings are an identity column's first number and its step, as the catalog has them.
 var identitySettings = regexp.MustCompile(`START WITH: (-?\d+), INCREMENT BY: (-?\d+)`)
 
@@ -575,6 +578,9 @@ func (d *DB) describeColumns(ctx context.Context, schema, name string) ([]*dbsel
 		switch {
 		case identity == "YES":
 			c.SetIdentity("identity")
+			if strings.HasPrefix(settings.String, "ALWAYS: ") {
+				c.SetIdentity(alwaysIdentity)
+			}
 			if has := identitySettings.FindStringSubmatch(settings.String); has != nil && (has[1] != "1" || has[2] != "1") {
 				c.SetBeyond("(START WITH " + has[1] + " INCREMENT BY " + has[2] + ")")
 			}

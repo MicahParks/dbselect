@@ -80,6 +80,10 @@ function oracleFloat(base: string, value: string, plain: string): string {
 
 /** oracleText is a text as one literal, or as the CLOB that several make. */
 function oracleText(base: string, value: string): string {
+  if (value === "" && /^n?clob$/.test(base)) {
+    // '' is NULL.
+    return "EMPTY_CLOB()";
+  }
   const [first = "", ...rest] = textPieces(value, CHARS, utf8Length).map(quoted);
   return rest.length === 0
     ? first

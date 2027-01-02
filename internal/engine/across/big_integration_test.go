@@ -89,18 +89,7 @@ func run(t *testing.T, c *connections, sql string, large bool) (*outcome, error)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for {
-		out, err := answer(t.Context(), console, engine.ExecParams{SQL: sql, MaxRows: 100, CountAll: true, LargeReads: large})
-		if !tooYoung(err) {
-			return out, err
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-}
-
-// tooYoung is Oracle's refusal, for a few seconds, to read a table that was just made in a snapshot.
-func tooYoung(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "table definition has changed")
+	return answer(t.Context(), console, engine.ExecParams{SQL: sql, MaxRows: 100, CountAll: true, LargeReads: large})
 }
 
 // TestManyRows reads more rows than a statement may keep, in memory that does not grow with them.
@@ -354,10 +343,7 @@ func TestCancelled(t *testing.T) {
 				for r.sent.Load() < from+2<<20 {
 					select {
 					case <-done:
-						if !tooYoung(err) {
-							t.Fatalf("it ended: %v, %v", out, err)
-						}
-						begin()
+						t.Fatalf("it ended: %v, %v", out, err)
 					case <-time.After(5 * time.Millisecond):
 					}
 				}

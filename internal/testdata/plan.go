@@ -133,34 +133,21 @@ func NewPlan(ctx context.Context, facts *Facts, open func(ctx context.Context) (
 	return p, nil
 }
 
-const (
-	youngWait  = time.Second
-	youngTries = 10
-)
-
-// reading plans with a reader of its own, and with another where a table was made too short a time before the first.
+// reading plans with a reader of its own.
 func (f *Facts) reading(ctx context.Context, open func(ctx context.Context) (engine.DataReader, error), l *look, recipe Recipe) (*Plan, error) {
-	for try := 1; ; try++ {
-		var held engine.DataReader
-		l.open = func(ctx context.Context) (r reader, err error) {
-			if held == nil {
-				held, err = open(ctx)
-			}
-			return held, err
-		}
-		p, err := compile(ctx, f, l, recipe, 0)
+	var held engine.DataReader
+	defer func() {
 		if held != nil {
 			held.Close()
 		}
-		if err == nil || f.rules.Young == nil || !f.rules.Young(err) || try == youngTries {
-			return p, err
+	}()
+	l.open = func(ctx context.Context) (r reader, err error) {
+		if held == nil {
+			held, err = open(ctx)
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(youngWait):
-		}
+		return held, err
 	}
+	return compile(ctx, f, l, recipe, 0)
 }
 
 func compile(ctx context.Context, facts *Facts, l *look, recipe Recipe, most uint64) (*Plan, error) {

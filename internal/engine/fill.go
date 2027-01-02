@@ -37,8 +37,6 @@ type FillRules struct {
 	Deferrable func(table, key string) bool
 	// OneNull is a unique key that holds NULL once, as SQL Server's does.
 	OneNull bool
-	// Young is ConvertTarget's.
-	Young func(err error) bool
 }
 
 // DeferrableKeys reports the keys listed, each as its table and its name.

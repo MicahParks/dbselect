@@ -221,18 +221,15 @@ function firebirdText(column: ValueColumn, value: string, is?: CellClass): Liter
   };
 }
 
-/**
- * filled reports a column that the server alone gives its values, and refuses or does not store one that it is given.
- * Oracle's catalog, as it is read, does not say which of its identities take a value.
- */
+/** filled reports a column that the server alone gives its values, and refuses or does not store one that it is given. */
 function filled(engine: Engine, { dataType = "", identity, generated, beyond }: StoredColumn) {
   return (
     Boolean(generated) ||
     identity === "always" ||
-    (engine === Engine.ORACLE && identity === "identity") ||
-    (engine === Engine.SQLSERVER && Boolean(identity)) ||
     (engine === Engine.SQLSERVER &&
-      (dataType.toLowerCase() === "timestamp" || /generated always as /i.test(beyond ?? "")))
+      (identity === "identity" ||
+        dataType.toLowerCase() === "timestamp" ||
+        /generated always as /i.test(beyond ?? "")))
   );
 }
 

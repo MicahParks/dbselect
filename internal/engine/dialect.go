@@ -489,6 +489,9 @@ func (d Dialect) bind(st *Statement, column string, c *dbselectv1.Cell) (string,
 	if err != nil {
 		return "", "", err
 	}
+	if d.empty(column, c) {
+		return d.loose[column].Empty, d.loose[column].Empty, nil
+	}
 	param := d.value(column, d.param(st, c), c.GetText())
 	if literal := d.loose[column].Literal; literal != nil && c != nil && !c.GetIsNull() {
 		if shown := literal(c.GetText()); shown != "" {

@@ -109,7 +109,7 @@ The query is written in SQLite's SQL, so its rules decide what's equal:
 | Times with a zone   | In UTC, shown with a `Z`                                                                                        |
 | UUIDs               | By value, with or without hyphens, in any case. For one kept as bytes, use `uuid_blob(id)` or `uuid_str(id)`.   |
 | True and false      | As `1` and `0`                                                                                                  |
-| Oracle's empty text | As `NULL`, which is what Oracle stores                                                                          |
+| Oracle's empty text | As `NULL`, which is what Oracle stores but in a `CLOB`                                                          |
 
 A time without a zone is compared as it's written. If one database keeps local time and another keeps UTC, shift one of them in the query.
 

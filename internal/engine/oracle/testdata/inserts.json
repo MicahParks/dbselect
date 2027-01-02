@@ -282,6 +282,30 @@
         "text": "1"
       },
       {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, EMPTY_BLOB());\n"
+  },
+  {
+    "engine": "ORACLE",
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "number",
+        "category": "NUMBER"
+      },
+      {
+        "name": "C",
+        "dataType": "blob",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "\\x00ff"
       }
     ],
@@ -358,6 +382,30 @@
       }
     ],
     "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, 'ab      ');\n"
+  },
+  {
+    "engine": "ORACLE",
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "number",
+        "category": "NUMBER"
+      },
+      {
+        "name": "C",
+        "dataType": "clob",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, EMPTY_CLOB());\n"
   },
   {
     "engine": "ORACLE",
@@ -814,6 +862,30 @@
       }
     ],
     "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, '日       ');\n"
+  },
+  {
+    "engine": "ORACLE",
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "number",
+        "category": "NUMBER"
+      },
+      {
+        "name": "C",
+        "dataType": "nclob",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, EMPTY_CLOB());\n"
   },
   {
     "engine": "ORACLE",
@@ -1687,7 +1759,7 @@
         "name": "ID",
         "dataType": "NUMBER(9)",
         "category": "NUMBER",
-        "identity": "identity"
+        "identity": "always"
       },
       {
         "name": "N",
@@ -1713,6 +1785,41 @@
       }
     ],
     "insert": "-- Left out, since the server fills it: \"ID\", \"TWICE\"\nINSERT INTO copied_to (\"N\") VALUES (21);\n"
+  },
+  {
+    "engine": "ORACLE",
+    "page": true,
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "NUMBER(9)",
+        "category": "NUMBER",
+        "identity": "identity"
+      },
+      {
+        "name": "N",
+        "dataType": "NUMBER(9)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "TWICE",
+        "dataType": "NUMBER(9)",
+        "category": "NUMBER",
+        "generated": "\"N\"*2"
+      }
+    ],
+    "cells": [
+      {
+        "text": "7"
+      },
+      {
+        "text": "21"
+      },
+      {
+        "text": "42"
+      }
+    ],
+    "insert": "-- Left out, since the server fills it: \"TWICE\"\nINSERT INTO copied_to (\"ID\", \"N\") VALUES (7, 21);\n"
   },
   {
     "engine": "ORACLE",
@@ -2009,6 +2116,31 @@
         "text": "1"
       },
       {
+        "text": "\\x"
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, EMPTY_BLOB());\n"
+  },
+  {
+    "engine": "ORACLE",
+    "page": true,
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "NUMBER(9)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "C",
+        "dataType": "BLOB",
+        "category": "BINARY"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
         "text": "\\x00ff"
       }
     ],
@@ -2088,6 +2220,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, 'ab      ');\n"
+  },
+  {
+    "engine": "ORACLE",
+    "page": true,
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "NUMBER(9)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "C",
+        "dataType": "CLOB",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, EMPTY_CLOB());\n"
   },
   {
     "engine": "ORACLE",
@@ -2563,6 +2720,31 @@
       }
     ],
     "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, '日       ');\n"
+  },
+  {
+    "engine": "ORACLE",
+    "page": true,
+    "columns": [
+      {
+        "name": "ID",
+        "dataType": "NUMBER(9)",
+        "category": "NUMBER"
+      },
+      {
+        "name": "C",
+        "dataType": "NCLOB",
+        "category": "TEXT"
+      }
+    ],
+    "cells": [
+      {
+        "text": "1"
+      },
+      {
+        "text": ""
+      }
+    ],
+    "insert": "INSERT INTO copied_to (\"ID\", \"C\") VALUES (1, EMPTY_CLOB());\n"
   },
   {
     "engine": "ORACLE",

@@ -30,7 +30,7 @@ func TestUndo(t *testing.T) {
 				`INSERT INTO undo_rows (name, note, f4, f8, n, fl, c, nv, d, ts, zoned, moment, raw_, ds, ym) VALUES
 					('b', 'x', BINARY_FLOAT_INFINITY, BINARY_DOUBLE_NAN, 0, 1e-100, ' ', N' ', DATE '0001-01-01', TIMESTAMP '9999-12-31 23:59:59.999999999', TIMESTAMP '2026-01-01 00:00:00 +14:00',
 					 TIMESTAMP '2026-01-01 00:00:00 UTC', HEXTORAW('00'), INTERVAL '0' SECOND, INTERVAL '0' MONTH)`,
-				"INSERT INTO undo_rows (name) VALUES ('c')",
+				"INSERT INTO undo_rows (name, note, bl) VALUES ('c', EMPTY_CLOB(), EMPTY_BLOB())",
 				"INSERT INTO undo_rows (name) VALUES ('d')",
 				"CREATE TABLE undo_kids (id NUMBER(19) PRIMARY KEY, row_id NUMBER(19) NOT NULL REFERENCES undo_rows (id) ON DELETE CASCADE)",
 				"INSERT INTO undo_kids VALUES (1, 4)",

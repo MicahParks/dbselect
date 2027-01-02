@@ -3,7 +3,6 @@ package oracle
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -16,33 +15,46 @@ import (
 // takes and a function does not.
 const longestCalled = 32767
 
-// calls are what the parameter of a column's Write is handed to.
-var calls = []string{"JSON(", "XMLTYPE(", "TO_VECTOR(", typedCall}
+// calls are what the parameter of a column's Write, or of a row of an import, is handed to.
+var calls = []string{"JSON(", "XMLTYPE(", "TO_VECTOR(", "TO_CLOB(", "TO_NCLOB(", typedCall}
 
-// execLong runs a statement of a sync, a convert, or an undo. Text too long for a function it is handed to goes as a
-// CLOB of the session's own, freed once the statement has run.
+// execLong runs a statement of a sync, a convert, an undo, or an import. Text too long for a function it is handed to and an empty
+// LOB go as a LOB of the session's own, freed once the statement has run.
 func execLong(ctx context.Context, conn *sql.Conn, query string, args []any) (sql.Result, error) {
 	sent := slices.Clone(args)
+	var clob *types.Clob
+	var blob *types.Blob
 	for i, arg := range args {
-		text, ok := arg.(string)
-		if !ok || len(text) <= longestCalled || !handedOn(query, dialect.Param(i+1)) {
-			continue
+		switch arg := arg.(type) {
+		case noText:
+			if clob == nil {
+				var err error
+				if clob, err = madeCLOB(ctx, conn, ""); err != nil {
+					return nil, err
+				}
+				defer func() { _ = clob.Free() }()
+			}
+			sent[i] = clob
+		case noBytes:
+			if blob == nil {
+				var err error
+				if blob, err = emptyBlob(ctx, conn); err != nil {
+					return nil, err
+				}
+				defer func() { _ = blob.Free() }()
+			}
+			sent[i] = blob
+		case string:
+			if len(arg) <= longestCalled || !handedOn(query, dialect.Param(i+1)) {
+				continue
+			}
+			long, err := madeCLOB(ctx, conn, arg)
+			if err != nil {
+				return nil, err
+			}
+			defer func() { _ = long.Free() }()
+			sent[i] = long
 		}
-		clob := new(types.Clob)
-		var stream types.LobStreamer
-		if _, err := conn.ExecContext(ctx, "--CREATE-LOB-STREAM--", &stream); err != nil {
-			return nil, fmt.Errorf("failed to make a CLOB: %w", err)
-		}
-		clob.SetStreamer(stream)
-		clob.UploadCtx = ctx
-		if err := clob.SetValue(text); err != nil {
-			return nil, fmt.Errorf("failed to make a CLOB: %w", err)
-		}
-		if err := clob.Upload(); err != nil {
-			return nil, fmt.Errorf("failed to send a CLOB: %w", err)
-		}
-		defer func() { _ = clob.Free() }()
-		sent[i] = clob
 	}
 	return conn.ExecContext(ctx, query, sent...)
 }

@@ -108,7 +108,7 @@ tool (
 	google.golang.org/protobuf/cmd/protoc-gen-go
 )
 
-replace github.com/sijms/go-ora/v3 => github.com/MicahParks/go-ora/v3 v3.0.2-0.20270102081434-e9ed44ae78b2
+replace github.com/sijms/go-ora/v3 => github.com/MicahParks/go-ora/v3 v3.0.2-0.20270102081827-0500c0740802
 
 replace github.com/ClickHouse/clickhouse-go/v2 => github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50
 

@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/datacompare"
@@ -34,17 +33,8 @@ func exported(t *testing.T, from place, what datacompare.EditExport) *workbook {
 	t.Helper()
 	w := &workbook{path: filepath.Join(t.TempDir(), "edited.xlsx"), parts: map[string]string{}}
 	var out bytes.Buffer
-	for {
-		_, _, _, err := datacompare.Export(t.Context(), datacompare.Side{DB: from.db, Schema: from.schema}, what, &out, nil)
-		if err == nil {
-			break
-		}
-		// Oracle reads no table in a snapshot for a few seconds after it is made.
-		if !strings.Contains(err.Error(), "ORA-01466") {
-			t.Fatal(err)
-		}
-		out.Reset()
-		time.Sleep(250 * time.Millisecond)
+	if _, _, _, err := datacompare.Export(t.Context(), datacompare.Side{DB: from.db, Schema: from.schema}, what, &out, nil); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(w.path, out.Bytes(), 0o600); err != nil {
 		t.Fatal(err)

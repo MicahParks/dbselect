@@ -13,8 +13,17 @@ func (t textOrder) looseOf(columns []columnInfo) map[string]engine.Loose {
 	for _, c := range columns {
 		if t.linguistic() && byLanguage(c.declared, c.collation) {
 			out[c.name] = engine.Loose{Bytewise: binary}
+		} else if loose, ok := ancient(c.declared); ok {
+			out[c.name] = loose
 		} else if equal := equalFor(c.declared); equal != nil {
-			out[c.name] = engine.Loose{Equal: equal}
+			loose := engine.Loose{Equal: equal}
+			if empty := emptyOf(c.declared); empty != "" {
+				loose.Empty, loose.Whole = empty, asLOB(c.declared)
+				if c.declared != "BLOB" {
+					loose.Long = longestCalled
+				}
+			}
+			out[c.name] = loose
 		}
 	}
 	return out
@@ -24,7 +33,10 @@ func equalFor(declared string) func(column, param, text string) string {
 	name, inside, _ := strings.Cut(strings.TrimSuffix(declared, ")"), "(")
 	switch name {
 	case "CLOB", "NCLOB", "BLOB":
-		return func(column, param, _ string) string {
+		return func(column, param, text string) string {
+			if text == "" || name == "BLOB" && text == `\x` {
+				return findsEmpty(column, param)
+			}
 			return "SYS.DBMS_LOB.COMPARE(" + column + ", TO_" + name + "(" + param + ")) = 0"
 		}
 	case "JSON":

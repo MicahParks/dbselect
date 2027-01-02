@@ -108,7 +108,11 @@ func (k *killing) before(t *testing.T, at int, changes []*dbselectv1.SchemaChang
 		}
 		if session := read(t, k.db, "SELECT MAX(sid || ',' || serial#) FROM v$session WHERE program = '"+killedProgram+"' AND client_info = 'stopped "+strconv.Itoa(k.runs)+"' AND status = 'ACTIVE'"); session != "" {
 			end(session)
-			return <-done, false
+			err := <-done
+			// A session that had its answer before it was ended is back in the pool, and refuses what runs on it next.
+			k.changer.db.SetMaxIdleConns(0)
+			k.changer.db.SetMaxIdleConns(2)
+			return err, false
 		}
 	}
 }

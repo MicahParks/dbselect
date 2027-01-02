@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/datacompare"
@@ -125,51 +124,6 @@ func (s asCopied) SchemaDiagram(context.Context, string) (*dbselectv1.SchemaDiag
 	return dbselectv1.SchemaDiagram_builder{Tables: tables}.Build(), nil
 }
 
-// aging bounds the wait for a snapshot to read the tables just made.
-const aging = 30 * time.Second
-
-// settle waits until the target reads each table in a snapshot. An error of another kind is left for the compare.
-func (p *Plan) settle(ctx context.Context, specs []datacompare.Spec) error {
-	if p.made.Young == nil {
-		return nil
-	}
-	ctx, stop := context.WithTimeoutCause(ctx, aging, errAged)
-	defer stop()
-	for len(specs) > 0 {
-		err := p.peek(ctx, specs[0].Target)
-		if err == nil || ctx.Err() == nil && !p.made.Young(err) {
-			specs = specs[1:]
-			continue
-		}
-		select {
-		case <-ctx.Done():
-			if cause := context.Cause(ctx); !errors.Is(cause, errAged) {
-				return cause
-			}
-			return nil
-		case <-time.After(time.Second / 2):
-		}
-	}
-	return nil
-}
-
-// errAged ends the wait, and errPeeked a read at its first row.
-var errAged, errPeeked = errors.New("the wait is over"), errors.New("read")
-
-func (p *Plan) peek(ctx context.Context, table string) error {
-	r, err := p.Target.DB.DataReader(ctx, false)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	sql := "SELECT 1 FROM " + p.Target.DB.DataDialect().Quote(p.Target.Schema, table)
-	err = r.ReadData(ctx, engine.DataStatement{SQL: sql}, []engine.DataColumn{{}}, func([][]byte) error { return errPeeked })
-	if errors.Is(err, errPeeked) {
-		return nil
-	}
-	return err
-}
-
 // Prove reads the source and the tables a run made, and compares them. progress is told how many rows of a table
 // have been read on each side.
 func (o *Outcome) Prove(ctx context.Context, progress func(table int, source, target uint64), done func(table int, r *Proven) error) (*Proof, error) {
@@ -189,9 +143,6 @@ func (o *Outcome) Prove(ctx context.Context, progress func(table int, source, ta
 	}
 	if len(specs) == 0 {
 		return out, nil
-	}
-	if err := p.settle(ctx, specs); err != nil {
-		return nil, err
 	}
 	plan, err := datacompare.NewPlan(ctx, datacompare.Side{DB: asCopied{p.Source.DB, p}, Schema: p.Source.Schema},
 		datacompare.Side{DB: asMade{p.Target.DB, p}, Schema: p.Target.Schema}, specs, true)

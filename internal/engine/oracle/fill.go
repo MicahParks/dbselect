@@ -3,10 +3,7 @@ package oracle
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
-
-	"github.com/sijms/go-ora/v3/network"
 
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
@@ -15,7 +12,7 @@ import (
 var _ engine.Filler = (*DB)(nil)
 
 func (d *DB) FillWriter(ctx context.Context) (engine.FillWriter, error) {
-	conn, err := d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession}})
+	conn, err := d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession}, Exec: execData})
 	if err != nil {
 		return nil, err
 	}
@@ -34,14 +31,9 @@ func (l *bulkLoad) End(ctx context.Context) error { return l.flush(ctx) }
 
 func (*bulkLoad) Stop() {}
 
-func (l *bulkLoad) run(ctx context.Context, args []any) error {
-	_, err := execLong(ctx, l.conn.Conn(), l.insert, args)
+func (l *bulkLoad) run(ctx context.Context, insert string, args []any) error {
+	_, err := execLong(ctx, l.conn.Conn(), insert, args)
 	return err
-}
-
-func young(err error) bool {
-	var refused *network.OracleError
-	return errors.As(err, &refused) && refused.ErrCode == tableChanged
 }
 
 const deferrableSQL = `
@@ -59,5 +51,5 @@ func (d *DB) FillRules(ctx context.Context, schema string) (engine.FillRules, er
 	if err != nil {
 		return engine.FillRules{}, fmt.Errorf("failed to read which foreign keys wait for the commit: %w", err)
 	}
-	return engine.FillRules{Defer: "SET CONSTRAINTS ALL DEFERRED", Deferrable: engine.DeferrableKeys(keys), Young: young}, nil
+	return engine.FillRules{Defer: "SET CONSTRAINTS ALL DEFERRED", Deferrable: engine.DeferrableKeys(keys)}, nil
 }
