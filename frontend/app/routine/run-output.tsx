@@ -51,7 +51,7 @@ export function RunOutput({
     return (
       <div className="results-state">
         <ErrorCallout
-          title={`${name} failed`}
+          title={statement?.unheard ? "The changes may have been kept" : `${name} failed`}
           error={failure}
           details={statement?.error}
           onRetry={onRetry}

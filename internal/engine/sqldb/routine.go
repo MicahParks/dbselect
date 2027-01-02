@@ -37,6 +37,7 @@ func (r *Runner) RunRoutine(ctx context.Context, c engine.RoutineCall, readOnly 
 		return err
 	}
 	defer held.Close()
+	held.settles = true
 	return held.Run(ctx, c, readOnly, send, call)
 }
 
@@ -44,6 +45,8 @@ func (r *Runner) RunRoutine(ctx context.Context, c engine.RoutineCall, readOnly 
 type HeldRoutine struct {
 	r      *Runner
 	opened *console
+	// settles is a call whose connection is asked whether it outlived it. A debugger's may still be held.
+	settles bool
 }
 
 // HoldRoutine opens a connection as a console's. Close rolls back what its call left open.
@@ -78,12 +81,17 @@ func (h *HeldRoutine) Run(ctx context.Context, c engine.RoutineCall, readOnly bo
 	send, failedToSend := send.Failed()
 	run := &RoutineRun{Conn: opened.conn, Send: send, r: r, maxRows: c.MaxRows}
 	start := time.Now()
+	var kept engine.RunCommits
 	stopped, err := engine.EachStatement([]sqlsplit.Statement{{}}, send.Event, func(index uint32, _ string) error {
-		fail := r.failer(qctx, running, index, "", func(event *dbselectv1.ExecuteQueryResponse) error {
+		ctx := qctx
+		if h.settles && !readOnly {
+			ctx = kept.Typed(qctx, engine.MayCommit)
+		}
+		fail := r.settled(ctx, opened.conn, running, index, "", start, send.Event, r.failer(ctx, running, index, "", func(event *dbselectv1.ExecuteQueryResponse) error {
 			// The position is in the app's own call, which the customer did not write.
 			event.GetFailed().GetError().ClearPosition()
 			return send.Event(event)
-		})
+		}))
 		if readOnly {
 			if _, err := r.kit.ReadOnly(qctx, opened.conn, ""); err != nil {
 				return fail(err)
@@ -113,7 +121,7 @@ func (h *HeldRoutine) Run(ctx context.Context, c engine.RoutineCall, readOnly bo
 	if err != nil {
 		return err
 	}
-	return send.Event(engine.Finished(start, stopped && running.Cancelled(qctx), 1, dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
+	return send.Event(engine.Finished(start, stopped && !kept.Unheard && running.Cancelled(qctx), 1, dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
 }
 
 func (run *RoutineRun) endResult() error {

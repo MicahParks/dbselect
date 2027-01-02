@@ -42,6 +42,7 @@ type fakeConsole struct {
 	runs    []string
 	waiting chan struct{}
 	unheard error
+	kept    engine.RunCommits
 }
 
 func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine.Send) error {
@@ -55,6 +56,10 @@ func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine
 		c.current = "other"
 	case "LOSE":
 		c.lost, c.tx = true, none
+	case "COMMIT; LOSE":
+		c.lost, c.tx, c.kept.Some = true, none, true
+	case "COMMIT unheard":
+		c.lost, c.tx, c.kept = true, none, engine.RunCommits{Some: true, Unheard: true}
 	case "WAIT":
 		c.waiting <- struct{}{}
 		<-ctx.Done()
@@ -62,6 +67,7 @@ func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine
 	return nil
 }
 
+func (c *fakeConsole) RunCommits() engine.RunCommits            { return c.kept }
 func (c *fakeConsole) Transaction() dbselectv1.TransactionState { return c.tx }
 func (c *fakeConsole) Commit(context.Context) error {
 	c.tx, c.lost = none, c.unheard != nil
@@ -160,6 +166,21 @@ func TestConsoles(t *testing.T) {
 		}
 		if got := c.ConsoleDatabase("tab"); got != "" {
 			t.Errorf("once lost: %q", got)
+		}
+	})
+
+	t.Run("a transaction is said to be rolled back only where nothing of it can have been committed", func(t *testing.T) {
+		for sql, want := range map[string]string{"LOSE": "was rolled back when", "COMMIT; LOSE": "had committed by then is kept", "COMMIT unheard": ""} {
+			c := &Conn{DB: &consoles{}}
+			for _, sql := range []string{"BEGIN", sql} {
+				if err := run(c, "tab", sql); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := run(c, "tab", "SELECT")
+			if want == "" && err != nil || want != "" && (!errors.Is(err, ErrTransactionEnded) || !strings.Contains(err.Error(), want)) {
+				t.Errorf("after %s: %v", sql, err)
+			}
 		}
 	})
 

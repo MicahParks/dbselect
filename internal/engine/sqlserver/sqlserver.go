@@ -276,6 +276,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 		Affected:         affected,
 		Transaction:      transaction,
 		Describe:         describe,
+		Commits:          commits,
+		HidesAnswer:      true,
 		Ended:            sessionEnded,
 		MaxParams:        maxParams,
 		OneConnection:    p.OneConnection,

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 const (
@@ -160,7 +161,14 @@ func (c *collector) ended(err error) ([]*result, error) {
 		return c.results, err
 	}
 	if last := c.last(); !last.done {
-		last.Error = err.Error()
+		switch said := last.Error; {
+		case strings.Contains(said, engine.ErrCommitUnheard.Error()):
+			// That it may have been kept is not taken back by why the wait for it ended.
+		case strings.HasSuffix(said, engine.KeptByThen):
+			last.Error = err.Error() + " Note: " + engine.KeptByThen + "."
+		default:
+			last.Error = err.Error()
+		}
 	}
 	return c.results, nil
 }

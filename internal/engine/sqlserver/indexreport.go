@@ -26,11 +26,12 @@ var (
 // what it names whatever the isolation. A table's name is read of sys.objects, which takes half the memory of sys.tables
 // to compile.
 const (
+	// sys.tables is a view of more, which a busy server compiles for longer, and holds from every other reader as it does.
 	reportTablesSQL = `
 SELECT s.name, t.name
-FROM sys.tables t
+FROM sys.objects t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
-WHERE s.name IN (%s) AND t.is_ms_shipped = 0`
+WHERE s.name IN (%s) AND t.type = 'U' AND t.is_ms_shipped = 0`
 
 	// The rows of each table: as the server counts them, which waits for no lock and needs VIEW DATABASE STATE, or as
 	// the catalog does, which any login may read and one table's schema change holds up.

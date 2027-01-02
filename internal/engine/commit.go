@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// commitWait is how long the answer to a commit is waited for once its time is over.
-const commitWait = 30 * time.Second
+// CommitWait is how long the answer to a commit is waited for once its time is over.
+const CommitWait = 30 * time.Second
 
 // committing is in the context of a commit that Commit sends.
 type committing struct{}
@@ -17,7 +17,7 @@ type committing struct{}
 func Committing(ctx context.Context) bool { return ctx.Value(committing{}) != nil }
 
 // Commit has send send a commit, unless its time is over, and hears the answer: a commit once sent is not taken back, so
-// a limit that ended the wait would say that nothing was kept of what was. send's context ends commitWait after ctx
+// a limit that ended the wait would say that nothing was kept of what was. send's context ends CommitWait after ctx
 // does. answered reports an error that is the database's answer, and any other is ErrCommitUnheard. One within another
 // is the other's.
 func Commit(ctx context.Context, send func(ctx context.Context) error, answered func(err error) bool) error {
@@ -27,7 +27,7 @@ func Commit(ctx context.Context, send func(ctx context.Context) error, answered 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	sent, end := Outlive(ctx, commitWait)
+	sent, end := Outlive(ctx, CommitWait)
 	defer end()
 	err := send(context.WithValue(sent, committing{}, true))
 	if err == nil || sent.Err() == nil && answered(err) {

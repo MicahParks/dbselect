@@ -112,6 +112,8 @@ type shell struct {
 	keeper *keeper
 	// stopped is a statement its caller gave up, whose session ends with it.
 	stopped atomic.Bool
+	// commits is a statement that may commit, and endedWell one that the shell has said ended well.
+	commits, endedWell bool
 	// ended is why the session answers nothing more.
 	ended error
 }
@@ -660,6 +662,7 @@ func (s *shell) finish(st shellText) error {
 		return err
 	}
 	refused := complained(said, st)
+	s.endedWell = refused == nil
 	said, err = s.passed()
 	if err != nil {
 		if refused == nil {
@@ -704,12 +707,15 @@ func (s *shell) interrupted(said string) bool {
 
 // interrupt ends the statement that runs, and the session with it: the shell leaves once it is interrupted. It
 // returns when the process has ended, or could not be ended.
-func (s *shell) interrupt() {
+func (s *shell) interrupt() { s.interruptIn(interruptFor) }
+
+// interruptIn is interrupt for a statement that has wait to end before it is killed.
+func (s *shell) interruptIn(wait time.Duration) {
 	defer s.p.Close()
 	// One waiting for input is not woken by a signal, and one that runs a statement reads its input after it.
 	s.p.End()
 	for _, name := range []string{"INT", "KILL"} {
-		ctx, cancel := context.WithTimeout(context.Background(), interruptFor)
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
 		s.p.Signal(ctx, name, s.pid)
 		select {
 		case <-s.p.Exited():

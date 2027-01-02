@@ -116,6 +116,11 @@ type Kit struct {
 	Changed func(ctx context.Context, tx *sql.Tx, st engine.Statement) (int64, error)
 	// OpenConsole readies a query tab's console when it opens: PlainConsole's is not.
 	OpenConsole func(ctx context.Context, conn *sql.Conn) error
+	// Commits is what query commits as the customer runs it next on conn, where the engine holds transactions.
+	Commits func(conn *sql.Conn, query string, syntax sqlsplit.Syntax) engine.Commits
+	// HidesAnswer is a driver that gives a canceled statement's context in place of its answer, so that Affected tells
+	// one which had ended by then. Any other stops a statement as engine.StopsWith says, and passes its answer on.
+	HidesAnswer bool
 	// CommitsOnClose is a driver that commits a connection's open transaction as it closes it, as Oracle's logoff
 	// does: a console rolls back first.
 	CommitsOnClose bool

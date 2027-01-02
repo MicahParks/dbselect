@@ -260,6 +260,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		Affected:         func(context.Context, *sql.Conn, string) (int64, error) { return 0, nil },
 		Transaction:      transaction,
 		Describe:         describe,
+		Commits:          commits,
 		MaxParams:        maxParams,
 		TransactionalDDL: true,
 		DDLTx:            &sql.TxOptions{Isolation: sql.IsolationLevel(firebirdsql.LevelReadCommittedNoWait)},

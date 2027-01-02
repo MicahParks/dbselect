@@ -183,6 +183,12 @@ func (c *farConn) end(s *shell, open bool, err error) error {
 		return err
 	}
 	stopped := s.stopped.Load()
+	if s.commits && errors.Is(err, engine.ErrConnectionLost) {
+		// Neither a rollback nor a stop is known of one that may have committed.
+		if err, stopped = error(&lostError{"the connection to the server's sqlite3 was lost"}), false; s.endedWell {
+			err = nil
+		}
+	}
 	if !open && !c.holds {
 		if stopped && err != nil {
 			return &refusal{code: sqlite.ResultInterrupt, message: "interrupted"}
@@ -317,11 +323,17 @@ func (s *shell) number() (int64, error) {
 
 // watch interrupts s when ctx ends, until the func it returns is called, which waits for an interrupt under way.
 func (c *farConn) watch(ctx context.Context, s *shell) func() {
+	ctx, hear := engine.StopsWith(ctx)
+	s.commits, s.endedWell = hear || engine.Committing(ctx), false
+	wait := interruptFor
+	if hear {
+		wait = engine.CommitWait
+	}
 	done := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
 		defer close(done)
 		s.stopped.Store(true)
-		s.interrupt()
+		s.interruptIn(wait)
 	})
 	return func() {
 		if !stop() {
@@ -453,7 +465,9 @@ func (c *farConn) query(ctx context.Context, s *shell, st shellText, paired bool
 	}
 	if err != nil {
 		r.close()
-		return nil, c.end(s, r.open || s.open, err)
+		if err = c.end(s, r.open || s.open, err); err != nil {
+			return nil, err
+		}
 	}
 	return r, nil
 }

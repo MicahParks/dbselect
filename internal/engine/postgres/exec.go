@@ -38,6 +38,7 @@ func (d *DB) Cancel(queryID string) bool {
 type console struct {
 	d    *DB
 	conn *pgx.Conn
+	kept engine.RunCommits
 	// ends waits on Close until the server has ended its side, so whoever opens the next finds this one gone.
 	ends bool
 }
@@ -63,8 +64,10 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	if c.Lost() {
 		return engine.ErrConnectionLost
 	}
-	return c.d.execute(ctx, c.conn.PgConn(), p, send)
+	return c.d.execute(ctx, c.conn.PgConn(), &c.kept, p, send)
 }
+
+func (c *console) RunCommits() engine.RunCommits { return c.kept }
 
 func (c *console) Transaction() dbselectv1.TransactionState {
 	return transaction(c.conn.PgConn())
@@ -107,9 +110,13 @@ func (c *console) end(ctx context.Context, statement string) error {
 		_, err := c.conn.PgConn().Exec(ctx, statement).ReadAll()
 		return err
 	}
+	c.kept = engine.RunCommits{}
 	var err error
 	if statement == "COMMIT" {
-		err = engine.Commit(ctx, send, answered)
+		if err = engine.Commit(ctx, send, answered); err == nil {
+			c.kept.Some = true
+			return nil
+		}
 	} else {
 		err = send(ctx)
 	}
@@ -142,7 +149,8 @@ func syntaxOf(pc *pgconn.PgConn) sqlsplit.Syntax {
 
 // execute splits p.SQL into statements and runs them in order on pc, reporting progress through send. SQL
 // failures are events, not errors; the returned error is for transport problems only.
-func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams, send engine.Send) error {
+func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, kept *engine.RunCommits, p engine.ExecParams, send engine.Send) error {
+	*kept = engine.RunCommits{}
 	items, err := p.Script(syntaxOf(pc))
 	if err != nil {
 		return err
@@ -162,8 +170,9 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 		if refused := d.refused(it.SQL, p, pc); refused != nil {
 			return failer(qctx, index, send)(refused)
 		}
+		ctx := d.committing(qctx, kept, pc, it.SQL, p)
 		if it.Input != nil {
-			return d.copyIn(qctx, pc, index, it.SQL, *it.Input, send)
+			return d.copyIn(ctx, pc, index, it.SQL, *it.Input, send)
 		}
 		binder := binder
 		binder.Syntax = syntaxOf(pc)
@@ -174,14 +183,14 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 		if p.ReadOnly {
 			return d.runReadOnly(qctx, pc, index, bound, p, bound.Send(send))
 		}
-		return d.runStatement(qctx, pc, index, bound, p, bound.Send(send))
+		return d.runStatement(ctx, pc, index, bound, p, bound.Send(send))
 	}, func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error) {
 		return reread(it, rest, syntaxOf(pc))
 	})
 	if err != nil {
 		return err
 	}
-	return send(engine.Finished(start, stopped && r.Cancelled(qctx), count, transaction(pc)))
+	return send(engine.Finished(start, stopped && !kept.Unheard && r.Cancelled(qctx), count, transaction(pc)))
 }
 
 // refused is why a connection through a pooler refuses a statement it would run, nil where it runs it.
@@ -198,10 +207,11 @@ func (d *DB) refused(sql string, p engine.ExecParams, pc *pgconn.PgConn) error {
 // failer reports an error the database gave as the statement's event, and stops the statements after it.
 func failer(ctx context.Context, index uint32, send engine.Send) func(error) error {
 	return func(err error) error {
+		err = heard(ctx, err)
 		qe := describe(err)
 		if ctx.Err() != nil && !errors.Is(err, engine.ErrCommitUnheard) {
 			// A cancel request makes pgx report the context, not PostgreSQL's reply; name the cancellation itself.
-			qe = dbselectv1.QueryError_builder{Message: proto.String("the statement was cancelled"), Code: proto.String("57014"), Severity: proto.String("ERROR")}.Build()
+			qe = dbselectv1.QueryError_builder{Message: proto.String(engine.StoppedText(ctx)), Code: proto.String("57014"), Severity: proto.String("ERROR")}.Build()
 		}
 		if qe == nil {
 			qe = dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
@@ -211,6 +221,9 @@ func failer(ctx context.Context, index uint32, send engine.Send) func(error) err
 }
 
 func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, bound *engine.Bound, p engine.ExecParams, send engine.Send) error {
+	if engine.CommitsOf(ctx) == engine.IsCommit {
+		return d.commitTyped(ctx, pc, index, bound.SQL, send)
+	}
 	fail := failer(ctx, index, send)
 	sql, args := bound.SQL, argsOf(bound)
 	prefix := ""
@@ -245,10 +258,14 @@ func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, 
 			return d.explain(ctx, pc, index, typed, args, start, placed(fail, head, added), send)
 		}
 	}
-	if p.CountLimit == 0 {
-		if limit := p.WithSyntax(syntaxOf(pc)).StopAt(sql); limit > 0 {
-			return d.readLimited(ctx, pc, index, sql, args, limit, start, fail, send)
-		}
+	p = p.Counted(sql, syntaxOf(pc))
+	switch limit := p.WithSyntax(syntaxOf(pc)).StopAt(sql); {
+	case limit == 0:
+	case p.CountLimit == 0:
+		return d.readLimited(ctx, pc, index, sql, args, limit, limit, start, fail, send)
+	case pc.TxStatus() != 'I':
+		// The cancel that stops it elsewhere would fail the transaction, and a COMMIT after it roll back.
+		return d.readLimited(ctx, pc, index, sql, args, limit, min(limit, p.MaxRows), start, fail, send)
 	}
 	if len(args.values) > 0 {
 		_, err := d.readResult(ctx, pc, pc.ExecParams(ctx, sql, args.values, args.types, nil, nil), index, p, start, fail, send)
@@ -292,7 +309,7 @@ func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, b
 	start := time.Now()
 	if p.CountLimit == 0 {
 		if limit := p.WithSyntax(syntaxOf(pc)).StopAt(sql); limit > 0 {
-			return d.readLimited(ctx, pc, index, sql, args, limit, start, fail, send)
+			return d.readLimited(ctx, pc, index, sql, args, limit, limit, start, fail, send)
 		}
 	}
 	_, err := d.readResult(ctx, pc, pc.ExecParams(ctx, sql, args.values, args.types, nil, nil), index, p, start, fail, send)
@@ -383,18 +400,18 @@ func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.Resul
 	}.Build())
 }
 
-// readLimited runs sql, a statement that only reads, and sends what readResult sends of it, its rows up to limit.
+// readLimited runs sql, a statement that only reads, and sends what readResult sends of it, its rows up to shown.
 // It travels by the extended protocol's unnamed statement with a row limit of one past limit: a result that
 // reaches it is capped, its portal suspended there and closed, so the rows past it are never produced and, with no
 // cancel request, a transaction the connection holds goes on.
-func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, args arguments, limit int, start time.Time, fail func(error) error, send engine.Send) error {
+func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, args arguments, limit, shown int, start time.Time, fail func(error) error, send engine.Send) error {
 	fe := pc.Frontend()
 	fe.SendParse(&pgproto3.Parse{Query: sql, ParameterOIDs: args.types})
 	fe.SendBind(&pgproto3.Bind{Parameters: args.values})
 	fe.SendDescribe(&pgproto3.Describe{ObjectType: 'P'})
 	fe.SendExecute(&pgproto3.Execute{MaxRows: uint32(limit) + 1})
 	fe.SendClose(&pgproto3.Close{ObjectType: 'P'})
-	return d.readSent(ctx, pc, index, limit, limit, start, fail, send)
+	return d.readSent(ctx, pc, index, limit, shown, start, fail, send)
 }
 
 // readSent reads a statement whose messages pc's frontend holds, and sends its rows up to shown. One capped at limit, 0

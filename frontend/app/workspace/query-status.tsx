@@ -11,7 +11,9 @@ import { formatDuration } from "~/lib/text";
 import type { QueryRun } from "./runs";
 
 /** Settled is what the bar says of a run that ended. */
-export type Settled = Pick<QueryRun, "queryId" | "status" | "durationMs" | "statementCount">;
+export type Settled = Pick<QueryRun, "queryId" | "status" | "durationMs" | "statementCount"> & {
+  statements?: QueryRun["statements"];
+};
 
 /**
  * QueryStatus is the query toolbar's end: while a run has lasted long enough to say so, the wait and Cancel, at
@@ -76,7 +78,9 @@ function RunStatus({ run, fresh }: { run: Settled; fresh: boolean }) {
       return (
         <span className={`${outcome} failed`} role="status">
           <FontAwesomeIcon icon={faTriangleExclamation} />
-          <span className="query-outcome-words">failed after </span>
+          <span className="query-outcome-words">
+            {run.statements?.some((s) => s.unheard) ? "no answer after " : "failed after "}
+          </span>
           {took}
         </span>
       );

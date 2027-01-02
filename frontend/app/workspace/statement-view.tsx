@@ -129,9 +129,11 @@ export function StatementView({
           title={
             statement.refused
               ? "Nothing ran"
-              : alone
-                ? `The ${unit} failed`
-                : `${numbered(unit, statement.index)} failed`
+              : statement.unheard
+                ? "The changes may have been kept"
+                : alone
+                  ? `The ${unit} failed`
+                  : `${numbered(unit, statement.index)} failed`
           }
           error={failure}
         >

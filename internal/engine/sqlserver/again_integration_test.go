@@ -96,7 +96,7 @@ func (r *victimRows) Next(dest []driver.Value) error {
 // gives in peace.
 func TestReadsAgain(t *testing.T) {
 	eachOwned(t, func(t *testing.T, _, url string) {
-		calm, db := openAs(t, url, "dbselect"), openAs(t, url, "dbselect")
+		calm, db, of := victimized(t, url)
 		enginetest.Exec(t, calm,
 			"CREATE TABLE owners (id INT NOT NULL CONSTRAINT owners_pk PRIMARY KEY, name NVARCHAR(50) NOT NULL CONSTRAINT owners_name UNIQUE, v SQL_VARIANT, born DATE CONSTRAINT owners_born CHECK (born > '1900-01-01'), at DATETIME2(3) CONSTRAINT owners_at DEFAULT SYSUTCDATETIME())",
 			"CREATE INDEX owners_born_i ON owners (born, name) INCLUDE (v) WHERE born IS NOT NULL",
@@ -112,13 +112,6 @@ func TestReadsAgain(t *testing.T) {
 		} {
 			enginetest.Exec(t, calm, batch)
 		}
-		connector, err := mssql.NewConnector(url)
-		if err != nil {
-			t.Fatal(err)
-		}
-		of := &victims{Connector: connector}
-		_ = db.db.Close()
-		db.db = sql.OpenDB(of)
 		object := enginetest.Object(dbselectv1.DependencyKind_DEPENDENCY_KIND_TABLE, "dbo", "owners")
 		retype := []*dbselectv1.TableChange{
 			dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: proto.String("at"), DataType: proto.String("datetime2(5)")}.Build()}.Build(),
@@ -171,7 +164,18 @@ func TestReadsAgain(t *testing.T) {
 			compareReads(t, of, calm, db, name, false, read)
 			compareReads(t, of, calm, db, name, true, read)
 		}
-		// The index report leaves out a part that a deadlock ends among its rows, and says so.
+	})
+}
+
+// TestReportReadsAgain: the index report leaves out a part that a deadlock ends among its rows, and says so.
+func TestReportReadsAgain(t *testing.T) {
+	eachAlone(t, func(t *testing.T, _, url string) {
+		calm, db, of := victimized(t, url)
+		enginetest.Exec(t, calm,
+			"CREATE TABLE owners (id INT NOT NULL CONSTRAINT owners_pk PRIMARY KEY, name NVARCHAR(50) NOT NULL CONSTRAINT owners_name UNIQUE, born DATE)",
+			"CREATE INDEX owners_born_i ON owners (born, name) WHERE born IS NOT NULL",
+			"CREATE TABLE pets (id INT NOT NULL CONSTRAINT pets_pk PRIMARY KEY, owner_id INT NOT NULL CONSTRAINT pets_owner REFERENCES owners (id))",
+			"CREATE INDEX pets_owner_i ON pets (owner_id)")
 		compareReads(t, of, calm, db, "what is indexed", false, func(db *DB) (any, error) {
 			facts, err := db.IndexFacts(t.Context(), []string{"dbo"}, func(dbselectv1.IndexReportStep) {})
 			if err != nil {
@@ -180,6 +184,19 @@ func TestReadsAgain(t *testing.T) {
 			return []any{len(facts.Indexes), len(facts.Gaps), facts.UseRead}, nil
 		})
 	})
+}
+
+// victimized are two pools of url's, the second of which is of's.
+func victimized(t *testing.T, url string) (calm, db *DB, of *victims) {
+	t.Helper()
+	connector, err := mssql.NewConnector(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calm, db, of = openAs(t, url, "dbselect"), openAs(t, url, "dbselect"), &victims{Connector: connector}
+	_ = db.db.Close()
+	db.db = sql.OpenDB(of)
+	return calm, db, of
 }
 
 func compareReads(t *testing.T, of *victims, calm, db *DB, name string, after bool, read func(db *DB) (any, error)) {

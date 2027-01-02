@@ -16,6 +16,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
@@ -53,7 +54,8 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 
 // conn is one of the driver's connections. The driver closes a connection whose context ends, and the server
 // runs its statement on: conn sends KILL QUERY instead, over a connection of its own, and the driver's context
-// ends only when the server has not stopped the statement in interruptFor. The connection survives a cancel.
+// ends only when the server has not stopped the statement in interruptFor, or in engine.CommitWait where its answer
+// must be known. The connection survives a cancel.
 type conn struct {
 	driver.Conn
 	connector driver.Connector
@@ -108,18 +110,23 @@ func text(v driver.Value) string {
 // watch returns the context the driver runs a statement under in place of ctx, and what ends the watch once the
 // statement is done. That waits out a kill already sent, so none lands on the connection's next statement.
 func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
+	ctx, hear := engine.StopsWith(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
 	if ctx.Done() == nil {
 		return ctx, func() {}, nil
 	}
+	wait := interruptFor
+	if hear {
+		wait = engine.CommitWait
+	}
 	driverCtx, closeConn := context.WithCancel(context.WithoutCancel(ctx))
 	ended, killed := make(chan struct{}), make(chan struct{})
 	var fallback *time.Timer
 	stop := context.AfterFunc(ctx, func() {
 		defer close(killed)
-		fallback = time.AfterFunc(interruptFor, closeConn)
+		fallback = time.AfterFunc(wait, closeConn)
 		c.kill(ended)
 	})
 	return driverCtx, sync.OnceFunc(func() {
@@ -260,6 +267,7 @@ func (c *conn) CheckNamedValue(nv *driver.NamedValue) error {
 // The flags of the status the server sends after every statement it takes.
 const (
 	statusInTrans            = 1
+	statusAutocommit         = 1 << 1
 	statusNoBackslashEscapes = 1 << 9
 )
 

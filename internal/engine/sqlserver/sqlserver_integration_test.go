@@ -46,6 +46,12 @@ func eachOwned(t *testing.T, test func(t *testing.T, year, url string)) {
 	eachServer(t, func(t *testing.T, year, url string) { test(t, year, owned(t, url)) })
 }
 
+// eachAlone is eachOwned with no other test beside it. An index report gives up after a second, and the tests beside it
+// take the server's memory for compiling: one that waits for some of it holds a system view locked in every database.
+func eachAlone(t *testing.T, test func(t *testing.T, year, url string)) {
+	eachServer(t, func(t *testing.T, year, url string) { test(t, year, owned(t, url)) })
+}
+
 // owned makes the test's own database as dev/sqlserver-init.sql makes the suite's, and returns its URL. Its log waits for
 // no disk.
 func owned(t *testing.T, raw string) string {

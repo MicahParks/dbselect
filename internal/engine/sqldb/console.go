@@ -23,6 +23,7 @@ type console struct {
 	// stale is a transaction not read since a run began: the connection may hold one tx does not say.
 	stale bool
 	lost  bool
+	kept  engine.RunCommits
 }
 
 var _ engine.Console = (*console)(nil)
@@ -91,6 +92,9 @@ func (c *console) Transaction() dbselectv1.TransactionState {
 	return c.tx
 }
 
+// RunCommits is engine.CommitTeller's.
+func (c *console) RunCommits() engine.RunCommits { return c.kept }
+
 func (c *console) Lost() bool {
 	return c.lost
 }
@@ -114,14 +118,16 @@ func (c *console) end(ctx context.Context, statement string) error {
 		_, err := c.conn.ExecContext(ctx, statement)
 		return err
 	}
+	c.kept = engine.RunCommits{}
 	var err error
 	if statement == "COMMIT" {
 		err = c.r.sendCommit(ctx, send)
+		c.kept.Some = err == nil
 	} else {
 		err = send(ctx)
 	}
 	c.refresh(ctx)
-	if c.lost && !errors.Is(err, engine.ErrCommitUnheard) {
+	if c.lost && !c.kept.Some && !errors.Is(err, engine.ErrCommitUnheard) {
 		return engine.ErrConnectionLost
 	}
 	return err
@@ -142,7 +148,12 @@ func (c *console) Close() {
 
 // refresh asks the connection for its transaction. A connection that cannot answer is lost.
 func (c *console) refresh(ctx context.Context) {
-	tx, err := c.r.kit.Transaction(context.WithoutCancel(ctx), c.conn)
+	var tx dbselectv1.TransactionState
+	// A connection that did not answer a commit is not waited for again.
+	err := engine.ErrConnectionLost
+	if !c.kept.Unheard {
+		tx, err = c.r.kit.Transaction(context.WithoutCancel(ctx), c.conn)
+	}
 	if err != nil {
 		c.lost, c.tx = true, dbselectv1.TransactionState_TRANSACTION_STATE_NONE
 		_ = c.conn.Raw(func(any) error { return driver.ErrBadConn })
@@ -160,6 +171,7 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	if c.lost {
 		return engine.ErrConnectionLost
 	}
+	c.kept = engine.RunCommits{}
 	r := c.r
 	syntax, binder := r.kit.Syntax, r.kit.Binder
 	if r.kit.SyntaxOf != nil {
@@ -208,7 +220,12 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 			return r.runReadOnly(qctx, c.conn, run, index, bound.SQL, args, p, bound.Send(send))
 		}
 		return engine.Repeat(it, index, bound.Send(send), func(send engine.Send) error {
-			return r.runStatement(qctx, c.conn, run, index, bound.SQL, args, p, !idle || index > 0 || it.Repeat > 1, send)
+			ctx := c.kept.Typed(qctx, r.commits(c.conn, bound.SQL, binder.Syntax, p))
+			err := r.runStatement(ctx, c.conn, run, index, bound.SQL, args, p, !idle || index > 0 || it.Repeat > 1, send)
+			if errors.Is(err, errEnded) {
+				return nil
+			}
+			return err
 		})
 	}, func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error) {
 		if r.kit.SyntaxOf == nil || !it.Syntax().SetsModes(it.SQL) {
@@ -223,7 +240,7 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	if err != nil {
 		return err
 	}
-	cancelled := stopped && run.Cancelled(qctx)
+	cancelled := stopped && !c.kept.Unheard && run.Cancelled(qctx)
 	c.refresh(ctx)
 	return send(engine.Finished(start, cancelled, count, c.tx))
 }

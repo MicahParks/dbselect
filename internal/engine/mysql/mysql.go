@@ -358,6 +358,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		Affected:      affected,
 		Transaction:   transaction,
 		Describe:      describe,
+		Commits:       commits,
 		Ended:         sessionEnded,
 		Unmade:        unmade,
 		Empty:         empty,

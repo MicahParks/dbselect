@@ -185,6 +185,7 @@ func (c *conn) ExecContext(ctx context.Context, query string, args []driver.Name
 	if handled, err := c.control(ctx, query); handled {
 		return driver.ResultNoRows, err
 	}
+	ctx, _ = engine.StopsWith(ctx)
 	exec := c.inner.(driver.ExecerContext)
 	if c.tx != nil {
 		result, err := exec.ExecContext(ctx, query, args)
@@ -196,7 +197,7 @@ func (c *conn) ExecContext(ctx context.Context, query string, args []driver.Name
 	result, err := exec.ExecContext(ctx, query, args)
 	if err != nil {
 		_ = c.end(ctx, false)
-		return nil, c.kept(err)
+		return nil, sqldb.NotKept{Err: c.kept(err)}
 	}
 	return result, c.kept(c.commit(ctx))
 }
@@ -205,6 +206,7 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 	if handled, err := c.control(ctx, query); handled {
 		return noRows{}, err
 	}
+	ctx, _ = engine.StopsWith(ctx)
 	queryer := c.inner.(driver.QueryerContext)
 	own := c.tx == nil
 	if own {
@@ -216,6 +218,7 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 	if err != nil {
 		if own {
 			_ = c.end(ctx, false)
+			return nil, sqldb.NotKept{Err: c.kept(err)}
 		}
 		return nil, c.kept(err)
 	}

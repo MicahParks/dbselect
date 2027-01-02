@@ -1,12 +1,14 @@
 package mcpserver
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 func started(index uint32) *dbselectv1.ExecuteQueryResponse {
@@ -126,5 +128,25 @@ func TestCollectorResultSets(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A time limit's own text does not take the place of what the run says of a commit.
+func TestCollectorEnded(t *testing.T) {
+	stopped := errors.New("the SQL ran past the timeout and was stopped.")
+	for said, want := range map[string]string{
+		"the statement was cancelled":                       stopped.Error(),
+		"the statement was cancelled: " + engine.KeptByThen: stopped.Error() + " Note: " + engine.KeptByThen + ".",
+		engine.ErrCommitUnheard.Error() + " (EOF)":          engine.ErrCommitUnheard.Error() + " (EOF)",
+	} {
+		c := collector{limit: 10, maxRows: 10}
+		for _, event := range []*dbselectv1.ExecuteQueryResponse{started(0), failedAt(0, said)} {
+			if err := c.send(event); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if results, err := c.ended(stopped); err != nil || results[0].Error != want {
+			t.Errorf("%q, %v, want %q", results[0].Error, err, want)
+		}
 	}
 }

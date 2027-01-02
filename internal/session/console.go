@@ -20,7 +20,15 @@ var (
 	// ErrTransactionEnded is a tab's transaction the server ended. The tab's next request is refused with it once,
 	// so a COMMIT is never taken for one with what was rolled back.
 	ErrTransactionEnded = errors.New("this tab's transaction was rolled back")
+	// errEndedInPart is one whose run held a statement that commits, before or as the connection was lost.
+	errEndedInPart = endedError("this tab's transaction ended when the connection to the database was lost: what the run had committed by then is kept, and the rest was rolled back. Run again to go on without it")
 )
+
+// endedError is an ErrTransactionEnded in words of its own.
+type endedError string
+
+func (e endedError) Error() string        { return string(e) }
+func (e endedError) Is(target error) bool { return target == ErrTransactionEnded }
 
 // openConsole is a query tab's console, from its first run until the tab closes. Its connection is opened on the
 // first request that needs one, and dropped when the server ends it.
@@ -99,7 +107,7 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 		o.console = nil
 	case o.console.Lost():
 		if before != dbselectv1.TransactionState_TRANSACTION_STATE_NONE && !errors.Is(err, engine.ErrCommitUnheard) {
-			o.ended = fmt.Errorf("%w when the connection to the database was lost, unless a COMMIT was under way: run again to go on without it", ErrTransactionEnded)
+			o.ended = lostWith(o.console)
 		}
 		o.console.Close()
 		o.console = nil
@@ -112,6 +120,22 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 		o.database.Store(nil)
 	}
 	return err
+}
+
+// lostWith is why the tab's transaction ended with console's connection, nil where the run has said that whether it was
+// committed is not known.
+func lostWith(console engine.Console) error {
+	teller, ok := console.(engine.CommitTeller)
+	if !ok {
+		return fmt.Errorf("%w when the connection to the database was lost, unless a COMMIT was under way: run again to go on without it", ErrTransactionEnded)
+	}
+	switch run := teller.RunCommits(); {
+	case run.Unheard:
+		return nil
+	case run.Some:
+		return errEndedInPart
+	}
+	return fmt.Errorf("%w when the connection to the database was lost: run again to go on without it", ErrTransactionEnded)
 }
 
 func txOf(console engine.Console) dbselectv1.TransactionState {

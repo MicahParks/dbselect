@@ -23,7 +23,7 @@ func (r *Runner) failer(ctx context.Context, run *engine.Running, index uint32, 
 	return func(err error) error {
 		qe := r.kit.Describe(err)
 		if run.Cancelled(ctx) && !errors.Is(err, engine.ErrCommitUnheard) {
-			message := "the statement was cancelled"
+			message := engine.StoppedText(ctx)
 			if errors.Is(err, engine.ErrConnectionLost) {
 				message += ": " + err.Error()
 			}
@@ -106,11 +106,15 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 			return r.runTyped(ctx, conn, run, index, query, args, convert, send)
 		}
 	}
-	fail := r.failer(ctx, run, index, query, send)
 	start := time.Now()
+	fail := r.settled(ctx, conn, run, index, Verb(query), start, send, r.failer(ctx, run, index, query, send))
+	if engine.CommitsOf(ctx) == engine.IsCommit {
+		return r.commitTyped(ctx, conn, index, query, start, fail, send)
+	}
 	if verb := Verb(query); slices.Contains(r.kit.ExecVerbs, verb) && (r.kit.Returns == nil || !r.kit.Returns(query)) {
 		return r.runExec(ctx, conn, index, query, args, verb, start, fail, send)
 	}
+	p = p.Counted(query, r.kit.Syntax)
 	// limit ends the statement's read. p.CountLimit counts every result set's rows and stops the statement on the
 	// server. Without it a statement that only reads has each result set end at the rows a run keeps: its cursor is
 	// closed, or the statement stopped where the driver would read a cursor to its end to close it.
@@ -127,7 +131,7 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	// stop ends the statement on the server and keeps the connection.
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
-	rows, done, err := open(context.WithValue(sctx, rowsReadKey{}, limit.rows), conn, r.kit.Prepares, query, args)
+	rows, done, err := open(r.sent(context.WithValue(sctx, rowsReadKey{}, limit.rows)), conn, r.kit.Prepares, query, args)
 	if err != nil && r.kit.Empty != nil && r.kit.Empty(err) {
 		return send(dbselectv1.ExecuteQueryResponse_builder{Done: dbselectv1.StatementDone_builder{Index: proto.Uint32(index), CommandTag: proto.String(""), DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds()))}.Build()}.Build())
 	}
@@ -231,8 +235,8 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	if sets > 0 {
 		tag = fmt.Sprintf("%s %d", verb, total)
 	} else {
-		n, err := r.kit.Affected(ctx, conn, verb)
-		if err != nil {
+		n, err := r.kit.Affected(context.WithoutCancel(ctx), conn, verb)
+		if err != nil && engine.CommitsOf(ctx) == engine.CommitsNothing {
 			return fail(err)
 		}
 		if n > 0 {
@@ -352,7 +356,7 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 
 // runExec runs a statement that returns no rows through Exec, whose result counts the rows it changed.
 func (r *Runner) runExec(ctx context.Context, conn *sql.Conn, index uint32, query string, args []any, verb string, start time.Time, fail func(error) error, send engine.Send) error {
-	result, err := conn.ExecContext(ctx, query, args...)
+	result, err := conn.ExecContext(r.sent(ctx), query, args...)
 	if err != nil {
 		return fail(err)
 	}

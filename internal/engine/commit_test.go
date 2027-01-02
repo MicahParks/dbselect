@@ -24,7 +24,7 @@ func TestCommit(t *testing.T) {
 		"one answered late":                     {after: limit * 10, took: limit * 10},
 		"one refused late":                      {after: limit * 10, answer: refused, want: refused, took: limit * 10},
 		"one whose connection is lost":          {after: limit / 2, answer: errors.New("EOF"), want: ErrCommitUnheard, took: limit / 2},
-		"one never answered":                    {want: ErrCommitUnheard, took: limit + commitWait},
+		"one never answered":                    {want: ErrCommitUnheard, took: limit + CommitWait},
 		"one whose time was over before it was": {over: true, want: context.DeadlineExceeded, took: limit},
 	} {
 		t.Run(name, func(t *testing.T) {

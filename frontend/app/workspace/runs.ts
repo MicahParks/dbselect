@@ -56,6 +56,8 @@ export interface StatementRun {
   scripted: boolean;
   /** refused is the one a run was refused for before it began: nothing ran. */
   refused?: boolean;
+  /** unheard is one the database gave no answer to, whose changes it may have kept. */
+  unheard?: boolean;
   /** plan is the statement's plan when it ran under EXPLAIN, in place of rows. */
   plan?: Plan;
   /** parameters are the names of the values it was bound, of its run's. */
@@ -421,6 +423,7 @@ class RunStore {
                 status: "failed",
                 error: event.event.value.error,
                 refused: event.event.value.refused,
+                unheard: event.event.value.unheard,
               },
               true,
             );

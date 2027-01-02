@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 type typeInfo struct {
@@ -89,6 +90,12 @@ func (d *DB) typesBeside(ctx context.Context, oids []uint32) (map[uint32]typeInf
 	types, missing := d.types.known(oids)
 	if len(missing) == 0 || d.params.OneConnection {
 		return types, nil
+	}
+	if engine.CommitsOf(ctx) != engine.CommitsNothing {
+		// A cancel does not take the answer of what may have been committed for want of a type's name.
+		var done context.CancelFunc
+		ctx, done = context.WithTimeout(context.WithoutCancel(ctx), cancelFor)
+		defer done()
 	}
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {

@@ -35,7 +35,7 @@ var raw = map[string]string{
 	"DB.BeginImport": byDialect, "importer.Insert": byDialect, "importer.ask": byDialect, "dataConn.copyInto": byDialect,
 
 	"DB.ApplyDDL": theirs, "remaking.ApplyDDL": theirs, "PostgreSQL.planRemake": theirs, "one": theirs, "assessing.typeOf": theirs, "assessing.volatile": theirs,
-	"DB.runStatement": theirs, "DB.runReadOnly": theirs, "DB.readLimited": theirs, "DB.explain": theirs, "explain": theirs, "DB.copyIn": theirs, "DB.describeTypes": theirs,
+	"DB.runStatement": theirs, "DB.commitTyped": theirs, "DB.runReadOnly": theirs, "DB.readLimited": theirs, "DB.explain": theirs, "explain": theirs, "DB.copyIn": theirs, "DB.describeTypes": theirs,
 
 	"DB.cockroachApplyDDL": "CockroachDB's alone", "DB.cockroachBack": "CockroachDB's alone", "DB.cockroachOwed": "CockroachDB's alone", "DB.cockroachCancel": "CockroachDB's alone", "DB.begin": "CockroachDB's alone",
 }

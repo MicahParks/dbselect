@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -155,7 +156,11 @@ func Finished(start time.Time, cancelled bool, statements int, tx dbselectv1.Tra
 // Fail sends the refusal of the statement at index as its event and returns ErrStop, or send's error.
 func Fail(send Send, index uint32, qe *dbselectv1.QueryError) error {
 	err := send(dbselectv1.ExecuteQueryResponse_builder{
-		Failed: dbselectv1.StatementFailed_builder{Index: proto.Uint32(index), Error: qe}.Build(),
+		Failed: dbselectv1.StatementFailed_builder{
+			Index:   proto.Uint32(index),
+			Error:   qe,
+			Unheard: proto.Bool(strings.HasPrefix(qe.GetMessage(), ErrCommitUnheard.Error())),
+		}.Build(),
 	}.Build())
 	if err != nil {
 		return err

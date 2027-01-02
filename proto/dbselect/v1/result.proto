@@ -255,6 +255,8 @@ message StatementFailed {
   QueryError error = 2;
   // refused is a run dbselect refused before its first statement, for this one.
   bool refused = 8;
+  // unheard is a statement the database gave no answer to, whose changes it may have kept.
+  bool unheard = 9;
 }
 
 message QueryDone {

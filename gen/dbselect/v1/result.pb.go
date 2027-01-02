@@ -3500,6 +3500,7 @@ type StatementFailed struct {
 	xxx_hidden_Index       uint32                 `protobuf:"varint,1,opt,name=index"`
 	xxx_hidden_Error       *QueryError            `protobuf:"bytes,2,opt,name=error"`
 	xxx_hidden_Refused     bool                   `protobuf:"varint,8,opt,name=refused"`
+	xxx_hidden_Unheard     bool                   `protobuf:"varint,9,opt,name=unheard"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -3552,9 +3553,16 @@ func (x *StatementFailed) GetRefused() bool {
 	return false
 }
 
+func (x *StatementFailed) GetUnheard() bool {
+	if x != nil {
+		return x.xxx_hidden_Unheard
+	}
+	return false
+}
+
 func (x *StatementFailed) SetIndex(v uint32) {
 	x.xxx_hidden_Index = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *StatementFailed) SetError(v *QueryError) {
@@ -3563,7 +3571,12 @@ func (x *StatementFailed) SetError(v *QueryError) {
 
 func (x *StatementFailed) SetRefused(v bool) {
 	x.xxx_hidden_Refused = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *StatementFailed) SetUnheard(v bool) {
+	x.xxx_hidden_Unheard = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *StatementFailed) HasIndex() bool {
@@ -3587,6 +3600,13 @@ func (x *StatementFailed) HasRefused() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *StatementFailed) HasUnheard() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *StatementFailed) ClearIndex() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Index = 0
@@ -3601,6 +3621,11 @@ func (x *StatementFailed) ClearRefused() {
 	x.xxx_hidden_Refused = false
 }
 
+func (x *StatementFailed) ClearUnheard() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Unheard = false
+}
+
 type StatementFailed_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -3608,6 +3633,8 @@ type StatementFailed_builder struct {
 	Error *QueryError
 	// refused is a run dbselect refused before its first statement, for this one.
 	Refused *bool
+	// unheard is a statement the database gave no answer to, whose changes it may have kept.
+	Unheard *bool
 }
 
 func (b0 StatementFailed_builder) Build() *StatementFailed {
@@ -3615,13 +3642,17 @@ func (b0 StatementFailed_builder) Build() *StatementFailed {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Index != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Index = *b.Index
 	}
 	x.xxx_hidden_Error = b.Error
 	if b.Refused != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
 		x.xxx_hidden_Refused = *b.Refused
+	}
+	if b.Unheard != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Unheard = *b.Unheard
 	}
 	return m0
 }
@@ -5526,11 +5557,12 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value\x12)\n" +
 	"\x04unit\x18\x03 \x01(\x0e2\x15.dbselect.v1.PlanUnitR\x04unit\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\x01R\x05total\"p\n" +
+	"\x05total\x18\x04 \x01(\x01R\x05total\"\x8a\x01\n" +
 	"\x0fStatementFailed\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12-\n" +
 	"\x05error\x18\x02 \x01(\v2\x17.dbselect.v1.QueryErrorR\x05error\x12\x18\n" +
-	"\arefused\x18\b \x01(\bR\arefused\"\xbc\x01\n" +
+	"\arefused\x18\b \x01(\bR\arefused\x12\x18\n" +
+	"\aunheard\x18\t \x01(\bR\aunheard\"\xbc\x01\n" +
 	"\tQueryDone\x12\x1c\n" +
 	"\tcancelled\x18\x01 \x01(\bR\tcancelled\x12?\n" +
 	"\vtransaction\x18\x02 \x01(\x0e2\x1d.dbselect.v1.TransactionStateR\vtransaction\x12'\n" +

@@ -15,6 +15,7 @@ import (
 	"zombiezen.com/go/sqlite"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 const busyFor = 5 * time.Second
@@ -80,6 +81,7 @@ type conn struct {
 
 // begin readies the connection for a statement, and end lets its context go.
 func (c *conn) begin(ctx context.Context) {
+	ctx, _ = engine.StopsWith(ctx)
 	c.raw.SetInterrupt(ctx.Done())
 	if c.hosted != nil {
 		c.hosted.Begin(ctx)

@@ -168,8 +168,8 @@ type ExecParams struct {
 	Vouched bool
 	// Single refuses SQL of more than one statement with ErrManyStatements.
 	Single bool
-	// CountLimit stops a statement once its result passes that many rows: the count it reports is then capped.
-	// Zero counts every row.
+	// CountLimit stops a statement that only reads once its result passes that many rows: the count it reports is then
+	// capped. Zero counts every row.
 	CountLimit int
 	// Explain runs each statement under EXPLAIN, on an Explainer. ANALYZE executes it and takes back what it did.
 	Explain dbselectv1.ExplainMode

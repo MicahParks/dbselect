@@ -325,6 +325,10 @@ func (d *PostgreSQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send 
 	case returnsCursor(c.Routine, args):
 		begin, end = []string{"BEGIN"}, []string{"COMMIT"}
 	}
+	var kept engine.RunCommits
+	if begin == nil {
+		qctx = kept.Typed(qctx, routineCommits(c.Routine))
+	}
 	start := time.Now()
 	stopped, err := engine.EachStatement([]sqlsplit.Statement{{SQL: sql, Length: len([]rune(sql))}}, send.Event, func(index uint32, sql string) error {
 		fail := failer(qctx, index, func(event *dbselectv1.ExecuteQueryResponse) error {
@@ -359,7 +363,7 @@ func (d *PostgreSQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send 
 	if err != nil {
 		return err
 	}
-	return send.Event(engine.Finished(start, stopped && run.Cancelled(qctx), 1, dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
+	return send.Event(engine.Finished(start, stopped && !kept.Unheard && run.Cancelled(qctx), 1, dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
 }
 
 // call runs the call and sends what it hands back: a set of rows as a result, one row of values as outputs, and

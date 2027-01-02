@@ -1,6 +1,7 @@
 package oracle
 
 import (
+	"cmp"
 	"context"
 	"database/sql/driver"
 	"errors"
@@ -33,7 +34,8 @@ const (
 // that waits for another session's lock reads as its server looks for it now and then: never, in effect, where
 // BREAK_POLL_SKIP is high, as Oracle's container images have it. So a second session stops the statement, where the
 // login has ALTER SYSTEM, and else the connection is closed under a statement whose transaction Oracle then rolls back.
-// Under any other it is closed only where Oracle stopped the statement, or can't be reached, and no answer came.
+// Under any other it is closed only where Oracle stopped the statement, or can't be reached, and no answer came. One whose
+// answer must be known has engine.CommitWait for it, and its connection is then closed whatever it is.
 type watched struct {
 	*goora.Connection
 	connector connector
@@ -78,6 +80,10 @@ func (c *watched) ExecContext(ctx context.Context, query string, args []driver.N
 		c.bytewise.Store(true)
 	}
 	result, err := c.Connection.ExecContext(ctx, query, args)
+	if result != nil {
+		// The statement is done, and what failed is the close of its cursor, as by a break that came after the answer.
+		err = nil
+	}
 	if err == nil && query != bytesSession && strings.HasPrefix(query, ownSession) {
 		c.bytewise.Store(false)
 	}
@@ -127,8 +133,13 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 	if engine.Committing(ctx) {
 		return c.answeredBy(ctx)
 	}
+	ctx, hear := engine.StopsWith(ctx)
 	if ctx.Done() == nil {
 		return func(err error) error { return err }
+	}
+	stopped := func() {}
+	if hear {
+		stopped = c.stoppedBy(ctx)
 	}
 	returned, over := context.WithCancel(context.Background())
 	canceled, heard := false, true
@@ -144,14 +155,18 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 			return
 		}
 		canceled, heard = c.cancel(returned)
-		wait := severAfter - cancelAfter
-		if !c.undone(query) {
-			if c.connector.refused.Load() {
-				return
-			}
+		var wait time.Duration
+		switch {
+		case hear:
+			wait = engine.CommitWait - cancelAfter
+		case c.undone(query):
+			wait = severAfter - cancelAfter
+		case c.connector.refused.Load():
+			return
+		default:
 			wait = unheardAfter
 		}
-		if c.kept || !outlasts(returned, wait) {
+		if !hear && c.kept || !outlasts(returned, wait) {
 			return
 		}
 		c.severed.Store(true)
@@ -160,9 +175,10 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 	return func(err error) error {
 		over()
 		<-done
+		stopped()
 		switch {
 		case c.severed.Load():
-			return ctx.Err()
+			return cmp.Or(ctx.Err(), err, driver.ErrBadConn)
 		case canceled:
 			// A cancel that came as the statement ended is kept for the next one.
 			_, _ = c.Connection.ExecContext(context.Background(), "BEGIN NULL; END;", nil)

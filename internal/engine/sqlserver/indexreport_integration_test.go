@@ -35,7 +35,7 @@ var reportSchema = []string{
 }
 
 func TestIndexReport(t *testing.T) {
-	eachOwned(t, func(t *testing.T, _, url string) {
+	eachAlone(t, func(t *testing.T, _, url string) {
 		found := []string{
 			"+duplicate twin_f for read_f", "+duplicate twin_c for t_c", "+redundant start_e for near_include",
 			"+foreign_key t_parent_id_idx", "+foreign_key t_parent_code_idx", "+invalid disabled_b",

@@ -262,6 +262,8 @@ type holding struct {
 	mu   sync.Mutex
 	way  heldAnswer
 	seen func()
+	// answered is called, where it is set, once the server has answered what is held.
+	answered func()
 	// told is how many commits were about to be sent, of which the first passes are not meant.
 	told, passes int
 }
@@ -363,7 +365,11 @@ func (h *holding) pass(client net.Conn, server string) {
 		if err != nil {
 			return
 		}
-		switch heldAnswer(held.Swap(int64(passed))) {
+		way := heldAnswer(held.Swap(int64(passed)))
+		if way != passed && h.answered != nil {
+			h.answered()
+		}
+		switch way {
 		case late:
 			time.Sleep(time.Second)
 		case lost:

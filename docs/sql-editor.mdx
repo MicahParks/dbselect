@@ -139,6 +139,17 @@ To turn the question and the underline off, turn off **Ask before an UPDATE or D
 
 While a statement runs, the end of the toolbar counts its seconds and offers **Cancel**, which stops it. Cancelling doesn't end the tab's transaction. A statement you cancelled shows **Cancelled**, not an error.
 
+Nothing stops a commit once the database has it. So if you cancel a `COMMIT`, or a write outside a transaction, dbSelect waits up to 30 seconds for the database's answer. The result then shows what happened:
+
+| The database                                        | The result shows                                              |
+| --------------------------------------------------- | ------------------------------------------------------------- |
+| finished before the cancel reached it               | its usual result                                              |
+| stopped the statement                               | **Cancelled**                                                 |
+| stopped a call, a block, or a batch that may commit | **Cancelled**, and that what it had committed by then is kept |
+| gave no answer                                      | **The changes may have been kept**                            |
+
+If the changes may have been kept, read the rows before you run the statement again. The same goes for a time limit, and for a connection that's lost while a statement commits.
+
 ### Fix a failed statement
 
 A failed statement's result shows the database's error with its code, detail, and hint. A button beside it copies it all.
@@ -302,7 +313,9 @@ While the transaction is open, the toolbar shows **Transaction open** with **Com
   alt="A query tab with Transaction open, Commit, and Rollback on its toolbar, and a result of 11 rows affected."
 />
 
-If a failed statement leaves the database taking nothing but a rollback, as PostgreSQL® does, the toolbar shows **Transaction failed** with **Rollback** only. A refused commit or rollback shows the reason above the results. If the database doesn't answer a commit, such as when the connection is lost, the reason says that the changes may have been kept: read the rows before you run the statements again.
+If a failed statement leaves the database taking nothing but a rollback, as PostgreSQL® does, the toolbar shows **Transaction failed** with **Rollback** only. A refused commit or rollback shows the reason above the results.
+
+If the database doesn't answer a commit, such as when the connection is lost, the changes may have been kept. The reason says so, or the result of a `COMMIT` you ran ([Stop a statement](#stop-a-statement)). Read the rows before you run the statements again.
 
 An idle transaction is rolled back, so a forgotten tab doesn't hold locks:
 

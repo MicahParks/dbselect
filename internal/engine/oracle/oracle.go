@@ -289,6 +289,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		ExecVerbs:     []string{"INSERT", "UPDATE", "DELETE", "MERGE"},
 		Transaction:   transaction,
 		Describe:      describe,
+		Commits:       commits,
 		Ended:         sessionEnded,
 		Offset:        offset,
 		MaxParams:     maxParams,

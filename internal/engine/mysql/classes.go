@@ -47,6 +47,7 @@ func (c *classes) set(rows []*dbselectv1.Row) {
 type console struct {
 	engine.Console
 	engine.Transactor
+	engine.CommitTeller
 }
 
 // Console opens a query tab's console.
@@ -55,7 +56,7 @@ func (d *DB) Console(ctx context.Context) (engine.Console, error) {
 	if err != nil {
 		return nil, err
 	}
-	return console{opened, opened.(engine.Transactor)}, nil
+	return console{opened, opened.(engine.Transactor), opened.(engine.CommitTeller)}, nil
 }
 
 func (c console) Execute(ctx context.Context, p engine.ExecParams, send engine.Send) error {
