@@ -85,6 +85,8 @@ type step struct {
 	keys     bool
 	// also are the places of the foreign keys that change with a key.
 	also []int
+	// alone is a table's change planned apart from its others, for what has to come before it or after.
+	alone bool
 }
 
 // KeyDeclarer is an engine that adds no key to a table that exists but by making it again, and lets a new table
@@ -141,8 +143,9 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 		return nil, err
 	}
 	replacer, replaces := db.(Replacer)
+	var gaps []gap
 	if replaces {
-		if steps, err = replacing(ctx, db, comparison, schema, steps); err != nil {
+		if steps, gaps, err = replacing(ctx, db, comparison, schema, steps); err != nil {
 			return nil, err
 		}
 	}
@@ -278,6 +281,9 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 			out = append(out, changing(remake.Make, lastRetyped)...)
 		}
 	}
+	for _, g := range gaps {
+		apart(out, g.drop, g.add, replacer.Owes(schema, g.table, g.replaces))
+	}
 	out = append(out, owning(db, schema, changes)...)
 	return inSession(ctx, db, append(out, last...))
 }
@@ -337,10 +343,11 @@ func StaysApplied(stmts []Statement, applied int) int {
 func Warnings(stmts []Statement) []string {
 	var out []string
 	for _, st := range stmts {
-		if st.Save == nil {
-			continue
+		said := st.Loses
+		if st.Save != nil {
+			said = slices.Concat(said, st.Save.Warnings)
 		}
-		for _, w := range st.Save.Warnings {
+		for _, w := range said {
 			if !slices.Contains(out, w) {
 				out = append(out, w)
 			}
@@ -514,6 +521,8 @@ func groupOf(s step, whole bool) string {
 		kind = fmt.Sprint("one ", s.one)
 	case s.replaces != nil:
 		kind = fmt.Sprint("replaced ", s.place)
+	case s.alone:
+		kind = fmt.Sprint("alone ", s.place)
 	case s.phase == phaseRenameTables:
 		kind = "rename"
 	case whole:
@@ -522,8 +531,6 @@ func groupOf(s step, whole bool) string {
 		kind = "drop foreign keys"
 	case s.phase <= phaseDropKeys:
 		kind = "drop"
-	case s.phase == phaseReplace:
-		kind = "held foreign keys"
 	case s.phase == phaseForeignKeys:
 		kind = "foreign keys"
 	case s.phase >= phaseTriggers:

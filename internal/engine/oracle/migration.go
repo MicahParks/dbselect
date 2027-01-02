@@ -45,7 +45,7 @@ func (d *DB) MigrationWords() engine.MigrationWords {
 			return append(refuses(plan, changes), engine.Held(plan, changes, engine.Holding{Generated: true})...)
 		},
 		NotCompared: []string{
-			"how a table is partitioned", "an index's visibility and compression",
+			"how a table or an index is partitioned", "an index's visibility, compression, and PARALLEL", "a column's encryption", "annotations",
 		},
 	}
 }

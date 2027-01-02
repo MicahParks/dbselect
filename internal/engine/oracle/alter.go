@@ -220,10 +220,11 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			return "DROP CONSTRAINT " + quote(c.GetName()), nil
 		},
 	}
-	d.objects(ctx, &a, schema, name, changes)
+	owed := d.objects(ctx, &a, schema, name, changes)
 	stmts, err := a.Plan(changes)
 	for i := range stmts {
 		stmts[i].Uncut = stmts[i].Uncut || strings.HasPrefix(stmts[i].SQL, putsBack)
+		stmts[i].Owed = owed[stmts[i].SQL]
 		stmts[i].Change = places[stmts[i].Change]
 	}
 	if d.plan != nil {

@@ -9,7 +9,6 @@ import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { useLocation, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -27,7 +26,7 @@ import type {
 import { alarms, type Judged, loudest } from "~/impact/impact";
 import { ImpactChips, ImpactList, ImpactUnread, speaks } from "~/impact/impact-list";
 import { useImpact } from "~/impact/use-impact";
-import { client, queryErrorOf, stoppedTitle, unchangedTitle } from "~/lib/api";
+import { client, queryErrorOf, stoppedTitle, tookSomething, unchangedTitle } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { usePersistedNumber } from "~/lib/persist";
 import { invalidateCatalog } from "~/lib/session";
@@ -40,7 +39,7 @@ import { tabHref } from "~/workspace/store";
 import { ApplyDialog } from "./apply-dialog";
 import { CheckedCount, SqlToggle } from "./bar";
 import { type Migrated, useMigration } from "./migration-dialog";
-import { changesOf, changesRoutine } from "./model";
+import { changesOf, changesRoutine, replacesKey } from "./model";
 import { RoutineNotes } from "./routine-notes";
 import { tickCommands, Ticked, TickList, tickTools, useTicks } from "./ticks";
 
@@ -118,8 +117,9 @@ export function Differences({
   const planned = (signal?: AbortSignal) =>
     client.applySchemaChanges({ target, changes, validateOnly: true, remakeViews }, { signal });
   const plan = () => planned().then((response) => response.statements);
-  // A database that drops a routine to change it may lose its grants, which is said before anything is applied.
-  const weighed = picked.some(changesRoutine);
+  // What a routine or an index that is dropped to change it may lose, and a foreign key that is gone for a while, are
+  // said before anything is applied.
+  const weighed = picked.some((d) => changesRoutine(d) || (!transactional && replacesKey(d)));
 
   const statements = useQuery({
     queryKey: ["compare-plan", target, picked.map((d) => d.id), remakeViews],
@@ -266,7 +266,6 @@ export function Differences({
   ]);
 
   const refusal = queryErrorOf(apply.error);
-  const lost = apply.error instanceof ConnectError && apply.error.code === Code.DataLoss;
   return (
     <>
       <Toolbar label="Differences" items={items} end={<Ticked ticks={ticks} />} />
@@ -286,8 +285,8 @@ export function Differences({
             {apply.error && (
               <ErrorCallout
                 title={
-                  lost
-                    ? `A function or a procedure of ${targetName} was dropped and could not be put back`
+                  tookSomething(apply.error)
+                    ? `${targetName} may be without something that a change dropped`
                     : (refusal?.applied ?? 0) > 0
                       ? stoppedTitle(
                           apply.error,

@@ -1,6 +1,7 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
+import type { TableChangeSchema } from "~/gen/dbselect/v1/table_change_pb";
 import {
   DifferenceAction,
   SchemaDifferenceSchema,
@@ -22,6 +23,7 @@ import {
   matching,
   partOf,
   remakes,
+  replacesKey,
   setAll,
   ticked,
 } from "./model";
@@ -131,6 +133,30 @@ describe("a function", () => {
     expect([changed, made].map(remakes)).toEqual([true, false]);
     expect([changed, made].map(changesRoutine)).toEqual([true, false]);
     expect([changed, made].map(makesRoutine)).toEqual([false, true]);
+  });
+});
+
+describe("replacesKey", () => {
+  it("is a key or an index that changes, not one that is only dropped or new", () => {
+    const altering = (
+      ...changes: NonNullable<MessageInitShape<typeof TableChangeSchema>["change"]>[]
+    ) =>
+      difference({
+        change: {
+          change: {
+            case: "alterTable",
+            value: { name: "pets", changes: changes.map((change) => ({ change })) },
+          },
+        },
+      });
+    const dropKey = { case: "dropConstraint", value: { name: "k" } } as const;
+    const addKey = { case: "addConstraint", value: { name: "k" } } as const;
+    const dropIndex = { case: "dropIndex", value: "i" } as const;
+    const addIndex = { case: "addIndex", value: { name: "i" } } as const;
+    expect(replacesKey(altering(dropKey, addKey))).toBe(true);
+    expect(replacesKey(altering(dropIndex, addIndex))).toBe(true);
+    expect(replacesKey(altering(dropKey))).toBe(false);
+    expect(replacesKey(altering(addIndex))).toBe(false);
   });
 });
 

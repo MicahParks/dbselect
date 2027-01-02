@@ -170,6 +170,10 @@ func (s *Service) applyDDL(ctx context.Context, conn *session.Conn, applier engi
 			return withQueryError(connect.NewError(connect.CodeDataLoss, lost.Error()),
 				dbselectv1.QueryError_builder{Message: proto.String(lost.Error()), Applied: proto.Uint32(uint32(applied))}.Build())
 		}
+		if left, ok := errors.AsType[*engine.LeftOut](err); ok {
+			return withQueryError(connect.NewError(connect.CodeDataLoss, left.Error()),
+				dbselectv1.QueryError_builder{Message: proto.String(left.Error()), Applied: proto.Uint32(uint32(applied))}.Build())
+		}
 		if qe := conn.DB.Describe(err); qe != nil {
 			if refused, ok := errors.AsType[*engine.RoutineRefused](err); ok && refused.What != "" {
 				qe.SetMessage(refused.What + ": " + qe.GetMessage())

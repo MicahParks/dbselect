@@ -28,7 +28,7 @@ func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, e
 			end = func() { r.release(conn) }
 		}
 		for applied, st := range stmts {
-			if ctx.Err() != nil {
+			if ctx.Err() != nil && !st.Follows {
 				return applied, ctx.Err()
 			}
 			runs := ctx

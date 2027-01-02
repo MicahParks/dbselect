@@ -218,9 +218,11 @@ What the target lacks is made. Schema compare leaves out grants, owners, and the
 | MySQL      | A view's definer, and an index's comment and visibility                                                                                                                                                                   |
 | MariaDB    | As MySQL                                                                                                                                                                                                                  |
 | SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, how long a history is kept, the description of an index, a constraint, or a trigger, and whether a trigger runs first or last |
-| Oracle     | How a table is partitioned, an index's visibility and compression, and the number an identity column starts at                                                                                                            |
+| Oracle     | Partitions, an index's visibility, compression, and `PARALLEL`, encryption, annotations, and where an identity starts                                                                                                     |
 
-A change that makes an index again on SQL Server or Oracle keeps the target's own compression, tablespace or filegroup, and the rest.
+A change that makes an index again on SQL Server or Oracle keeps the target's own compression, tablespace or filegroup, and the rest. An Oracle index that can't keep its partitions is named before you apply.
+
+A new Oracle table or column is made without the source's encryption and annotations. Add those yourself.
 
 Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
 

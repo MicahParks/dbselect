@@ -2,6 +2,7 @@ package oracle
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"slices"
 	"strconv"
@@ -22,7 +23,10 @@ const indexSettings = `CASE WHEN i.index_type LIKE '%NORMAL%' OR i.index_type LI
                    (SELECT t.tablespace_name FROM sys.all_tables t WHERE t.owner = i.table_owner AND t.table_name = i.table_name))
               THEN 'TABLESPACE "' || i.tablespace_name || '"' END END`
 
-const unseen = "INVISIBLE"
+const (
+	unseen     = "INVISIBLE"
+	asItsTable = "LOCAL"
+)
 
 // indexClauses are the settings of an index that the one in its place can have. unique is one that refuses a value it
 // has, and key one that a constraint makes.
@@ -32,7 +36,7 @@ func indexClauses(was *dbselectv1.Index, columns []string, unique, key bool) []s
 		prefix, compressed := strings.CutPrefix(s, "COMPRESS ")
 		n, err := strconv.Atoi(prefix)
 		switch {
-		case s == "LOCAL" && unique && !(was.GetUnique() && !slices.ContainsFunc(was.GetColumns(), func(c string) bool { return !slices.Contains(columns, c) })):
+		case s == asItsTable && unique && !(was.GetUnique() && !slices.ContainsFunc(was.GetColumns(), func(c string) bool { return !slices.Contains(columns, c) })):
 			// Each partition of a unique one needs the columns that divide the table.
 			continue
 		case compressed && err == nil:
@@ -52,13 +56,58 @@ func indexClauses(was *dbselectv1.Index, columns []string, unique, key bool) []s
 	return out
 }
 
-// keyIndex is the index that a key made, which goes with it, and nil where it has none.
+// indexLoses says what an index made again on columns can't have of the one it replaces.
+func (d *DB) indexLoses(ctx context.Context, schema string, was *dbselectv1.Index, columns []string, unique bool) ([]string, error) {
+	if was == nil {
+		return nil, nil
+	}
+	if slices.Contains(was.GetSettings(), asItsTable) && !slices.Contains(indexClauses(was, columns, unique, false), asItsTable) {
+		return []string{"The index " + was.GetName() + " is made again without its partitions: a unique index can be divided as its table is only where it has the columns that divide the table."}, nil
+	}
+	if d.plan != nil {
+		return nil, nil
+	}
+	var own int
+	if err := d.one(ctx, "SELECT COUNT(*) FROM sys.all_part_indexes p WHERE p.owner = :1 AND p.index_name = :2 AND p.locality = 'GLOBAL'", schema, was.GetName()).Scan(&own); err != nil {
+		return nil, fmt.Errorf("failed to read the index's partitions: %w", err)
+	}
+	if own == 0 {
+		return nil, nil
+	}
+	return []string{"The index " + was.GetName() + " is made again without its partitions, which are its own and not its table's."}, nil
+}
+
+// degree is what gives a key's index the parallelism of the one it replaces, which no constraint's clause takes.
+func degree(was *dbselectv1.Index) string {
+	i := slices.IndexFunc(was.GetSettings(), func(s string) bool { return strings.HasPrefix(s, "PARALLEL") })
+	if i < 0 {
+		return ""
+	}
+	return was.GetSettings()[i]
+}
+
+const namedIndexSQL = `SELECT MAX(c.index_name) FROM sys.all_constraints c
+WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_name = :3 AND NVL(c.index_owner, c.owner) = c.owner`
+
+// keyIndex is the index that goes with a key, and nil where it has none. One of another name than the key's is known
+// only where the database is there to ask.
 func (d *DB) keyIndex(ctx context.Context, schema, table, key string) (*dbselectv1.Index, error) {
 	indexes := d.plan.Relation(table).GetIndexes()
 	if d.plan == nil {
 		var err error
 		if indexes, err = d.indexes(ctx, schema, table, []any{schema, table}); err != nil {
 			return nil, fmt.Errorf("failed to read the key's index: %w", err)
+		}
+		var index sql.NullString
+		if err := d.one(ctx, namedIndexSQL, schema, table, key).Scan(&index); err != nil {
+			return nil, fmt.Errorf("failed to read the key's index: %w", err)
+		}
+		if index.Valid && index.String != key {
+			alone, err := d.servesAlone(ctx, schema, table, key)
+			if err != nil || !alone {
+				return nil, err
+			}
+			key = index.String
 		}
 	}
 	i := slices.IndexFunc(indexes, func(i *dbselectv1.Index) bool { return i.GetName() == key })

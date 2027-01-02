@@ -111,7 +111,7 @@ func (s *Server) compareSchemas(ctx context.Context, _ *mcp.CallToolRequest, in 
 		for _, r := range engine.UncomparedRoutines(from, to) {
 			out.Uncompared = append(out.Uncompared, uncomparedOut{Name: r.GetName(), Reason: r.GetReason()})
 		}
-		out.Statements, out.Warnings = engine.Displays(stmts), engine.Warnings(stmts)
+		out.Statements, out.Warnings = engine.Displays(stmts), append(engine.Warnings(stmts), engine.Cautions(stmts)...)
 		return nil
 	})
 	return nil, out, err

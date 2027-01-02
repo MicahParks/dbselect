@@ -100,6 +100,7 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 	}
 	res := dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts), Warnings: engine.Warnings(stmts)}.Build()
 	if req.GetValidateOnly() {
+		res.SetWarnings(append(res.GetWarnings(), engine.Cautions(stmts)...))
 		return res, nil
 	}
 	if err := s.applyDDL(ctx, conn, schemaApplier{remake.Around(comparer), conn.DB}, stmts, false); err != nil {

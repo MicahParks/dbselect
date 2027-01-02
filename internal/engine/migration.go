@@ -296,6 +296,11 @@ func (f *MigrationFile) plan(ctx context.Context, offline func(*Blueprint) (Migr
 	if f.words.Opens != nil {
 		f.opens, f.why = f.words.Opens(plan, changes)
 	}
+	for _, st := range stmts {
+		for _, text := range st.Loses {
+			f.Gaps = append(f.Gaps, Gap{Kind: gapNotKept, Text: text})
+		}
+	}
 	if f.words.NotKept != nil {
 		for _, text := range f.words.NotKept(plan, changes) {
 			f.Gaps = append(f.Gaps, Gap{Kind: gapNotKept, Text: text})

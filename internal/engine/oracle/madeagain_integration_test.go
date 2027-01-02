@@ -1,6 +1,7 @@
 package oracle
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -92,6 +93,14 @@ func testMadeAgain(t *testing.T, s server) {
 		}
 		equal(what, trigger(), old)
 	}
+	// One that did not compile before stays so too, and nothing is said to be lost.
+	enginetest.Try(t, db, "CREATE TRIGGER again_br BEFORE INSERT ON again_t FOR EACH ROW BEGIN :NEW.b := before; END;")
+	err := change("AGAIN_T", enginetest.ReplaceTrigger("AGAIN_BR", "CREATE TRIGGER again_br BEFORE INSERT ON again_t FOR EACH ROW BEGIN :NEW.b := after; END;"))
+	if left, ok := errors.AsType[*engine.LeftOut](err); err == nil || ok || !strings.Contains(err.Error(), "AFTER") {
+		t.Errorf("a trigger that never compiled: %v %v", err, left)
+	}
+	equal("a trigger that never compiled", read(t, db, "SELECT COUNT(*) FROM user_source WHERE name = 'AGAIN_BR' AND text LIKE '%before;%'"), "1")
+	enginetest.Exec(t, db, "DROP TRIGGER again_br")
 	must(change("AGAIN_T", enginetest.ReplaceTrigger("AGAIN_TR", "CREATE TRIGGER again_tr BEFORE INSERT ON again_t FOR EACH ROW BEGIN :NEW.b := 'it''s new'; END;")))
 	if got := trigger(); !strings.Contains(got, "ENABLED VALID") || !strings.Contains(got, "it''s new") {
 		t.Errorf("the new trigger is %s", got)

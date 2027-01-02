@@ -144,6 +144,18 @@ func testMigration(t *testing.T, s server) {
 				New:    []string{"CREATE TABLE {schema}.other (id NUMBER(10))"},
 				ByHand: []string{"down table:T/options", "back up table:T/options"},
 			},
+			"an index that can't be divided as its table is": {
+				Old: []string{
+					"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10)) PARTITION BY HASH (id) (PARTITION one, PARTITION two)",
+					"CREATE UNIQUE INDEX {schema}.i ON {schema}.t (id) LOCAL",
+				},
+				New: []string{
+					"CREATE TABLE {schema}.t (id NUMBER(10), a NUMBER(10)) PARTITION BY HASH (id) (PARTITION one, PARTITION two)",
+					"CREATE UNIQUE INDEX {schema}.i ON {schema}.t (a)",
+				},
+				Says:  []string{"up: The index I is made again without its partitions"},
+				Loses: []string{`"LOCAL"`, `"settings": [`},
+			},
 			"invisible columns": {
 				Old: []string{
 					"CREATE TABLE {schema}.t (id NUMBER(10) PRIMARY KEY, a NUMBER(5) INVISIBLE, b NUMBER(5), c VARCHAR2(20) INVISIBLE DEFAULT 'x' NOT NULL)",

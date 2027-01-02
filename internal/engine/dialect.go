@@ -97,6 +97,13 @@ type Statement struct {
 	// Uncut is a statement that runs to its end once begun, whatever becomes of its context: cut short, it would leave
 	// the table without what it replaces.
 	Uncut bool
+	// Loses are what the statement takes and does not give back, which nothing else says: a sentence each.
+	Loses []string
+	// Owed are what the schema may lack where the statement is cut short all the same.
+	Owed []Owed
+	// Follows is a statement that runs once the one before it has, whatever becomes of its context: it gives back what
+	// that one took.
+	Follows bool
 }
 
 // ViewColumns are the names a view gives its columns, as they follow its name.

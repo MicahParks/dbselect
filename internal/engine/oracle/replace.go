@@ -207,7 +207,9 @@ func (d *DB) replaceIndex(ctx context.Context, schema, table string, r engine.Re
 	if beside.GetName() != name {
 		b.step("run(" + engine.Literal(index+"RENAME TO "+quote(name)) + ")")
 	}
-	return b.statement(), nil
+	out := b.statement()
+	out[0].Loses, err = d.indexLoses(ctx, schema, r.WasIndex, r.NewIndex.GetColumns(), r.NewIndex.GetUnique())
+	return out, err
 }
 
 // sameParts reports an index on the same columns in the same order.
@@ -224,6 +226,9 @@ func sameParts(was *dbselectv1.Index, now *dbselectv1.IndexSpec) bool {
 
 // PlanFits checks the rows before anything of a plan that the key is in goes.
 func (d *DB) PlanFits(schema, table string, key *dbselectv1.ConstraintSpec) (engine.Statement, bool) {
+	if key.GetKind() == ofForeign {
+		return fitsKey(schema, table, key)
+	}
 	check, ok := fits(schema, table, key)
 	st := engine.DDL("DECLARE\n  found NUMBER;\nBEGIN\n  " + check + ";\nEND;")
 	st.Checks = true

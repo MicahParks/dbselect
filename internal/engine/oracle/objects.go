@@ -37,9 +37,9 @@ const viewDDLSQL = `SELECT SYS.DBMS_METADATA.GET_DDL('VIEW', :1, :2) FROM sys.du
 
 // objects are the Alterer's hooks for comments, a view's query, and triggers, among a relation's changes. Each DDL
 // statement commits, so a trigger is dropped by a block that finds none no refusal, and Apply again after a refused
-// CREATE goes on.
-func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, changes []*dbselectv1.TableChange) {
-	rel := a.Rel
+// CREATE goes on. What it returns has what each block of them owes.
+func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string, changes []*dbselectv1.TableChange) map[string][]engine.Owed {
+	rel, owed := a.Rel, map[string][]engine.Owed{}
 	a.Syntax = sqlsplit.Oracle
 	a.Comment = func(column, comment string) ([]string, error) {
 		target := "COLUMN " + rel + "." + quote(column)
@@ -84,9 +84,12 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			return nil, fmt.Errorf("failed to read the view's definition: %w", err)
 		}
 		// Oracle writes FORCE itself, with which a view that no longer compiles is made again too.
-		replaced := func(now string) []string {
-			return []string{replaceView(ctx, schema, name, was, changes, now, ddl, viewKeys(rel, ddl))}
+		with := func(now string, keys []string) []string {
+			block := replaceView(ctx, schema, name, was, changes, now, ddl, keys)
+			owed[block] = viewOwes(ctx, schema, name, was, changes, keys)
+			return []string{block}
 		}
+		replaced := func(now string) []string { return with(now, viewKeys(rel, ddl)) }
 		if kept != nil {
 			return replaced(keptView(rel, kept, query)), nil
 		}
@@ -105,7 +108,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		if len(named) > 0 {
 			// Its keys are among them.
-			return []string{replaceView(ctx, schema, name, was, changes, strings.TrimSpace(head)+" AS\n"+strings.TrimRight(strings.TrimSpace(query), ";"), ddl, nil)}, nil
+			return with(strings.TrimSpace(head)+" AS\n"+strings.TrimRight(strings.TrimSpace(query), ";"), nil), nil
 		}
 		head = withoutColumns(head)
 		return replaced(strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")), nil
@@ -128,7 +131,8 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if err != nil {
 			return nil, err
 		}
-		if block, ok := replaceTrigger(schema, was, definition, changes); ok {
+		if block, owes, ok := replaceTrigger(schema, name, was, definition, changes); ok {
+			owed[block] = owes
 			return []string{block}, nil
 		}
 		stmts := []string{dropTrigger(quote(schema, trigger)), definition}
@@ -142,12 +146,14 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			if err != nil {
 				return nil, err
 			}
-			if block, ok := replaceTrigger(schema, was, definition, changes); ok {
+			if block, owes, ok := replaceTrigger(schema, name, was, definition, changes); ok {
+				owed[block] = owes
 				return []string{block}, nil
 			}
 		}
 		return append([]string{definition}, compiled(schema, definition)...), nil
 	}
+	return owed
 }
 
 // queryFirst is changes with a view's new query before the others, since the view's triggers go with the old one, and
@@ -369,14 +375,14 @@ func (d *DB) triggerNow(ctx context.Context, schema, table, trigger string) (*db
 
 // replaceTrigger is a block that replaces a trigger, and makes the old one again where the new one is refused or does
 // not compile. It leaves a trigger that has the new one's name alone. ok is false where there is none to replace, or
-// the new one's name cannot be read.
-func replaceTrigger(schema string, was *dbselectv1.Trigger, definition string, changes []*dbselectv1.TableChange) (block string, ok bool) {
+// the new one's name cannot be read. owed is what the table is without where the block is cut short.
+func replaceTrigger(schema, table string, was *dbselectv1.Trigger, definition string, changes []*dbselectv1.TableChange) (block string, owed []engine.Owed, ok bool) {
 	owner, trigger, named := triggerName(definition)
 	if owner == "" {
 		owner = schema
 	}
 	if was == nil || !named {
-		return "", false
+		return "", nil, false
 	}
 	back, taken, off := "", "", ""
 	disable := "\n    EXECUTE IMMEDIATE " + engine.Literal("ALTER TRIGGER "+quote(owner, trigger)+" DISABLE") + ";"
@@ -408,7 +414,7 @@ func replaceTrigger(schema string, was *dbselectv1.Trigger, definition string, c
     ` + runs(was.GetDefinition(), "    ") + back + `
     RAISE;
   END;
-END;`, true
+END;`, triggerOwes(schema, table, was, definition, off != ""), true
 }
 
 // triggerErrors reads what the compiler says of a trigger.
@@ -445,11 +451,18 @@ END;`}
 
 const uncompiled = "The trigger did not compile, so it was dropped: "
 
-// ApplyDDL is the runner's, but for the check a trigger is followed by: its refusal has dropped the trigger the
-// statement before it made, so that statement does not stay.
+// ApplyDDL is the runner's, but that what a statement cut short took is put back, and for the check a trigger is followed
+// by: its refusal has dropped the trigger the statement before it made, so that statement does not stay.
 func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
-	applied, err := d.Runner.ApplyDDL(ctx, stmts)
+	var sent sentTo
+	applied, err := d.Runner.ApplyDDL(context.WithValue(ctx, sentKey{}, &sent), stmts)
 	var refused *network.OracleError
+	if err != nil && applied < len(stmts) && len(stmts[applied].Owed) > 0 && sent.query == stmts[applied].SQL {
+		if errors.As(err, &refused) {
+			sent.session = ""
+		}
+		return applied, d.putBack(ctx, stmts[applied].Owed, sent.session, err)
+	}
 	if applied > 0 && errors.As(err, &refused) && refused.ErrCode == 20000 && strings.Contains(refused.ErrMsg, uncompiled) {
 		applied--
 	}

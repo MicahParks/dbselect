@@ -123,6 +123,8 @@ func follows(a, b *unit, first bool) (must, better bool) {
 	switch {
 	case !a.routine && !b.routine:
 		switch {
+		case a.steps[0].alone && b.steps[0].alone:
+			return first, false
 		case builds(a) && builds(b):
 			// A table is made or changed whatever became of another, but for the foreign keys, which come later.
 			return a.makes == b.makes && first, false

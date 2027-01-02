@@ -17,7 +17,7 @@ import { ChangesAppliedSchema } from "~/gen/dbselect/v1/schema_compare_pb";
 import { alarms, altering } from "~/impact/impact";
 import { BlocksLead, warnTitle } from "~/impact/impact-warning";
 import { useImpact } from "~/impact/use-impact";
-import { client, stoppedTitle, unchangedTitle } from "~/lib/api";
+import { client, stoppedTitle, tookSomething, unchangedTitle } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { useLasting } from "~/lib/lasting";
 import { invalidateCatalog } from "~/lib/session";
@@ -183,7 +183,7 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
           { signal },
         )
       ).warnings,
-    enabled: !transactional && replacesPrograms(changes),
+    enabled: !transactional && (replacesPrograms(changes) || replacesKeys(changes)),
     gcTime: 0,
     retry: false,
   });
@@ -282,14 +282,27 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
       ))}
       {refused ? (
         <ErrorCallout
-          title={stoppedTitle(
-            refused.error,
-            `${refused.applied} of ${refused.of} changes were applied and stay`,
-          )}
+          title={
+            tookSomething(refused.error)
+              ? `${name} may be without something that a change dropped`
+              : stoppedTitle(
+                  refused.error,
+                  `${refused.applied} of ${refused.of} changes were applied and stay`,
+                )
+          }
           error={refused.error}
         />
       ) : (
-        apply.error && <ErrorCallout title={unchangedTitle(apply.error)} error={apply.error} />
+        apply.error && (
+          <ErrorCallout
+            title={
+              tookSomething(apply.error)
+                ? `${name} may be without something that a change dropped`
+                : unchangedTitle(apply.error)
+            }
+            error={apply.error}
+          />
+        )
       )}
     </ChangesBar>
   );

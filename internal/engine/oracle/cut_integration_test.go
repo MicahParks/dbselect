@@ -1,6 +1,8 @@
 package oracle
 
 import (
+	"cmp"
+	"context"
 	"io"
 	"net"
 	"net/url"
@@ -15,8 +17,9 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-// cutter is a proxy that ends a connection some time after it has passed on a block with handlers.
+// cutter is a proxy that ends a connection some time after it has passed on a block with handlers, or what at is in.
 type cutter struct {
+	at string
 	// after is asked once the block is sent, and returns when the connection is to end.
 	after func()
 	reset bool
@@ -56,7 +59,7 @@ func (c *cutter) before(t *testing.T, raw string) string {
 			if _, err := conn.Write(buf[:n]); err != nil {
 				return
 			}
-			if strings.Contains(string(buf[:n]), "EXCEPTION WHEN OTHERS") && c.armed.Swap(false) {
+			if strings.Contains(string(buf[:n]), cmp.Or(c.at, "EXCEPTION WHEN OTHERS")) && c.armed.Swap(false) {
 				c.after()
 				if c.reset {
 					_ = conn.(*net.TCPConn).SetLinger(0)
@@ -167,6 +170,49 @@ FROM user_constraints c WHERE c.table_name IN ('CUT_T', 'CUT_P') AND c.constrain
 						}
 					}
 				})
+			}
+		}
+	})
+}
+
+// TestCancelUnheard loses the connection that cancels a statement, before its answer: the statement ends all the same,
+// and the cancel, whenever it comes, ends none of the pool's that follow.
+func TestCancelUnheard(t *testing.T) {
+	eachServer(t, func(t *testing.T, s server) {
+		owner := open(t, s)
+		enginetest.Try(t, owner, "DROP TABLE unheard PURGE")
+		enginetest.ExecCommitted(t, owner, "CREATE TABLE unheard (id NUMBER PRIMARY KEY)", "INSERT INTO unheard VALUES (1)", "GRANT SELECT, INSERT, UPDATE, DELETE ON unheard TO dbselect_admin")
+		t.Cleanup(func() { enginetest.Exec(t, owner, "DROP TABLE unheard PURGE") })
+		c := &cutter{after: func() {}, at: "CANCEL SQL"}
+		opened, err := Driver{}.Open(t.Context(), engine.Params{URL: c.before(t, strings.Replace(s.url(), "//dbselect:", "//dbselect_admin:", 1)), PoolSize: 1, ConnectTimeout: 10 * time.Second, ApplicationName: "dbselect/test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(opened.Close)
+		db := opened.(*DB)
+		session := read(t, db, "SELECT SYS_CONTEXT('USERENV', 'SESSIONID') FROM sys.dual")
+		holder, err := owner.db.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = holder.Rollback() }()
+		if _, err := holder.ExecContext(t.Context(), "DELETE FROM unheard"); err != nil {
+			t.Fatal(err)
+		}
+		c.armed.Store(true)
+		short, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		at := time.Now()
+		_, err = db.db.ExecContext(short, "UPDATE "+schema+".unheard SET id = 2")
+		if took := time.Since(at); err == nil || took > 10*time.Second {
+			t.Errorf("the statement ended after %s: %v", took.Round(time.Millisecond), err)
+		}
+		if c.armed.Load() {
+			t.Fatal("no cancel was cut")
+		}
+		for range 5 {
+			if now := read(t, db, "SELECT SYS_CONTEXT('USERENV', 'SESSIONID') FROM sys.dual"); now == session {
+				t.Error("the session that a cancel may still reach is used again")
 			}
 		}
 	})

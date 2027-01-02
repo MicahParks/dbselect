@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
@@ -14,9 +15,11 @@ import (
 type Replacer interface {
 	// PlanReplace renders a change that leaves the old one where the new one is refused, or a key's drop, New being nil.
 	PlanReplace(ctx context.Context, schema, table string, r Replacement) ([]Statement, error)
-	// PlanFits renders a check of a table's rows that refuses what a key would and changes nothing. ok is false where
-	// the key asks nothing of them.
+	// PlanFits renders a check of a table's rows that refuses what a key or a foreign key would and changes nothing. ok is
+	// false where it asks nothing of them.
 	PlanFits(schema, table string, key *dbselectv1.ConstraintSpec) (st Statement, ok bool)
+	// Owes is what a table lacks between the drop of r's old one and the addition of the new.
+	Owes(schema, table string, r Replacement) Owed
 }
 
 // Replacement is a constraint or an index of a table, and the one that takes its place.
@@ -168,11 +171,18 @@ func dropsKey(r *dbselectv1.RelationDetails, c *dbselectv1.TableChange) bool {
 
 func asItIs(_, column string) string { return column }
 
+// gap is a foreign key of a table that goes in one statement and comes back in another, by the places of the two.
+type gap struct {
+	table     string
+	drop, add int
+	replaces  Replacement
+}
+
 // replacing is steps with each constraint and index that changes as one step, which runs once the columns it is on are
-// there. A foreign key that holds a key which changes goes right before it and comes after, and so the rows are checked
-// for the new key first; where it comes back to the new key, the three are one step. One that goes with nothing in its
-// place goes once the new ones are there.
-func replacing(ctx context.Context, db DB, comparison Comparison, schema string, steps []step) ([]step, error) {
+// there. A foreign key that holds a key which changes goes with it where it comes back to the new key, and where it goes
+// to another, before it: nothing is gone between two statements. One that goes with nothing in its place goes once the
+// new ones are there. gaps are the foreign keys that can do neither.
+func replacing(ctx context.Context, db DB, comparison Comparison, schema string, steps []step) ([]step, []gap, error) {
 	relations := map[string]*dbselectv1.RelationDetails{}
 	tables := map[string][]int{}
 	var order []string
@@ -183,7 +193,7 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 		if _, ok := tables[s.table]; !ok {
 			r, err := relationNow(ctx, db, schema, s.table)
 			if err != nil && !errors.Is(err, ErrRelationNotFound) {
-				return nil, err
+				return nil, nil, err
 			}
 			relations[s.table] = r
 			order = append(order, s.table)
@@ -201,6 +211,9 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 	gone, last := map[int]bool{}, map[int]bool{}
 	held, also := map[int][]HeldKey{}, map[int][]int{}
 	var checks, holds []step
+	var gaps []gap
+	// first are the steps that one waits for.
+	first := map[int][]int{}
 	pairs, alters := map[string]map[int]int{}, map[string][]*dbselectv1.TableChange{}
 	for _, table := range order {
 		for _, i := range tables[table] {
@@ -223,9 +236,12 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 		}
 		return at[n]
 	}
+	// retyped reports one of a table's columns that is given another kind of type, which no foreign key lets it have.
 	retyped := func(table string, columns []string) bool {
 		return slices.ContainsFunc(tables[table], func(i int) bool {
-			return retypesColumn(steps[i].alter) && slices.Contains(columns, steps[i].alter.GetAlterColumn().GetName())
+			column := steps[i].alter.GetAlterColumn()
+			was := ColumnOf(relations[table], column.GetName())
+			return retypesColumn(steps[i].alter) && slices.Contains(columns, column.GetName()) && !strings.EqualFold(typeWord(was.GetDataType()), typeWord(column.GetDataType()))
 		})
 	}
 	partner := func(table string, i int) (int, bool) {
@@ -234,6 +250,30 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 			return 0, false
 		}
 		return tables[table][n], true
+	}
+	// keyOf is the step that makes the key a foreign key is to refer to, -1 where nothing here changes it, and false where
+	// it can't be there before the one at a step goes.
+	keyOf := func(to *dbselectv1.ConstraintSpec, at int) (int, bool) {
+		table, columns := to.GetReferencedTable(), to.GetReferencedColumns()
+		if own := to.GetReferencedSchema(); own != "" && own != schema || len(tables[table]) == 0 {
+			return -1, true
+		}
+		for _, i := range tables[table] {
+			if add := steps[i].alter.GetAddConstraint(); isKey(add.GetKind()) && slices.Equal(add.GetColumns(), columns) {
+				made := i
+				for _, old := range tables[table] {
+					if by, ok := partner(table, old); ok && by == i {
+						made = old
+					}
+				}
+				return made, made != at && replaced(table, columns) < 0
+			}
+		}
+		return -1, replaced(table, columns) < 0
+	}
+	var awaits func(i, other int) bool
+	awaits = func(i, other int) bool {
+		return i == other || slices.ContainsFunc(first[i], func(j int) bool { return awaits(j, other) })
 	}
 	for _, table := range order {
 		r := relations[table]
@@ -258,9 +298,27 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 			phase := phaseReplace
 			if isForeignKey(drop) {
 				was := change.Was
-				if at := replaced(was.GetReferencedTable(), was.GetReferencedColumns()); at >= 0 {
+				at := -1
+				if own := was.GetReferencedSchema(); own == "" || own == schema {
+					at = replaced(was.GetReferencedTable(), was.GetReferencedColumns())
+				}
+				keyBy, changes := 0, false
+				if at >= 0 {
+					keyBy, changes = partner(steps[at].table, at)
+				}
+				if retyped(table, was.GetColumns()) || retyped(was.GetReferencedTable(), was.GetReferencedColumns()) {
+					gaps = append(gaps, gap{table, steps[i].place, steps[by].place, *change})
+					if key, ok := keyOf(change.New, -1); ok {
+						steps[by].phase, steps[by].alone = phaseReplace, true
+						if key >= 0 {
+							first[by] = append(first[by], key)
+						}
+					}
+					continue
+				}
+				if at >= 0 {
 					key := steps[at]
-					if keyBy, ok := partner(key.table, at); ok && !retyped(table, was.GetColumns()) {
+					if changes {
 						now := steps[keyBy].alter.GetAddConstraint()
 						if fk := change.New; isKey(now.GetKind()) && fk.GetReferencedTable() == key.table && slices.Equal(fk.GetReferencedColumns(), now.GetColumns()) {
 							held[at] = append(held[at], HeldKey{Table: table, Was: was, Again: change.Again, New: fk})
@@ -268,15 +326,29 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 							gone[i], gone[by] = true, true
 							continue
 						}
+					}
+					to, ok := keyOf(change.New, at)
+					if ok && (to < 0 || !awaits(to, at)) {
+						steps[i].replaces, steps[i].added, steps[i].by, steps[i].phase = change, steps[by].alter, steps[by].place, phaseReplace
+						gone[by] = true
+						first[at] = append(first[at], i)
+						if to >= 0 {
+							first[i] = append(first[i], to)
+						}
+						continue
+					}
+					gaps = append(gaps, gap{table, steps[i].place, steps[by].place, *change})
+					if changes {
 						checks = append(checks, step{phase: phaseReplace, index: key.index, place: key.place, table: key.table,
-							replaces: &Replacement{New: now}})
-						steps[i].phase = phaseReplace
+							replaces: &Replacement{New: steps[keyBy].alter.GetAddConstraint()}},
+							step{phase: phaseReplace, index: steps[i].index, place: steps[i].place, table: table, replaces: &Replacement{New: change.New}})
+						steps[i].phase, steps[i].alone = phaseReplace, true
 						holds = append(holds, steps[i])
 						gone[i] = true
+						if to >= 0 && to != at && !awaits(at, to) {
+							first[to], first[by] = append(first[to], at), append(first[by], to)
+						}
 					}
-					continue
-				}
-				if retyped(table, was.GetColumns()) || retyped(was.GetReferencedTable(), was.GetReferencedColumns()) {
 					continue
 				}
 				phase = phaseForeignKeys
@@ -290,11 +362,31 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 	for at, keys := range held {
 		steps[at].replaces.Held, steps[at].also = keys, also[at]
 	}
-	out := slices.Concat(checks, holds)
-	for i, s := range steps {
-		if !gone[i] && !last[i] {
-			out = append(out, s)
+	for at, needs := range first {
+		// A key goes once nothing refers to it, and one that is new comes before what does.
+		for _, i := range append(needs, at) {
+			s := &steps[i]
+			s.phase, s.alone, last[i] = phaseReplace, true, false
+			if s.replaces != nil && s.replaces.New == nil {
+				s.replaces = replacement(comparison, relations[s.table], alters[s.table], s.alter, nil, now)
+			}
 		}
+	}
+	out := slices.Concat(checks, holds)
+	placed := map[int]bool{}
+	var place func(i int)
+	place = func(i int) {
+		if placed[i] || gone[i] || last[i] {
+			return
+		}
+		placed[i] = true
+		for _, before := range first[i] {
+			place(before)
+		}
+		out = append(out, steps[i])
+	}
+	for i := range steps {
+		place(i)
 	}
 	for i, s := range steps {
 		if last[i] {
@@ -302,7 +394,14 @@ func replacing(ctx context.Context, db DB, comparison Comparison, schema string,
 			out = append(out, s)
 		}
 	}
-	return out, nil
+	return out, gaps, nil
+}
+
+// typeWord is a type without its length.
+func typeWord(t string) string {
+	word, rest, _ := strings.Cut(t, "(")
+	_, rest, _ = strings.Cut(rest, ")")
+	return strings.TrimSpace(word) + rest
 }
 
 // waits reports a drop that can wait for what its table gains: something does, and none of it has its name or begins

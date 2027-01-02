@@ -95,6 +95,8 @@ type DB struct {
 	booleans bool
 	// plan is what the planners read in the server's place: a file's.
 	plan *engine.Blueprint
+	// putsBackWithin is a test's putBackWithin.
+	putsBackWithin time.Duration
 }
 
 var _ engine.DB = (*DB)(nil)

@@ -82,6 +82,11 @@ export function errorMessage(error: unknown): string {
   return String(error);
 }
 
+/** tookSomething reports a change that dropped something, and could not put it back. */
+export function tookSomething(error: unknown): boolean {
+  return error instanceof ConnectError && error.code === Code.DataLoss;
+}
+
 /**
  * unheard reports a change that may have been made though it failed: the database did not answer its commit, which the
  * server says by Unknown, or no answer of the server's own came, as from a proxy that gave up.

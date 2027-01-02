@@ -45,13 +45,15 @@ type watched struct {
 	holds atomic.Bool
 	// severed is a connection closed under its statement, which the pool is to forget.
 	severed atomic.Bool
+	// stray is a connection that a cancel may reach yet, which the pool is to forget too.
+	stray atomic.Bool
 	// bytewise is a session that compares text by its bytes for a while, and not by its own settings (textOrder).
 	bytewise atomic.Bool
 }
 
 // IsValid is asked as the connection goes back to the pool.
 func (c *watched) IsValid() bool {
-	return !c.severed.Load() && !c.bytewise.Load() && c.Connection.IsValid()
+	return !c.severed.Load() && !c.stray.Load() && !c.bytewise.Load() && c.Connection.IsValid()
 }
 
 type lineKey struct{}
@@ -68,6 +70,9 @@ func (d lineDialer) DialContext(ctx context.Context, network, address string) (n
 }
 
 func (c *watched) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	if sent, ok := ctx.Value(sentKey{}).(*sentTo); ok {
+		*sent = sentTo{query: query, session: sessionID(c.SessionProperties)}
+	}
 	ended := c.watch(ctx, query)
 	if query == bytesSession {
 		c.bytewise.Store(true)
@@ -126,7 +131,7 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 		return func(err error) error { return err }
 	}
 	returned, over := context.WithCancel(context.Background())
-	canceled := false
+	canceled, heard := false, true
 	done := make(chan struct{})
 	crash.Go(func() {
 		defer close(done)
@@ -138,7 +143,7 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 		if !outlasts(returned, cancelAfter) {
 			return
 		}
-		canceled = c.cancel(returned)
+		canceled, heard = c.cancel(returned)
 		wait := severAfter - cancelAfter
 		if !c.undone(query) {
 			if c.connector.refused.Load() {
@@ -161,6 +166,9 @@ func (c *watched) watch(ctx context.Context, query string) func(error) error {
 		case canceled:
 			// A cancel that came as the statement ended is kept for the next one.
 			_, _ = c.Connection.ExecContext(context.Background(), "BEGIN NULL; END;", nil)
+		}
+		if !heard && !c.kept {
+			c.stray.Store(true)
 		}
 		return err
 	}
@@ -207,21 +215,22 @@ func (c *watched) undone(query string) bool {
 	return strings.HasPrefix(word, "MERGE") && c.holds.Load()
 }
 
-// cancel stops the statement from a session of its own, and reports one that Oracle took, or may have.
-func (c *watched) cancel(returned context.Context) bool {
+// cancel stops the statement from a session of its own, and reports one that Oracle took, or may have, and whether it
+// answered.
+func (c *watched) cancel(returned context.Context) (taken, heard bool) {
 	if c.connector.refused.Load() {
-		return false
+		return false, true
 	}
 	ctx, stop := context.WithTimeout(context.Background(), severAfter-cancelAfter)
 	defer stop()
 	second, err := c.connector.OracleConnector.Connect(ctx)
 	if err != nil {
-		return false
+		return false, true
 	}
 	defer func() { _ = second.Close() }()
 	execer, ok := second.(driver.ExecerContext)
 	if !ok || returned.Err() != nil {
-		return false
+		return false, true
 	}
 	p := c.SessionProperties
 	_, err = execer.ExecContext(ctx, "ALTER SYSTEM CANCEL SQL "+engine.Literal(p["AUTH_SESSION_ID"]+", "+p["AUTH_SERIAL_NUM"]+", @"+p["AUTH_SC_INSTANCE_ID"]), nil)
@@ -229,5 +238,5 @@ func (c *watched) cancel(returned context.Context) bool {
 	if errors.As(err, &refused) && refused.ErrCode == 1031 {
 		c.connector.refused.Store(true)
 	}
-	return refused == nil
+	return refused == nil, refused != nil || err == nil
 }

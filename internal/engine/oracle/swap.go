@@ -134,7 +134,23 @@ func (d *DB) swap(ctx context.Context, schema, table string, r engine.Replacemen
 	if len(held) > 0 {
 		s.declared = append(s.declared, "gone PLS_INTEGER := 0")
 	}
-	return append(checks, s.statement()), nil
+	st := s.statement()
+	if isKey(r.New.GetKind()) && isEnabled(r.New) {
+		deferrable, _ := divided(r.New.GetBeyond())
+		unique := beside || deferrable == ""
+		// It takes the old one's index where that serves it.
+		if !slices.Equal(r.Again.GetColumns(), r.New.GetColumns()) || was.GetUnique() != unique {
+			var err error
+			if st.Loses, err = d.indexLoses(ctx, schema, was, r.New.GetColumns(), unique); err != nil {
+				return nil, err
+			}
+		}
+	}
+	st.Owed = []engine.Owed{owes(schema, table, r.Was, r.Again, r.New)}
+	for _, h := range r.Held {
+		st.Owed = append(st.Owed, owes(schema, h.Table, h.Was, h.Again, h.New))
+	}
+	return append(checks, st), nil
 }
 
 func isEnabled(c *dbselectv1.ConstraintSpec) bool {
@@ -227,6 +243,9 @@ func (s *swap) prepare(table string, key *swapped, r engine.Replacement, was *db
 			// The key may have taken an index that was there.
 			"SELECT COUNT(*) INTO found FROM sys.all_constraints c WHERE c.owner = "+engine.Literal(s.schema)+" AND c.table_name = "+engine.Literal(table)+
 				"\n  AND c.constraint_name = "+key.fresh.bare()+" AND c.index_name = c.constraint_name", "index_made := found = 1")
+		if degree := degree(was); degree != "" {
+			s.prepared = append(s.prepared, "IF index_made THEN run('ALTER INDEX ' || new_index || "+engine.Literal(" "+degree)+"); END IF")
+		}
 		return nil
 	}
 	s.declared = append(s.declared, "with_index VARCHAR2(700)")

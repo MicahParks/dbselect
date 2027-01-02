@@ -204,6 +204,20 @@ export function changesRoutine(d: SchemaDifference): boolean {
   return d.change?.change.case === "replaceRoutine";
 }
 
+/** replacesKey is a key, a check, or an index that is dropped and made again. */
+export function replacesKey(d: SchemaDifference): boolean {
+  const change = d.change?.change;
+  return (
+    change?.case === "alterTable" &&
+    change.value.changes.some(
+      (c) => c.change.case === "dropConstraint" || c.change.case === "dropIndex",
+    ) &&
+    change.value.changes.some(
+      (c) => c.change.case === "addConstraint" || c.change.case === "addIndex",
+    )
+  );
+}
+
 /** remakes is a change that drops a routine and makes it again: another result, or another argument's name. */
 export function remakes(d: SchemaDifference): boolean {
   return d.change?.change.case === "replaceRoutine" && d.change.change.value.remake;
