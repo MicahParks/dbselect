@@ -17,6 +17,9 @@ type Store interface {
 	Set(ctx context.Context, name, value string) error
 	// Delete removes the secret under name. One that is not there is not an error.
 	Delete(ctx context.Context, name string) error
+	// Settle waits until what was Set is where it outlasts the keyring's own program. Until then a secret must stay
+	// wherever else it is kept.
+	Settle(ctx context.Context)
 }
 
 // The texts of these errors end a sentence the customer reads: "… the system keyring: <text>".

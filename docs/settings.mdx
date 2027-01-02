@@ -122,6 +122,7 @@ The Config file page has three sections on the file itself: **Passwords**, **Exp
 **Move them to the system keyring** moves every one of them, and each URL that holds a password, into your system's keyring and out of the file. Either every one moves or none does.
 
 - A connection whose password a command prints has none to move.
+- With KWallet the move takes about 6 seconds. KWallet saves a new password only after 5, and the config file keeps yours until then.
 - On a system with no keyring dbSelect can reach, the section shows **No system keyring** and why, and passwords stay in the file.
 - Each connection's form chooses for that connection only. [Passwords](/docs/passwords) covers where a password is kept, and who can read it.
 

@@ -47,6 +47,8 @@ func (f *fileStore) Delete(_ context.Context, name string) error {
 	return f.change(func(secrets map[string]string) { delete(secrets, name) })
 }
 
+func (f *fileStore) Settle(context.Context) {}
+
 func (f *fileStore) change(apply func(map[string]string)) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

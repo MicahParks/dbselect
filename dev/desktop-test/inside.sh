@@ -197,16 +197,49 @@ keyring() {
     connect_bg prod again
     check "the next connect raises the prompt again" window . >/dev/null
     collect again
+    answer "$(window .)" "$password"
+    check "the prompt answered, the keyring is unlocked" eventually unlocked "$collection"
+}
+
+# outlasts moves a password from the config file to the keyring, ends the keyring's program at once as a logout does, and
+# connects once restart has brought it back. asks is a keyring that then raises its prompt.
+outlasts() {
+    local program=$1 restart=$2 password=$3 asks=$4 prompt
+    call ConfigService/CreateSavedConnection "{\"connection\":{\"name\":\"moved\",\"fields\":{$(server ",\"password\":\"$DB_PASSWORD\"")}}}"
+    check "a connection saved to the config file (HTTP $code)" grep -qF -- "$DB_PASSWORD" "$HOME/dbselect.json"
+    call ConfigService/MovePasswordsToKeyring '{}'
+    pkill -TERM -x "$program"
+    check "its password moved to the keyring in ${secs}s" test "$code" = 200
+    check "the config file holds no password" bash -c "! grep -qF -- '$DB_PASSWORD' $HOME/dbselect.json"
+    until ! pgrep -x "$program" >/dev/null; do sleep 0.1; done
+    "$restart" "$password"
+    connect_bg moved moved
+    if [ -n "$asks" ]; then
+        prompt=$(window .)
+        answer "$prompt" "$password"
+    fi
+    collect moved
+    [ -z "$asks" ] || connect moved
+    check "the keyring's program ended after the move and started again, the connection opens" opened
+}
+
+start_gnome() {
+    printf '%s' "$1" | gnome-keyring-daemon --daemonize --unlock --components=secrets >"$logs/gnome-keyring.env" 2>>"$logs/gnome-keyring.log"
+    check "GNOME Keyring holds the Secret Service" owned_by org.freedesktop.secrets gnome-keyring-d
+}
+start_kwallet() {
+    setsid ksecretd </dev/null >>"$logs/ksecretd.log" 2>&1 &
+    check "KWallet holds the Secret Service" owned_by org.freedesktop.secrets ksecretd
 }
 
 gnome() {
     local password
     password=$(random)
     start_session
-    printf '%s' "$password" | gnome-keyring-daemon --daemonize --unlock --components=secrets >"$logs/gnome-keyring.env" 2>"$logs/gnome-keyring.log"
-    check "GNOME Keyring holds the Secret Service" owned_by org.freedesktop.secrets gnome-keyring-d
+    start_gnome "$password"
     start_app
     keyring /org/freedesktop/secrets/collection/login "$password" 1
+    outlasts gnome-keyring-d start_gnome "$password" ""
 }
 
 kwallet() {
@@ -215,8 +248,7 @@ kwallet() {
     start_session
     mkdir -p "$HOME/.config"
     printf '[Wallet]\nFirst Use=false\nEnabled=true\nDefault Wallet=kdewallet\nClose When Idle=false\nUse One Wallet=true\n' >"$HOME/.config/kwalletrc"
-    setsid ksecretd </dev/null >"$logs/ksecretd.log" 2>&1 &
-    check "KWallet holds the Secret Service" owned_by org.freedesktop.secrets ksecretd
+    start_kwallet
     start_app
     call ConfigService/GetSettings '{}'
     say "     before a wallet is made: $(grep -o '"keyringError":"[^"]*"' <<<"$body")"
@@ -241,6 +273,7 @@ kwallet() {
     xdotool key Return
     check "the wallet kdewallet is made and open" eventually unlocked /org/freedesktop/secrets/collection/kdewallet
     keyring /org/freedesktop/secrets/collection/kdewallet "$password" 2
+    outlasts ksecretd start_kwallet "$password" asks
 }
 
 # pinentry has gpg-agent ask through program, with its cache emptied, as gpgconf --reload does.

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
+	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -69,6 +71,8 @@ type backend interface {
 	get(name string) (string, error)
 	set(name, value string) error
 	delete(name string) error
+	// settles is how long after a set the keyring may still hold it in memory alone.
+	settles() time.Duration
 }
 
 type keyringStore struct {
@@ -129,6 +133,9 @@ func await[T any](ctx context.Context, f func() (T, error)) (T, error) {
 // on GNOME Keyring and KWallet: it has no error value for it, and its text names a D-Bus path.
 const unlockRefused = "failed to unlock correct collection"
 
+// lockedMeanwhile is KWallet's error for a wallet locked between two calls.
+var lockedMeanwhile = regexp.MustCompile(`^Collection /\S+ is locked$`)
+
 // explain sorts the library's error into this package's: a missing secret, one too long, a keyring left locked,
 // and a keyring that is not there, which is asked for only once a call has failed.
 func (k *keyringStore) explain(err error) error {
@@ -139,11 +146,13 @@ func (k *keyringStore) explain(err error) error {
 		return ErrNotFound
 	case errors.Is(err, keyring.ErrSetDataTooBig):
 		return ErrTooLong
-	case strings.HasPrefix(err.Error(), unlockRefused):
-		return ErrLocked
 	}
+	// A keyring with no collection cannot be unlocked either, and raises no prompt.
 	if unavailable := k.backend.available(); unavailable != nil {
 		return unavailable
+	}
+	if strings.HasPrefix(err.Error(), unlockRefused) || lockedMeanwhile.MatchString(err.Error()) {
+		return ErrLocked
 	}
 	return err
 }
@@ -154,8 +163,13 @@ func (k *keyringStore) Available(ctx context.Context) error {
 	return err
 }
 
+// Get takes an empty secret for none, since none is saved empty: KWallet answers so for one it lost before it wrote it.
 func (k *keyringStore) Get(ctx context.Context, name string) (string, error) {
-	return call(ctx, k, func() (string, error) { return k.backend.get(name) })
+	value, err := call(ctx, k, func() (string, error) { return k.backend.get(name) })
+	if err == nil && value == "" {
+		return "", ErrNotFound
+	}
+	return value, err
 }
 
 func (k *keyringStore) Set(ctx context.Context, name, value string) error {
@@ -171,6 +185,13 @@ func (k *keyringStore) Delete(ctx context.Context, name string) error {
 	return err
 }
 
+func (k *keyringStore) Settle(ctx context.Context) {
+	select {
+	case <-time.After(k.backend.settles()):
+	case <-ctx.Done():
+	}
+}
+
 // system is the library over the machine's keyring.
 type system struct{}
 
@@ -179,6 +200,10 @@ func (system) available() error {
 		return fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	return nil
+}
+
+func (system) settles() time.Duration {
+	return settles()
 }
 
 func (system) get(name string) (string, error) {

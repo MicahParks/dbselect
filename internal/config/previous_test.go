@@ -229,3 +229,53 @@ func TestEarlierSecretInURL(t *testing.T) {
 		t.Errorf("the copy holds a secret:\n%s", got)
 	}
 }
+
+// TestEarlierURLKept opens a URL by the keyring's copy of it where the file's is as an earlier version cut it.
+func TestEarlierURLKept(t *testing.T) {
+	tests := map[string]struct{ whole, kept, stamped string }{
+		"another separator beside a secret": {
+			whole:   "mongodb://u:hunter-1@h/d?ssl=true;w=1&tlsCertificateKeyFilePassword=hunter-2",
+			kept:    "mongodb://u@h/d",
+			stamped: "mongodb://u@h/d",
+		},
+		"a secret after one, beside another": {
+			whole:   "mongodb://u:hunter-1@h/d?w=1;tlsCertificateKeyFilePassword=hunter-2&authMechanismProperties=hunter-3&sslClientCertificateKeyPassword=hunter-4",
+			kept:    "mongodb://u@h/d?sslClientCertificateKeyPassword=hunter-4",
+			stamped: "mongodb://u@h/d",
+		},
+		"a secret after one": {
+			whole:   "mongodb://u:hunter-1@h/d?w=1;tlsCertificateKeyFilePassword=hunter-2",
+			kept:    "mongodb://u@h/d?w=1;tlsCertificateKeyFilePassword=hunter-2",
+			stamped: "mongodb://u@h/d?w=1",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			path := writeConfig(t, `{"version": "1.2.0", "connections": [{"name": "c", "url": "`+tt.kept+`", "passwordStore": "keyring"}]}`)
+			store, err := Open(path, "1.3.0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Stamp(); err != nil {
+				t.Fatal(err)
+			}
+			conn, _ := store.Config().Connection("c")
+			if conn.URL != tt.stamped {
+				t.Errorf("the file holds %q", conn.URL)
+			}
+			secrets := keyring(t)
+			if err := secrets.Set(t.Context(), "c", tt.whole); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := conn.Resolved(t.Context(), secrets); err != nil || got.URL != tt.whole {
+				t.Errorf("the connection opens %q, %v", got.URL, err)
+			}
+			if err := secrets.Set(t.Context(), "c", strings.Replace(tt.whole, "@h/", "@other/", 1)); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := conn.Resolved(t.Context(), secrets); err == nil {
+				t.Errorf("another server's URL opens %q", got.URL)
+			}
+		})
+	}
+}

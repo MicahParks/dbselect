@@ -68,6 +68,10 @@ func (f *fake) wait(call string) error {
 	return f.failure
 }
 
+func (f *fake) settles() time.Duration {
+	return 0
+}
+
 func (f *fake) available() error {
 	return f.unavailable
 }
@@ -130,6 +134,8 @@ func TestKeyring(t *testing.T) {
 		}{
 			"too long":           {failure: keyring.ErrSetDataTooBig, want: ErrTooLong},
 			"a prompt dismissed": {failure: errors.New(unlockRefused + " '/org/freedesktop/secrets/collection/login'"), want: ErrLocked},
+			"locked meanwhile":   {failure: errors.New("Collection /org/freedesktop/secrets/collection/kdewallet is locked"), want: ErrLocked},
+			"nothing to unlock":  {failure: errors.New(unlockRefused + " '/'"), unavailable: ErrUnavailable, want: ErrUnavailable},
 			"no keyring":         {failure: errors.New("no such bus"), unavailable: ErrUnavailable, want: ErrUnavailable},
 			"another, as it is":  {failure: os.ErrPermission, want: os.ErrPermission},
 			"a missing platform": {failure: keyring.ErrUnsupportedPlatform, unavailable: ErrUnavailable, want: ErrUnavailable},
@@ -170,6 +176,13 @@ func TestKeyring(t *testing.T) {
 		close(backend.locked)
 		if got, err := store.Get(ctx, "prod"); err != nil || got != "hunter2" {
 			t.Fatalf("once it is unlocked: %q, %v", got, err)
+		}
+	})
+	t.Run("a secret lost before it was written", func(t *testing.T) {
+		backend := newFake()
+		backend.secrets["prod"] = ""
+		if got, err := newKeyring(backend).Get(ctx, "prod"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("Get = %q, %v", got, err)
 		}
 	})
 	t.Run("no keyring", func(t *testing.T) {

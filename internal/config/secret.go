@@ -353,11 +353,25 @@ func (c Connection) carrying(value string, other *SecretError) (Connection, erro
 		c.Password = value
 		return c, nil
 	}
-	if redacted, err := engine.RedactURL(value); err != nil || redacted != c.URL {
+	if !keptAs(value, c.URL) {
 		return Connection{}, other
 	}
 	c.URL = value
 	return c, nil
+}
+
+// keptAs reports whether the file keeps whole, a URL with its secrets, as kept. Before 1.3.0 a MongoDB URL's
+// parameters joined by ; were left out beside another secret, and the entry still has it so.
+func keptAs(whole, kept string) bool {
+	if redacted, err := engine.RedactURL(whole); err != nil || redacted == kept {
+		return err == nil
+	}
+	earlier, err := engine.RedactURLAsEarlier(whole)
+	if err != nil {
+		return false
+	}
+	earlier, err = engine.RedactURL(earlier)
+	return err == nil && earlier == kept
 }
 
 // FilePasswords counts the secrets in the file: the saved connections' own, their AI logins', and their SSH

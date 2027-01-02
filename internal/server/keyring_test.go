@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -244,6 +245,35 @@ func (noKeyring) Available(context.Context) error             { return errNoKeyr
 func (noKeyring) Get(context.Context, string) (string, error) { return "", errNoKeyring }
 func (noKeyring) Set(context.Context, string, string) error   { return errNoKeyring }
 func (noKeyring) Delete(context.Context, string) error        { return errNoKeyring }
+func (noKeyring) Settle(context.Context)                      {}
+
+// forgetful is a keyring whose program ends before it has written what it was given.
+type forgetful struct{ secret.Store }
+
+func (f forgetful) Settle(ctx context.Context) {
+	for _, name := range []string{"remote", "fields"} {
+		_ = f.Delete(ctx, name)
+	}
+}
+
+// TestKeyringThatForgets keeps each password in the file until the keyring has it for good.
+func TestKeyringThatForgets(t *testing.T) {
+	cfg := sqliteConfig(newFile(t))
+	fields := config.Connection{Name: "fields", Engine: "mysql", Host: "db.internal", Port: 3306, Database: "app", Username: "reader", Password: "hunter3"}
+	cfg.Connections = append(cfg.Connections, fields)
+	s := startOn(t, cfg, drivers.All(nil), forgetful{secret.File(filepath.Join(t.TempDir(), "keyring.json"))})
+	b := s.browser(t)
+	if _, err := s.store.Update(func(*config.Config) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	_, err := b.configs.MovePasswordsToKeyring(t.Context(), &dbselectv1.MovePasswordsToKeyringRequest{})
+	wantCode(t, err, connect.CodeFailedPrecondition)
+	_, err = b.configs.UpdateSavedConnection(t.Context(), dbselectv1.UpdateSavedConnectionRequest_builder{Name: proto.String("fields"), Connection: inKeyring(savedServer("fields", "hunter3"))}.Build())
+	wantCode(t, err, connect.CodeFailedPrecondition)
+	if file := s.file(t); !strings.Contains(file, `"password": "hunter3"`) || !strings.Contains(file, "hunter2") || strings.Contains(file, "passwordStore") {
+		t.Errorf("the config file:\n%s", file)
+	}
+}
 
 func TestNoKeyring(t *testing.T) {
 	cfg := sqliteConfig(newFile(t))

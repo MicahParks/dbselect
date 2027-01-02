@@ -63,11 +63,17 @@ func stashed(conn config.Connection) (config.Connection, map[string]string, erro
 }
 
 // save writes puts, each a secret by its name in the keyring, and then the file through update. A save that
-// fails leaves the keyring as it was.
-func (s *ConfigService) save(ctx context.Context, puts map[string]string, update func() (config.Config, error)) (config.Config, error) {
+// fails leaves the keyring as it was. leaving marks secrets the file holds until then.
+func (s *ConfigService) save(ctx context.Context, puts map[string]string, leaving bool, update func() (config.Config, error)) (config.Config, error) {
 	undo, err := s.put(ctx, puts)
 	if err != nil {
 		return config.Config{}, err
+	}
+	if leaving {
+		if err := s.settled(ctx, puts); err != nil {
+			undo()
+			return config.Config{}, err
+		}
 	}
 	cfg, err := update()
 	if err != nil {
@@ -119,6 +125,27 @@ func (s *ConfigService) put(ctx context.Context, puts map[string]string) (func()
 		replaced[name] = before{value: was, held: held}
 	}
 	return undo, nil
+}
+
+// settled waits until the keyring has puts for good, and reads each back.
+func (s *ConfigService) settled(ctx context.Context, puts map[string]string) error {
+	if len(puts) == 0 {
+		return nil
+	}
+	ctx = context.WithoutCancel(ctx)
+	s.secrets.Settle(ctx)
+	ctx, cancel := s.bounded(ctx)
+	defer cancel()
+	for name, value := range puts {
+		kept, err := s.secrets.Get(ctx, name)
+		if err == nil && kept != value {
+			err = secret.ErrNotFound
+		}
+		if err != nil {
+			return errKeyring(name, err)
+		}
+	}
+	return nil
 }
 
 // drop removes the secrets no entry names any longer. One the keyring keeps anyway is logged: it opens nothing.
@@ -188,7 +215,7 @@ func (s *ConfigService) CreateSavedConnection(ctx context.Context, req *dbselect
 	}
 	ctx, cancel := s.bounded(ctx)
 	defer cancel()
-	cfg, err := s.save(ctx, puts, func() (config.Config, error) {
+	cfg, err := s.save(ctx, puts, false, func() (config.Config, error) {
 		return s.store.Update(func(c *config.Config) error {
 			if _, taken := c.Connection(entry.Name); taken {
 				return errSavedExists(entry.Name)
@@ -225,8 +252,9 @@ func (s *ConfigService) UpdateSavedConnection(ctx context.Context, req *dbselect
 	}
 	ctx, cancel := s.bounded(ctx)
 	defer cancel()
+	was, _ := s.store.Config().Connection(req.GetName())
 	var old config.Connection
-	cfg, err := s.save(ctx, puts, func() (config.Config, error) {
+	cfg, err := s.save(ctx, puts, inFile(was) > inFile(entry), func() (config.Config, error) {
 		return s.store.Update(func(c *config.Config) error {
 			i := savedIndex(c.Connections, req.GetName())
 			if i < 0 {
@@ -317,7 +345,7 @@ func (s *ConfigService) MovePasswordsToKeyring(ctx context.Context, _ *dbselectv
 		maps.Copy(puts, put)
 		moving += len(put)
 	}
-	_, err := s.save(ctx, puts, func() (config.Config, error) {
+	_, err := s.save(ctx, puts, true, func() (config.Config, error) {
 		return s.store.Update(func(c *config.Config) error {
 			moved := 0
 			for i, conn := range c.Connections {
@@ -339,6 +367,11 @@ func (s *ConfigService) MovePasswordsToKeyring(ctx context.Context, _ *dbselectv
 		"passwords", moving,
 	)
 	return dbselectv1.MovePasswordsToKeyringResponse_builder{MovedCount: proto.Uint32(uint32(moving))}.Build(), nil
+}
+
+// inFile counts the secrets of an entry that the file holds.
+func inFile(conn config.Connection) int {
+	return config.Config{Connections: []config.Connection{conn}}.FilePasswords()
 }
 
 func errNoSaved(name string) *connect.Error {

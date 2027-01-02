@@ -284,5 +284,6 @@ To run an earlier version:
 1. Quit dbSelect, and install the earlier version.
 2. Rename `config.json` to keep it, then rename `config.previous.json` to `config.json`.
 3. Start dbSelect. A password your keyring keeps is read from it as before. For one the file held, edit the connection and enter it again.
+4. Connect to each connection by URL. If dbSelect says the keyring's URL isn't this connection's, enter the whole URL again. The URL holds a second secret, such as a key file's password, which the copy leaves out.
 
 What you saved since the upgrade isn't in the copy. Without either file, dbSelect starts on its defaults. An earlier version can't import a later one's export either.
