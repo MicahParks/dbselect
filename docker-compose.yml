@@ -243,8 +243,10 @@ services:
       MSSQL_AGENT_ENABLED: "true"
     ports:
       - "1434:1433"
+    # After a restart the server answers before it has recovered its databases, and calls one ONLINE that it refuses to
+    # open (904, 922). Only dbselect is waited for, and only where it has been made: a test may leave another restoring.
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Dbselect-sa-1 -b -Q 'SELECT 1'"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Dbselect-sa-1 -b -Q \"IF DB_ID('dbselect') IS NOT NULL EXEC('USE dbselect')\""]
       interval: 2s
       timeout: 5s
       retries: 60
