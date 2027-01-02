@@ -709,7 +709,7 @@
       },
       "alter_keys": {
         "level": "partial",
-        "note": "a primary key is replaced, never dropped: ALTER PRIMARY KEY in the SQL editor replaces one"
+        "note": "a primary key is replaced, never dropped"
       },
       "alter_routines": {
         "level": "none",

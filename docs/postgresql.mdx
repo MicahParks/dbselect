@@ -185,7 +185,8 @@ Structure changes are applied in one transaction, so if PostgreSQL refuses one s
 
 - Comments are `COMMENT ON`.
 - A view's query is replaced by `CREATE OR REPLACE VIEW`, with the view's options named again. PostgreSQL keeps the view's columns in order, and refuses a query that drops or retypes one. For that, use `DROP VIEW` and `CREATE VIEW` in the SQL editor.
-- A trigger is dropped and made again in the same transaction, and disabled with `ALTER TABLE … DISABLE TRIGGER`.
+- A trigger is dropped and made again in the same transaction, and disabled with `ALTER TABLE … DISABLE TRIGGER`. It keeps its comment, whether it's `ENABLE ALWAYS` or `ENABLE REPLICA`, and what each partition has set for it. Once disabled, a trigger no longer has `ENABLE ALWAYS` or `ENABLE REPLICA`, and enabling it here doesn't bring it back: use `ALTER TABLE … ENABLE ALWAYS TRIGGER` in the SQL editor.
+- A key, a check, or an index you drop and add again under the same name keeps its comment. A key or an index also keeps its tablespace, and stays the one that `CLUSTER` and logical replication (`REPLICA IDENTITY USING INDEX`) go by. If the new one can't serve replication, PostgreSQL refuses the change.
 - A sequence's tab shows the column that owns it, a `serial` or identity column's.
 
 Values are shown as PostgreSQL writes them:

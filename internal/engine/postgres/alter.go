@@ -70,7 +70,11 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 		},
 	}
 	d.objects(ctx, &a, schema, name)
-	return a.Plan(changes)
+	stmts, err := a.Plan(changes)
+	if err != nil {
+		return nil, err
+	}
+	return d.again(ctx, schema, name, changes, stmts)
 }
 
 // What TYPE sets back to the new type's own where the statement does not say it: a column's collation, how it is

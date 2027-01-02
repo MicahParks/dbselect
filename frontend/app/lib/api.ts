@@ -111,6 +111,17 @@ export function stoppedTitle(error: unknown, done: string, next = "The next"): s
   return `${done}. ${next} was ${unheard(error) ? "not answered" : "refused"}`;
 }
 
+/** alteredTitle heads the error of a change to name, by what of it stays. where is as unchangedTitle has it. */
+export function alteredTitle(error: unknown, name: string, where = ""): string {
+  if (tookSomething(error)) {
+    return `${name} may be without something that a change dropped`;
+  }
+  if ((queryErrorOf(error)?.applied ?? 0) > 0) {
+    return stoppedTitle(error, `${name} was changed in part`, "The next statement");
+  }
+  return unchangedTitle(error, where);
+}
+
 /** queryErrorOf returns the database's structured error when the server attached one. */
 export function queryErrorOf(error: unknown): QueryError | undefined {
   if (!(error instanceof ConnectError)) {

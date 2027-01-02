@@ -51,7 +51,7 @@ var cockroachSupport = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_CASCADE_DELETE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_OTHER_DATABASES, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COLUMN, ""),
-	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_KEYS, "a primary key is replaced, never dropped: ALTER PRIMARY KEY in the SQL editor replaces one"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_KEYS, "a primary key is replaced, never dropped"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_FOREIGN_KEYS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_CHECKS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CREATE_INDEX, ""),
@@ -325,7 +325,19 @@ func (d *DB) cockroachApplyDDL(ctx context.Context, stmts []engine.Statement) (i
 	}
 	defer conn.Release()
 	for i, st := range stmts {
+		ctx := ctx
+		if st.Uncut {
+			ctx = context.WithoutCancel(ctx)
+		}
 		if _, err := conn.Exec(ctx, st.SQL, pgx.QueryExecModeSimpleProtocol); err != nil {
+			switch {
+			case len(st.Owed) > 0:
+				return i, d.cockroachOwed(ctx, st.Owed, err)
+			case i > 0 && stmts[i-1].Back != "":
+				return d.cockroachBack(ctx, conn, stmts, i, err)
+			case st.Back != "" && strings.Contains(err.Error(), "no unique constraint matching given keys"):
+				return i, &engine.RoutineRefused{What: "The old foreign key stays, since the key that the new one references isn't there yet. If that key changes too, drop the foreign key and apply that first, then change the key and add the foreign key again", Err: err}
+			}
 			return i, engine.Alone(err, answered)
 		}
 	}

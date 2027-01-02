@@ -82,9 +82,6 @@ func surfaceKeysSQL() string {
 	var b strings.Builder
 	for _, k := range surfaceKeys {
 		up := "REFERENCES surface.of_" + k.name + " ON DELETE CASCADE"
-		if k.name == "ltree" {
-			up = "" // Before PostgreSQL 17 it has no hash, which a recursive UNION needs.
-		}
 		fmt.Fprintf(&b, `
 CREATE TABLE surface.by_%[1]s (k %[2]s PRIMARY KEY, v varchar(20));
 CREATE TABLE surface.of_%[1]s (id %[2]s PRIMARY KEY, k %[2]s REFERENCES surface.by_%[1]s ON DELETE CASCADE, up %[2]s %[5]s);
@@ -289,7 +286,7 @@ var surfaceSteps = []struct {
 				}
 				_, _, _, err = s.db.ApplyCascade(s.Context(), "surface", by, engine.Changes{Deletes: []*dbselectv1.RowKey{key(k.first)}})
 				s.must(err)
-				if n, err := s.db.Count(s.Context(), "surface", of, nil, ""); err != nil || n != 0 && k.name != "ltree" {
+				if n, err := s.db.Count(s.Context(), "surface", of, nil, ""); err != nil || n != 0 {
 					s.Errorf("%d rows left that referenced it, %v", n, err)
 				}
 			})

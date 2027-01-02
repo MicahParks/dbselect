@@ -447,8 +447,11 @@ func planReplaced(ctx context.Context, replacer Replacer, schema string, s step)
 // statement where the first of the new ones is added, and the columns it was on dropped after. One that goes with
 // nothing in its place goes once the new ones are there, as replacing has it.
 func replacedInOrder(ctx context.Context, db DB, replacer Replacer, schema, table string, changes []*dbselectv1.TableChange, stmts []Statement) ([]Statement, error) {
-	comparer, ok := db.(SchemaComparer)
-	if !ok || !slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { _, drops := droppedName(c); return drops }) {
+	var comparison Comparison
+	if comparer, ok := db.(SchemaComparer); ok {
+		comparison = comparer.Comparison()
+	}
+	if !slices.ContainsFunc(changes, func(c *dbselectv1.TableChange) bool { _, drops := droppedName(c); return drops }) {
 		return stmts, nil
 	}
 	r, err := relationNow(ctx, db, schema, table)
@@ -475,7 +478,7 @@ func replacedInOrder(ctx context.Context, db DB, replacer Replacer, schema, tabl
 		if !dropsKey(r, changes[i]) {
 			return nil
 		}
-		one, err := replacer.PlanReplace(ctx, schema, table, *replacement(comparer.Comparison(), r, changes, changes[i], nil, before(at)))
+		one, err := replacer.PlanReplace(ctx, schema, table, *replacement(comparison, r, changes, changes[i], nil, before(at)))
 		if err != nil {
 			return err
 		}
@@ -535,7 +538,7 @@ func replacedInOrder(ctx context.Context, db DB, replacer Replacer, schema, tabl
 		}) {
 			continue
 		}
-		one, err := replacer.PlanReplace(ctx, schema, table, *replacement(comparer.Comparison(), r, changes, c, changes[by], now))
+		one, err := replacer.PlanReplace(ctx, schema, table, *replacement(comparison, r, changes, c, changes[by], now))
 		if err != nil {
 			return nil, err
 		}

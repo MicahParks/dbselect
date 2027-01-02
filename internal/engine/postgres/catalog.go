@@ -21,14 +21,6 @@ FROM pg_catalog.pg_namespace n
 WHERE ` + nsFilter + `
 ORDER BY n.nspname`
 
-// estimateSQL is a relation's row estimate: the statistics' live count once they have seen the relation, which follows
-// every write, else the planner's count from the last vacuum or analyze, -1 where there was none.
-const estimateSQL = `CASE
-           WHEN pg_catalog.pg_stat_get_live_tuples(c.oid) + pg_catalog.pg_stat_get_dead_tuples(c.oid) + pg_catalog.pg_stat_get_tuples_inserted(c.oid) > 0
-           THEN pg_catalog.pg_stat_get_live_tuples(c.oid)::float8
-           ELSE c.reltuples::float8
-       END`
-
 const relationsSQL = `
 SELECT n.nspname, c.relname, c.relkind::text, COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), ''),
        ` + estimateSQL + `

@@ -214,13 +214,13 @@ What the target lacks is made. Schema compare leaves out grants, owners, and the
 
 | Database   | Not compared                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL | Whether a table is unlogged, a column's storage and compression, and the fill factor of a key's index                                                                                                                     |
+| PostgreSQL | Whether a table is unlogged, a column's storage and compression, the fill factor of a key's index, whether a trigger fires on a replica, and the comment of a trigger, a key, a check, or an index                        |
 | MySQL      | A view's definer, and an index's comment and visibility                                                                                                                                                                   |
 | MariaDB    | As MySQL                                                                                                                                                                                                                  |
 | SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, how long a history is kept, the description of an index, a constraint, or a trigger, and whether a trigger runs first or last |
 | Oracle     | Partitions, an index's visibility, compression, and `PARALLEL`, encryption, annotations, and where an identity starts                                                                                                     |
 
-A change that makes an index again on SQL Server or Oracle keeps the target's own compression, tablespace or filegroup, and the rest. An Oracle index that can't keep its partitions is named before you apply.
+On PostgreSQL, SQL Server, and Oracle, a change that makes an index again keeps the target's own compression, tablespace or filegroup, and the rest. An Oracle index that can't keep its partitions is named before you apply.
 
 A new Oracle table or column is made without the source's encryption and annotations. Add those yourself.
 

@@ -123,9 +123,9 @@ func TestCockroach(t *testing.T) {
 }
 
 // TestCockroachCascade runs on the secure server, the insecure one being of the same version: each table it makes takes
-// CockroachDB a part of a second.
+// CockroachDB a part of a second. It runs beside no other test: a delete reads the catalog, and CockroachDB has it start
+// again where a table is made in the database meanwhile.
 func TestCockroachCascade(t *testing.T) {
-	t.Parallel()
 	raw := os.Getenv(cockroachTLSEnv)
 	if raw == "" {
 		t.Skipf("%s is not set", cockroachTLSEnv)

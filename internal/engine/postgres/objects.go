@@ -96,6 +96,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		return []string{"CREATE OR REPLACE VIEW " + rel + dialect.ViewColumns(head.GetColumns()) + with + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
 	}
 	a.DropTrigger = func(trigger string) string { return "DROP TRIGGER " + ident(trigger) + " ON " + rel }
+	a.TriggerName = triggerName
 	a.EnableTrigger = func(trigger string, enabled bool) string {
 		if enabled {
 			return "ALTER TABLE " + rel + " ENABLE TRIGGER " + ident(trigger)

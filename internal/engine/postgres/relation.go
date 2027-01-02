@@ -21,7 +21,7 @@ SELECT c.oid, c.relkind::text,
        COALESCE(t.spcname, ''),
        pg_catalog.pg_relation_size(c.oid),
        pg_catalog.pg_total_relation_size(c.oid),
-       ` + estimateSQL + `,
+       ` + sizedEstimateSQL + `,
        COALESCE(pg_catalog.pg_get_partkeydef(c.oid), ''),
        CASE WHEN am.amname <> 'heap' THEN am.amname ELSE '' END,
        COALESCE(pg_catalog.array_to_string(c.reloptions, ', '), '')

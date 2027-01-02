@@ -66,7 +66,11 @@ A table made without a primary key gets a hidden `rowid` column as one, which Co
 
 CockroachDB commits a transaction before a schema change, and refuses one inside a transaction on a table whose schema is locked, as new tables are. So structure changes apply one at a time: at the first one refused, those before it stay applied and the rest stay pending.
 
-A primary key can only be replaced, not dropped. Replace one with `ALTER TABLE … ALTER PRIMARY KEY USING COLUMNS (…)` in the SQL editor.
+A key, a foreign key, a check, or an index that you change is added before the old one is dropped. Where it keeps its name, it's called `name_new` until then. So if CockroachDB refuses the new one, the old one is still there.
+
+A primary key can only be replaced, not dropped: drop it and add the new one in the same change. While a foreign key references it, dbSelect refuses that, since CockroachDB would no longer keep the referenced columns unique.
+
+To change a primary or unique key that a foreign key references, drop the foreign key and apply that first. Then change the key, and add the foreign key again.
 
 An import still keeps all its rows or none.
 

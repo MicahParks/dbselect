@@ -26,7 +26,7 @@ import type {
 import { alarms, type Judged, loudest } from "~/impact/impact";
 import { ImpactChips, ImpactList, ImpactUnread, speaks } from "~/impact/impact-list";
 import { useImpact } from "~/impact/use-impact";
-import { client, queryErrorOf, stoppedTitle, tookSomething, unchangedTitle } from "~/lib/api";
+import { alteredTitle, client } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { usePersistedNumber } from "~/lib/persist";
 import { invalidateCatalog } from "~/lib/session";
@@ -265,7 +265,6 @@ export function Differences({
       : []),
   ]);
 
-  const refusal = queryErrorOf(apply.error);
   return (
     <>
       <Toolbar label="Differences" items={items} end={<Ticked ticks={ticks} />} />
@@ -284,17 +283,7 @@ export function Differences({
           <div className="compare-bar-body">
             {apply.error && (
               <ErrorCallout
-                title={
-                  tookSomething(apply.error)
-                    ? `${targetName} may be without something that a change dropped`
-                    : (refusal?.applied ?? 0) > 0
-                      ? stoppedTitle(
-                          apply.error,
-                          `${targetName} was changed in part`,
-                          "The next statement",
-                        )
-                      : unchangedTitle(apply.error, ` in ${targetName}`)
-                }
+                title={alteredTitle(apply.error, targetName, ` in ${targetName}`)}
                 error={apply.error}
               />
             )}

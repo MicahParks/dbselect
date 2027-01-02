@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -57,6 +58,7 @@ func (d *PostgreSQL) MigrationWords() engine.MigrationWords {
 		},
 		NotCompared: []string{
 			"whether a table is unlogged", "a column's storage and compression", "the storage options of a key's index",
+			"whether a trigger fires on a replica", "the comment of a trigger, a key, a check, or an index",
 		},
 	}
 }
@@ -114,7 +116,17 @@ func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []strin
 			out = append(out, "The routine "+r.GetId()+" cannot be replaced where it is, so it is dropped and made again: who may run it, and who owns it, are set back to a new routine's.")
 		}
 		table := c.GetAlterTable()
+		dropped := map[string]bool{}
 		for _, change := range table.GetChanges() {
+			dropped[cmp.Or(change.GetDropConstraint().GetName(), change.GetDropIndex())] = true
+			switch {
+			case change.HasReplaceTrigger():
+				out = append(out, "The trigger "+change.GetReplaceTrigger().GetName()+" of "+table.GetName()+" is dropped and made again: its comment is lost, and so is ENABLE ALWAYS or ENABLE REPLICA, if it has them.")
+			case change.HasAddIndex() && dropped[change.GetAddIndex().GetName()], change.HasAddConstraint() && dropped[change.GetAddConstraint().GetName()]:
+				if name := cmp.Or(change.GetAddIndex().GetName(), change.GetAddConstraint().GetName()); name != "" {
+					out = append(out, name+" of "+table.GetName()+" is dropped and made again: its comment and its tablespace are lost, and so is that CLUSTER or the table's replica identity goes by it, if it has them.")
+				}
+			}
 			alter := change.GetAlterColumn()
 			if was, _ := plan.Column(table.GetName(), alter.GetName()); alter.HasDataType() && familyOf(was.GetDataType()) == "text" {
 				out = append(out, "The column "+alter.GetName()+" of "+table.GetName()+" takes its new type's storage and compression, if it had others.")

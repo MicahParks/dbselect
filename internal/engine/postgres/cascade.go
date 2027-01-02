@@ -21,7 +21,10 @@ SELECT con.conname, n.nspname, c.relname,
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum ORDER BY k.ord),
        con.confdeltype::text,
        ARRAY(SELECT CASE WHEN n.nspname = 'pg_catalog' THEN '' ELSE n.nspname END FROM pg_catalog.unnest(con.conpfeqop) WITH ORDINALITY k(op, ord)
-             JOIN pg_catalog.pg_operator o ON o.oid = k.op JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace ORDER BY k.ord)
+             JOIN pg_catalog.pg_operator o ON o.oid = k.op JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace ORDER BY k.ord),
+       ARRAY(SELECT CASE WHEN o.oprcanhash THEN '' ELSE pg_catalog.quote_ident(n.nspname) || '.' || pg_catalog.quote_ident(t.typname) END
+             FROM pg_catalog.unnest(con.conpfeqop) WITH ORDINALITY k(op, ord) JOIN pg_catalog.pg_operator o ON o.oid = k.op
+             JOIN pg_catalog.pg_type t ON t.oid = o.oprleft JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace ORDER BY k.ord)
 FROM pg_catalog.pg_constraint con
 JOIN pg_catalog.pg_class c ON c.oid = con.conrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -53,6 +56,7 @@ func (d *DB) cascader(tx pgx.Tx, columns map[string]heldColumn) engine.Cascader 
 			return referencingKeys(ctx, tx, schema, name)
 		},
 		RecursiveUnion: true,
+		Text:           "pg_catalog.text",
 	}
 }
 
@@ -180,7 +184,7 @@ func referencingKeys(ctx context.Context, tx queryer, schema, name string) ([]en
 	for rows.Next() {
 		var fk engine.ForeignKey
 		var action string
-		if err := rows.Scan(&fk.Name, &fk.Schema, &fk.Table, &fk.Columns, &fk.Referenced, &action, &fk.Operators); err != nil {
+		if err := rows.Scan(&fk.Name, &fk.Schema, &fk.Table, &fk.Columns, &fk.Referenced, &action, &fk.Operators, &fk.Unhashed); err != nil {
 			return nil, err
 		}
 		fk.OnDelete = deleteActions[action]

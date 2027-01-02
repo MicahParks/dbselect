@@ -17,7 +17,7 @@ import { ChangesAppliedSchema } from "~/gen/dbselect/v1/schema_compare_pb";
 import { alarms, altering } from "~/impact/impact";
 import { BlocksLead, warnTitle } from "~/impact/impact-warning";
 import { useImpact } from "~/impact/use-impact";
-import { client, stoppedTitle, tookSomething, unchangedTitle } from "~/lib/api";
+import { alteredTitle, client, stoppedTitle, tookSomething } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { useLasting } from "~/lib/lasting";
 import { invalidateCatalog } from "~/lib/session";
@@ -293,16 +293,7 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
           error={refused.error}
         />
       ) : (
-        apply.error && (
-          <ErrorCallout
-            title={
-              tookSomething(apply.error)
-                ? `${name} may be without something that a change dropped`
-                : unchangedTitle(apply.error)
-            }
-            error={apply.error}
-          />
-        )
+        apply.error && <ErrorCallout title={alteredTitle(apply.error, name)} error={apply.error} />
       )}
     </ChangesBar>
   );

@@ -79,10 +79,8 @@ SELECT n.nspname, c.relname, c.oid::int8, c.relkind = 'p', COALESCE(held.live, 0
        COALESCE(held.pages, 0)::int8 * pg_catalog.current_setting('block_size')::int8
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-LEFT JOIN (SELECT w.root, pg_catalog.sum(p.relpages::int8) AS pages,
-                  pg_catalog.sum(CASE WHEN pg_catalog.pg_stat_get_live_tuples(p.oid) > 0 THEN pg_catalog.pg_stat_get_live_tuples(p.oid)
-                           ELSE GREATEST(p.reltuples, 0)::int8 END) AS live
-           FROM whole w JOIN pg_catalog.pg_class p ON p.oid = w.part GROUP BY w.root) held ON held.root = c.oid
+LEFT JOIN (SELECT w.root, pg_catalog.sum(c.relpages::int8) AS pages, pg_catalog.sum(GREATEST(` + ownRowsSQL + `, 0)) AS live
+           FROM whole w JOIN pg_catalog.pg_class c ON c.oid = w.part GROUP BY w.root) held ON held.root = c.oid
 WHERE n.nspname = ANY ($1) AND c.relkind IN ('r', 'p', 'm')
   AND NOT EXISTS (SELECT FROM pg_catalog.pg_depend d
                   WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')`

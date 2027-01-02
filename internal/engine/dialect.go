@@ -97,6 +97,8 @@ type Statement struct {
 	// Uncut is a statement that runs to its end once begun, whatever becomes of its context: cut short, it would leave
 	// the table without what it replaces.
 	Uncut bool
+	// Back takes the statement back where the next one is refused, on an engine that keeps each as it runs.
+	Back string
 	// Loses are what the statement takes and does not give back, which nothing else says: a sentence each.
 	Loses []string
 	// Owed are what the schema may lack where the statement is cut short all the same.

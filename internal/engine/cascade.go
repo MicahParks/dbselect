@@ -25,6 +25,9 @@ type ForeignKey struct {
 	// Operators are the schemas of the operators by which each column equals the one it references, none where all are
 	// the engine's own.
 	Operators []string
+	// Unhashed are the types of the referenced columns that a recursive UNION cannot take for want of a hash, as a cast
+	// names them, each empty where it can. Nil is a key of none.
+	Unhashed []string
 	// OnDelete is the key's action: "no action", "restrict", "cascade", "set null", or "set default".
 	OnDelete string
 }
@@ -59,6 +62,8 @@ type Cascader struct {
 	// cycle: the rows a table's keys to itself reach are found in one statement (closeSelf). Else in a statement a
 	// depth, each finding the rows the last one found reach (Loop): SQL Server and Oracle recurse by UNION ALL alone.
 	RecursiveUnion bool
+	// Text is the type that keeps a value whose own has no hash (ForeignKey.Unhashed).
+	Text string
 	// Loop, on an engine without RecursiveUnion, runs that statement a depth on the server, in one round trip
 	// whatever the depth: the statement it spells runs next from depth 0, a depth at a time, until a depth inserts
 	// no row. next spells the statement with its depth as the expression it is given.
@@ -555,9 +560,14 @@ func (w *Cascade) closeSelf(ctx context.Context, n *cascadeNode, rel string, sel
 		if err != nil {
 			return err
 		}
+		kept, read, from := w.list("c", identity), w.list("", identity), "dbselect_closure"
+		if types := unhashed(self); len(types) > 0 {
+			kept, read = w.asText(identity, types)
+			from = "(SELECT " + read + " FROM dbselect_closure)"
+		}
 		insert := "INSERT INTO " + closure.into + " WITH RECURSIVE dbselect_closure (" + w.list("", identity) + ") AS (SELECT " +
-			w.list("c", identity) + " FROM " + rel + " c WHERE " + where + " UNION SELECT " + w.list("c", identity) + " FROM " + rel +
-			" c JOIN dbselect_closure r ON " + w.anyOf(self, "r", "c") + ") SELECT " + closure.head + w.list("", identity) + " FROM dbselect_closure"
+			kept + " FROM " + rel + " c WHERE " + where + " UNION SELECT " + kept + " FROM " + rel +
+			" c JOIN " + from + " r ON " + w.anyOf(self, "r", "c") + ") SELECT " + closure.head + read + " FROM dbselect_closure"
 		if w.c.Recursive != nil {
 			insert = w.c.Recursive(insert, math.MaxUint32)
 		}
@@ -591,6 +601,32 @@ func (w *Cascade) closeSelf(ctx context.Context, n *cascadeNode, rel string, sel
 	}
 	n.closure = closure
 	return nil
+}
+
+// unhashed are the columns keys reference whose types have no hash, each with its type.
+func unhashed(keys []ForeignKey) map[string]string {
+	out := map[string]string{}
+	for _, fk := range keys {
+		for i, of := range fk.Unhashed {
+			if of != "" {
+				out[fk.Referenced[i]] = of
+			}
+		}
+	}
+	return out
+}
+
+// asText is columns of c as a recursive UNION keeps them, those of types as their text, and as they are read back.
+func (w *Cascade) asText(columns []string, types map[string]string) (kept, read string) {
+	keeps, reads := make([]string, len(columns)), make([]string, len(columns))
+	for i, column := range columns {
+		name := w.c.Dialect.Quote(column)
+		keeps[i], reads[i] = "c."+name, name
+		if of := types[column]; of != "" {
+			keeps[i], reads[i] = "CAST(c."+name+" AS "+w.c.Text+")", "CAST("+name+" AS "+of+") AS "+name
+		}
+	}
+	return strings.Join(keeps, ", "), strings.Join(reads, ", ")
 }
 
 // Close drops the walk's temporary tables, as an engine whose temporary tables outlive a transaction needs.

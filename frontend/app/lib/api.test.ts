@@ -1,7 +1,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
-import { stoppedTitle, unchangedTitle } from "./api";
+import { QueryErrorSchema } from "~/gen/dbselect/v1/result_pb";
+
+import { alteredTitle, stoppedTitle, unchangedTitle } from "./api";
 
 describe("the title of a change that failed", () => {
   const cases: Record<string, { error: unknown; known: boolean }> = {
@@ -29,6 +32,36 @@ describe("the title of a change that failed", () => {
       expect(stoppedTitle(error, "1 of 2 stay")).toBe(
         `1 of 2 stay. The next was ${known ? "refused" : "not answered"}`,
       );
+    });
+  }
+});
+
+describe("the title of a change to a table, by what of it stays", () => {
+  const failed = (code: Code, applied: number) =>
+    new ConnectError("refused", code, undefined, [
+      { desc: QueryErrorSchema, value: create(QueryErrorSchema, { applied }) },
+    ]);
+  const cases: Record<string, { error: unknown; title: string }> = {
+    "nothing stays": {
+      error: failed(Code.InvalidArgument, 0),
+      title: "Nothing was changed in staging",
+    },
+    "the new one stays beside the old": {
+      error: failed(Code.InvalidArgument, 1),
+      title: "pets was changed in part. The next statement was refused",
+    },
+    "the new one stays, and the old one may be gone": {
+      error: failed(Code.Unknown, 1),
+      title: "pets was changed in part. The next statement was not answered",
+    },
+    "something is gone": {
+      error: failed(Code.DataLoss, 1),
+      title: "pets may be without something that a change dropped",
+    },
+  };
+  for (const [name, { error, title }] of Object.entries(cases)) {
+    it(name, () => {
+      expect(alteredTitle(error, "pets", " in staging")).toBe(title);
     });
   }
 });

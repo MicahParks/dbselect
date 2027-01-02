@@ -51,15 +51,14 @@ func works(work dbselectv1.TableWork, lock, reason string) *dbselectv1.ChangeImp
 	return engine.Known(blocking(lock), work, lock, reason)
 }
 
-// impactSQL is a table's kind and its size, a partitioned table's the sum of its partitions'.
+// impactSQL is a table's kind, and its size and rows with those of every table that inherits from it, which a change
+// reaches too.
 const impactSQL = `
 SELECT c.oid, c.relkind::text, pg_catalog.current_setting('server_version_num')::int, pg_catalog.current_setting('TimeZone'),
-       CASE WHEN c.relkind = 'p'
-            THEN (SELECT COALESCE(pg_catalog.sum(pg_catalog.pg_relation_size(t.relid)), 0)::bigint FROM pg_catalog.pg_partition_tree(c.oid) t WHERE t.isleaf)
+       CASE WHEN c.relhassubclass
+            THEN (` + treeSQL + ` SELECT pg_catalog.sum(pg_catalog.pg_relation_size(tree.oid))::int8 FROM tree)
             ELSE pg_catalog.pg_relation_size(c.oid) END,
-       CASE WHEN c.relkind = 'p'
-            THEN (SELECT COALESCE(pg_catalog.sum(GREATEST(pg_catalog.pg_stat_get_live_tuples(t.relid), 0)), 0)::float8 FROM pg_catalog.pg_partition_tree(c.oid) t WHERE t.isleaf)
-            ELSE ` + estimateSQL + ` END
+       ` + sizedEstimateSQL + `
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`

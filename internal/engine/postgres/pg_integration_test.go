@@ -327,7 +327,43 @@ func testEstimatedRows(t *testing.T, url string) {
 		flush = "SELECT pg_sleep(0.6)"
 	}
 	defer conn.Release()
-	for _, sql := range []string{
+	lose := func(table string) string {
+		return "SELECT pg_stat_reset_single_table_counters('pgtest." + table + "'::regclass)"
+	}
+	var stmts []string
+	for _, name := range []string{"lost_delete", "lost_update", "lost_insert", "lost_rollback", "lost_change"} {
+		stmts = append(stmts, "CREATE TABLE pgtest."+name+" (v int)", "INSERT INTO pgtest."+name+" SELECT generate_series(1, 1000)", flush, "ANALYZE pgtest."+name, flush, lose(name), flush)
+	}
+	stmts = append(stmts,
+		"DELETE FROM pgtest.lost_delete WHERE v = 1",
+		"UPDATE pgtest.lost_update SET v = 0 WHERE v = 1",
+		"INSERT INTO pgtest.lost_insert SELECT generate_series(1, 5)",
+		"BEGIN; DELETE FROM pgtest.lost_rollback; ROLLBACK",
+		"INSERT INTO pgtest.lost_change SELECT generate_series(1, 5); UPDATE pgtest.lost_change SET v = 0 WHERE v < 3; DELETE FROM pgtest.lost_change WHERE v > 990",
+
+		"CREATE TABLE pgtest.upgraded (v int)", "INSERT INTO pgtest.upgraded SELECT generate_series(1, 2000)", flush, lose("upgraded"), flush,
+		"DELETE FROM pgtest.upgraded WHERE v = 1",
+		"CREATE TABLE pgtest.upgraded_since (v int)", "INSERT INTO pgtest.upgraded_since SELECT generate_series(1, 2000)", flush, lose("upgraded_since"), flush,
+		"INSERT INTO pgtest.upgraded_since VALUES (1)",
+		"CREATE TABLE pgtest.grown (v int)", "INSERT INTO pgtest.grown SELECT generate_series(1, 2260)", flush, "ANALYZE pgtest.grown",
+		"INSERT INTO pgtest.grown SELECT generate_series(1, 2260)", flush, lose("grown"), flush,
+
+		"CREATE TABLE pgtest.seeded (v int)", flush, "INSERT INTO pgtest.seeded SELECT generate_series(1, 30)", "ANALYZE pgtest.seeded",
+		"CREATE TABLE pgtest.thinned (v int)", "INSERT INTO pgtest.thinned SELECT generate_series(1, 30)", flush,
+		"DELETE FROM pgtest.thinned WHERE v > 10", "VACUUM ANALYZE pgtest.thinned",
+
+		"CREATE TABLE pgtest.unused (v int)",
+		"CREATE TABLE pgtest.emptied (v int)", "INSERT INTO pgtest.emptied SELECT generate_series(1, 30)", flush, "TRUNCATE pgtest.emptied",
+		"CREATE MATERIALIZED VIEW pgtest.kept AS SELECT generate_series(1, 30) AS v",
+		"CREATE TABLE pgtest.parent (v int)", "CREATE TABLE pgtest.child () INHERITS (pgtest.parent)",
+		"INSERT INTO pgtest.parent VALUES (1), (2)", "INSERT INTO pgtest.child SELECT generate_series(1, 30)",
+		"CREATE TABLE pgtest.parted (v int) PARTITION BY RANGE (v)",
+		"CREATE TABLE pgtest.parted_1 PARTITION OF pgtest.parted FOR VALUES FROM (0) TO (100)",
+		"CREATE TABLE pgtest.parted_2 PARTITION OF pgtest.parted FOR VALUES FROM (100) TO (300) PARTITION BY RANGE (v)",
+		"CREATE TABLE pgtest.parted_2_1 PARTITION OF pgtest.parted_2 FOR VALUES FROM (100) TO (200)",
+		"CREATE TABLE pgtest.parted_2_2 PARTITION OF pgtest.parted_2 FOR VALUES FROM (200) TO (300)",
+		"INSERT INTO pgtest.parted SELECT generate_series(0, 149)",
+
 		"CREATE TABLE pgtest.fresh (v int)",
 		"INSERT INTO pgtest.fresh SELECT generate_series(1, 3)",
 		"INSERT INTO pgtest.nokey SELECT 'v' FROM generate_series(1, 4)",
@@ -335,13 +371,18 @@ func testEstimatedRows(t *testing.T, url string) {
 		"ANALYZE pgtest.nokey",
 		"DELETE FROM pgtest.nokey",
 		flush,
-	} {
+	)
+	for _, sql := range stmts {
 		if _, err := conn.Exec(ctx, sql); err != nil {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
 	if collector {
 		time.Sleep(600 * time.Millisecond)
+	}
+	// Read before this session's own counts are there.
+	if _, err := conn.Exec(ctx, "CREATE TABLE pgtest.filled (v int); INSERT INTO pgtest.filled SELECT generate_series(1, 30); ANALYZE pgtest.filled"); err != nil {
+		t.Fatal(err)
 	}
 
 	schemas, err := db.Catalog(ctx, false)
@@ -359,16 +400,40 @@ func testEstimatedRows(t *testing.T, url string) {
 	tests := map[string]struct {
 		relation string
 		want     float64
+		// listed is what the catalog, which reads no table's size, has in place of want.
+		listed *float64
 	}{
 		"a table never analyzed":    {relation: "fresh", want: 3},
 		"a table emptied since":     {relation: "nokey", want: 0},
 		"a table analyzed":          {relation: "people", want: 50},
 		"a view, which has no rows": {relation: "names", want: -1},
+		"a materialized view":       {relation: "kept", want: 30},
+		"a table never written":     {relation: "unused", want: 0, listed: new(-1.0)},
+		"a table truncated":         {relation: "emptied", want: 0},
+
+		"a row deleted since the statistics were lost":               {relation: "lost_delete", want: 999},
+		"a row updated since the statistics were lost":               {relation: "lost_update", want: 1000},
+		"rows inserted since the statistics were lost":               {relation: "lost_insert", want: 1005},
+		"a delete rolled back since the statistics were lost":        {relation: "lost_rollback", want: 1000},
+		"rows of all three since the statistics were lost":           {relation: "lost_change", want: 995},
+		"a row deleted from a table never analyzed, its counts lost": {relation: "upgraded", want: -1},
+		"a row inserted in a table never analyzed, its counts lost":  {relation: "upgraded_since", want: -1, listed: new(1.0)},
+		"a table that doubled before the statistics were lost":       {relation: "grown", want: 4520, listed: new(2260.0)},
+		"rows an ANALYZE counted before their session's counts came": {relation: "seeded", want: 30},
+		"deletes an ANALYZE counted before their session's came":     {relation: "thinned", want: 10},
+		"rows an ANALYZE counted in the transaction that wrote them": {relation: "filled", want: 30},
+		"a table with the rows of another that inherits from it":     {relation: "parent", want: 32},
+		"a partitioned table": {relation: "parted", want: 150},
+		"a partition that is partitioned, one of its own never used": {relation: "parted_2", want: 50},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			if got := listed[tt.relation]; got != tt.want {
-				t.Errorf("catalog estimate = %v, want %v", got, tt.want)
+			want := tt.want
+			if tt.listed != nil {
+				want = *tt.listed
+			}
+			if got := listed[tt.relation]; got != want {
+				t.Errorf("catalog estimate = %v, want %v", got, want)
 			}
 			r, err := db.Relation(ctx, "pgtest", tt.relation)
 			if err != nil {
@@ -376,6 +441,16 @@ func testEstimatedRows(t *testing.T, url string) {
 			}
 			if got := r.GetEstimatedRows(); got != tt.want {
 				t.Errorf("relation estimate = %v, want %v", got, tt.want)
+			}
+			if tt.relation == "names" {
+				return
+			}
+			impact, err := (&PostgreSQL{db}).Assess(ctx, "pgtest", tt.relation, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := impact.GetEstimatedRows(); impact.HasEstimatedRows() != (tt.want >= 0) || got != max(tt.want, 0) {
+				t.Errorf("impact's rows = %v, %v, want %v", got, impact.HasEstimatedRows(), tt.want)
 			}
 		})
 	}
