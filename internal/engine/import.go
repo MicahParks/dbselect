@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -61,15 +62,29 @@ func (e *RowError) Unwrap() error {
 	return e.Err
 }
 
-// InsertSQL is one statement that inserts rows of a value per column.
+// InsertSQL is one statement that inserts rows of a value per column, whatever the values are.
 func (d Dialect) InsertSQL(rel string, columns []string, rows int) string {
+	return d.insertSQL(rel, columns, rows, func(int, int) string { return "" })
+}
+
+// InsertRowsSQL is InsertSQL for these rows, for columns that OwnValues reports.
+func (d Dialect) InsertRowsSQL(rel string, columns []string, rows []*dbselectv1.Row) string {
+	return d.insertSQL(rel, columns, len(rows), func(row, column int) string { return rows[row].GetCells()[column].GetText() })
+}
+
+// OwnValues reports whether what a statement writes to one of columns depends on the value's text.
+func (d Dialect) OwnValues(columns []string) bool {
+	return slices.ContainsFunc(columns, func(c string) bool { return d.loose[c].Value != nil })
+}
+
+func (d Dialect) insertSQL(rel string, columns []string, rows int, text func(row, column int) string) string {
 	params := make([][]string, rows)
 	n := 0
 	for i := range params {
 		params[i] = make([]string, len(columns))
 		for j := range params[i] {
 			n++
-			params[i][j] = d.value(columns[j], d.Param(n))
+			params[i][j] = d.value(columns[j], d.Param(n), text(i, j))
 		}
 	}
 	into := "INSERT INTO " + rel + " (" + d.Columns(columns) + ") "

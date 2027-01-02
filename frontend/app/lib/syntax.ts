@@ -1,8 +1,13 @@
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { reserved } from "./reserved";
+import { bytesLiteral, bytesOf, type TypedColumn } from "./sql-bytes";
 
 function mysqlFamily(engine: Engine): boolean {
   return engine === Engine.MYSQL || engine === Engine.MARIADB;
+}
+
+function postgresFamily(engine: Engine): boolean {
+  return engine === Engine.POSTGRESQL || engine === Engine.COCKROACHDB;
 }
 
 /** backslashes is an engine whose strings take a backslash as an escape. */
@@ -11,8 +16,8 @@ function backslashes(engine: Engine): boolean {
 }
 
 /**
- * quoteIdent quotes a name as the engine's SQL does: in backticks on MySQL, MariaDB, and ClickHouse, brackets on
- * SQL Server, double quotes elsewhere.
+ * quoteIdent quotes a name as the engine's SQL does: in backticks on MySQL, MariaDB, ClickHouse, and OpenSearch,
+ * whose double quotes make a string, brackets on SQL Server, double quotes elsewhere.
  */
 export function quoteIdent(engine: Engine, name: string): string {
   if (engine === Engine.SQLSERVER) {
@@ -21,7 +26,7 @@ export function quoteIdent(engine: Engine, name: string): string {
   if (engine === Engine.CLICKHOUSE) {
     return `\`${name.replaceAll("\\", "\\\\").replaceAll("`", "\\`")}\``;
   }
-  const q = mysqlFamily(engine) ? "`" : '"';
+  const q = mysqlFamily(engine) || engine === Engine.OPENSEARCH ? "`" : '"';
   return q + name.replaceAll(q, q + q) + q;
 }
 
@@ -53,10 +58,18 @@ export function bareIdent(engine: Engine, name: string): string {
 
 /**
  * filedSchemas is an engine whose schemas are where the app files its objects and not names its SQL takes:
- * Firebird 5's PUBLIC and SYSTEM, DynamoDB's region, and the main of data files and of an Access database.
+ * Firebird 5's PUBLIC and SYSTEM, DynamoDB's region, a search cluster, and the main of data files and of an Access
+ * database.
  */
 export function filedSchemas(engine: Engine): boolean {
-  return [Engine.FIREBIRD, Engine.DYNAMODB, Engine.FILES, Engine.ACCESS].includes(engine);
+  return [
+    Engine.FIREBIRD,
+    Engine.DYNAMODB,
+    Engine.ELASTICSEARCH,
+    Engine.OPENSEARCH,
+    Engine.FILES,
+    Engine.ACCESS,
+  ].includes(engine);
 }
 
 /** qualify is a relation's name as the engine's SQL names it: with its schema, but where the schema is filed. */
@@ -94,34 +107,40 @@ export function triggerTemplate(engine: Engine, schema: string, table: string): 
   return `CREATE TRIGGER new_trigger AFTER INSERT ON ${on}`;
 }
 
+const DOCUMENT_NUMBER = /^(NaN|-?Infinity|-?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?)$/i;
+/** DOCUMENT_KINDS are how the MongoDB console writes a value of each kind that it does not write as its text. */
+const DOCUMENT_KINDS: [kinds: RegExp, shown: RegExp, literal: (value: string) => string][] = [
+  [/^(int|long|double)$/, DOCUMENT_NUMBER, (v) => v],
+  [/^decimal$/, DOCUMENT_NUMBER, (v) => `NumberDecimal(${JSON.stringify(v)})`],
+  [/^bool$/, /^(true|false)$/, (v) => v],
+  [/^objectId$/, /^[\da-f]{24}$/i, (v) => `ObjectId(${JSON.stringify(v)})`],
+  [/^date$/, /^[+-]?\d{4,}-\d\d-\d\dT/, (v) => `ISODate(${JSON.stringify(v)})`],
+  [/^uuid$/, /^[\da-f-]{36}$/i, (v) => `UUID(${JSON.stringify(v)})`],
+  [/^array$/, /^\[/, (v) => v],
+];
+const DOCUMENT_TEXT = /^(string|symbol|)$/;
+
 /**
- * documentLiteral is a value as the MongoDB console writes it, by its field's type: a number, a boolean, an
- * ObjectId, a date, a UUID, or Extended JSON as itself, and anything else as a string.
+ * documentEqual is what a filter document matches a field's value by: the value as its field's kind is written, and any
+ * of them where the field holds several kinds that are shown alike. A kind without a text of its own is Extended JSON.
  */
-export function documentLiteral(typeName: string, value: string | null): string {
+export function documentEqual(typeName: string, value: string | null): string {
   if (value === null) {
     return "null";
   }
-  switch (typeName.split(" | ")[0]) {
-    case "int":
-    case "long":
-    case "double":
-      return /^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(value) ? value : JSON.stringify(value);
-    case "decimal":
-      return `NumberDecimal(${JSON.stringify(value)})`;
-    case "bool":
-      return value === "true" || value === "false" ? value : JSON.stringify(value);
-    case "objectId":
-      return `ObjectId(${JSON.stringify(value)})`;
-    case "date":
-      return `ISODate(${JSON.stringify(value)})`;
-    case "uuid":
-      return `UUID(${JSON.stringify(value)})`;
-    case "object":
-    case "array":
-      return value;
-  }
-  return JSON.stringify(value);
+  const literals = typeName.split(" | ").flatMap((kind) => {
+    if (DOCUMENT_TEXT.test(kind)) {
+      return [JSON.stringify(value)];
+    }
+    const [, shown, literal] = DOCUMENT_KINDS.find(([kinds]) => kinds.test(kind)) ?? [
+      kind,
+      /^\{/,
+      (v: string) => v,
+    ];
+    return shown.test(value) ? [literal(value)] : [];
+  });
+  const [first = JSON.stringify(value), ...others] = new Set(literals);
+  return others.length === 0 ? first : `{$in: [${[first, ...others].join(", ")}]}`;
 }
 
 /** documentKey is a field's name as a filter document's key: bare where it may be. */
@@ -130,23 +149,35 @@ export function documentKey(name: string): string {
 }
 
 /**
- * sqlLiteral is a value as a string literal of the engine's SQL: MySQL, MariaDB, and ClickHouse take a backslash
- * as an escape, and SQL Server's Unicode literal is N'…'. type is the column's: SQL Server reads a datetime with a
- * space by the login's language, and one with a T alike in all, and a TIMESTAMP literal of Oracle's is read whatever the
- * session's formats are.
+ * sqlLiteral is a value as a string literal of the engine's SQL, or as its literal of bytes where the value is those:
+ * MySQL, MariaDB, and ClickHouse take a backslash as an escape, and so does PostgreSQL with standard_conforming_strings
+ * off, which reads E'…' alike either way. SQL Server's Unicode literal is N'…', and it reads a datetime with a space by
+ * the login's language, and one with a T alike in all. A TIMESTAMP literal of Oracle's is read whatever the session's
+ * formats are.
  */
-export function sqlLiteral(engine: Engine, value: string | null, type = ""): string {
+export function sqlLiteral(engine: Engine, value: string | null, column: TypedColumn = {}): string {
   if (value === null) {
     return "NULL";
   }
-  let text = backslashes(engine) ? value.replaceAll("\\", "\\\\") : value;
+  const type = column.dataType?.toLowerCase() ?? "";
+  const digits = bytesOf(engine, column, value);
+  const bytes = digits === undefined ? undefined : bytesLiteral(engine, type, digits);
+  if (bytes !== undefined) {
+    return bytes;
+  }
+  let text = value;
   let prefix = "";
-  if (engine === Engine.SQLSERVER) {
+  if (backslashes(engine)) {
+    text = text.replaceAll("\\", "\\\\");
+  } else if (postgresFamily(engine) && text.includes("\\")) {
+    prefix = "E";
+    text = text.replaceAll("\\", "\\\\");
+  } else if (engine === Engine.SQLSERVER) {
     prefix = "N";
-    if (/^(small)?datetime$/i.test(type)) {
+    if (type === "datetime" || type === "smalldatetime") {
       text = text.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(\.\d{3})?)$/, "$1T$2");
     }
-  } else if (engine === Engine.ORACLE && / time zone$/i.test(type)) {
+  } else if (engine === Engine.ORACLE && type.endsWith(" time zone")) {
     prefix = "TIMESTAMP ";
   }
   return `${prefix}'${text.replaceAll("'", "''")}'`;

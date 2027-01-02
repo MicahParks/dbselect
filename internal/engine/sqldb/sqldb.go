@@ -300,6 +300,8 @@ type reader struct {
 	cells   []*dbselectv1.Cell
 	dest    []any
 	format  func(any, *sql.ColumnType) string
+	// valuesTyped is Kit.ValuesTyped.
+	valuesTyped bool
 	// rewrite is ReadTyped's, and whole the row that it is given.
 	rewrite func(columns []*dbselectv1.ResultColumn, row []any)
 	whole   []any
@@ -322,12 +324,17 @@ func (c *cellAt) Scan(v any) error {
 	switch {
 	case text == nil:
 		c.cells[c.n] = dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build()
-	case c.columns[c.n].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY || !utf8.Valid(text):
+	case c.bytes(c.n) || !utf8.Valid(text):
 		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(text))}.Build()
 	default:
 		c.cells[c.n] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
 	}
 	return nil
+}
+
+// bytes says whether all that the nth column holds is bytes.
+func (r *reader) bytes(n int) bool {
+	return !r.valuesTyped && r.columns[n].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY
 }
 
 // heldAt keeps the nth column's value until the whole row is read, in memory of its own.
@@ -356,7 +363,7 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 		format:  r.kit.Format,
 		scratch: make([]byte, 0, 64),
 	}
-	if r.kit.ValuesTyped {
+	if out.valuesTyped = r.kit.ValuesTyped; out.valuesTyped {
 		out.format = func(v any, _ *sql.ColumnType) string {
 			if b, ok := v.([]byte); ok {
 				return `\x` + hex.EncodeToString(b)
@@ -395,7 +402,7 @@ func (r *reader) text(n int, v any) ([]byte, error) {
 		return nil, nil
 	case []byte:
 		// A nil one is NULL, as Oracle's driver hands over a NULL LOB read as a LONG RAW.
-		if v == nil || r.format == nil || r.columns[n].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
+		if v == nil || r.format == nil || r.bytes(n) {
 			return v, nil
 		}
 	case string:

@@ -1,0 +1,914 @@
+[
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "Conditioned Mood",
+    "category": "ENUM",
+    "enumLabels": [
+      "so so",
+      "glad"
+    ],
+    "value": "so so",
+    "condition": "\"c\" = 'so so'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "Conditioned Mood[]",
+    "category": "ARRAY",
+    "value": "{\"so so\"}",
+    "condition": "\"c\"::text = '{\"so so\"}'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "\"c\" = '-5'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "condition": "\"c\" = '9223372036854775807'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "bigint[]",
+    "category": "ARRAY",
+    "value": "{1,2}",
+    "condition": "\"c\" = '{1,2}'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "bit varying(8)",
+    "category": "OTHER",
+    "value": "101",
+    "condition": "\"c\" = '101'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "bit(3)",
+    "category": "OTHER",
+    "value": "101",
+    "condition": "\"c\" = '101'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "t",
+    "condition": "\"c\" = 't'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "bytea",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "\"c\" = E'\\\\x00ff'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "character varying(20)",
+    "category": "TEXT",
+    "value": "",
+    "condition": "\"c\" = ''"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "character(5)",
+    "category": "TEXT",
+    "value": "ab   ",
+    "condition": "\"c\" = 'ab   '"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2024-01-15",
+    "condition": "\"c\" = '2024-01-15'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "-Infinity",
+    "condition": "\"c\" = '-Infinity'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = '0.1'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "inet",
+    "category": "OTHER",
+    "value": "10.0.0.1/8",
+    "condition": "\"c\" = '10.0.0.1/8'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "interval",
+    "category": "OTHER",
+    "value": "1 year -2 days +03:04:05.6",
+    "condition": "\"c\" = '1 year -2 days +03:04:05.6'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "\"a\"",
+    "condition": "\"c\" = '\"a\"'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "{\"a\": 1.50, \"b\": [null, \"it's \\\\ \"]}",
+    "condition": "\"c\" = E'{\"a\": 1.50, \"b\": [null, \"it''s \\\\\\\\ \"]}'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "name",
+    "category": "TEXT",
+    "value": "a",
+    "condition": "\"c\" = 'a'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "numeric",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "\"c\" = '1.50'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "numeric",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"c\" = 'NaN'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "numeric(10,2)[]",
+    "category": "ARRAY",
+    "value": "{1.50}",
+    "condition": "\"c\" = '{1.50}'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "oid",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"c\" = '1'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = '0.1'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"c\" = 'NaN'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "refcursor",
+    "category": "OTHER",
+    "value": "a",
+    "condition": "\"c\"::text = 'a'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "regclass",
+    "category": "NUMBER",
+    "value": "4294967075",
+    "condition": "\"c\" = '4294967075'::regclass"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "regproc[]",
+    "category": "ARRAY",
+    "value": "{}",
+    "condition": "\"c\"::text = '{}'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's",
+    "condition": "\"c\" = E'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's",
+    "condition": "\"c\" = 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "text[]",
+    "category": "ARRAY",
+    "value": "{\"a,b\",NULL,\"\\\"c\\\\\"}",
+    "condition": "\"c\" = E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "time with time zone",
+    "category": "DATETIME",
+    "value": "10:30:00+05:30",
+    "condition": "\"c\" = '10:30:00+05:30'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "time without time zone",
+    "category": "DATETIME",
+    "value": "10:30:00.5",
+    "condition": "\"c\" = '10:30:00.5'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "timestamp with time zone",
+    "category": "DATETIME",
+    "value": "2024-01-15 05:00:00.123456+00",
+    "condition": "\"c\" = '2024-01-15 05:00:00.123456+00'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "timestamp(3) without time zone",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123",
+    "condition": "\"c\" = '2024-01-15 10:30:00.123'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "tsquery",
+    "category": "OTHER",
+    "value": "'a' & 'b'",
+    "condition": "\"c\" = '''a'' & ''b'''"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "tsvector",
+    "category": "OTHER",
+    "value": "'a':1 'b':2",
+    "condition": "\"c\" = '''a'':1 ''b'':2'"
+  },
+  {
+    "engine": "COCKROACHDB",
+    "column": "c",
+    "dataType": "uuid",
+    "category": "UUID",
+    "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    "condition": "\"c\" = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"Conditioned Mood\"",
+    "category": "ENUM",
+    "enumLabels": [
+      "so so",
+      "glad"
+    ],
+    "value": "so so",
+    "condition": "\"c\" = 'so so'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"Conditioned Mood\"[]",
+    "category": "ARRAY",
+    "value": "{\"so so\"}",
+    "condition": "\"c\"::text = '{\"so so\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"Conditioned Pair\"",
+    "category": "OTHER",
+    "value": "(1,\"a, b\",\"{\"\"a\"\": 1}\")",
+    "condition": "\"c\"::text = '(1,\"a, b\",\"{\"\"a\"\": 1}\")'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"Conditioned Pair\"[]",
+    "category": "ARRAY",
+    "value": "{\"(1,a,)\"}",
+    "condition": "\"c\"::text = '{\"(1,a,)\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"char\"",
+    "category": "OTHER",
+    "value": "a",
+    "condition": "\"c\"::text = 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "\"char\"",
+    "category": "TEXT",
+    "value": "a",
+    "condition": "\"c\" = 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "aclitem[]",
+    "category": "ARRAY",
+    "value": "{=r/dbselect}",
+    "condition": "\"c\"::text = '{=r/dbselect}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "condition": "\"c\" = '9223372036854775807'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "bit varying(8)",
+    "category": "OTHER",
+    "value": "101",
+    "condition": "\"c\" = '101'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "bit(3)",
+    "category": "OTHER",
+    "value": "101",
+    "condition": "\"c\" = '101'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "t",
+    "condition": "\"c\" = 't'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "box",
+    "category": "OTHER",
+    "value": "(1,1),(0,0)",
+    "condition": "\"c\"::text = '(1,1),(0,0)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "bytea",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "\"c\" = E'\\\\x00ff'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "character varying(20)",
+    "category": "TEXT",
+    "value": "",
+    "condition": "\"c\" = ''"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "character(5)",
+    "category": "TEXT",
+    "value": "ab   ",
+    "condition": "\"c\" = 'ab   '"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "cidr",
+    "category": "OTHER",
+    "value": "10.0.0.0/8",
+    "condition": "\"c\" = '10.0.0.0/8'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "circle",
+    "category": "OTHER",
+    "value": "<(0,0),1>",
+    "condition": "\"c\"::text = '<(0,0),1>'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "conditioned_json",
+    "category": "OTHER",
+    "value": "{\"a\": 1}",
+    "condition": "\"c\"::text = '{\"a\": 1}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "conditioned_mood",
+    "category": "ENUM",
+    "value": "so so",
+    "condition": "\"c\"::text = 'so so'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "conditioned_number",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "\"c\" = '1.50'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "conditioned_number[]",
+    "category": "ARRAY",
+    "value": "{1.50}",
+    "condition": "\"c\"::text = '{1.50}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2024-01-15",
+    "condition": "\"c\" = '2024-01-15'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "-Infinity",
+    "condition": "\"c\" = '-Infinity'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = '0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "inet",
+    "category": "OTHER",
+    "value": "10.0.0.1/8",
+    "condition": "\"c\" = '10.0.0.1/8'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "int2vector",
+    "category": "ARRAY",
+    "value": "1 2",
+    "condition": "\"c\"::text = '1 2'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "int4range",
+    "category": "OTHER",
+    "value": "[1,5)",
+    "condition": "\"c\" = '[1,5)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "\"c\" = '-5'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "value": "[0:1][1:2]={{1,2},{3,4}}",
+    "condition": "\"c\" = '[0:1][1:2]={{1,2},{3,4}}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "value": "{1,2}",
+    "condition": "\"c\" = '{1,2}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "interval",
+    "category": "OTHER",
+    "value": "1 year -2 days +03:04:05.6",
+    "condition": "\"c\" = '1 year -2 days +03:04:05.6'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "{\"a\": 1,  \"b\": [null, \"it's \\\\ \"]}",
+    "condition": "\"c\"::text = E'{\"a\": 1,  \"b\": [null, \"it''s \\\\\\\\ \"]}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "json[]",
+    "category": "ARRAY",
+    "value": "{\"{\\\"a\\\": 1}\"}",
+    "condition": "\"c\"::text = E'{\"{\\\\\"a\\\\\": 1}\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "\"a\"",
+    "condition": "\"c\" = '\"a\"'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "{\"a\": 1.50, \"b\": [null, \"it's \\\\ \"]}",
+    "condition": "\"c\" = E'{\"a\": 1.50, \"b\": [null, \"it''s \\\\\\\\ \"]}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "jsonb[]",
+    "category": "ARRAY",
+    "value": "{\"{\\\"a\\\": 1}\"}",
+    "condition": "\"c\" = E'{\"{\\\\\"a\\\\\": 1}\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "jsonpath",
+    "category": "OTHER",
+    "value": "$.\"a\"[*]",
+    "condition": "\"c\"::text = '$.\"a\"[*]'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "line",
+    "category": "OTHER",
+    "value": "{1,2,3}",
+    "condition": "\"c\"::text = '{1,2,3}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "lseg",
+    "category": "OTHER",
+    "value": "[(0,0),(1,1)]",
+    "condition": "\"c\"::text = '[(0,0),(1,1)]'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "macaddr",
+    "category": "OTHER",
+    "value": "08:00:2b:01:02:03",
+    "condition": "\"c\" = '08:00:2b:01:02:03'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "macaddr8",
+    "category": "OTHER",
+    "value": "08:00:2b:01:02:03:04:05",
+    "condition": "\"c\" = '08:00:2b:01:02:03:04:05'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "-$1,234.50",
+    "condition": "\"c\" = '-$1,234.50'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "name",
+    "category": "TEXT",
+    "value": "a",
+    "condition": "\"c\" = 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "numeric",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "\"c\" = '1.50'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "numeric",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"c\" = 'NaN'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "numeric(10,2)[]",
+    "category": "ARRAY",
+    "value": "{1.50}",
+    "condition": "\"c\" = '{1.50}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "nummultirange",
+    "category": "OTHER",
+    "value": "{[1,2),[3,4)}",
+    "condition": "\"c\" = '{[1,2),[3,4)}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "oid",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"c\" = '1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "oidvector",
+    "category": "ARRAY",
+    "value": "1 2",
+    "condition": "\"c\"::text = '1 2'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "path",
+    "category": "OTHER",
+    "value": "((0,0),(1,1))",
+    "condition": "\"c\"::text = '((0,0),(1,1))'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "pg_lsn",
+    "category": "OTHER",
+    "value": "16/B374D848",
+    "condition": "\"c\" = '16/B374D848'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "pg_snapshot",
+    "category": "OTHER",
+    "value": "10:20:10,14",
+    "condition": "\"c\"::text = '10:20:10,14'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "point",
+    "category": "OTHER",
+    "value": "(1.5,-2)",
+    "condition": "\"c\"::text = '(1.5,-2)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "point[]",
+    "category": "ARRAY",
+    "value": "{\"(1.5,-2)\"}",
+    "condition": "\"c\"::text = '{\"(1.5,-2)\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "polygon",
+    "category": "OTHER",
+    "value": "((0,0),(1,1),(1,0))",
+    "condition": "\"c\"::text = '((0,0),(1,1),(1,0))'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = '0.1'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"c\" = 'NaN'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "refcursor",
+    "category": "OTHER",
+    "value": "a",
+    "condition": "\"c\"::text = 'a'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "regclass",
+    "category": "NUMBER",
+    "value": "pg_class",
+    "condition": "\"c\" = 'pg_class'::regclass"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "regproc[]",
+    "category": "ARRAY",
+    "value": "{}",
+    "condition": "\"c\"::text = '{}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "regtype",
+    "category": "NUMBER",
+    "value": "integer",
+    "condition": "\"c\" = 'integer'::regtype"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's",
+    "condition": "\"c\" = E'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's",
+    "condition": "\"c\" = 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "text[]",
+    "category": "ARRAY",
+    "value": "{\"a,b\",NULL,\"\\\"c\\\\\"}",
+    "condition": "\"c\" = E'{\"a,b\",NULL,\"\\\\\"c\\\\\\\\\"}'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "tid",
+    "category": "OTHER",
+    "value": "(0,1)",
+    "condition": "\"c\"::text = '(0,1)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "time with time zone",
+    "category": "DATETIME",
+    "value": "10:30:00+05:30",
+    "condition": "\"c\" = '10:30:00+05:30'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "time without time zone",
+    "category": "DATETIME",
+    "value": "10:30:00.5",
+    "condition": "\"c\" = '10:30:00.5'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "timestamp with time zone",
+    "category": "DATETIME",
+    "value": "2024-01-15 05:00:00.123456+00",
+    "condition": "\"c\" = '2024-01-15 05:00:00.123456+00'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "timestamp(3) without time zone",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123",
+    "condition": "\"c\" = '2024-01-15 10:30:00.123'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "tsquery",
+    "category": "OTHER",
+    "value": "'a' & 'b'",
+    "condition": "\"c\" = '''a'' & ''b'''"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "tstzrange",
+    "category": "OTHER",
+    "value": "[\"2024-01-15 10:30:00+00\",)",
+    "condition": "\"c\" = '[\"2024-01-15 10:30:00+00\",)'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "tsvector",
+    "category": "OTHER",
+    "value": "'a':1 'b':2",
+    "condition": "\"c\" = '''a'':1 ''b'':2'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "uuid",
+    "category": "UUID",
+    "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    "condition": "\"c\" = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "xid",
+    "category": "OTHER",
+    "value": "7",
+    "condition": "\"c\" = '7'"
+  },
+  {
+    "engine": "POSTGRESQL",
+    "column": "c",
+    "dataType": "xml",
+    "category": "OTHER",
+    "value": "<a>it's</a>",
+    "condition": "\"c\"::text = '<a>it''s</a>'"
+  }
+]

@@ -1,0 +1,382 @@
+[
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "AggregateFunction(min, String)",
+    "category": "BINARY",
+    "value": "\\x020000006200",
+    "condition": "hex(`c`) = '020000006200'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "AggregateFunction(sum, UInt64)",
+    "category": "BINARY",
+    "value": "\\x2c01000000000000",
+    "condition": "hex(`c`) = '2C01000000000000'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Array(DateTime64(3, 'UTC'))",
+    "category": "ARRAY",
+    "value": "['2024-01-15 10:30:00.100']",
+    "condition": "`c` = '[''2024-01-15 10:30:00.100'']'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Array(Float64)",
+    "category": "ARRAY",
+    "value": "[nan]",
+    "condition": "`c` = '[nan]'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Array(Nullable(String))",
+    "category": "ARRAY",
+    "value": "['a',NULL,'it\\'s','c\\\\d']",
+    "condition": "`c` = '[''a'',NULL,''it\\\\''s'',''c\\\\\\\\d'']'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Array(UInt8)",
+    "category": "ARRAY",
+    "value": "[1,2]",
+    "condition": "`c` = '[1,2]'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "BFloat16",
+    "category": "NUMBER",
+    "value": "0.099609375",
+    "condition": "`c` = '0.099609375'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Bool",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "`c` = 'true'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Date",
+    "category": "DATETIME",
+    "value": "2024-01-15",
+    "condition": "`c` = '2024-01-15'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Date32",
+    "category": "DATETIME",
+    "value": "1901-01-15",
+    "condition": "`c` = '1901-01-15'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "DateTime",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00",
+    "condition": "`c` = '2024-01-15 10:30:00'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "DateTime('Asia/Tokyo')",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00",
+    "condition": "`c` = '2024-01-15 10:30:00'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "DateTime64(3)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123",
+    "condition": "`c` = '2024-01-15 10:30:00.123'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "DateTime64(9, 'UTC')",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123456789",
+    "condition": "`c` = '2024-01-15 10:30:00.123456789'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Decimal(10, 2)",
+    "category": "NUMBER",
+    "value": "1.5",
+    "condition": "`c` = '1.5'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Decimal(40, 5)",
+    "category": "NUMBER",
+    "value": "12345678901234567890123.00001",
+    "condition": "`c` = '12345678901234567890123.00001'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Dynamic",
+    "category": "OTHER",
+    "value": "[1,2]",
+    "condition": "toString(`c`) = '[1,2]'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Enum8('a' = 1, 'it\\'s' = 2)",
+    "category": "ENUM",
+    "enumLabels": [
+      "a",
+      "it's"
+    ],
+    "value": "it's",
+    "condition": "`c` = 'it''s'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "FixedString(4)",
+    "category": "TEXT",
+    "value": "\\x00ff",
+    "condition": "`c` = unhex('00ff')"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "FixedString(4)",
+    "category": "TEXT",
+    "value": "ab",
+    "condition": "`c` = 'ab'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Float32",
+    "category": "NUMBER",
+    "value": "-inf",
+    "condition": "`c` = '-inf'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Float32",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = '0.1'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Float64",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = '0.1'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Float64",
+    "category": "NUMBER",
+    "value": "1e300",
+    "condition": "`c` = '1e300'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "IPv4",
+    "category": "OTHER",
+    "value": "1.2.3.4",
+    "condition": "`c` = '1.2.3.4'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "IPv6",
+    "category": "OTHER",
+    "value": "2001:db8::1",
+    "condition": "`c` = '2001:db8::1'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Int256",
+    "category": "NUMBER",
+    "value": "-57896044618658097711785492504343953926634992332820282019728792003956564819968",
+    "condition": "`c` = '-57896044618658097711785492504343953926634992332820282019728792003956564819968'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Int32",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "`c` = '-5'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "IntervalDay",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "toString(`c`) = '3'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "JSON",
+    "category": "JSON",
+    "value": "{\"a\":1,\"b\":[1,2],\"c\":{\"d\":\"x\\/y it's\",\"e\":true}}",
+    "condition": "toString(`c`) = '{\"a\":1,\"b\":[1,2],\"c\":{\"d\":\"x\\\\/y it''s\",\"e\":true}}'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "LowCardinality(Nullable(String))",
+    "category": "TEXT",
+    "value": "lc",
+    "condition": "`c` = 'lc'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Map(String, UInt8)",
+    "category": "OTHER",
+    "value": "{'a':1,'k':2}",
+    "condition": "`c` = '{''a'':1,''k'':2}'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Nullable(Float64)",
+    "category": "NUMBER",
+    "value": "nan",
+    "condition": "isNaN(`c`)"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Nullable(Int8)",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "`c` = '5'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Point",
+    "category": "OTHER",
+    "value": "(1.5,2)",
+    "condition": "`c` = '(1.5,2)'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Polygon",
+    "category": "OTHER",
+    "value": "[[(0,0),(1,0),(1,1)]]",
+    "condition": "`c` = '[[(0,0),(1,0),(1,1)]]'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "SimpleAggregateFunction(sum, UInt64)",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "`c` = '5'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "String",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's",
+    "condition": "`c` = 'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "String",
+    "category": "TEXT",
+    "value": "\\x00ff",
+    "condition": "`c` = unhex('00ff')"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "String",
+    "category": "TEXT",
+    "value": "a\tb\nc",
+    "condition": "`c` = 'a\tb\nc'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Time",
+    "category": "DATETIME",
+    "value": "-01:00:00",
+    "condition": "`c` = '-01:00:00'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Time64(3)",
+    "category": "DATETIME",
+    "value": "12:34:56.789",
+    "condition": "`c` = '12:34:56.789'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Tuple(UInt8, String)",
+    "category": "OTHER",
+    "value": "(1,'x')",
+    "condition": "`c` = '(1,''x'')'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Tuple(a UInt8, b Array(String))",
+    "category": "OTHER",
+    "value": "(1,['x'])",
+    "condition": "`c` = '(1,[''x''])'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "UInt64",
+    "category": "NUMBER",
+    "value": "18446744073709551615",
+    "condition": "`c` = '18446744073709551615'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "UUID",
+    "category": "UUID",
+    "value": "61f0c404-5cb3-11e7-907b-a6006ad3dba0",
+    "condition": "`c` = '61f0c404-5cb3-11e7-907b-a6006ad3dba0'"
+  },
+  {
+    "engine": "CLICKHOUSE",
+    "column": "c",
+    "dataType": "Variant(Int32, String)",
+    "category": "OTHER",
+    "value": "x",
+    "condition": "toString(`c`) = 'x'"
+  }
+]

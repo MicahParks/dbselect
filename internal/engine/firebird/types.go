@@ -36,7 +36,7 @@ func categoryOf(declared string) dbselectv1.TypeCategory {
 	switch {
 	case strings.HasSuffix(t, "]"):
 		return dbselectv1.TypeCategory_TYPE_CATEGORY_ARRAY
-	case strings.Contains(t, "character set octets"), t == "blob sub_type binary", t == "blob":
+	case strings.Contains(t, "character set octets"), t == "blob sub_type binary":
 		return dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY
 	case strings.HasPrefix(t, "blob sub_type text"), strings.HasPrefix(t, "char"), strings.HasPrefix(t, "varchar"),
 		strings.HasPrefix(t, "cstring"):
@@ -54,28 +54,28 @@ func categoryOf(declared string) dbselectv1.TypeCategory {
 	return dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER
 }
 
-// column describes a result column. A scaled integer is a numeric. A BLOB with a character set is text; one
-// without is text in NONE or bytes, which the value tells: the driver hands text over as a string.
+// column describes a result column. A scaled integer is a numeric.
 func column(c *sql.ColumnType) *dbselectv1.ResultColumn {
-	name := resultTypes[c.DatabaseTypeName()]
+	of, bytes := strings.CutSuffix(c.DatabaseTypeName(), octetsName)
+	name := resultTypes[of]
 	if name == "" {
-		name = strings.ToLower(c.DatabaseTypeName())
+		name = strings.ToLower(of)
+	}
+	if bytes {
+		name += " character set octets"
+	}
+	if kind, ok := strings.CutPrefix(of, blobName); ok {
+		subType, _ := strconv.Atoi(kind)
+		name = blobType(subType)
 	}
 	_, scale, scaled := c.DecimalSize()
-	category := categoryOf(name)
-	switch {
-	case scaled && scale < 0:
-		name = fmt.Sprintf("numeric(%d,%d)", precisions[c.DatabaseTypeName()], -scale)
-		category = dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER
-	case name == "blob" && scale > 0:
-		name, category = "blob sub_type text", dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT
-	case name == "blob":
-		category = dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER
+	if scaled && scale < 0 {
+		name = fmt.Sprintf("numeric(%d,%d)", precisions[of], -scale)
 	}
 	return dbselectv1.ResultColumn_builder{
 		Name:     proto.String(c.Name()),
 		DataType: proto.String(name),
-		Category: category.Enum(),
+		Category: categoryOf(name).Enum(),
 	}.Build()
 }
 
@@ -275,15 +275,19 @@ func (f field) base() string {
 		}
 		return name
 	case 261:
-		switch f.subType {
-		case 0:
-			return "blob sub_type binary"
-		case 1:
-			return "blob sub_type text"
-		}
-		return "blob sub_type " + strconv.Itoa(f.subType)
+		return blobType(f.subType)
 	case 9:
 		return "quad"
 	}
 	return "unknown(" + strconv.Itoa(f.kind) + ")"
+}
+
+func blobType(subType int) string {
+	switch subType {
+	case 0:
+		return "blob sub_type binary"
+	case 1:
+		return "blob sub_type text"
+	}
+	return "blob sub_type " + strconv.Itoa(subType)
 }

@@ -1,0 +1,354 @@
+[
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "-Inf",
+    "condition": "\"c\" IN (-9e999, '-Inf')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "0.1",
+    "condition": "\"c\" IN (0.1, '0.1')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "007",
+    "condition": "\"c\" = '007'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "1.0e+300",
+    "condition": "\"c\" IN (1.0e+300, '1.0e+300')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "1e300",
+    "condition": "\"c\" = '1e300'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "5",
+    "condition": "\"c\" IN (5, '5')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "862310.84976030188",
+    "condition": "\"c\" IN (862310.84976030188, '862310.84976030188')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "\\x00ff",
+    "condition": "\"c\" = x'00ff'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "it's",
+    "condition": "\"c\" = 'it''s'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "ANY",
+    "category": "NUMBER",
+    "value": "1.5",
+    "condition": "\"c\" IN (1.5, '1.5')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "ANY",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"c\" IN (5, '5')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "ANY",
+    "category": "NUMBER",
+    "value": "\\x00ff",
+    "condition": "\"c\" = x'00ff'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "BLOB",
+    "category": "BINARY",
+    "value": "-1.5",
+    "condition": "\"c\" IN (-1.5, '-1.5')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "BLOB",
+    "category": "BINARY",
+    "value": "5",
+    "condition": "\"c\" IN (5, '5')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "BLOB",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "\"c\" = x'00ff'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "BLOB",
+    "category": "BINARY",
+    "value": "text",
+    "condition": "\"c\" = 'text'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "BOOLEAN",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"c\" = '1'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "DATE",
+    "category": "DATETIME",
+    "value": "20240115",
+    "condition": "\"c\" = '20240115'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "DATETIME",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00",
+    "condition": "\"c\" = '2024-01-15 10:30:00'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "DECIMAL(10,2)",
+    "category": "NUMBER",
+    "value": "1.5",
+    "condition": "\"c\" = '1.5'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "INT",
+    "category": "NUMBER",
+    "value": "five",
+    "condition": "\"c\" = 'five'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "\"c\" = '-5'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "-Inf",
+    "condition": "\"c\" IN (-9e999, '-Inf')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "condition": "\"c\" = '9223372036854775807'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "\\x00ff",
+    "condition": "\"c\" = x'00ff'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = '0.1'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "1.0e+300",
+    "condition": "\"c\" = '1.0e+300'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "5.0",
+    "condition": "\"c\" = '5.0'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "862310.84976030188",
+    "condition": "\"c\" = '862310.84976030188'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "Inf",
+    "condition": "\"c\" IN (9e999, 'Inf')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "STRING",
+    "category": "NUMBER",
+    "value": "7",
+    "condition": "\"c\" = '7'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "5",
+    "condition": "\"c\" = '5'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "Inf",
+    "condition": "\"c\" = 'Inf'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "\\x00ff",
+    "condition": "\"c\" = x'00ff'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "it's \\",
+    "condition": "\"c\" = 'it''s \\'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "c",
+    "dataType": "VARCHAR(5)",
+    "category": "TEXT",
+    "value": "5.0",
+    "condition": "\"c\" = '5.0'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "half",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "1.5",
+    "condition": "\"half\" IN (1.5, '1.5')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"id\" = '1'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"id\" = '2'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"id\" = '3'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"id\" = '4'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"id\" = '5'"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "n",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "2",
+    "condition": "\"n\" IN (2, '2')"
+  },
+  {
+    "engine": "SQLITE",
+    "column": "text",
+    "dataType": "",
+    "category": "UNSPECIFIED",
+    "value": "2",
+    "condition": "\"text\" IN (2, '2')"
+  }
+]

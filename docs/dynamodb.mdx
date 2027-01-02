@@ -83,6 +83,8 @@ A filter is PartiQL's `WHERE`. A filter on the partition key's value turns the s
 
 A sort by the sort key, with a filter naming one partition key's value, is DynamoDB's own order. Any other sort orders only the rows of the page.
 
+[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) writes a value as each type its attribute holds, such as `"v" IN [5, '5']`. On an item without the attribute, it's **IS MISSING**. Binary values and values over 8,000 characters don't have it.
+
 A text filter minds case, as DynamoDB's `contains` does. A date range compares text, which works for dates written as ISO 8601.
 
 A table's row count is DynamoDB's estimate, which it updates about every six hours, or with a filter only the rows read so far. It's exact once you read the last page. Choose **count exactly**, beside the count, to read every item the filters keep, which costs a scan of them.

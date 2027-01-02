@@ -113,6 +113,10 @@ While a condition is applied, the word **WHERE** turns blue. The column filters 
 
 To filter by a value you can see, right-click its cell and choose **Filter where … = this**. On an empty cell, the item is **Filter where … IS NULL**.
 
+Either one adds the condition to the box with `AND`, where you can edit it. It finds the cell's row on every type that has the item. For a type without an `=` of its own, such as a `json` column of PostgreSQL®, dbSelect writes what the database does compare: `"doc"::text = '{"a": 1}'`.
+
+The menu leaves the item out if no condition finds the value, and if the value is longer than 50,000 characters.
+
 If the database refuses a condition, its error appears in its own words, with **Try again** and **Clear filters**. A condition that matches nothing shows **No rows match**.
 
 On [MongoDB®](/docs/mongodb) the box takes a filter document, marked **FILTER**. On [Redis®](/docs/redis) and [Valkey®](/docs/valkey) it takes a key pattern, marked **MATCH**.
@@ -169,6 +173,8 @@ dbSelect shows a value of bytes as `\x` and its hex, such as `\x00ff`. On databa
 - Write bytes you edit, insert, or import as `\x` and the hex, or as the hex only. Text that isn't hex is refused before it reaches the database.
 - Edits, deletes, and cascades find a row by a key of bytes, such as a 16-byte UUID, as by any other key.
 - A contains filter on bytes matches the hex you see.
+
+**Copy as SQL literal**, **Copy row as INSERT**, and [**Download SQL**](#export-rows) write bytes as the database's own literal, such as `x'00ff'` on MySQL. Run on that database, the statement stores the same bytes.
 
 Each database's page says which of its types hold bytes.
 

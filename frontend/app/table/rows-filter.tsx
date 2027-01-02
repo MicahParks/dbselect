@@ -5,10 +5,11 @@ import { faFilterCircleXmark } from "@fortawesome/sharp-solid-svg-icons/faFilter
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId } from "react";
 
-import type { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { equalTo, type NamedColumn } from "~/lib/condition";
 import { engineText } from "~/lib/engine";
 import { typed } from "~/lib/events";
-import { documentKey, documentLiteral, matchLiteral, quoteIdent, sqlLiteral } from "~/lib/syntax";
+import { documentKey, documentEqual, matchLiteral, quoteIdent } from "~/lib/syntax";
 
 /**
  * Condition is the words of the rows' condition box: a WHERE clause, a filter document on MongoDB, or a key
@@ -47,30 +48,57 @@ export function conditionBox(engine: Engine): Condition {
 
 /**
  * narrowed is a condition with a cell's value added to it, in the box's own language: a key pattern of the value
- * alone, a filter document joined by $and, or a WHERE clause joined by AND. type is the column's, which the
- * literal follows.
+ * alone, a filter document joined by $and, or a WHERE clause joined by AND. An undefined value is a field that the row
+ * lacks. It is undefined where the value is one no condition finds.
  */
 export function narrowed(
   engine: Engine,
   box: Condition,
   current: string,
-  column: string,
-  type: string,
-  value: string | null,
-): string {
+  column: NamedColumn,
+  value: string | null | undefined,
+): string | undefined {
   if (box === keyPattern) {
     return matchLiteral(value ?? "");
   }
   if (box === filterDocument) {
-    const added = `{${documentKey(column)}: ${documentLiteral(type, value)}}`;
+    const added = `{${documentKey(column.name)}: ${documentEqual(column.dataType ?? "", value ?? null)}}`;
     return current
       ? `{$and: [${current.startsWith("{") ? current : `{${current}}`}, ${added}]}`
       : added;
   }
-  const quoted = quoteIdent(engine, column);
   const added =
-    value === null ? `${quoted} IS NULL` : `${quoted} = ${sqlLiteral(engine, value, type)}`;
-  return current ? `${current} AND ${added}` : added;
+    value === null || value === undefined
+      ? `${quoteIdent(engine, column.name)} IS ${value === undefined && engine === Engine.DYNAMODB ? "MISSING" : "NULL"}`
+      : equalTo(engine, column, value);
+  if (!current || added === undefined) {
+    return added;
+  }
+  return `${/\bor\b/i.test(current) ? `(${current})` : current} AND ${added}`;
+}
+
+/**
+ * withLines is the box's text after typing in it, with the line breaks it had, which a box of one line leaves out of
+ * what it shows and gives back.
+ */
+export function withLines(before: string, typed: string): string {
+  const shown = before.replace(/[\r\n]/g, "");
+  if (shown === before) {
+    return typed;
+  }
+  const most = Math.min(shown.length, typed.length);
+  let head = 0;
+  while (head < most && shown[head] === typed[head]) {
+    head++;
+  }
+  let tail = 0;
+  while (tail < most - head && shown.at(-1 - tail) === typed.at(-1 - tail)) {
+    tail++;
+  }
+  const at = [...before.matchAll(/[^\r\n]/g)].map((m) => m.index);
+  const from = head === shown.length ? before.length : at[head]!;
+  const to = tail === 0 ? before.length : at[shown.length - tail]!;
+  return before.slice(0, from) + typed.slice(head, typed.length - tail) + before.slice(to);
 }
 
 /**
@@ -139,7 +167,7 @@ export function RowsFilter({
         value={where}
         disabled={disabled}
         with-clear
-        onInput={(e) => onType(typed(e))}
+        onInput={(e) => onType(withLines(where, typed(e)))}
         onwa-clear={() => onApply("")}
       >
         <span slot="start" className="rows-filter-prefix">

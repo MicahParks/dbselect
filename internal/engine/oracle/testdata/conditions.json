@@ -1,0 +1,386 @@
+[
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BFILE",
+    "category": "OTHER",
+    "value": "bfilename('NOWHERE', 'a.txt')",
+    "condition": null
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BINARY_DOUBLE",
+    "category": "NUMBER",
+    "value": "+Inf",
+    "condition": "\"C\" = '+Inf'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BINARY_DOUBLE",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"C\" = '0.1'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BINARY_DOUBLE",
+    "category": "NUMBER",
+    "value": "1e+300",
+    "condition": "\"C\" = '1e+300'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BINARY_DOUBLE",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"C\" = 'NaN'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BINARY_FLOAT",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"C\" = '0.1'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BINARY_FLOAT",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"C\" = 'NaN'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BLOB",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "DBMS_LOB.COMPARE(\"C\", HEXTORAW('00ff')) = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BLOB",
+    "category": "BINARY",
+    "value": "\\x00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff",
+    "condition": "DBMS_LOB.COMPARE(\"C\", HEXTORAW('00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff')) = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "BOOLEAN",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "\"C\" = 'true'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "CHAR(8)",
+    "category": "TEXT",
+    "value": "ab      ",
+    "condition": "\"C\" = 'ab      '"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "CLOB",
+    "category": "TEXT",
+    "value": "it's a b",
+    "condition": "DBMS_LOB.COMPARE(\"C\", 'it''s a b') = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "CLOB",
+    "category": "TEXT",
+    "value": "it'sé' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' é' bbébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébé",
+    "condition": "DBMS_LOB.COMPARE(\"C\", TO_CLOB('it''sé'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' é'' ') || 'bbébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébébé') = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "DATE",
+    "category": "DATETIME",
+    "value": "-4712-01-01 00:00:00",
+    "condition": "\"C\" = TO_TIMESTAMP('-4712-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SSXFF')"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "DATE",
+    "category": "DATETIME",
+    "value": "2024-01-15 00:00:00",
+    "condition": "\"C\" = '2024-01-15 00:00:00'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "DATE",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:01",
+    "condition": "\"C\" = '2024-01-15 10:30:01'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "FLOAT(10)",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"C\" = '0.1'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "INTERVAL DAY(2) TO SECOND(3)",
+    "category": "OTHER",
+    "value": "+04 05:06:07.890000",
+    "condition": "\"C\" = '+04 05:06:07.890000'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "INTERVAL YEAR(4) TO MONTH",
+    "category": "OTHER",
+    "value": "-03-02",
+    "condition": "\"C\" = '-03-02'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "JSON",
+    "category": "JSON",
+    "value": "\"a\"",
+    "condition": "JSON_EQUAL(\"C\", JSON('\"a\"'))"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "JSON",
+    "category": "JSON",
+    "value": "{\"a\":1,\"b\":[true,\"it's\"]}",
+    "condition": "JSON_EQUAL(\"C\", JSON('{\"a\":1,\"b\":[true,\"it''s\"]}'))"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "LONG",
+    "category": "TEXT",
+    "value": "a b",
+    "condition": null
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "LONG RAW",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": null
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NCHAR(8)",
+    "category": "TEXT",
+    "value": "日       ",
+    "condition": "\"C\" = '日       '"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NCLOB",
+    "category": "TEXT",
+    "value": "é日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "condition": "DBMS_LOB.COMPARE(\"C\", TO_NCLOB('é日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') || 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NCLOB",
+    "category": "TEXT",
+    "value": "日本",
+    "condition": "DBMS_LOB.COMPARE(\"C\", '日本') = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NUMBER",
+    "category": "NUMBER",
+    "value": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+    "condition": "\"C\" = '0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NUMBER",
+    "category": "NUMBER",
+    "value": "12345678901234567890123456789012345678",
+    "condition": "\"C\" = '12345678901234567890123456789012345678'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NUMBER(10,2)",
+    "category": "NUMBER",
+    "value": "-12.5",
+    "condition": "\"C\" = '-12.5'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NVARCHAR2(2000)",
+    "category": "TEXT",
+    "value": "é日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日 ",
+    "condition": "\"C\" = 'é日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日 '"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "NVARCHAR2(40)",
+    "category": "TEXT",
+    "value": "日本",
+    "condition": "\"C\" = '日本'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "RAW(20)",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "\"C\" = HEXTORAW('00ff')"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "RAW(2000)",
+    "category": "BINARY",
+    "value": "\\x00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff",
+    "condition": "\"C\" = HEXTORAW('00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff' ||\n    '00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff')"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "ROWID",
+    "category": "TEXT",
+    "value": "AAAAB0AABAAAAOhAAA",
+    "condition": "\"C\" = 'AAAAB0AABAAAAOhAAA'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "TIMESTAMP(3) WITH LOCAL TIME ZONE",
+    "category": "DATETIME",
+    "value": "2024-01-15 05:00:00.5 +00:00",
+    "condition": "\"C\" = TIMESTAMP '2024-01-15 05:00:00.5 +00:00'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "TIMESTAMP(3) WITH TIME ZONE",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.5 +05:30",
+    "condition": "\"C\" = TIMESTAMP '2024-01-15 10:30:00.5 +05:30'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "TIMESTAMP(3) WITH TIME ZONE",
+    "category": "DATETIME",
+    "value": "2024-07-15 10:30:00.5 Europe/Berlin",
+    "condition": "\"C\" = TIMESTAMP '2024-07-15 10:30:00.5 Europe/Berlin'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "TIMESTAMP(6)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123456",
+    "condition": "\"C\" = '2024-01-15 10:30:00.123456'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "TIMESTAMP(9)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123456789",
+    "condition": "\"C\" = '2024-01-15 10:30:00.123456789'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "UROWID",
+    "category": "TEXT",
+    "value": "AAAAB0AABAAAAOhAAA",
+    "condition": "\"C\" = 'AAAAB0AABAAAAOhAAA'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VARCHAR2(40)",
+    "category": "TEXT",
+    "value": "it's \\",
+    "condition": "\"C\" = 'it''s \\'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VARCHAR2(4000)",
+    "category": "TEXT",
+    "value": "ait'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'",
+    "condition": "\"C\" = 'ait''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit'''"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VARCHAR2(4000)",
+    "category": "TEXT",
+    "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "condition": "\"C\" = 'éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé'"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VECTOR",
+    "category": "OTHER",
+    "value": "[0.1,2]",
+    "condition": "DBMS_LOB.COMPARE(FROM_VECTOR(\"C\" RETURNING CLOB), FROM_VECTOR(TO_VECTOR('[0.1,2]') RETURNING CLOB)) = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VECTOR(*,*,SPARSE)",
+    "category": "OTHER",
+    "value": "[5,[2,4],[1.5,2]]",
+    "condition": "DBMS_LOB.COMPARE(FROM_VECTOR(\"C\" RETURNING CLOB), FROM_VECTOR(TO_VECTOR('[5,[2,4],[1.5,2]]', *,*,SPARSE) RETURNING CLOB)) = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VECTOR(16,BINARY)",
+    "category": "OTHER",
+    "value": "[1,255]",
+    "condition": "DBMS_LOB.COMPARE(FROM_VECTOR(\"C\" RETURNING CLOB), FROM_VECTOR(TO_VECTOR('[1,255]', 16,BINARY) RETURNING CLOB)) = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "VECTOR(2,FLOAT64)",
+    "category": "OTHER",
+    "value": "[0.1,2]",
+    "condition": "DBMS_LOB.COMPARE(FROM_VECTOR(\"C\" RETURNING CLOB), FROM_VECTOR(TO_VECTOR('[0.1,2]', 2,FLOAT64) RETURNING CLOB)) = 0"
+  },
+  {
+    "engine": "ORACLE",
+    "column": "C",
+    "dataType": "XMLTYPE",
+    "category": "TEXT",
+    "value": "<a> x<b/>\n</a>\n",
+    "condition": "DBMS_LOB.COMPARE(XMLSERIALIZE(CONTENT \"C\" AS CLOB), '<a> x<b/>\n</a>\n') = 0"
+  }
+]

@@ -28,7 +28,6 @@ var categories = map[string]dbselectv1.TypeCategory{
 	"DATE":          dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME, "TIMESTAMP": dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME,
 	"JSON": dbselectv1.TypeCategory_TYPE_CATEGORY_JSON,
 	"RAW":  dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "BLOB": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
-	"BFILE": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
 }
 
 // hexBytes reads a RAW or a BLOB from the text a result shows it as, \x and its hex: HEXTORAW refuses text that
@@ -103,7 +102,8 @@ func resultColumn(name, typeName string) *dbselectv1.ResultColumn {
 // format writes a value go-ora hands over typed. A NUMBER, an INTERVAL, and text arrive as Oracle's own text, JSON as
 // its text by String; a date and a time as the session's NLS formats write them, a fraction to its last digit that
 // is not zero, so the text reads back as the value. A vector is its elements as TO_VECTOR reads them, a BINARY one's
-// arriving as bytes, and a sparse one its dimensions, indexes, and values.
+// arriving as bytes, and a sparse one its dimensions, indexes, and values. A BFILE is the name of its file, as SQL*Plus
+// writes it.
 func format(v any, c *sql.ColumnType) string {
 	switch v := v.(type) {
 	case string:
@@ -132,6 +132,8 @@ func format(v any, c *sql.ColumnType) string {
 	case oratypes.SparseVector:
 		indexes := list(v.Indices, func(n uint32) string { return strconv.FormatUint(uint64(n), 10) })
 		return "[" + strconv.Itoa(v.Dimensions) + "," + indexes + "," + format(v.Values, c) + "]"
+	case *oratypes.BFile:
+		return "bfilename('" + v.GetDirName() + "', '" + v.GetFileName() + "')"
 	}
 	return fmt.Sprint(v)
 }

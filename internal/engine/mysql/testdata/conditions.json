@@ -1,0 +1,684 @@
+[
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "bigint(20) unsigned",
+    "category": "NUMBER",
+    "value": "18446744073709551615",
+    "condition": "`c` = '18446744073709551615'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "binary(4)",
+    "category": "BINARY",
+    "value": "\\x00ff0000",
+    "condition": "`c` = x'00ff0000'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "bit(1)",
+    "category": "BINARY",
+    "value": "\\x01",
+    "condition": "`c` = 0x01"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "bit(10)",
+    "category": "BINARY",
+    "value": "\\x0201",
+    "condition": "`c` = 0x0201"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "blob",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "`c` = x'00ff'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "char(5)",
+    "category": "TEXT",
+    "value": "ab",
+    "condition": "`c` = 'ab'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "0000-00-00",
+    "condition": "CAST(`c` AS CHAR) = '0000-00-00'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2024-00-00",
+    "condition": "CAST(`c` AS CHAR) = '2024-00-00'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2024-01-15",
+    "condition": "`c` = '2024-01-15'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "datetime",
+    "category": "DATETIME",
+    "value": "2024-00-15 10:30:00",
+    "condition": "CAST(`c` AS CHAR) = '2024-00-15 10:30:00'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "datetime(6)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123456",
+    "condition": "`c` = '2024-01-15 10:30:00.123456'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "`c` = '1.50'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "decimal(40,5)",
+    "category": "NUMBER",
+    "value": "12345678901234567890123.00001",
+    "condition": "`c` = '12345678901234567890123.00001'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = '0.1'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "1.7976931348623157e+308",
+    "condition": "`c` = '1.7976931348623157e+308'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "double(10,3)",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = '0.1'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "enum('so so','glad')",
+    "category": "ENUM",
+    "enumLabels": [
+      "so so",
+      "glad"
+    ],
+    "value": "so so",
+    "condition": "`c` = 'so so'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "-1e-30",
+    "condition": "`c` = CAST('-1e-30' AS FLOAT)"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = CAST('0.1' AS FLOAT)"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "1234567.9",
+    "condition": "`c` = CAST('1234567.9' AS FLOAT)"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "2.5",
+    "condition": "`c` = CAST('2.5' AS FLOAT)"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "float(10,2) unsigned",
+    "category": "NUMBER",
+    "value": "0.10",
+    "condition": "`c` = CAST('0.10' AS FLOAT)"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "geometry",
+    "category": "BINARY",
+    "value": "\\xe61000000101000000000000000000f03f0000000000000040",
+    "condition": "`c` = x'e61000000101000000000000000000f03f0000000000000040'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "inet6",
+    "category": "OTHER",
+    "value": "::ffff:10.0.0.1",
+    "condition": "`c` = '::ffff:10.0.0.1'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "int(11)",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "`c` = '-5'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "longtext",
+    "category": "TEXT",
+    "value": "\"a\"",
+    "condition": "`c` = '\"a\"'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "longtext",
+    "category": "TEXT",
+    "value": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's",
+    "condition": "`c` = 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "longtext",
+    "category": "TEXT",
+    "value": "{\"a\": 1.0,  \"b\": [true, \"it's \\\" x\"]}",
+    "condition": "`c` = '{\"a\": 1.0,  \"b\": [true, \"it''s \\\\\" x\"]}'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "longtext",
+    "category": "TEXT",
+    "value": "{\"at\": \"2024-01-15 10:30:00\"}",
+    "condition": "`c` = '{\"at\": \"2024-01-15 10:30:00\"}'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "point",
+    "category": "BINARY",
+    "value": "\\x000000000101000000000000000000f03f0000000000000040",
+    "condition": "`c` = x'000000000101000000000000000000f03f0000000000000040'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "set('a','b','c')",
+    "category": "ENUM",
+    "enumLabels": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": "a,c",
+    "condition": "`c` = 'a,c'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a\nb",
+    "condition": "`c` = 'a\nb'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "time(2)",
+    "category": "DATETIME",
+    "value": "-838:59:58.50",
+    "condition": "`c` = '-838:59:58.50'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "timestamp",
+    "category": "DATETIME",
+    "value": "0000-00-00 00:00:00",
+    "condition": "CAST(`c` AS CHAR) = '0000-00-00 00:00:00'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "timestamp(3)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123",
+    "condition": "`c` = '2024-01-15 10:30:00.123'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "tinyint(1)",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "`c` = '1'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "uuid",
+    "category": "OTHER",
+    "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    "condition": "`c` = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "varbinary(4)",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "`c` = x'00ff'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "varchar(40)",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's",
+    "condition": "`c` = 'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "varchar(5)",
+    "category": "TEXT",
+    "value": "é",
+    "condition": "`c` = 'é'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "vector(2)",
+    "category": "BINARY",
+    "value": "\\x0000803f00000040",
+    "condition": "`c` = x'0000803f00000040'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "year(4)",
+    "category": "NUMBER",
+    "value": "0000",
+    "condition": "`c` = '0000'"
+  },
+  {
+    "engine": "MARIADB",
+    "column": "c",
+    "dataType": "year(4)",
+    "category": "NUMBER",
+    "value": "2024",
+    "condition": "`c` = '2024'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "bigint unsigned",
+    "category": "NUMBER",
+    "value": "18446744073709551615",
+    "condition": "`c` = '18446744073709551615'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "binary(4)",
+    "category": "BINARY",
+    "value": "\\x00ff0000",
+    "condition": "`c` = x'00ff0000'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "bit(1)",
+    "category": "BINARY",
+    "value": "\\x01",
+    "condition": "`c` = 0x01"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "bit(10)",
+    "category": "BINARY",
+    "value": "\\x0201",
+    "condition": "`c` = 0x0201"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "blob",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "`c` = x'00ff'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "char(5)",
+    "category": "TEXT",
+    "value": "ab",
+    "condition": "`c` = 'ab'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "0000-00-00",
+    "condition": "CAST(`c` AS CHAR) = '0000-00-00'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2024-00-00",
+    "condition": "CAST(`c` AS CHAR) = '2024-00-00'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2024-01-15",
+    "condition": "`c` = '2024-01-15'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "datetime",
+    "category": "DATETIME",
+    "value": "2024-00-15 10:30:00",
+    "condition": "CAST(`c` AS CHAR) = '2024-00-15 10:30:00'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "datetime(6)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123456",
+    "condition": "`c` = '2024-01-15 10:30:00.123456'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "`c` = '1.50'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "decimal(40,5)",
+    "category": "NUMBER",
+    "value": "12345678901234567890123.00001",
+    "condition": "`c` = '12345678901234567890123.00001'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = '0.1'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "1.7976931348623157e+308",
+    "condition": "`c` = '1.7976931348623157e+308'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "double(10,3)",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = '0.1'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "enum('so so','glad')",
+    "category": "ENUM",
+    "enumLabels": [
+      "so so",
+      "glad"
+    ],
+    "value": "so so",
+    "condition": "`c` = 'so so'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "-1e-30",
+    "condition": "`c` = CAST('-1e-30' AS FLOAT)"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`c` = CAST('0.1' AS FLOAT)"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "1234567.9",
+    "condition": "`c` = CAST('1234567.9' AS FLOAT)"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "2.5",
+    "condition": "`c` = CAST('2.5' AS FLOAT)"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "float(10,2) unsigned",
+    "category": "NUMBER",
+    "value": "0.10",
+    "condition": "`c` = CAST('0.10' AS FLOAT)"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "geometry",
+    "category": "BINARY",
+    "value": "\\xe610000001010000000000000000000040000000000000f03f",
+    "condition": "`c` = x'e610000001010000000000000000000040000000000000f03f'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "`c` = '-5'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "\"a\"",
+    "condition": "CAST(`c` AS CHAR) COLLATE utf8mb4_bin = '\"a\"'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "{\"a\": 1.0, \"b\": [true, \"it's \\\" x\"]}",
+    "condition": "CAST(`c` AS CHAR) COLLATE utf8mb4_bin = '{\"a\": 1.0, \"b\": [true, \"it''s \\\\\" x\"]}'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "{\"at\": \"2024-01-15 10:30:00.000000\"}",
+    "condition": "CAST(`c` AS CHAR) COLLATE utf8mb4_bin = '{\"at\": \"2024-01-15 10:30:00.000000\"}'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "longtext",
+    "category": "TEXT",
+    "value": "it'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit'sit's",
+    "condition": "`c` = 'it''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''sit''s'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "point",
+    "category": "BINARY",
+    "value": "\\x000000000101000000000000000000f03f0000000000000040",
+    "condition": "`c` = x'000000000101000000000000000000f03f0000000000000040'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "set('a','b','c')",
+    "category": "ENUM",
+    "enumLabels": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": "a,c",
+    "condition": "`c` = 'a,c'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a\nb",
+    "condition": "`c` = 'a\nb'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "time(2)",
+    "category": "DATETIME",
+    "value": "-838:59:58.50",
+    "condition": "`c` = '-838:59:58.50'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "timestamp",
+    "category": "DATETIME",
+    "value": "0000-00-00 00:00:00",
+    "condition": "CAST(`c` AS CHAR) = '0000-00-00 00:00:00'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "timestamp(3)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123",
+    "condition": "`c` = '2024-01-15 10:30:00.123'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "tinyint(1)",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "`c` = '1'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "varbinary(4)",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "`c` = x'00ff'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "varchar(40)",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's",
+    "condition": "`c` = 'C:\\\\temp\\\\it''s'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "varchar(5)",
+    "category": "TEXT",
+    "value": "é",
+    "condition": "`c` = 'é'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "year",
+    "category": "NUMBER",
+    "value": "0000",
+    "condition": "`c` = '0000'"
+  },
+  {
+    "engine": "MYSQL",
+    "column": "c",
+    "dataType": "year",
+    "category": "NUMBER",
+    "value": "2024",
+    "condition": "`c` = '2024'"
+  }
+]

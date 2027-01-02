@@ -23,6 +23,7 @@ func testShownIsFound(t *testing.T, s server) {
 	}
 	if db.major >= jsons {
 		types["JSON"] = [2]string{`JSON('{"a":1.0,"b":[true]}')`, `JSON('{"a":1}')`}
+		types["JSON NULL"] = [2]string{`JSON('"a"' EXTENDED)`, `JSON('"b"' EXTENDED)`}
 	}
 	if db.major >= booleans {
 		types["VECTOR(2, FLOAT64)"] = [2]string{"'[0.1,2]'", "'[0.2,2]'"}

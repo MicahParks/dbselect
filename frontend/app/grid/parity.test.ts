@@ -39,6 +39,9 @@ const sqlEngines = [
   "TRINO",
   "FIREBIRD",
   "COCKROACHDB",
+  "FILES",
+  "ACCESS",
+  "ACROSS",
 ] as const;
 
 function written(c: Case): Pick<Case, "csv" | "json" | "documents" | "sql"> {

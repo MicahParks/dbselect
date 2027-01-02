@@ -1,0 +1,1250 @@
+[
+  {
+    "engine": "FILES",
+    "column": "active",
+    "dataType": "bit",
+    "category": "BOOL",
+    "value": "0",
+    "condition": "\"active\" = '0'"
+  },
+  {
+    "engine": "FILES",
+    "column": "active",
+    "dataType": "bit",
+    "category": "BOOL",
+    "value": "1",
+    "condition": "\"active\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "0.40",
+    "condition": "\"amount\" = '0.40'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "0.50",
+    "condition": "\"amount\" = '0.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "\"amount\" = '1.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "3.10",
+    "condition": "\"amount\" = '3.10'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "decimal(20,2)",
+    "category": "NUMBER",
+    "value": "14.00",
+    "condition": "\"amount\" = '14.00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "decimal(20,2)",
+    "category": "NUMBER",
+    "value": "3.50",
+    "condition": "\"amount\" = '3.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(10,2)",
+    "category": "NUMBER",
+    "value": "0.40",
+    "condition": "\"amount\" = '0.40'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(10,2)",
+    "category": "NUMBER",
+    "value": "0.50",
+    "condition": "\"amount\" = '0.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(10,2)",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "\"amount\" = '1.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(10,2)",
+    "category": "NUMBER",
+    "value": "3.10",
+    "condition": "\"amount\" = '3.10'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(40,2)",
+    "category": "NUMBER",
+    "value": "-2.25",
+    "condition": "\"amount\" = '-2.25'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(40,2)",
+    "category": "NUMBER",
+    "value": "10000000000000000000000000000000000000.01",
+    "condition": "\"amount\" = '10000000000000000000000000000000000000.01'"
+  },
+  {
+    "engine": "FILES",
+    "column": "amount",
+    "dataType": "numeric(40,2)",
+    "category": "NUMBER",
+    "value": "9.50",
+    "condition": "\"amount\" = '9.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "at",
+    "dataType": "TIMESTAMP",
+    "category": "DATETIME",
+    "value": "2026-01-01 10:30:00",
+    "condition": "\"at\" = '2026-01-01 10:30:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "at",
+    "dataType": "TIMESTAMP",
+    "category": "DATETIME",
+    "value": "2026-01-02",
+    "condition": "\"at\" = '2026-01-02'"
+  },
+  {
+    "engine": "FILES",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "0044-03-15 BC",
+    "condition": "\"at\" = '0044-03-15 BC'"
+  },
+  {
+    "engine": "FILES",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31",
+    "condition": "\"at\" = '2026-01-31'"
+  },
+  {
+    "engine": "FILES",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "infinity",
+    "condition": "\"at\" = 'infinity'"
+  },
+  {
+    "engine": "FILES",
+    "column": "big",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "12345678901234567890",
+    "condition": "\"big\" = '12345678901234567890'"
+  },
+  {
+    "engine": "FILES",
+    "column": "body",
+    "dataType": "varbinary(max)",
+    "category": "BINARY",
+    "value": "\\x89504e470d0a1a0a",
+    "condition": "\"body\" = x'89504e470d0a1a0a'"
+  },
+  {
+    "engine": "FILES",
+    "column": "code",
+    "dataType": "character(4)",
+    "category": "TEXT",
+    "value": "ab  ",
+    "condition": "\"code\" = 'ab  '"
+  },
+  {
+    "engine": "FILES",
+    "column": "code",
+    "dataType": "character(4)",
+    "category": "TEXT",
+    "value": "abcd",
+    "condition": "\"code\" = 'abcd'"
+  },
+  {
+    "engine": "FILES",
+    "column": "credit",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "12.34",
+    "condition": "\"credit\" = '12.34'"
+  },
+  {
+    "engine": "FILES",
+    "column": "credit",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "24.68",
+    "condition": "\"credit\" = '24.68'"
+  },
+  {
+    "engine": "FILES",
+    "column": "credit",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "37.02",
+    "condition": "\"credit\" = '37.02'"
+  },
+  {
+    "engine": "FILES",
+    "column": "credit",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "49.36",
+    "condition": "\"credit\" = '49.36'"
+  },
+  {
+    "engine": "FILES",
+    "column": "credit",
+    "dataType": "decimal(10,2)",
+    "category": "NUMBER",
+    "value": "61.70",
+    "condition": "\"credit\" = '61.70'"
+  },
+  {
+    "engine": "FILES",
+    "column": "customer_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"customer_id\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "customer_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"customer_id\" = '3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "customer_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"customer_id\" = '4'"
+  },
+  {
+    "engine": "FILES",
+    "column": "customer_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"customer_id\" = '5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "customer_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "6",
+    "condition": "\"customer_id\" = '6'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "DATE",
+    "category": "DATETIME",
+    "value": "2026-01-01",
+    "condition": "\"day\" = '2026-01-01'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "DATE",
+    "category": "DATETIME",
+    "value": "2026-01-02",
+    "condition": "\"day\" = '2026-01-02'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2025-01-02",
+    "condition": "\"day\" = '2025-01-02'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2025-01-11",
+    "condition": "\"day\" = '2025-01-11'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2025-04-11",
+    "condition": "\"day\" = '2025-04-11'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2025-04-12",
+    "condition": "\"day\" = '2025-04-12'"
+  },
+  {
+    "engine": "FILES",
+    "column": "day",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2025-04-13",
+    "condition": "\"day\" = '2025-04-13'"
+  },
+  {
+    "engine": "FILES",
+    "column": "doc",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "[]",
+    "condition": "\"doc\" = '[]'"
+  },
+  {
+    "engine": "FILES",
+    "column": "doc",
+    "dataType": "jsonb",
+    "category": "JSON",
+    "value": "{\"a\": \"it's\"}",
+    "condition": "\"doc\" = '{\"a\": \"it''s\"}'"
+  },
+  {
+    "engine": "FILES",
+    "column": "email",
+    "dataType": "varchar(80)",
+    "category": "TEXT",
+    "value": "c1@example.com",
+    "condition": "\"email\" = 'c1@example.com'"
+  },
+  {
+    "engine": "FILES",
+    "column": "email",
+    "dataType": "varchar(80)",
+    "category": "TEXT",
+    "value": "c2@example.com",
+    "condition": "\"email\" = 'c2@example.com'"
+  },
+  {
+    "engine": "FILES",
+    "column": "email",
+    "dataType": "varchar(80)",
+    "category": "TEXT",
+    "value": "c3@example.com",
+    "condition": "\"email\" = 'c3@example.com'"
+  },
+  {
+    "engine": "FILES",
+    "column": "email",
+    "dataType": "varchar(80)",
+    "category": "TEXT",
+    "value": "c4@example.com",
+    "condition": "\"email\" = 'c4@example.com'"
+  },
+  {
+    "engine": "FILES",
+    "column": "email",
+    "dataType": "varchar(80)",
+    "category": "TEXT",
+    "value": "c5@example.com",
+    "condition": "\"email\" = 'c5@example.com'"
+  },
+  {
+    "engine": "FILES",
+    "column": "f",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "1.5",
+    "condition": "\"f\" = '1.5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "f",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"f\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "far",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "-Infinity",
+    "condition": "\"far\" = '-Infinity'"
+  },
+  {
+    "engine": "FILES",
+    "column": "far",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"far\" = '0.1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "far",
+    "dataType": "double precision",
+    "category": "NUMBER",
+    "value": "1e+300",
+    "condition": "\"far\" = '1e+300'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"id\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"id\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"id\" = '3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"id\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"id\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "condition": "\"id\" = '9223372036854775807'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"id\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"id\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"id\" = '3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"id\" = '4'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"id\" = '5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"id\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"id\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"id\" = '3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"id\" = '4'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"id\" = '5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "uniqueidentifier",
+    "category": "UUID",
+    "value": "0E984725-C51C-4BF4-9960-E1C80E27ABA0",
+    "condition": "\"id\" = '0E984725-C51C-4BF4-9960-E1C80E27ABA0'"
+  },
+  {
+    "engine": "FILES",
+    "column": "id",
+    "dataType": "uniqueidentifier",
+    "category": "UUID",
+    "value": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+    "condition": "\"id\" = '6F9619FF-8B86-D011-B42D-00C04FC964FF'"
+  },
+  {
+    "engine": "FILES",
+    "column": "in",
+    "dataType": "JSON",
+    "category": "JSON",
+    "value": "{\"a\":1.0}",
+    "condition": "\"in\" = '{\"a\":1.0}'"
+  },
+  {
+    "engine": "FILES",
+    "column": "joined",
+    "dataType": "datetime2(0)",
+    "category": "DATETIME",
+    "value": "2025-01-01 07:00:00",
+    "condition": "\"joined\" = '2025-01-01 07:00:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "joined",
+    "dataType": "datetime2(0)",
+    "category": "DATETIME",
+    "value": "2025-01-01 14:00:00",
+    "condition": "\"joined\" = '2025-01-01 14:00:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "joined",
+    "dataType": "datetime2(0)",
+    "category": "DATETIME",
+    "value": "2025-01-01 21:00:00",
+    "condition": "\"joined\" = '2025-01-01 21:00:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "joined",
+    "dataType": "datetime2(0)",
+    "category": "DATETIME",
+    "value": "2025-01-02 04:00:00",
+    "condition": "\"joined\" = '2025-01-02 04:00:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "joined",
+    "dataType": "datetime2(0)",
+    "category": "DATETIME",
+    "value": "2025-01-02 11:00:00",
+    "condition": "\"joined\" = '2025-01-02 11:00:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "line",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"line\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "line",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"line\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "list",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "value": "{1,2}",
+    "condition": "\"list\" = '{1,2}'"
+  },
+  {
+    "engine": "FILES",
+    "column": "list",
+    "dataType": "integer[]",
+    "category": "ARRAY",
+    "value": "{}",
+    "condition": "\"list\" = '{}'"
+  },
+  {
+    "engine": "FILES",
+    "column": "mixed",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "007",
+    "condition": "\"mixed\" = '007'"
+  },
+  {
+    "engine": "FILES",
+    "column": "mixed",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "5",
+    "condition": "\"mixed\" = '5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "mixed",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "five",
+    "condition": "\"mixed\" = 'five'"
+  },
+  {
+    "engine": "FILES",
+    "column": "n",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"n\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "n",
+    "dataType": "INTEGER",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"n\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(100)",
+    "category": "TEXT",
+    "value": "big.bin",
+    "condition": "\"name\" = 'big.bin'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(100)",
+    "category": "TEXT",
+    "value": "logo.png",
+    "condition": "\"name\" = 'logo.png'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(60)",
+    "category": "TEXT",
+    "value": "Anna Smith",
+    "condition": "\"name\" = 'Anna Smith'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(60)",
+    "category": "TEXT",
+    "value": "Customer 5",
+    "condition": "\"name\" = 'Customer 5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(60)",
+    "category": "TEXT",
+    "value": "Zoë Ångström",
+    "condition": "\"name\" = 'Zoë Ångström'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(60)",
+    "category": "TEXT",
+    "value": "anna smith",
+    "condition": "\"name\" = 'anna smith'"
+  },
+  {
+    "engine": "FILES",
+    "column": "name",
+    "dataType": "nvarchar(60)",
+    "category": "TEXT",
+    "value": "李 小龍",
+    "condition": "\"name\" = '李 小龍'"
+  },
+  {
+    "engine": "FILES",
+    "column": "near",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"near\" = '0.1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "near",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"near\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "near",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "\"near\" = 'NaN'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "\\x00ff",
+    "condition": "\"note\" = '\\x00ff'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "it's",
+    "condition": "\"note\" = 'it''s'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "nvarchar(max)",
+    "category": "TEXT",
+    "value": "Leave at the door",
+    "condition": "\"note\" = 'Leave at the door'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "",
+    "condition": "\"note\" = ''"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a",
+    "condition": "\"note\" = 'a'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "c",
+    "condition": "\"note\" = 'c'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "it's; ),(",
+    "condition": "\"note\" = 'it''s; ),('"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "note 4",
+    "condition": "\"note\" = 'note 4'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "note 5",
+    "condition": "\"note\" = 'note 5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "tab\tand \\ slash",
+    "condition": "\"note\" = 'tab\tand \\ slash'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "x",
+    "condition": "\"note\" = 'x'"
+  },
+  {
+    "engine": "FILES",
+    "column": "note",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "y",
+    "condition": "\"note\" = 'y'"
+  },
+  {
+    "engine": "FILES",
+    "column": "of",
+    "dataType": "JSON",
+    "category": "JSON",
+    "value": "[1,\"it's\"]",
+    "condition": "\"of\" = '[1,\"it''s\"]'"
+  },
+  {
+    "engine": "FILES",
+    "column": "ok",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "f",
+    "condition": "\"ok\" = FALSE"
+  },
+  {
+    "engine": "FILES",
+    "column": "ok",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "t",
+    "condition": "\"ok\" = TRUE"
+  },
+  {
+    "engine": "FILES",
+    "column": "on",
+    "dataType": "BOOLEAN",
+    "category": "BOOL",
+    "value": "false",
+    "condition": "\"on\" = FALSE"
+  },
+  {
+    "engine": "FILES",
+    "column": "on",
+    "dataType": "BOOLEAN",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "\"on\" = TRUE"
+  },
+  {
+    "engine": "FILES",
+    "column": "on",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "false",
+    "condition": "\"on\" = 'false'"
+  },
+  {
+    "engine": "FILES",
+    "column": "on",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "true",
+    "condition": "\"on\" = 'true'"
+  },
+  {
+    "engine": "FILES",
+    "column": "order_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"order_id\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "order_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"order_id\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "order_id",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"order_id\" = '3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "placed",
+    "dataType": "datetime2(3)",
+    "category": "DATETIME",
+    "value": "2025-02-01 01:37:00.000",
+    "condition": "\"placed\" = '2025-02-01 01:37:00.000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "placed",
+    "dataType": "datetime2(3)",
+    "category": "DATETIME",
+    "value": "2025-02-01 03:14:00.000",
+    "condition": "\"placed\" = '2025-02-01 03:14:00.000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "placed",
+    "dataType": "datetime2(3)",
+    "category": "DATETIME",
+    "value": "2025-02-01 04:51:00.000",
+    "condition": "\"placed\" = '2025-02-01 04:51:00.000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "placed",
+    "dataType": "datetime2(3)",
+    "category": "DATETIME",
+    "value": "2025-02-01 06:28:00.000",
+    "condition": "\"placed\" = '2025-02-01 06:28:00.000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "placed",
+    "dataType": "datetime2(3)",
+    "category": "DATETIME",
+    "value": "2025-02-01 08:05:00.000",
+    "condition": "\"placed\" = '2025-02-01 08:05:00.000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "price",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "1.50",
+    "condition": "\"price\" = '1.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "price",
+    "dataType": "REAL",
+    "category": "NUMBER",
+    "value": "20",
+    "condition": "\"price\" = '20'"
+  },
+  {
+    "engine": "FILES",
+    "column": "price",
+    "dataType": "decimal(9,2)",
+    "category": "NUMBER",
+    "value": "3.50",
+    "condition": "\"price\" = '3.50'"
+  },
+  {
+    "engine": "FILES",
+    "column": "price",
+    "dataType": "decimal(9,2)",
+    "category": "NUMBER",
+    "value": "7.00",
+    "condition": "\"price\" = '7.00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "product",
+    "dataType": "nvarchar(40)",
+    "category": "TEXT",
+    "value": "Product 2",
+    "condition": "\"product\" = 'Product 2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "product",
+    "dataType": "nvarchar(40)",
+    "category": "TEXT",
+    "value": "Product 3",
+    "condition": "\"product\" = 'Product 3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "product",
+    "dataType": "nvarchar(40)",
+    "category": "TEXT",
+    "value": "Product 4",
+    "condition": "\"product\" = 'Product 4'"
+  },
+  {
+    "engine": "FILES",
+    "column": "product",
+    "dataType": "nvarchar(40)",
+    "category": "TEXT",
+    "value": "Product 5",
+    "condition": "\"product\" = 'Product 5'"
+  },
+  {
+    "engine": "FILES",
+    "column": "quantity",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"quantity\" = '1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "quantity",
+    "dataType": "int",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"quantity\" = '2'"
+  },
+  {
+    "engine": "FILES",
+    "column": "rate",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "-0.1",
+    "condition": "\"rate\" = '-0.1'"
+  },
+  {
+    "engine": "FILES",
+    "column": "rate",
+    "dataType": "TEXT",
+    "category": "TEXT",
+    "value": "1e300",
+    "condition": "\"rate\" = '1e300'"
+  },
+  {
+    "engine": "FILES",
+    "column": "raw",
+    "dataType": "bytea",
+    "category": "BINARY",
+    "value": "\\x",
+    "condition": "\"raw\" = x''"
+  },
+  {
+    "engine": "FILES",
+    "column": "raw",
+    "dataType": "bytea",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "\"raw\" = x'00ff'"
+  },
+  {
+    "engine": "FILES",
+    "column": "seen",
+    "dataType": "timestamp with time zone",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00+00",
+    "condition": "\"seen\" = '2026-01-31 10:30:00+00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "seen",
+    "dataType": "timestamp with time zone",
+    "category": "DATETIME",
+    "value": "infinity",
+    "condition": "\"seen\" = 'infinity'"
+  },
+  {
+    "engine": "FILES",
+    "column": "state",
+    "dataType": "varchar(12)",
+    "category": "TEXT",
+    "value": "open",
+    "condition": "\"state\" = 'open'"
+  },
+  {
+    "engine": "FILES",
+    "column": "state",
+    "dataType": "varchar(12)",
+    "category": "TEXT",
+    "value": "paid",
+    "condition": "\"state\" = 'paid'"
+  },
+  {
+    "engine": "FILES",
+    "column": "state",
+    "dataType": "varchar(12)",
+    "category": "TEXT",
+    "value": "returned",
+    "condition": "\"state\" = 'returned'"
+  },
+  {
+    "engine": "FILES",
+    "column": "state",
+    "dataType": "varchar(12)",
+    "category": "TEXT",
+    "value": "shipped",
+    "condition": "\"state\" = 'shipped'"
+  },
+  {
+    "engine": "FILES",
+    "column": "tags",
+    "dataType": "xml",
+    "category": "OTHER",
+    "value": "<tags><tag n=\"1\">logo</tag></tags>",
+    "condition": "\"tags\" = '<tags><tag n=\"1\">logo</tag></tags>'"
+  },
+  {
+    "engine": "FILES",
+    "column": "taken",
+    "dataType": "datetimeoffset(3)",
+    "category": "DATETIME",
+    "value": "2025-03-04 05:06:07.891 +02:00",
+    "condition": "\"taken\" = '2025-03-04 05:06:07.891 +02:00'"
+  },
+  {
+    "engine": "FILES",
+    "column": "total",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "1.7500",
+    "condition": "\"total\" = '1.7500'"
+  },
+  {
+    "engine": "FILES",
+    "column": "total",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "3.5000",
+    "condition": "\"total\" = '3.5000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "total",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "5.2500",
+    "condition": "\"total\" = '5.2500'"
+  },
+  {
+    "engine": "FILES",
+    "column": "total",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "7.0000",
+    "condition": "\"total\" = '7.0000'"
+  },
+  {
+    "engine": "FILES",
+    "column": "total",
+    "dataType": "money",
+    "category": "NUMBER",
+    "value": "8.7500",
+    "condition": "\"total\" = '8.7500'"
+  },
+  {
+    "engine": "FILES",
+    "column": "visits",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"visits\" = '3'"
+  },
+  {
+    "engine": "FILES",
+    "column": "visits",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "30",
+    "condition": "\"visits\" = '30'"
+  },
+  {
+    "engine": "FILES",
+    "column": "visits",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "300",
+    "condition": "\"visits\" = '300'"
+  },
+  {
+    "engine": "FILES",
+    "column": "visits",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "303",
+    "condition": "\"visits\" = '303'"
+  },
+  {
+    "engine": "FILES",
+    "column": "visits",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "306",
+    "condition": "\"visits\" = '306'"
+  },
+  {
+    "engine": "FILES",
+    "column": "who",
+    "dataType": "uuid",
+    "category": "UUID",
+    "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    "condition": "\"who\" = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'"
+  }
+]

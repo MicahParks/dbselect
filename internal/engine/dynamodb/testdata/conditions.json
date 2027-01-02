@@ -1,0 +1,290 @@
+[
+  {
+    "engine": "DYNAMODB",
+    "column": "city",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "Kyiv",
+    "condition": "\"city\" = 'Kyiv'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "city",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "Lima",
+    "condition": "\"city\" = 'Lima'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "city",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "Oslo",
+    "condition": "\"city\" = 'Oslo'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "city",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "Rome",
+    "condition": "\"city\" = 'Rome'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "0",
+    "condition": "\"count\" = 0"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"count\" = 1"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "10",
+    "condition": "\"count\" = 10"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"count\" = 2"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"count\" = 3"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"count\" = 4"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "count",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"count\" = 5"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "doc",
+    "dataType": "M",
+    "category": "JSON",
+    "value": "{\"k\":\"v\",\"n\":null}",
+    "condition": "\"doc\" = {'k':'v','n':null}"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "id",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "big",
+    "condition": "\"id\" = 'big'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "id",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "list",
+    "condition": "\"id\" = 'list'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "id",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "number",
+    "condition": "\"id\" = 'number'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "id",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "one",
+    "condition": "\"id\" = 'one'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "id",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "text",
+    "condition": "\"id\" = 'text'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "list",
+    "dataType": "L",
+    "category": "JSON",
+    "value": "[1,\"two\"]",
+    "condition": "\"list\" = [1,'two']"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "note",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "it's 100%",
+    "condition": "\"note\" = 'it''s 100%'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "nums",
+    "dataType": "NS",
+    "category": "JSON",
+    "value": "[1,2]",
+    "condition": "\"nums\" = <<1,2>>"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "ok",
+    "dataType": "BOOL",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "\"ok\" = true"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "pk",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "a",
+    "condition": "\"pk\" = 'a'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "pk",
+    "dataType": "S",
+    "category": "TEXT",
+    "value": "b",
+    "condition": "\"pk\" = 'b'"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "raw",
+    "dataType": "B",
+    "category": "BINARY",
+    "value": "3q0=",
+    "condition": null
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"sk\" = 1"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"sk\" = 2"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"sk\" = 3"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"sk\" = 4"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"sk\" = 5"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "6",
+    "condition": "\"sk\" = 6"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "sk",
+    "dataType": "N",
+    "category": "NUMBER",
+    "value": "7",
+    "condition": "\"sk\" = 7"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "tags",
+    "dataType": "SS",
+    "category": "JSON",
+    "value": "[\"x\",\"y\"]",
+    "condition": "\"tags\" = <<'x','y'>>"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "v",
+    "dataType": "N | L | S",
+    "category": "OTHER",
+    "value": "-12345678901234567890123456789012345678",
+    "condition": "\"v\" IN [-12345678901234567890123456789012345678, '-12345678901234567890123456789012345678']"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "v",
+    "dataType": "N | L | S",
+    "category": "OTHER",
+    "value": "1",
+    "condition": "\"v\" IN [1, '1']"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "v",
+    "dataType": "N | L | S",
+    "category": "OTHER",
+    "value": "5",
+    "condition": "\"v\" IN [5, '5']"
+  },
+  {
+    "engine": "DYNAMODB",
+    "column": "v",
+    "dataType": "N | L | S",
+    "category": "OTHER",
+    "value": "[\"it's \\\"a\\\" \\\\ b\",1.5,false]",
+    "condition": "\"v\" IN [['it''s \"a\" \\ b',1.5,false], '[\"it''s \\\"a\\\" \\\\ b\",1.5,false]']"
+  }
+]

@@ -244,6 +244,8 @@ const engines: {
   inserts?: boolean;
   /** analyzes is false for an engine whose EXPLAIN runs nothing. */
   analyzes?: boolean;
+  /** expands is false for an engine whose catalog does not hold every column a * returns. */
+  expands?: boolean;
   /** typed is an EXPLAIN that, typed before a statement, is drawn as its plan and not returned as rows. */
   typed?: string;
   imports?: boolean;
@@ -415,6 +417,7 @@ const engines: {
     edits: false,
     imports: false,
     analyzes: false,
+    expands: false,
   },
   {
     name: "OpenSearch",
@@ -438,6 +441,7 @@ const engines: {
     edits: false,
     imports: false,
     analyzes: false,
+    expands: false,
   },
   {
     name: "Firebird",
@@ -748,6 +752,7 @@ for (const engine of engines) {
     test("expands a * to its table's columns, and writes a JOIN from a foreign key", async ({
       page,
     }) => {
+      test.skip(engine.expands === false, "its catalog does not hold every column a * returns");
       await openSchema(page, engine.schema);
       const editor = page.getByRole("textbox", { name: "SQL editor" });
       const offers = page.locator(".cm-tooltip-autocomplete").getByRole("option");

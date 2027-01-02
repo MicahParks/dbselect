@@ -208,7 +208,9 @@ An empty string is NULL, by Oracle's rule. A column of an object type, such as `
 
 A `RAW(16)` key filled by `SYS_GUID()` finds its row like any other key. A text filter on a `BLOB` matches the hex of its first 2,000 bytes. On a `CLOB`, it fails if a value is longer than 4,000 bytes.
 
-[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) works on a `CLOB`, `BLOB`, `JSON`, `XMLTYPE`, or `VECTOR` cell too, and compares the whole value.
+Oracle's SQL holds no literal of more than 2,000 bytes. So **Copy row as INSERT** and **Download SQL** write a row with a longer `BLOB` as a PL/SQL block, which builds the value and inserts the row.
+
+[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) works on a `CLOB`, `BLOB`, `JSON`, `XMLTYPE`, or `VECTOR` cell too, and compares the whole value. A `LONG`, a `LONG RAW`, and a `BFILE` don't have it, since Oracle compares none of them. A `BFILE` is shown as the file it names, such as `bfilename('DOCS', 'a.pdf')`.
 
 Above **Exact count threshold**, an unfiltered table shows the count from its last statistics. A table never analyzed is counted.
 

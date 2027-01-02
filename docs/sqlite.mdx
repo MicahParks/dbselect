@@ -98,9 +98,9 @@ A `VACUUM` can renumber the row ids of a table without an `INTEGER PRIMARY KEY`,
 
 A table's row count is always exact, since SQLite keeps no estimate. It reports no sizes either.
 
-A column declared without a type holds what each row gives it. There, a number you type, paste, or import is stored as a number if SQLite shows it with the same characters: `42` is, and `007` and `1e5` are text. So a copied row with the text `42` holds the number.
+A column declared without a type, or as `ANY` in a `STRICT` table, holds what each row gives it. There, a number you type, paste, or import is stored as a number if SQLite shows it with the same characters: `42` is, and `007` and `1e5` are text. So a copied row with the text `42` holds the number.
 
-A key column without a type can hold both the number `42` and the text `42`. Both are shown as `42`, so dbSelect refuses to change or delete either one.
+A key column without a type can hold both the number `42` and the text `42`. Both are shown as `42`, so dbSelect refuses to change or delete either one. [**Filter where … = this**](/docs/tables#filter-with-a-where-clause) finds both.
 
 ### Structure changes
 
@@ -149,9 +149,15 @@ Values are the text SQLite renders, so a value looks as it was stored.
 | a date                      | exactly as it was written                                                 |
 | a `REAL` such as `1.0`      | `1.0`, not `1`                                                            |
 | a column declared `BLOB`    | its bytes as hex, written and checked as [Bytes](/docs/tables#bytes) says |
+| bytes in any other column   | `\x` and their hex in lower case, such as `\x00ff`                        |
 | a column declared `BOOLEAN` | `0` and `1`                                                               |
 
 A key of bytes, such as one filled by `randomblob(16)`, finds its row like any other key.
+
+Any column can hold bytes, text, and numbers, whatever its type. An edit, a copied row, or an import writes each value back as what it was. So does a [data compare](/docs/data-compare) with a file.
+
+- Text that looks exactly like bytes, such as `\x00ff`, is stored as bytes in any column. With upper-case hex it stays text, except in a column declared `BLOB`.
+- If a key holds two values that look alike, such as the bytes `\x41` and the text `\x41`, dbSelect refuses to change or delete either one.
 
 ## Server
 

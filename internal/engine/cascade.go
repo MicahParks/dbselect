@@ -326,7 +326,7 @@ func (w *Cascade) unmistaken(ctx context.Context, n *cascadeNode) error {
 	rel := w.c.Dialect.Quote(n.schema, n.name)
 	for _, k := range n.seedRows {
 		at := texts(k)
-		if _, ok := named[at]; !ok {
+		if _, ok := named[at]; !ok || w.alone(n, k) {
 			continue
 		}
 		var args []*dbselectv1.Cell
@@ -341,6 +341,16 @@ func (w *Cascade) unmistaken(ctx context.Context, n *cascadeNode) error {
 		delete(named, at)
 	}
 	return nil
+}
+
+// alone reports whether no value but its own is shown as any of k's.
+func (w *Cascade) alone(n *cascadeNode, k *dbselectv1.RowKey) bool {
+	for i, col := range n.seedKey {
+		if !w.c.Dialect.alone(col, k.GetCells()[i].GetText()) {
+			return false
+		}
+	}
+	return true
 }
 
 // referenced is the columns keys reference, each once.

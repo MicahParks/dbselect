@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
-import { documentLiteral, quoteIdent, sqlLiteral } from "~/lib/syntax";
+import { documentEqual, qualify, quoteIdent, sqlLiteral } from "~/lib/syntax";
 import {
   csvField,
   resultCSV,
@@ -22,7 +22,7 @@ const row2 = { __i: 1, c0: "2", c1: 'say "hi", it\'s fine' };
 describe("export", () => {
   it("quotes names and values as each engine's SQL does", () => {
     const cases = {
-      PostgreSQL: { engine: Engine.POSTGRESQL, name: '"a""b"', value: "'it''s \\n'" },
+      PostgreSQL: { engine: Engine.POSTGRESQL, name: '"a""b"', value: "E'it''s \\\\n'" },
       SQLite: { engine: Engine.SQLITE, name: '"a""b"', value: "'it''s \\n'" },
       MySQL: { engine: Engine.MYSQL, name: '`a"b`', value: "'it''s \\\\n'" },
       MariaDB: { engine: Engine.MARIADB, name: '`a"b`', value: "'it''s \\\\n'" },
@@ -38,6 +38,12 @@ describe("export", () => {
     expect(quoteIdent(Engine.MYSQL, "a`b")).toBe("`a``b`");
     expect(quoteIdent(Engine.SQLSERVER, "a]b")).toBe("[a]]b]");
     expect(quoteIdent(Engine.CLICKHOUSE, "a`b\\c")).toBe("`a\\`b\\\\c`");
+    expect(quoteIdent(Engine.OPENSEARCH, "a`b")).toBe("`a``b`");
+  });
+  it("names a table without a schema that the engine's SQL takes none of", () => {
+    expect(qualify(Engine.POSTGRESQL, "shop", "t")).toBe('"shop"."t"');
+    expect(qualify(Engine.ELASTICSEARCH, "docker-cluster", "t")).toBe('"t"');
+    expect(qualify(Engine.OPENSEARCH, "docker-cluster", "t")).toBe("`t`");
   });
   it("renders an INSERT a row, with NULLs", () => {
     expect(rowInsert(Engine.POSTGRESQL, '"shop"."t"', columns, row)).toBe(
@@ -100,18 +106,19 @@ describe("resultDocuments", () => {
   });
 });
 
-describe("documentLiteral", () => {
-  it("writes a value as the MongoDB console reads it, by its field's type", () => {
-    expect(documentLiteral("int | string", "42")).toBe("42");
-    expect(documentLiteral("int", "4x")).toBe('"4x"');
-    expect(documentLiteral("objectId", "65a1b2c3d4e5f60718293a01")).toBe(
+describe("documentEqual", () => {
+  it("writes a value as the MongoDB console reads it, by its field's kinds", () => {
+    expect(documentEqual("int | string", "42")).toBe('{$in: [42, "42"]}');
+    expect(documentEqual("int | double", "42")).toBe("42");
+    expect(documentEqual("int", "4x")).toBe('"4x"');
+    expect(documentEqual("objectId", "65a1b2c3d4e5f60718293a01")).toBe(
       'ObjectId("65a1b2c3d4e5f60718293a01")',
     );
-    expect(documentLiteral("date", "2026-11-26T00:00:00.000Z")).toBe(
+    expect(documentEqual("date", "2026-11-26T00:00:00.000Z")).toBe(
       'ISODate("2026-11-26T00:00:00.000Z")',
     );
-    expect(documentLiteral("object", '{"a": 1}')).toBe('{"a": 1}');
-    expect(documentLiteral("string", 'a "b"')).toBe('"a \\"b\\""');
-    expect(documentLiteral("string", null)).toBe("null");
+    expect(documentEqual("object", '{"a": 1}')).toBe('{"a": 1}');
+    expect(documentEqual("string", 'a "b"')).toBe('"a \\"b\\""');
+    expect(documentEqual("string", null)).toBe("null");
   });
 });

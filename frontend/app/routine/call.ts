@@ -101,19 +101,7 @@ function written(engine: Engine, a: RoutineArgument, fill: Fill): string {
   if (a.category === TypeCategory.BOOL && /^(true|false)$/i.test(value)) {
     return value;
   }
-  if (a.category === TypeCategory.BINARY && /^\\x[\da-f]*$/i.test(value)) {
-    const hex = value.slice(2);
-    switch (engine) {
-      case Engine.MYSQL:
-      case Engine.MARIADB:
-        return `x'${hex}'`;
-      case Engine.SQLSERVER:
-        return `0x${hex}`;
-      case Engine.ORACLE:
-        return `HEXTORAW('${hex}')`;
-    }
-  }
-  return sqlLiteral(engine, value);
+  return sqlLiteral(engine, value, { category: a.category });
 }
 
 /**

@@ -873,11 +873,6 @@ export function RowsPanel({
     }
   }, [layout, columnNames]);
 
-  const filterBy = (column: string, value: string | null) => {
-    const type = relation.columns.find((c) => c.name === column)?.dataType ?? "";
-    apply(narrowed(connection.engine, box, where.trim(), column, type, value));
-  };
-
   const openViewer = (cell: CellRef, edit = false) => {
     const rowIndex = shown.findIndex((r) => nameOf(r) === nameOf(cell.row));
     setViewer({
@@ -1033,9 +1028,19 @@ export function RowsPanel({
         return [...unset, remove("Delete row")];
     }
   };
-  /** filterOf is the cell menu's filter, which a key pattern offers on the key alone. */
-  const filterOf = (col: number) =>
-    box === keyPattern && relation.columns[col]?.name !== "key" ? undefined : filterBy;
+  /**
+   * filterOf narrows the rows to those that hold a cell's value. It is undefined, and the cell's menu without it, for
+   * a value that was not read or that no condition finds, and under a key pattern for all but the key.
+   */
+  const filterOf = ({ row, col }: CellRef): (() => void) | undefined => {
+    const name = relation.columns[col]?.name ?? "";
+    if ((box === keyPattern && name !== "key") || (row.__lacking && cellAbsent(row, col))) {
+      return undefined;
+    }
+    const column = relation.columns[col] ?? { name };
+    const next = narrowed(connection.engine, box, where.trim(), column, cellValue(row, col));
+    return next === undefined ? undefined : () => apply(next);
+  };
   const menuRow = menu?.cell.row;
   const viewedCell: CellRef | undefined =
     viewer && viewed ? { row: viewed, col: viewer.col, rowIndex: viewed.__i } : undefined;
@@ -1584,7 +1589,7 @@ export function RowsPanel({
             : undefined
         }
         actions={menu ? rowActions(menu.cell, { columns: viewerColumns, read: drawn.read }) : []}
-        onFilter={menu ? filterOf(menu.cell.col) : undefined}
+        onFilter={menu ? filterOf(menu.cell) : undefined}
       />
       <InsertDrawer
         open={inserting}
@@ -1612,7 +1617,7 @@ export function RowsPanel({
         menu={{
           table: qualified,
           actions: viewer && viewedCell ? rowActions(viewedCell, viewer) : [],
-          onFilter: viewer ? filterOf(viewer.col) : undefined,
+          onFilter: viewedCell && filterOf(viewedCell),
         }}
         onClose={() => setViewer(null)}
         onMove={(dr, dc) => setViewer((v) => v && movedCell(v, dr, dc))}

@@ -23,7 +23,7 @@ type HostedColumn struct{ Name, Declared string }
 func (t HostedTable) columns() []columnInfo {
 	out := make([]columnInfo, len(t.Columns))
 	for i, c := range t.Columns {
-		out[i] = columnInfo{name: c.Name, declared: c.Declared}
+		out[i] = columnInfo{name: c.Name, declared: c.Declared, keeps: affinity(c.Declared) == "none"}
 	}
 	return out
 }

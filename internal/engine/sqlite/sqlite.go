@@ -33,7 +33,7 @@ var errFile = errors.New("the file cannot be opened")
 var dialect = engine.Dialect{
 	Quote:        quote,
 	Param:        func(int) string { return "?" },
-	Text:         func(expr string) string { return "CAST(" + expr + " AS TEXT)" },
+	Text:         func(expr string) string { return shownText(expr, `'\x' || `) },
 	Like:         "LIKE",
 	Day:          func(param string) string { return "date(" + param + ")" },
 	NextDay:      func(param string) string { return "date(" + param + ", '+1 day')" },

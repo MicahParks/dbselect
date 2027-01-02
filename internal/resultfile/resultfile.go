@@ -261,7 +261,8 @@ func (*documents) foot(o *out) {
 	o.str("\n]\n")
 }
 
-// inserts is an INSERT statement a row, every name quoted and every value a string literal of the engine's SQL.
+// inserts is an INSERT statement a row, every name quoted and every value a literal of the engine's SQL: a string, or
+// bytes.
 type inserts struct {
 	engine  dbselectv1.Engine
 	table   string
@@ -279,6 +280,10 @@ func (s *inserts) head(_ *out, columns []*dbselectv1.ResultColumn) {
 }
 
 func (s *inserts) row(o *out, cells []*dbselectv1.Cell) {
+	long := oracleLong(s.engine, s.columns, cells)
+	if long != nil {
+		oracleBlock(o, long, cells)
+	}
 	o.str(s.lead)
 	for i := range s.columns {
 		if i > 0 {
@@ -286,11 +291,16 @@ func (s *inserts) row(o *out, cells []*dbselectv1.Cell) {
 		}
 		if text, null, _ := value(cells, i); null {
 			o.str("NULL")
+		} else if name := long[i]; name != "" {
+			o.str(name)
 		} else {
-			sqlLiteral(o, s.engine, strings.ToLower(s.columns[i].GetDataType()), text)
+			sqlLiteral(o, s.engine, s.columns[i], text)
 		}
 	}
 	o.str(");\n")
+	if long != nil {
+		o.str("END;\n/\n")
+	}
 }
 
 func (*inserts) foot(*out) {}

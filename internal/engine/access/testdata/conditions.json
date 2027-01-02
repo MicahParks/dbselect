@@ -1,0 +1,771 @@
+[
+  {
+    "engine": "ACCESS",
+    "column": "Code",
+    "dataType": "Replication ID",
+    "category": "UUID",
+    "value": "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    "condition": "\"Code\" = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Colors",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Colors, by this number",
+    "value": "1",
+    "condition": "\"Colors\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Colors",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Colors, by this number",
+    "value": "2",
+    "condition": "\"Colors\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Colors",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Colors, by this number",
+    "value": "3",
+    "condition": "\"Colors\" = '3'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Colors_ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"Colors_ID\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Colors_ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"Colors_ID\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "CustomerID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"CustomerID\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "CustomerID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"CustomerID\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "CustomerID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"CustomerID\" = '3'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "CustomerID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"CustomerID\" = '4'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Duty",
+    "dataType": "Decimal(28,6)",
+    "category": "NUMBER",
+    "value": "-12345678901234567890.123456",
+    "condition": "\"Duty\" = '-12345678901234567890.123456'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Duty",
+    "dataType": "Decimal(28,6)",
+    "category": "NUMBER",
+    "value": "0.125000",
+    "condition": "\"Duty\" = '0.125000'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Email",
+    "dataType": "Short Text(120)",
+    "category": "TEXT",
+    "value": "ada@example.com",
+    "condition": "\"Email\" = 'ada@example.com'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Email",
+    "dataType": "Short Text(120)",
+    "category": "TEXT",
+    "value": "bo@example.com",
+    "condition": "\"Email\" = 'bo@example.com'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Email",
+    "dataType": "Short Text(120)",
+    "category": "TEXT",
+    "value": "hanako@example.com",
+    "condition": "\"Email\" = 'hanako@example.com'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "FileData",
+    "dataType": "OLE Object",
+    "category": "BINARY",
+    "value": "\\x",
+    "condition": "\"FileData\" = x''"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "FileName",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "care.txt",
+    "condition": "\"FileName\" = 'care.txt'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "FileName",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "empty.txt",
+    "condition": "\"FileName\" = 'empty.txt'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "FileName",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "fern.png",
+    "condition": "\"FileName\" = 'fern.png'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "FileType",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "png",
+    "condition": "\"FileType\" = 'png'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "FileType",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "txt",
+    "condition": "\"FileType\" = 'txt'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Files",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Files, by this number",
+    "value": "1",
+    "condition": "\"Files\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Files",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Files, by this number",
+    "value": "2",
+    "condition": "\"Files\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Files",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Files, by this number",
+    "value": "3",
+    "condition": "\"Files\" = '3'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Files_ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"Files_ID\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Files_ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"Files_ID\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Full Name",
+    "dataType": "Short Text(80)",
+    "category": "TEXT",
+    "comment": "As on the invoice",
+    "value": "Ada Ferreira",
+    "condition": "\"Full Name\" = 'Ada Ferreira'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Full Name",
+    "dataType": "Short Text(80)",
+    "category": "TEXT",
+    "comment": "As on the invoice",
+    "value": "Bo Lindström",
+    "condition": "\"Full Name\" = 'Bo Lindström'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Full Name",
+    "dataType": "Short Text(80)",
+    "category": "TEXT",
+    "comment": "As on the invoice",
+    "value": "Chen Wei",
+    "condition": "\"Full Name\" = 'Chen Wei'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Full Name",
+    "dataType": "Short Text(80)",
+    "category": "TEXT",
+    "comment": "As on the invoice",
+    "value": "山田 花子",
+    "condition": "\"Full Name\" = '山田 花子'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Grade",
+    "dataType": "Byte",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"Grade\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Grade",
+    "dataType": "Byte",
+    "category": "NUMBER",
+    "value": "255",
+    "condition": "\"Grade\" = '255'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Gross",
+    "dataType": "Double",
+    "category": "NUMBER",
+    "value": "0.44",
+    "condition": "\"Gross\" = '0.44'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Gross",
+    "dataType": "Double",
+    "category": "NUMBER",
+    "value": "1.375",
+    "condition": "\"Gross\" = '1.375'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"ID\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"ID\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"ID\" = '3'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"ID\" = '4'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"ID\" = '5'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "6",
+    "condition": "\"ID\" = '6'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "7",
+    "condition": "\"ID\" = '7'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "8",
+    "condition": "\"ID\" = '8'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Joined",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "1899-12-29 06:00:00",
+    "condition": "\"Joined\" = '1899-12-29 06:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Joined",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "2019-03-01 00:00:00",
+    "condition": "\"Joined\" = '2019-03-01 00:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Joined",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "2021-11-20 00:00:00",
+    "condition": "\"Joined\" = '2021-11-20 00:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Member",
+    "dataType": "Yes/No",
+    "category": "BOOL",
+    "value": "0",
+    "condition": "\"Member\" = '0'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Member",
+    "dataType": "Yes/No",
+    "category": "BOOL",
+    "value": "1",
+    "condition": "\"Member\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Modified",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "2020-01-01 10:00:00",
+    "condition": "\"Modified\" = '2020-01-01 10:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Modified",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "2021-06-01 00:00:00",
+    "condition": "\"Modified\" = '2021-06-01 00:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Opens",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "comment": "Times of the day alone",
+    "value": "08:30:00",
+    "condition": "\"Opens\" = '08:30:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Opens",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "comment": "Times of the day alone",
+    "value": "09:00:00",
+    "condition": "\"Opens\" = '09:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "OrderID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"OrderID\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "OrderID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"OrderID\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "OrderID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "4",
+    "condition": "\"OrderID\" = '4'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Placed",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "2024-02-29 13:45:10",
+    "condition": "\"Placed\" = '2024-02-29 13:45:10'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Placed",
+    "dataType": "Date/Time",
+    "category": "DATETIME",
+    "value": "2024-03-01 00:00:00",
+    "condition": "\"Placed\" = '2024-03-01 00:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Price",
+    "dataType": "Currency",
+    "category": "NUMBER",
+    "value": "12.5000",
+    "condition": "\"Price\" = '12.5000'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Price",
+    "dataType": "Currency",
+    "category": "NUMBER",
+    "value": "7.0100",
+    "condition": "\"Price\" = '7.0100'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Price",
+    "dataType": "Currency",
+    "category": "NUMBER",
+    "value": "9.9900",
+    "condition": "\"Price\" = '9.9900'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Price",
+    "dataType": "Currency",
+    "category": "NUMBER",
+    "value": "922337203685477.5807",
+    "condition": "\"Price\" = '922337203685477.5807'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Quantity",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"Quantity\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Quantity",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "12",
+    "condition": "\"Quantity\" = '12'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Quantity",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"Quantity\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Ratio",
+    "dataType": "Single",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"Ratio\" = '0.1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Ratio",
+    "dataType": "Single",
+    "category": "NUMBER",
+    "value": "2.5",
+    "condition": "\"Ratio\" = '2.5'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "SKU",
+    "dataType": "Short Text(12)",
+    "category": "TEXT",
+    "value": "CACTUS-2",
+    "condition": "\"SKU\" = 'CACTUS-2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "SKU",
+    "dataType": "Short Text(12)",
+    "category": "TEXT",
+    "value": "FERN-1",
+    "condition": "\"SKU\" = 'FERN-1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "SKU",
+    "dataType": "Short Text(12)",
+    "category": "TEXT",
+    "value": "MOSS-3",
+    "condition": "\"SKU\" = 'MOSS-3'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "SKU",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "FERN-1",
+    "condition": "\"SKU\" = 'FERN-1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Scan",
+    "dataType": "OLE Object",
+    "category": "BINARY",
+    "value": "\\x151c010203",
+    "condition": "\"Scan\" = x'151c010203'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Shipped",
+    "dataType": "Date/Time Extended",
+    "category": "DATETIME",
+    "value": "0001-01-01 00:00:00",
+    "condition": "\"Shipped\" = '0001-01-01 00:00:00'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Shipped",
+    "dataType": "Date/Time Extended",
+    "category": "DATETIME",
+    "value": "2024-03-02 07:08:09.1234567",
+    "condition": "\"Shipped\" = '2024-03-02 07:08:09.1234567'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Stock",
+    "dataType": "Integer",
+    "category": "NUMBER",
+    "value": "-1",
+    "condition": "\"Stock\" = '-1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Stock",
+    "dataType": "Integer",
+    "category": "NUMBER",
+    "value": "40",
+    "condition": "\"Stock\" = '40'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Story",
+    "dataType": "Long Text",
+    "category": "TEXT",
+    "value": "",
+    "condition": "\"Story\" = ''"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Story",
+    "dataType": "Long Text",
+    "category": "TEXT",
+    "value": "New",
+    "condition": "\"Story\" = 'New'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Story",
+    "dataType": "Long Text",
+    "category": "TEXT",
+    "value": "Prickly.",
+    "condition": "\"Story\" = 'Prickly.'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Story",
+    "dataType": "Long Text",
+    "category": "TEXT",
+    "value": "Sells well",
+    "condition": "\"Story\" = 'Sells well'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Tag",
+    "dataType": "Binary(16)",
+    "category": "BINARY",
+    "value": "\\x0102",
+    "condition": "\"Tag\" = x'0102'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Title",
+    "dataType": "Short Text(60)",
+    "category": "TEXT",
+    "value": "Barrel cactus",
+    "condition": "\"Title\" = 'Barrel cactus'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Title",
+    "dataType": "Short Text(60)",
+    "category": "TEXT",
+    "value": "Boston fern",
+    "condition": "\"Title\" = 'Boston fern'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Title",
+    "dataType": "Short Text(60)",
+    "category": "TEXT",
+    "value": "Sheet moss",
+    "condition": "\"Title\" = 'Sheet moss'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Tracking",
+    "dataType": "Large Number",
+    "category": "NUMBER",
+    "value": "-1",
+    "condition": "\"Tracking\" = '-1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Tracking",
+    "dataType": "Large Number",
+    "category": "NUMBER",
+    "value": "9007199254740993",
+    "condition": "\"Tracking\" = '9007199254740993'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Value",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "green",
+    "condition": "\"Value\" = 'green'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Value",
+    "dataType": "Short Text(255)",
+    "category": "TEXT",
+    "value": "silver",
+    "condition": "\"Value\" = 'silver'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "VersionHistory",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Story_history, by this number",
+    "value": "1",
+    "condition": "\"VersionHistory\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "VersionHistory",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Story_history, by this number",
+    "value": "2",
+    "condition": "\"VersionHistory\" = '2'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "VersionHistory",
+    "dataType": "Complex",
+    "category": "NUMBER",
+    "comment": "Its values are in Products_Story_history, by this number",
+    "value": "3",
+    "condition": "\"VersionHistory\" = '3'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "VersionHistory_ID",
+    "dataType": "Long Integer",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"VersionHistory_ID\" = '1'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Web",
+    "dataType": "Long Text",
+    "category": "TEXT",
+    "comment": "Links: each is its text, its address, and a place in it, with # between",
+    "value": "#https://example.com/chen#",
+    "condition": "\"Web\" = '#https://example.com/chen#'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Web",
+    "dataType": "Long Text",
+    "category": "TEXT",
+    "comment": "Links: each is its text, its address, and a place in it, with # between",
+    "value": "Ada's shop#https://example.com/ada##",
+    "condition": "\"Web\" = 'Ada''s shop#https://example.com/ada##'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Weight",
+    "dataType": "Double",
+    "category": "NUMBER",
+    "value": "0.4",
+    "condition": "\"Weight\" = '0.4'"
+  },
+  {
+    "engine": "ACCESS",
+    "column": "Weight",
+    "dataType": "Double",
+    "category": "NUMBER",
+    "value": "1.25",
+    "condition": "\"Weight\" = '1.25'"
+  }
+]

@@ -151,6 +151,20 @@ func TestParity(t *testing.T) {
 	}
 }
 
+// A SQLite column of any type holds bytes beside text, and its INSERTs write them as bytes.
+func TestSQLiteBytes(t *testing.T) {
+	for shown, want := range map[string]string{
+		`\x00ff`: "x'00ff'", `\x`: "x''", `\x0`: `'\x0'`, `\x00FF`: `'\x00FF'`, `\x00fg`: `'\x00fg'`, "\\x00\n": "'\\x00\n'", "00ff": "'00ff'", "it's": "'it''s'",
+	} {
+		columns := []*dbselectv1.ResultColumn{dbselectv1.ResultColumn_builder{Name: proto.String("a")}.Build()}
+		rows := []*dbselectv1.Row{dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{dbselectv1.Cell_builder{Text: proto.String(shown)}.Build()}}.Build()}
+		options := Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_SQL, Engine: dbselectv1.Engine_ENGINE_SQLITE, Table: "t"}
+		if got := write(t, options, columns, rows, 1); got != `INSERT INTO t ("a") VALUES (`+want+");\n" {
+			t.Errorf("%q: %s", shown, got)
+		}
+	}
+}
+
 func TestNew(t *testing.T) {
 	tests := map[string]struct {
 		options Options

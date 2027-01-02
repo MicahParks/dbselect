@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -38,6 +40,8 @@ type columnInfo struct {
 	key int
 	// generated is 2 for a virtual generated column and 3 for a stored one.
 	generated int
+	// keeps is a column whose type converts nothing: none, BLOB, or the ANY of a STRICT table.
+	keeps bool
 }
 
 func (d *DB) columns(ctx context.Context, relation string) ([]columnInfo, error) {
@@ -47,9 +51,23 @@ func (d *DB) columns(ctx context.Context, relation string) ([]columnInfo, error)
 		if err := rows.Scan(&c.name, &c.declared, &c.notNull, &c.fallback, &c.key, &c.generated); err != nil {
 			return err
 		}
+		c.keeps = affinity(c.declared) == "none"
 		out = append(out, c)
 		return nil
 	})
+	anyType := func(c columnInfo) bool { return strings.EqualFold(c.declared, "any") }
+	if err != nil || !slices.ContainsFunc(out, anyType) {
+		return out, err
+	}
+	var text sql.NullString
+	err = d.each(ctx, "SELECT sql FROM main.sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE", []any{relation}, func(rows *sql.Rows) error {
+		return rows.Scan(&text)
+	})
+	if def, unread := parseDefinition(text.String); unread == nil && def.strict() {
+		for i, c := range out {
+			out[i].keeps = c.keeps || anyType(c)
+		}
+	}
 	return out, err
 }
 

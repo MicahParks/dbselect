@@ -82,6 +82,8 @@ Each page holds **Rows per page** rows ([General](/docs/settings#general)), and 
 
 A filter matches text without minding case. On a `text` field it matches the field's `keyword` multi-field, since Elasticsearch's SQL matches no pattern against analyzed text. Elasticsearch refuses a filter on a `text` field without one.
 
+[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) finds such a field's text, or one over 256 characters, as a phrase with `MATCH`. So it can find longer texts that hold it too. Binary values, places, shapes, and a field's list of values don't have it.
+
 dbSelect doesn't change an index, so **Insert**, **Delete**, and **Import** are off. So are a cell's edit and structure changes, each saying why. Write documents with Kibana, the REST API, or a client library.
 
 ## Server

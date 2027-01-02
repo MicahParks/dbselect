@@ -1,0 +1,872 @@
+[
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "active",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "false",
+    "condition": "\"active\" = 'false'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "active",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "\"active\" = 'true'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "address.city",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "London",
+    "condition": "\"address.city\" = 'London'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "address.city",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "New York",
+    "condition": "\"address.city\" = 'New York'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "address.zip",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "N1",
+    "condition": "\"address.zip\" = 'N1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "age",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "36",
+    "condition": "\"age\" = '36'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "age",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "85",
+    "condition": "\"age\" = '85'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10T00:00:00.000Z",
+    "condition": "\"at\" = '1815-12-10T00:00:00.000Z'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.123Z",
+    "condition": "\"at\" = '2026-01-31T10:30:00.123Z'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "b",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "\"b\" = '-5'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "b",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"b\" = '5'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "big",
+    "dataType": "unsigned_long",
+    "category": "NUMBER",
+    "value": "18446744073709551615",
+    "condition": "\"big\" = '18446744073709551615'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "bio",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as raw (keyword)",
+    "value": "Admiral, it's COBOL",
+    "condition": "\"bio\" = 'Admiral, it''s COBOL'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "bio",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as raw (keyword)",
+    "value": "First programmer",
+    "condition": "\"bio\" = 'First programmer'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "born",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10T00:00:00.000Z",
+    "condition": "\"born\" = '1815-12-10T00:00:00.000Z'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "born",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1906-12-09T00:00:00.000Z",
+    "condition": "\"born\" = '1906-12-09T00:00:00.000Z'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "f",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"f\" = '0.1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "f",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "1234567.9",
+    "condition": "\"f\" = '1234567.9'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "h",
+    "dataType": "half_float",
+    "category": "NUMBER",
+    "value": "0.099975586",
+    "condition": "\"h\" = '0.099975586'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "h",
+    "dataType": "half_float",
+    "category": "NUMBER",
+    "value": "65504.0",
+    "condition": "\"h\" = '65504.0'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "id",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "\"id\" = '1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "id",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "\"id\" = '2'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "id",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"id\" = '3'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "ip",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "10.0.0.1",
+    "condition": "\"ip\" = '10.0.0.1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "ip",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "::1",
+    "condition": "\"ip\" = '::1'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "k",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "",
+    "condition": "\"k\" = ''"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "k",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "it's \"a\" \\ b 100%",
+    "condition": "\"k\" = 'it''s \"a\" \\ b 100%'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "l",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "-9223372036854775808",
+    "condition": "\"l\" = '-9223372036854775808'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "l",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "condition": "\"l\" = '9223372036854775807'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "loc",
+    "dataType": "geo_point",
+    "category": "TEXT",
+    "value": "POINT (-0.12 51.5)",
+    "condition": null
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "loc",
+    "dataType": "geo_point",
+    "category": "TEXT",
+    "value": "POINT (-74.0 40.7)",
+    "condition": null
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "longer",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words ",
+    "condition": "MATCH('longer', 'a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words ', 'type=phrase')"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "longer",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "x",
+    "condition": "\"longer\" = 'x'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "mapped",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "2026",
+    "condition": "\"mapped\" = '2026'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "mapped",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "?!",
+    "condition": "\"mapped\" = '?!'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "mapped",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "it's \"a\" \\ b 100%",
+    "condition": "\"mapped\" = 'it''s \"a\" \\ b 100%'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "name",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "100%_done",
+    "condition": "\"name\" = '100%_done'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "name",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "Ada",
+    "condition": "\"name\" = 'Ada'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "name",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "Grace",
+    "condition": "\"name\" = 'Grace'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "nanos",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.000Z",
+    "condition": "\"nanos\" = '2026-01-31T10:30:00.000Z'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "nanos",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31T10:30:00.123456789Z",
+    "condition": "\"nanos\" = '2026-01-31T10:30:00.123456789Z'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "raw",
+    "dataType": "binary",
+    "category": "TEXT",
+    "value": "",
+    "condition": null
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "raw",
+    "dataType": "binary",
+    "category": "TEXT",
+    "value": "3q0=",
+    "condition": null
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "s",
+    "dataType": "short",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "\"s\" = '3'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "s",
+    "dataType": "short",
+    "category": "NUMBER",
+    "value": "300",
+    "condition": "\"s\" = '300'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "sc",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "-0.01",
+    "condition": "\"sc\" = '-0.01'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "sc",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "1.25",
+    "condition": "\"sc\" = '1.25'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "score",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "8.25",
+    "condition": "\"score\" = '8.25'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "score",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "9.5",
+    "condition": "\"score\" = '9.5'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "tags",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "[\"math\",\"code\"]",
+    "condition": null
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "tags",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "navy",
+    "condition": "\"tags\" = 'navy'"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "words",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "?!",
+    "condition": null
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "words",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words ",
+    "condition": "MATCH('words', 'a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words ', 'type=phrase')"
+  },
+  {
+    "engine": "ELASTICSEARCH",
+    "column": "words",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "it's \"a\" \\ b 100%",
+    "condition": "MATCH('words', 'it''s \"a\" \\ b 100%', 'type=phrase')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "active",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "false",
+    "condition": "`active` = 'false'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "active",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "`active` = 'true'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "address",
+    "dataType": "object",
+    "category": "JSON",
+    "value": "{\"city\":\"New York\"}",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "address",
+    "dataType": "object",
+    "category": "JSON",
+    "value": "{\"zip\":\"N1\",\"city\":\"London\"}",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "age",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "36",
+    "condition": "`age` = 36"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "age",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "85",
+    "condition": "`age` = 85"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10 00:00:00",
+    "condition": "`at` = TIMESTAMP('1815-12-10 00:00:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00.123",
+    "condition": "`at` = TIMESTAMP('2026-01-31 10:30:00.123')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "b",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "-5",
+    "condition": "`b` = -5"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "b",
+    "dataType": "byte",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "`b` = 5"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "bio",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as raw (keyword)",
+    "value": "Admiral, it's COBOL",
+    "condition": "MATCH_PHRASE(`bio`, 'Admiral, it''s COBOL')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "bio",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as raw (keyword)",
+    "value": "First programmer",
+    "condition": "MATCH_PHRASE(`bio`, 'First programmer')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "born",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1815-12-10 00:00:00",
+    "condition": "`born` = TIMESTAMP('1815-12-10 00:00:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "born",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "1906-12-09 00:00:00",
+    "condition": "`born` = TIMESTAMP('1906-12-09 00:00:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "f",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`f` = 0.1"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "f",
+    "dataType": "float",
+    "category": "NUMBER",
+    "value": "1234567.9",
+    "condition": "`f` = 1234567.9"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "h",
+    "dataType": "half_float",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "`h` = 0.1"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "h",
+    "dataType": "half_float",
+    "category": "NUMBER",
+    "value": "65504.0",
+    "condition": "`h` = 65504.0"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "id",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "1",
+    "condition": "`id` = 1"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "id",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "2",
+    "condition": "`id` = 2"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "id",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "`id` = 3"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "ip",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "10.0.0.1",
+    "condition": "`ip` = '10.0.0.1'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "ip",
+    "dataType": "ip",
+    "category": "TEXT",
+    "value": "::1",
+    "condition": "`ip` = '::1'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "k",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "",
+    "condition": "`k` = ''"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "k",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "it's \"a\" \\ b 100%",
+    "condition": "`k` = 'it''s \"a\" \\ b 100%'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "l",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "-9223372036854775808",
+    "condition": "`l` = -9223372036854775808"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "l",
+    "dataType": "long",
+    "category": "NUMBER",
+    "value": "9223372036854775807",
+    "condition": "`l` = 9223372036854775807"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "loc",
+    "dataType": "geo_point",
+    "category": "TEXT",
+    "value": "{\"lat\":40.7,\"lon\":-74.0}",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "loc",
+    "dataType": "geo_point",
+    "category": "TEXT",
+    "value": "{\"lat\":51.5,\"lon\":-0.12}",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "longer",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words ",
+    "condition": "MATCH_PHRASE(`longer`, 'a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words ')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "longer",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "x",
+    "condition": "`longer` = 'x'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "mapped",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "2026",
+    "condition": "`mapped` = '2026'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "mapped",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "?!",
+    "condition": "`mapped` = '?!'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "mapped",
+    "dataType": "text",
+    "category": "TEXT",
+    "comment": "also indexed as keyword (keyword)",
+    "value": "it's \"a\" \\ b 100%",
+    "condition": "`mapped` = 'it''s \"a\" \\ b 100%'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "name",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "100%_done",
+    "condition": "`name` = '100%_done'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "name",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "Ada",
+    "condition": "`name` = 'Ada'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "name",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "Grace",
+    "condition": "`name` = 'Grace'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "nanos",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00",
+    "condition": "`nanos` = TIMESTAMP('2026-01-31 10:30:00')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "nanos",
+    "dataType": "date_nanos",
+    "category": "DATETIME",
+    "value": "2026-01-31 10:30:00.123456789",
+    "condition": "`nanos` = TIMESTAMP('2026-01-31 10:30:00.123456789')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "nest",
+    "dataType": "nested",
+    "category": "JSON",
+    "value": "[{\"k\":\"a\"},{\"k\":\"b\"}]",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "raw",
+    "dataType": "binary",
+    "category": "TEXT",
+    "value": "",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "raw",
+    "dataType": "binary",
+    "category": "TEXT",
+    "value": "3q0=",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "s",
+    "dataType": "short",
+    "category": "NUMBER",
+    "value": "3",
+    "condition": "`s` = 3"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "s",
+    "dataType": "short",
+    "category": "NUMBER",
+    "value": "300",
+    "condition": "`s` = 300"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "sc",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "-0.01",
+    "condition": "`sc` = -0.01"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "sc",
+    "dataType": "scaled_float",
+    "category": "NUMBER",
+    "value": "1.25",
+    "condition": "`sc` = 1.25"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "score",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "8.25",
+    "condition": "`score` = 8.25"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "score",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "9.5",
+    "condition": "`score` = 9.5"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "tags",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "[\"math\",\"code\"]",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "tags",
+    "dataType": "keyword",
+    "category": "TEXT",
+    "value": "navy",
+    "condition": "`tags` = 'navy'"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "words",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "?!",
+    "condition": null
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "words",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words a long text's words ",
+    "condition": "MATCH_PHRASE(`words`, 'a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words a long text''s words ')"
+  },
+  {
+    "engine": "OPENSEARCH",
+    "column": "words",
+    "dataType": "text",
+    "category": "TEXT",
+    "value": "it's \"a\" \\ b 100%",
+    "condition": "MATCH_PHRASE(`words`, 'it''s \"a\" \\ b 100%')"
+  }
+]

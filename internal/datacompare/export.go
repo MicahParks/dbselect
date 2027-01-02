@@ -52,6 +52,7 @@ func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progr
 	if len(table.Key) == 0 {
 		return 0, nil, "", ErrNoKey
 	}
+	table = table.ForFile()
 	salt := rand.Text()
 	of := editbook.Table{Engine: db.Info().Engine.String(), Database: identity(db.Info(), salt), Salt: salt, Schema: from.Schema, Name: table.Name, At: time.Now().UTC().Truncate(time.Second)}
 	t := &Table{Target: &table}

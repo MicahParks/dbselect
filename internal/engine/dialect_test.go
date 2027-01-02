@@ -575,8 +575,13 @@ func TestDialectLoose(t *testing.T) {
 		}},
 		"year": {Find: func(shown string) string { return "0" + shown }},
 		"any": {
-			Value:   func(param string) string { return "number(" + param + ")" },
-			Literal: func(text string) string { return text },
+			Value: func(param, text string) string {
+				if text == "x" {
+					return param
+				}
+				return "number(" + param + ")"
+			},
+			Literal: func(text string) string { return strings.Trim(text, "x") },
 			Equal:   func(column, param, _ string) string { return "text(" + column + ") = " + param },
 		},
 	})
@@ -623,5 +628,25 @@ func TestDialectLoose(t *testing.T) {
 	}
 	if want := "UPDATE `t` SET `any` = 2 WHERE text(`any`) = '1';"; stmts[0].Display != want {
 		t.Errorf("shown %q, want %q", stmts[0].Display, want)
+	}
+
+	columns, rows := []string{"any", "doc"}, []*dbselectv1.Row{
+		dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{cell("2"), cell("2")}}.Build(),
+		dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{cell("x"), cell("x")}}.Build(),
+	}
+	if loose.OwnValues(columns[1:]) || !loose.OwnValues(columns) {
+		t.Error("the values of any alone are written by their text")
+	}
+	if got, want := loose.InsertRowsSQL("`t`", columns, rows), "INSERT INTO `t` (`any`, `doc`) VALUES (number(?), CAST(? AS doc_type)), (?, CAST(? AS doc_type))"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	inserts, err := loose.Changes("`t`", nil, Changes{Inserts: []*dbselectv1.NewRow{dbselectv1.NewRow_builder{
+		Values: []*dbselectv1.CellChange{dbselectv1.CellChange_builder{Column: proto.String("any"), Value: cell("x")}.Build()},
+	}.Build()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "INSERT INTO `t` (`any`) VALUES ('x');"; inserts[0].Display != want {
+		t.Errorf("shown %q, want %q", inserts[0].Display, want)
 	}
 }

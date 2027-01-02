@@ -1,10 +1,12 @@
 package sqlite
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -49,8 +51,8 @@ var impactCases = map[string]et.ImpactCase{
 }
 
 // TestImpact makes each change in a transaction, in WAL mode and out of it, and before it is committed has another
-// connection read and write. In WAL mode the log's size is the pages it wrote, and the process's own count of bytes
-// read, where the system keeps one, says whether it read the table.
+// connection read and write. In WAL mode the log's size is the pages it wrote, and the count of bytes read that the
+// system keeps of its process, where it keeps one, says whether it read the table.
 func TestImpact(t *testing.T) {
 	made := filepath.Join(t.TempDir(), "made.db")
 	if err := os.WriteFile(made, nil, 0o600); err != nil {
@@ -98,9 +100,12 @@ func TestImpact(t *testing.T) {
 	}
 }
 
-func bytesRead(t *testing.T) (int64, bool) {
+// bytesRead counts what the process that runs a connection's statements has read: this one, or the connection's shell.
+func bytesRead(t *testing.T, conn *sql.Conn) (int64, bool) {
 	t.Helper()
-	counted, err := os.ReadFile("/proc/self/io")
+	process := "self"
+	far(conn, func(f *farConn) { process = strconv.Itoa(f.s.pid) })
+	counted, err := os.ReadFile("/proc/" + process + "/io")
 	if err != nil {
 		return 0, false
 	}
@@ -144,7 +149,7 @@ func measureImpact(t *testing.T, db, other *DB, file, journal string, stmts []en
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	before, counts := bytesRead(t)
+	before, counts := bytesRead(t, conn)
 	for _, st := range stmts {
 		if !framed(st) {
 			if err := runDDL(t.Context(), tx, st.SQL); err != nil {
@@ -152,7 +157,7 @@ func measureImpact(t *testing.T, db, other *DB, file, journal string, stmts []en
 			}
 		}
 	}
-	after, _ := bytesRead(t)
+	after, _ := bytesRead(t, conn)
 	blocked := func(s string) bool {
 		probe, err := other.db.Conn(t.Context())
 		if err != nil {

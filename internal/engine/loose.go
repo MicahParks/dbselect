@@ -16,8 +16,9 @@ type Loose struct {
 	// Bytewise renders the column or a text it is compared with as they compare and sort by their bytes, in a session
 	// that does so by a language's rules, as Oracle's may: a key and the order that breaks a page's ties go by them too.
 	Bytewise func(expr string) string
-	// Value renders a parameter written to the column, and Literal the same text in a statement shown to the customer.
-	Value   func(param string) string
+	// Value renders a parameter that holds text, written to the column, and Literal that text in a statement shown to the
+	// customer, or nothing where it is shown as any text is.
+	Value   func(param, text string) string
 	Literal func(text string) string
 }
 
@@ -60,10 +61,16 @@ func (d Dialect) equal(column, name string, params, texts []string) string {
 	return "(" + strings.Join(conds, " OR ") + ")"
 }
 
+// alone reports whether what a key's text finds in column is shown by that text, and nothing else is.
+func (d Dialect) alone(column, text string) bool {
+	equal := d.loose[column].Equal
+	return equal == nil || equal(d.Quote(column), d.Param(1), text) == ""
+}
+
 // sought is a parameter compared with column: as value renders one, but for a loose column's, which Equal compares.
 func (d Dialect) sought(column, param string) string {
 	if d.loose[column].Value == nil {
-		param = d.value(column, param)
+		param = d.value(column, param, "")
 	}
 	return d.bytewise(column, param)
 }

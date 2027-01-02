@@ -10,7 +10,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
 
-const hex = "0123456789abcdef"
+const hexDigits = "0123456789abcdef"
 
 // quote writes text as a JSON string.
 func quote(o *out, text string) {
@@ -59,8 +59,8 @@ func quoted(text string) string {
 			b.WriteString(`\t`)
 		default:
 			b.WriteString(`\u00`)
-			b.WriteByte(hex[c>>4])
-			b.WriteByte(hex[c&0xf])
+			b.WriteByte(hexDigits[c>>4])
+			b.WriteByte(hexDigits[c&0xf])
 		}
 	}
 	b.WriteString(text[start:])

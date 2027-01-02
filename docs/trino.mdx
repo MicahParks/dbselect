@@ -113,6 +113,8 @@ Above **Exact count threshold** ([General](/docs/settings#general)), a table's r
 
 A filter compares a value as its column's type, and a text filter ignores case.
 
+[**Filter where … = this**](/docs/tables#filter-with-a-where-clause) compares an array, a map, or a row as JSON. The menu leaves it out if the type holds a `varbinary`, `uuid`, `ipaddress`, `time`, or interval, or a row whose fields have no names.
+
 ### Structure changes
 
 **New table** makes a table of columns only. What a connector adds, such as its file format or its partitioning, goes in a `WITH` clause of `CREATE TABLE` in the SQL editor.

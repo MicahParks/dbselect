@@ -115,14 +115,14 @@ func (d Dialect) pattern(contains string) (string, string) {
 	return "%" + escaped + "%", " ESCAPE " + Literal(e)
 }
 
-// value is a parameter bound for column: decoded from its hex for a column of bytes, else through the dialect's
-// Value.
-func (d Dialect) value(column, param string) string {
+// value is a parameter that holds text, bound for column: decoded from its hex for a column of bytes, else through the
+// loose column's Value or the dialect's.
+func (d Dialect) value(column, param, text string) string {
 	if b, ok := d.bytes[column]; ok {
 		return b.Decode(param)
 	}
 	if v := d.loose[column].Value; v != nil {
-		return v(param)
+		return v(param, text)
 	}
 	if d.Value == nil {
 		return param
@@ -465,16 +465,21 @@ func (d Dialect) bind(st *Statement, column string, c *dbselectv1.Cell) (string,
 	if err != nil {
 		return "", "", err
 	}
+	param := d.value(column, d.param(st, c), c.GetText())
 	if literal := d.loose[column].Literal; literal != nil && c != nil && !c.GetIsNull() {
-		return d.value(column, d.param(st, c)), literal(c.GetText()), nil
+		if shown := literal(c.GetText()); shown != "" {
+			return param, shown, nil
+		}
 	}
-	return d.value(column, d.param(st, c)), d.value(column, d.shown(column, c)), nil
+	return param, d.value(column, d.shown(column, c), c.GetText()), nil
 }
 
-// bindKey is bind for a value the column is compared with.
+// bindKey is bind for a value the column is compared with. An Equal finds what a column of bytes holds that is none.
 func (d Dialect) bindKey(st *Statement, column string, c *dbselectv1.Cell) (string, string, error) {
-	if err := d.checkBytes(column, c); err != nil {
-		return "", "", err
+	if d.loose[column].Equal == nil {
+		if err := d.checkBytes(column, c); err != nil {
+			return "", "", err
+		}
 	}
 	c, err := d.send(column, c)
 	if err != nil {

@@ -61,6 +61,11 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 			if out.Read != nil {
 				out.Read = d.farRead(out.Read)
 			}
+			if out.Shown != nil {
+				shown := *out.Shown
+				shown.Read = d.farRead(shown.Read)
+				out.Shown = &shown
+			}
 		}
 		return out
 	})
@@ -217,7 +222,39 @@ func text(value string) string {
 // app's grid does. A column holds any class whatever its type: a value its kind cannot read is compared as its text.
 func dataColumn(declared string) engine.DataColumn {
 	out, as := typed(declared), stored(affinity(declared))
-	out.Exact = &as
+	out.Shown, out.Exact = shownColumn(out), &as
+	return out
+}
+
+// shownColumn is a column for a pair with a file. One of bytes reads the hex a file has of them by its kind.
+func shownColumn(c engine.DataColumn) *engine.DataColumn {
+	if c.Type.Kind == engine.KindBytes {
+		return nil
+	}
+	out := &engine.DataColumn{Type: c.Type, Read: func(expr string) string {
+		return "CASE typeof(" + expr + ") WHEN 'blob' THEN '\\x' || lower(hex(" + expr + ")) ELSE " + render(c.Read, expr) + " END"
+	}, Arg: func(value []byte) (any, error) {
+		raw, ok := shownBytes(string(value))
+		switch {
+		case ok:
+			return raw, nil
+		case c.Arg != nil:
+			return c.Arg(value)
+		}
+		return string(value), nil
+	}}
+	switch c.Type.Kind {
+	case engine.KindText:
+	case engine.KindOwn:
+		out.Type = engine.DataType{Kind: engine.KindText}
+		out.Read = func(expr string) string {
+			return "CASE typeof(" + expr + ") WHEN 'blob' THEN '\\x' || lower(hex(" + expr + ")) WHEN 'real' THEN " + printed + expr + ") ELSE CAST(" + expr + " AS TEXT) END"
+		}
+		out.Arg = func(value []byte) (any, error) { return shownArg(string(value)), nil }
+	default:
+		return out
+	}
+	out.Order = func(expr string) string { return out.Read(expr) + " COLLATE BINARY" }
 	return out
 }
 

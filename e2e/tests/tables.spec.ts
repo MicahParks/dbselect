@@ -170,6 +170,44 @@ test("says that a filter matches nothing, and that a condition was refused, each
   await expect(where).toHaveValue("");
 });
 
+test("filters by a cell whose type has no = of its own, and keeps its line breaks as the box is typed in", async ({
+  page,
+}) => {
+  await postgres(
+    "DROP TABLE IF EXISTS e2e.sought",
+    "CREATE TABLE e2e.sought (id int PRIMARY KEY, doc json, body text)",
+    `INSERT INTO e2e.sought VALUES (1, '{"n": 1}', E'first\\nsecond'), (2, '{"n": 2}', E'first\\nsecond'), (3, '{"n": 1}', 'third')`,
+  );
+  await connect(page);
+  await openTable(page, "e2e", "sought");
+  const where = page.getByRole("textbox", { name: "WHERE clause" });
+  const rows = page.getByRole("row").filter({ hasText: /first|third/ });
+  const filterBy = async (row: number, text: string) => {
+    await rows.nth(row).getByText(text).click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Filter where .* = this$/ }).click();
+  };
+  await expect(rows).toHaveCount(3);
+  await filterBy(0, '{"n": 1}');
+  await expect(rows).toHaveCount(2);
+  await expect(where).toHaveValue(`"doc"::text = '{"n": 1}'`);
+  await filterBy(0, "first");
+  await expect(rows).toHaveCount(1);
+  await expect(where).toHaveValue(`"doc"::text = '{"n": 1}' AND "body" = 'firstsecond'`);
+
+  await where.press("End");
+  await where.pressSequentially(" OR id = 3");
+  await where.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await where.press("Home");
+  await where.pressSequentially("id < 9 AND ");
+  await expect(where).toHaveValue(
+    `id < 9 AND "doc"::text = '{"n": 1}' AND "body" = 'firstsecond' OR id = 3`,
+  );
+  await where.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await postgres("DROP TABLE e2e.sought");
+});
+
 // Nothing here is committed, so the customers the other tests read stay as they are.
 test("reads a row a column a line in the cell viewer, and reaches the row's menu from it", async ({
   page,

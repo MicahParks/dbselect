@@ -2,7 +2,6 @@ package access
 
 import (
 	"flag"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -40,7 +39,7 @@ func TestTestdata(t *testing.T) {
 		}
 		_, _ = f.Close(), same.Close()
 	}
-	if entries, _ := os.ReadDir("testdata"); len(entries) != 2 {
-		t.Errorf("testdata has %d files", len(entries))
+	if databases, _ := filepath.Glob("testdata/*.accdb"); len(databases) != 2 {
+		t.Errorf("testdata has %d databases", len(databases))
 	}
 }

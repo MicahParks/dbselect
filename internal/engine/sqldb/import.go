@@ -27,7 +27,9 @@ type importer struct {
 	columns []string
 	batch   int
 	// full is the statement of a whole batch, which most are.
-	full    string
+	full string
+	// own is a table whose statements depend on the values they insert.
+	own     bool
 	release func(*sql.Conn)
 	// stage is nil for an import that inserts every row by parameters.
 	stage Stage
@@ -143,7 +145,7 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	}
 	return &importer{
 		dialect: dialect, save: r.savepoint(importSavepoint), conn: conn, tx: tx, rel: rel, columns: columns, batch: batch,
-		full: dialect.InsertSQL(rel, columns, batch), release: r.release, kept: spec.Kept,
+		full: dialect.InsertSQL(rel, columns, batch), own: dialect.OwnValues(columns), release: r.release, kept: spec.Kept,
 		keeps: keeps, cut: engine.NewCuts(columns, types), stage: stage,
 	}, nil
 }
@@ -301,7 +303,10 @@ func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
 		args = append(args, Args(row.GetCells())...)
 	}
 	query := i.full
-	if len(rows) != i.batch {
+	switch {
+	case i.own:
+		query = i.dialect.InsertRowsSQL(i.rel, i.columns, rows)
+	case len(rows) != i.batch:
 		query = i.dialect.InsertSQL(i.rel, i.columns, len(rows))
 	}
 	_, err := i.tx.ExecContext(ctx, query, args...)

@@ -9,6 +9,7 @@ import (
 
 	"zombiezen.com/go/sqlite"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
@@ -37,11 +38,18 @@ func TestSuggestIndexes(t *testing.T) {
 }
 
 func testSuggestIndexes(t *testing.T, after ...string) {
-	db, _ := prepared(t)
-	db.db.SetMaxOpenConns(1)
-	db.db.SetConnMaxIdleTime(0)
+	db, file := prepared(t)
+	// The queries run in this process, whatever runs the suggestions' statements: no sqlite3 takes a function of it.
+	opened, err := Driver{}.Open(t.Context(), engine.Params{File: file, PoolSize: 1, ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(opened.Close)
+	reader := opened.(*DB).db
+	reader.SetMaxOpenConns(1)
+	reader.SetConnMaxIdleTime(0)
 	calls := 0
-	conn, err := db.db.Conn(t.Context())
+	conn, err := reader.Conn(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +74,7 @@ func testSuggestIndexes(t *testing.T, after ...string) {
 		Reads: func(t *testing.T, statement string) (float64, []string) {
 			calls = 0
 			read := func(statement string, each func(rows *sql.Rows)) {
-				rows, err := db.db.QueryContext(t.Context(), statement)
+				rows, err := reader.QueryContext(t.Context(), statement)
 				if err != nil {
 					t.Fatalf("%s: %v", statement, err)
 				}

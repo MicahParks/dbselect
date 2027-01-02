@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -266,7 +267,42 @@ func (r *rows) Close() error {
 // ColumnTypeDatabaseTypeName and the rest pass on the driver's column types, which database/sql finds by
 // assertion.
 func (r *rows) ColumnTypeDatabaseTypeName(i int) string {
-	return r.Rows.(driver.RowsColumnTypeDatabaseTypeName).ColumnTypeDatabaseTypeName(i)
+	name := r.Rows.(driver.RowsColumnTypeDatabaseTypeName).ColumnTypeDatabaseTypeName(i)
+	subType, ok := r.subType(i)
+	switch {
+	case !ok:
+	case name == "BLOB":
+		return blobName + strconv.Itoa(subType)
+	case subType == octets && (name == "TEXT" || name == "VARYING" || name == "CSTRING"):
+		return name + octetsName
+	}
+	return name
+}
+
+const (
+	// octets is the character set of text that is bytes.
+	octets     = 1
+	octetsName = " OCTETS"
+	blobName   = "BLOB SUB_TYPE "
+)
+
+// subType is a BLOB's kind and the character set of text, which the driver reads and does not tell.
+func (r *rows) subType(i int) (int, bool) {
+	v := reflect.Indirect(reflect.ValueOf(r.Rows))
+	for _, name := range []string{"stmt", "resultXsqlda"} {
+		if v.Kind() != reflect.Struct {
+			return 0, false
+		}
+		v = reflect.Indirect(v.FieldByName(name))
+	}
+	if v.Kind() != reflect.Slice || i >= v.Len() || v.Index(i).Kind() != reflect.Struct {
+		return 0, false
+	}
+	sub := v.Index(i).FieldByName("sqlsubtype")
+	if !sub.IsValid() || !sub.CanInt() {
+		return 0, false
+	}
+	return int(sub.Int()), true
 }
 
 func (r *rows) ColumnTypeLength(i int) (int64, bool) {

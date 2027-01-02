@@ -220,6 +220,10 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 				}
 				sides[n] = &t
 			}
+			if sides[1] != nil && source.written() != nil && !files {
+				shown := sides[1].ForFile()
+				sides[1] = &shown
+			}
 			var exported *engine.Exported
 			unrecorded := ""
 			if e, ok := source.DB.(engine.EditedSource); ok && !files && sides[0] != nil && sides[1] != nil {
@@ -444,8 +448,13 @@ func (t *Table) pairColumns(spec Spec, oneEngine bool, engineOf dbselectv1.Engin
 				same.Type = target.Type
 				c.Source, own = &same, true
 			}
-			if s, t := c.Source.Exact, target.Exact; oneEngine && s != nil && t != nil && s.Type.Own == t.Type.Own {
-				c.Source, c.Target = s, t
+			if s, t := c.Source.Exact, target.Exact; oneEngine && s != nil && t != nil {
+				if s.Type.Own == t.Type.Own {
+					c.Source, c.Target = s, t
+				} else if c.Source.Type.Kind != engine.KindOwn && target.Type.Kind != engine.KindOwn {
+					source, target := c.Source.AsShown(), target.AsShown()
+					c.Source, c.Target = &source, &target
+				}
 			}
 			c.Why = unreadable(c.Source.Type, c.Target.Type, oneEngine || own)
 		}

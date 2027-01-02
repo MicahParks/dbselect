@@ -14,12 +14,13 @@ import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import { notify } from "~/components/toast";
+import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { engineText, speaksSql } from "~/lib/engine";
 import { own, selectedValue } from "~/lib/events";
 import { sqlLiteral } from "~/lib/syntax";
 import { useWorkspace } from "~/workspace/context";
-import { cellText, type GridRow } from "./cells";
+import { cellAbsent, cellText, type GridRow } from "./cells";
 import { rowCSV, rowDocument, rowInsert, rowJSON } from "./export";
 import type { CellRef } from "./result-grid";
 
@@ -44,7 +45,8 @@ export interface CellActions {
   /** table qualifies INSERT statements; without it the placeholder "table" is used. */
   table?: string;
   onView?: (cell: CellRef) => void;
-  onFilter?: (column: string, value: string | null) => void;
+  /** onFilter narrows the rows to those that hold the cell's value, where a condition finds them. */
+  onFilter?: () => void;
   onEdit?: (cell: CellRef) => void;
   actions?: MenuAction[];
 }
@@ -89,7 +91,7 @@ export function useCellSelect(
         await copy(value ?? "", "the value");
         break;
       case "copy-literal":
-        await copy(sqlLiteral(engine, value, column.dataType), "the value as a SQL literal");
+        await copy(sqlLiteral(engine, value, column), "the value as a SQL literal");
         break;
       case "copy-json":
         await copy(
@@ -107,7 +109,7 @@ export function useCellSelect(
         await copy(column.name, "the column name");
         break;
       case "filter":
-        onFilter?.(column.name, value);
+        onFilter?.();
         break;
     }
   };
@@ -128,6 +130,7 @@ export function CellMenuItems({
   const { engine } = useWorkspace().connection;
   const column = cell ? columns[cell.col] : undefined;
   const value = cell ? cellText(cell.row, cell.col) : null;
+  const missing = cell && engine === Engine.DYNAMODB && cellAbsent(cell.row, cell.col);
   const opens = onView !== undefined || onEdit !== undefined || actions.length > 0;
   return (
     <>
@@ -188,9 +191,7 @@ export function CellMenuItems({
           <wa-divider></wa-divider>
           <wa-dropdown-item value="filter">
             <Icon icon={faFilter} />
-            {value === null
-              ? `Filter where ${column?.name ?? ""} IS NULL`
-              : `Filter where ${column?.name ?? ""} = this`}
+            {`Filter where ${column?.name ?? ""} ${value !== null ? "= this" : missing ? "IS MISSING" : "IS NULL"}`}
           </wa-dropdown-item>
         </>
       )}

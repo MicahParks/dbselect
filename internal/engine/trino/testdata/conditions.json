@@ -1,0 +1,338 @@
+[
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "HyperLogLog",
+    "category": "BINARY",
+    "value": "\\x020c03008003440000583d5b802008de",
+    "condition": "CAST(\"c\" AS varbinary) = X'020c03008003440000583d5b802008de'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(decimal(5,3))",
+    "category": "JSON",
+    "value": "[12.340]",
+    "condition": "CAST(\"c\" AS json) = JSON '[12.340]'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(double)",
+    "category": "JSON",
+    "value": "[1.5,1.0E10]",
+    "condition": "CAST(\"c\" AS json) = JSON '[1.5,1.0E10]'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(integer)",
+    "category": "JSON",
+    "value": "[1,null,3]",
+    "condition": "CAST(\"c\" AS json) = JSON '[1,null,3]'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(time(1))",
+    "category": "JSON",
+    "value": "[\"01:02:03.4\"]",
+    "condition": null
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(timestamp(6))",
+    "category": "JSON",
+    "value": "[\"2024-01-15 10:30:00.123456\"]",
+    "condition": "CAST(\"c\" AS json) = JSON '[\"2024-01-15 10:30:00.123456\"]'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(uuid)",
+    "category": "JSON",
+    "value": "[\"12151fd2-7586-11e9-8f9e-2a86e4085a59\"]",
+    "condition": null
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "array(varbinary)",
+    "category": "JSON",
+    "value": "[\"\\\\x0a\"]",
+    "condition": null
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "bigint",
+    "category": "NUMBER",
+    "value": "-9223372036854775808",
+    "condition": "\"c\" = BIGINT '-9223372036854775808'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "boolean",
+    "category": "BOOL",
+    "value": "true",
+    "condition": "\"c\" = BOOLEAN 'true'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "char(4)",
+    "category": "TEXT",
+    "value": "ab  ",
+    "condition": "\"c\" = 'ab'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "0099-01-02",
+    "condition": "\"c\" = DATE '0099-01-02'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "decimal(38,0)",
+    "category": "NUMBER",
+    "value": "12345678901234567890123456789012345678",
+    "condition": "\"c\" = DECIMAL '12345678901234567890123456789012345678'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "decimal(5,3)",
+    "category": "NUMBER",
+    "value": "-12.340",
+    "condition": "\"c\" = -12.340"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "-Infinity",
+    "condition": "\"c\" = DOUBLE '-Infinity'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = DOUBLE '0.1'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "1.0E10",
+    "condition": "\"c\" = DOUBLE '1.0E10'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "double",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "is_nan(\"c\")"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "integer",
+    "category": "NUMBER",
+    "value": "5",
+    "condition": "\"c\" = 5"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "interval day(2) to second(6)",
+    "category": "OTHER",
+    "value": "2 03:04:05.678000",
+    "condition": "\"c\" = INTERVAL '2 03:04:05.678000' DAY TO SECOND"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "interval year(2) to month",
+    "category": "OTHER",
+    "value": "-0-3",
+    "condition": "\"c\" = INTERVAL '-0-3' YEAR TO MONTH"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "ipaddress",
+    "category": "OTHER",
+    "value": "10.0.0.1",
+    "condition": "\"c\" = IPADDRESS '10.0.0.1'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "\"a\"",
+    "condition": "\"c\" = JSON '\"a\"'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "json",
+    "category": "JSON",
+    "value": "{\"b\":1,\"a\":[true,null,\"it's \\\" \"]}",
+    "condition": "\"c\" = JSON '{\"b\":1,\"a\":[true,null,\"it''s \\\" \"]}'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "map(varchar(1), double)",
+    "category": "JSON",
+    "value": "{\"a\":2.0,\"z\":1.5}",
+    "condition": "CAST(\"c\" AS json) = JSON '{\"a\":2.0,\"z\":1.5}'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "qdigest(bigint)",
+    "category": "BINARY",
+    "value": "\\x007b14ae47e17a843f00000000000000000000000000000000010000000000000003000000000000000500000000000000000000f03f010000000000008000000000000000f03f020000000000008000000000000000f03f030000000000008003000000000000000002000000000000800700000000000000000100000000000080",
+    "condition": "CAST(\"c\" AS varbinary) = X'007b14ae47e17a843f00000000000000000000000000000000010000000000000003000000000000000500000000000000000000f03f010000000000008000000000000000f03f020000000000008000000000000000f03f030000000000008003000000000000000002000000000000800700000000000000000100000000000080'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "0.1",
+    "condition": "\"c\" = REAL '0.1'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "real",
+    "category": "NUMBER",
+    "value": "NaN",
+    "condition": "is_nan(\"c\")"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "row(\"id\" integer, \"The Name\" varchar)",
+    "category": "JSON",
+    "value": "{\"id\":1,\"The Name\":\"x\"}",
+    "condition": "CAST(\"c\" AS json) = JSON '{\"id\":1,\"The Name\":\"x\"}'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "row(integer, date)",
+    "category": "JSON",
+    "value": "[1,\"2024-01-01\"]",
+    "condition": null
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "tdigest",
+    "category": "BINARY",
+    "value": "\\x00000000000000f03f00000000000008400000000000005940000000000000084003000000000000000000f03f00000000000000400000000000000840000000000000f03f000000000000f03f000000000000f03f",
+    "condition": "CAST(\"c\" AS varbinary) = X'00000000000000f03f00000000000008400000000000005940000000000000084003000000000000000000f03f00000000000000400000000000000840000000000000f03f000000000000f03f000000000000f03f'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "time(1)",
+    "category": "DATETIME",
+    "value": "01:02:03.4",
+    "condition": "\"c\" = TIME '01:02:03.4'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "time(2) with time zone",
+    "category": "DATETIME",
+    "value": "10:30:00.12+05:30",
+    "condition": "\"c\" = TIME '10:30:00.12+05:30'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "timestamp(0)",
+    "category": "DATETIME",
+    "value": "2024-03-10 02:30:00",
+    "condition": "\"c\" = TIMESTAMP '2024-03-10 02:30:00'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "timestamp(0) with time zone",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00 +05:30",
+    "condition": "\"c\" = TIMESTAMP '2024-01-15 10:30:00 +05:30'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "timestamp(3) with time zone",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123 America/New_York",
+    "condition": "\"c\" = TIMESTAMP '2024-01-15 10:30:00.123 America/New_York'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "timestamp(9)",
+    "category": "DATETIME",
+    "value": "2024-01-15 10:30:00.123456789",
+    "condition": "\"c\" = TIMESTAMP '2024-01-15 10:30:00.123456789'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "tinyint",
+    "category": "NUMBER",
+    "value": "-7",
+    "condition": "\"c\" = -7"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "uuid",
+    "category": "UUID",
+    "value": "12151fd2-7586-11e9-8f9e-2a86e4085a59",
+    "condition": "\"c\" = UUID '12151fd2-7586-11e9-8f9e-2a86e4085a59'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "varbinary",
+    "category": "BINARY",
+    "value": "\\x00ff",
+    "condition": "\"c\" = X'00ff'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "varchar",
+    "category": "TEXT",
+    "value": "C:\\temp\\it's",
+    "condition": "\"c\" = 'C:\\temp\\it''s'"
+  },
+  {
+    "engine": "TRINO",
+    "column": "c",
+    "dataType": "varchar(9)",
+    "category": "TEXT",
+    "value": "x",
+    "condition": "\"c\" = 'x'"
+  }
+]

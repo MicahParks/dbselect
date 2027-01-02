@@ -1,10 +1,11 @@
-import type { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
+import { oracleInsert, type TypedColumn } from "~/lib/sql-bytes";
 import { quoteIdent, sqlLiteral } from "~/lib/syntax";
 import { cellAbsent, cellText, cellValue, field, type GridRow } from "./cells";
 
-type Column = Pick<ResultColumn, "name"> & Partial<Pick<ResultColumn, "dataType">>;
+type Column = Pick<ResultColumn, "name"> & TypedColumn;
 
 export function csvField(value: string | null): string {
   if (value === null) {
@@ -112,8 +113,18 @@ export function rowCSV(columns: Column[], row: GridRow): string {
 /** rowInsert is a row as an INSERT into table, a name the engine's SQL takes as it is. */
 export function rowInsert(engine: Engine, table: string, columns: Column[], row: GridRow): string {
   const names = columns.map((c) => quoteIdent(engine, c.name)).join(", ");
-  const values = columns.map((c, i) => sqlLiteral(engine, cellText(row, i), c.dataType)).join(", ");
-  return `INSERT INTO ${table} (${names}) VALUES (${values});`;
+  const insert = (literals: (string | undefined)[]) => {
+    const values = columns.map((c, i) => literals[i] ?? sqlLiteral(engine, cellText(row, i), c));
+    return `INSERT INTO ${table} (${names}) VALUES (${values.join(", ")});`;
+  };
+  if (engine !== Engine.ORACLE) {
+    return insert([]);
+  }
+  return oracleInsert(
+    columns,
+    columns.map((_, i) => cellText(row, i)),
+    insert,
+  );
 }
 
 export function resultInserts(

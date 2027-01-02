@@ -125,7 +125,7 @@ On a database without `READ_COMMITTED_SNAPSHOT`, a read waits for any transactio
 
 ## Tables and editing
 
-An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count, and neither does a key that includes a `sql_variant`, where the number `5` and the text `5` are two rows that look the same.
+An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count, and neither does a key that includes a `sql_variant`, where the number `5` and the text `5` are two rows that look the same. [**Filter where … = this**](/docs/tables#filter-with-a-where-clause) finds both.
 
 A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
 
@@ -160,6 +160,8 @@ Values are shown as SQL Server's own `CONVERT` writes them:
 | `json` (SQL Server 2025)               | its text as SQL Server stores it, with no white space, in the JSON editor                                       |
 | `vector` (SQL Server 2025)             | its elements, such as `[1.0000000e+000,2.5000000e+000]`                                                         |
 | `hierarchyid`, `geometry`, `geography` | `\x` and the hex of its bytes. You can type a path or well-known text instead, such as `/1/2/` or `POINT (1 2)` |
+
+SQL Server fills a `rowversion` column itself and refuses an `INSERT` that names it. Take the column out of a row you copied with **Copy row as INSERT** before you run it.
 
 A `datetimeoffset` you type needs its offset, such as `2026-07-04 12:00:00 -05:00`. An edit, an import, and a filter refuse text without one, which SQL Server would take as UTC.
 

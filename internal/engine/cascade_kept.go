@@ -245,7 +245,7 @@ func (w *Cascade) batches(matches []match, target string, stmt func(where string
 // param is the parameter numbered n for m's column i: a seed's as an edit binds its row key.
 func (w *Cascade) param(m match, i, n int) string {
 	if m.seed {
-		return w.c.Dialect.value(m.columns[i], w.c.Dialect.Param(n))
+		return w.c.Dialect.value(m.columns[i], w.c.Dialect.Param(n), "")
 	}
 	return w.c.Dialect.Param(n)
 }

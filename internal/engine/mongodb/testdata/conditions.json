@@ -1,0 +1,749 @@
+[
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "objectId",
+    "category": "OTHER",
+    "value": "65a1b2c3d4e5f60718293a01",
+    "condition": "{_id: ObjectId(\"65a1b2c3d4e5f60718293a01\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "objectId",
+    "category": "OTHER",
+    "value": "65a1b2c3d4e5f60718293a02",
+    "condition": "{_id: ObjectId(\"65a1b2c3d4e5f60718293a02\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "objectId",
+    "category": "OTHER",
+    "value": "65a1b2c3d4e5f60718293a03",
+    "condition": "{_id: ObjectId(\"65a1b2c3d4e5f60718293a03\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "objectId",
+    "category": "OTHER",
+    "value": "65a1b2c3d4e5f60718293a04",
+    "condition": "{_id: ObjectId(\"65a1b2c3d4e5f60718293a04\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "objectId",
+    "category": "OTHER",
+    "value": "65a1b2c3d4e5f60718293a05",
+    "condition": "{_id: ObjectId(\"65a1b2c3d4e5f60718293a05\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "at0",
+    "condition": "{_id: \"at0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "bool0",
+    "condition": "{_id: \"bool0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "bool1",
+    "condition": "{_id: \"bool1\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "code0",
+    "condition": "{_id: \"code0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "decimal0",
+    "condition": "{_id: \"decimal0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "doc0",
+    "condition": "{_id: \"doc0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "doc1",
+    "condition": "{_id: \"doc1\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "double0",
+    "condition": "{_id: \"double0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "double1",
+    "condition": "{_id: \"double1\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "double2",
+    "condition": "{_id: \"double2\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "double3",
+    "condition": "{_id: \"double3\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "id0",
+    "condition": "{_id: \"id0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "int0",
+    "condition": "{_id: \"int0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "least0",
+    "condition": "{_id: \"least0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "list0",
+    "condition": "{_id: \"list0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "list1",
+    "condition": "{_id: \"list1\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "long0",
+    "condition": "{_id: \"long0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed0",
+    "condition": "{_id: \"mixed0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed1",
+    "condition": "{_id: \"mixed1\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed2",
+    "condition": "{_id: \"mixed2\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed3",
+    "condition": "{_id: \"mixed3\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed4",
+    "condition": "{_id: \"mixed4\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed5",
+    "condition": "{_id: \"mixed5\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed6",
+    "condition": "{_id: \"mixed6\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed7",
+    "condition": "{_id: \"mixed7\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed8",
+    "condition": "{_id: \"mixed8\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "mixed9",
+    "condition": "{_id: \"mixed9\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "raw0",
+    "condition": "{_id: \"raw0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "regex0",
+    "condition": "{_id: \"regex0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "stamp0",
+    "condition": "{_id: \"stamp0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "symbol0",
+    "condition": "{_id: \"symbol0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "text0",
+    "condition": "{_id: \"text0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "text1",
+    "condition": "{_id: \"text1\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "text2",
+    "condition": "{_id: \"text2\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "two words0",
+    "condition": "{_id: \"two words0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "_id",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "uuid0",
+    "condition": "{_id: \"uuid0\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "address",
+    "dataType": "object",
+    "category": "JSON",
+    "comment": "in 1 of 5 documents sampled",
+    "value": "{\"city\": \"Oslo\", \"zip\": {\"$numberLong\": \"150\"}}",
+    "condition": "{address: {\"city\": \"Oslo\", \"zip\": {\"$numberLong\": \"150\"}}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-11-26T09:30:00.000Z",
+    "condition": "{at: ISODate(\"2026-11-26T09:30:00.000Z\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-11-27T09:30:00.000Z",
+    "condition": "{at: ISODate(\"2026-11-27T09:30:00.000Z\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-11-28T09:30:00.000Z",
+    "condition": "{at: ISODate(\"2026-11-28T09:30:00.000Z\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-11-29T09:30:00.000Z",
+    "condition": "{at: ISODate(\"2026-11-29T09:30:00.000Z\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "at",
+    "dataType": "date",
+    "category": "DATETIME",
+    "value": "2026-11-30T09:30:00.000Z",
+    "condition": "{at: ISODate(\"2026-11-30T09:30:00.000Z\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "bool",
+    "dataType": "bool",
+    "category": "BOOL",
+    "comment": "in 2 of 36 documents sampled",
+    "value": "false",
+    "condition": "{bool: false}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "bool",
+    "dataType": "bool",
+    "category": "BOOL",
+    "comment": "in 2 of 36 documents sampled",
+    "value": "true",
+    "condition": "{bool: true}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "code",
+    "dataType": "javascript",
+    "category": "OTHER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "{\"$code\": \"f()\"}",
+    "condition": "{code: {\"$code\": \"f()\"}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "code",
+    "dataType": "string",
+    "category": "TEXT",
+    "comment": "in 1 of 5 documents sampled",
+    "value": "42",
+    "condition": "{code: \"42\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "decimal",
+    "dataType": "decimal",
+    "category": "NUMBER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "0.1",
+    "condition": "{decimal: NumberDecimal(\"0.1\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "doc",
+    "dataType": "object",
+    "category": "JSON",
+    "comment": "in 2 of 36 documents sampled",
+    "value": "{\"a\": 1.5, \"b\": {\"at\": {\"$date\": \"2026-11-26T09:30:00.000Z\"}}}",
+    "condition": "{doc: {\"a\": 1.5, \"b\": {\"at\": {\"$date\": \"2026-11-26T09:30:00.000Z\"}}}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "doc",
+    "dataType": "object",
+    "category": "JSON",
+    "comment": "in 2 of 36 documents sampled",
+    "value": "{}",
+    "condition": "{doc: {}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "double",
+    "dataType": "double",
+    "category": "NUMBER",
+    "comment": "in 4 of 36 documents sampled",
+    "value": "-Infinity",
+    "condition": "{double: -Infinity}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "double",
+    "dataType": "double",
+    "category": "NUMBER",
+    "comment": "in 4 of 36 documents sampled",
+    "value": "0.1",
+    "condition": "{double: 0.1}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "double",
+    "dataType": "double",
+    "category": "NUMBER",
+    "comment": "in 4 of 36 documents sampled",
+    "value": "1e+300",
+    "condition": "{double: 1e+300}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "double",
+    "dataType": "double",
+    "category": "NUMBER",
+    "comment": "in 4 of 36 documents sampled",
+    "value": "NaN",
+    "condition": "{double: NaN}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "id",
+    "dataType": "objectId",
+    "category": "OTHER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "65a1b2c3d4e5f60718293a01",
+    "condition": "{id: ObjectId(\"65a1b2c3d4e5f60718293a01\")}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "int",
+    "dataType": "int",
+    "category": "NUMBER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "-5",
+    "condition": "{int: -5}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "least",
+    "dataType": "minKey",
+    "category": "OTHER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "{\"$minKey\": 1}",
+    "condition": "{least: {\"$minKey\": 1}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "list",
+    "dataType": "array",
+    "category": "JSON",
+    "comment": "in 2 of 36 documents sampled",
+    "value": "[\"x\", {\"$numberLong\": \"1\"}]",
+    "condition": "{list: [\"x\", {\"$numberLong\": \"1\"}]}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "list",
+    "dataType": "array",
+    "category": "JSON",
+    "comment": "in 2 of 36 documents sampled",
+    "value": "[]",
+    "condition": "{list: []}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "long",
+    "dataType": "long",
+    "category": "NUMBER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "9223372036854775807",
+    "condition": "{long: 9223372036854775807}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "mixed",
+    "dataType": "string | int | decimal | bool | array | objectId",
+    "category": "TEXT",
+    "comment": "in 10 of 36 documents sampled",
+    "value": "0.1",
+    "condition": "{mixed: {$in: [\"0.1\", 0.1, NumberDecimal(\"0.1\")]}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "mixed",
+    "dataType": "string | int | decimal | bool | array | objectId",
+    "category": "TEXT",
+    "comment": "in 10 of 36 documents sampled",
+    "value": "5",
+    "condition": "{mixed: {$in: [\"5\", 5, NumberDecimal(\"5\")]}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "mixed",
+    "dataType": "string | int | decimal | bool | array | objectId",
+    "category": "TEXT",
+    "comment": "in 10 of 36 documents sampled",
+    "value": "65a1b2c3d4e5f60718293a02",
+    "condition": "{mixed: {$in: [\"65a1b2c3d4e5f60718293a02\", ObjectId(\"65a1b2c3d4e5f60718293a02\")]}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "mixed",
+    "dataType": "string | int | decimal | bool | array | objectId",
+    "category": "TEXT",
+    "comment": "in 10 of 36 documents sampled",
+    "value": "[5]",
+    "condition": "{mixed: {$in: [\"[5]\", [5]]}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "mixed",
+    "dataType": "string | int | decimal | bool | array | objectId",
+    "category": "TEXT",
+    "comment": "in 10 of 36 documents sampled",
+    "value": "true",
+    "condition": "{mixed: {$in: [\"true\", true]}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "note",
+    "dataType": "string",
+    "category": "TEXT",
+    "comment": "in 2 of 5 documents sampled",
+    "value": "fragile",
+    "condition": "{note: \"fragile\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "raw",
+    "dataType": "binData",
+    "category": "OTHER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "{\"$binary\": {\"base64\": \"AP8=\", \"subType\": \"00\"}}",
+    "condition": "{raw: {\"$binary\": {\"base64\": \"AP8=\", \"subType\": \"00\"}}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "regex",
+    "dataType": "regex",
+    "category": "OTHER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "{\"$regularExpression\": {\"pattern\": \"^a\", \"options\": \"i\"}}",
+    "condition": "{regex: {\"$regularExpression\": {\"pattern\": \"^a\", \"options\": \"i\"}}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "stamp",
+    "dataType": "timestamp",
+    "category": "OTHER",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "{\"$timestamp\": {\"t\": 5, \"i\": 1}}",
+    "condition": "{stamp: {\"$timestamp\": {\"t\": 5, \"i\": 1}}}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "status",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "A",
+    "condition": "{status: \"A\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "status",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "B",
+    "condition": "{status: \"B\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "status",
+    "dataType": "string",
+    "category": "TEXT",
+    "value": "C; with a semicolon",
+    "condition": "{status: \"C; with a semicolon\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "symbol",
+    "dataType": "symbol",
+    "category": "TEXT",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "s",
+    "condition": "{symbol: \"s\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "tags",
+    "dataType": "array",
+    "category": "JSON",
+    "comment": "in 2 of 5 documents sampled",
+    "value": "[\"x\", \"y\"]",
+    "condition": "{tags: [\"x\", \"y\"]}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "tags",
+    "dataType": "array",
+    "category": "JSON",
+    "comment": "in 2 of 5 documents sampled",
+    "value": "[]",
+    "condition": "{tags: []}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "text",
+    "dataType": "string",
+    "category": "TEXT",
+    "comment": "in 3 of 36 documents sampled",
+    "value": "",
+    "condition": "{text: \"\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "text",
+    "dataType": "string",
+    "category": "TEXT",
+    "comment": "in 3 of 36 documents sampled",
+    "value": "5",
+    "condition": "{text: \"5\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "text",
+    "dataType": "string",
+    "category": "TEXT",
+    "comment": "in 3 of 36 documents sampled",
+    "value": "it's \"a\" \\ b",
+    "condition": "{text: \"it's \\\"a\\\" \\\\ b\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "total",
+    "dataType": "int | double",
+    "category": "NUMBER",
+    "value": "10",
+    "condition": "{total: 10}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "total",
+    "dataType": "int | double",
+    "category": "NUMBER",
+    "value": "20.5",
+    "condition": "{total: 20.5}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "total",
+    "dataType": "int | double",
+    "category": "NUMBER",
+    "value": "30",
+    "condition": "{total: 30}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "total",
+    "dataType": "int | double",
+    "category": "NUMBER",
+    "value": "40",
+    "condition": "{total: 40}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "total",
+    "dataType": "int | double",
+    "category": "NUMBER",
+    "value": "50",
+    "condition": "{total: 50}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "two words",
+    "dataType": "string",
+    "category": "TEXT",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "a",
+    "condition": "{\"two words\": \"a\"}"
+  },
+  {
+    "engine": "MONGODB",
+    "column": "uuid",
+    "dataType": "uuid",
+    "category": "UUID",
+    "comment": "in 1 of 36 documents sampled",
+    "value": "00000000-0000-0000-0000-000000000000",
+    "condition": "{uuid: UUID(\"00000000-0000-0000-0000-000000000000\")}"
+  }
+]

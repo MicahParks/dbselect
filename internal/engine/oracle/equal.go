@@ -28,7 +28,8 @@ func equalFor(declared string) func(column, param, text string) string {
 			return "DBMS_LOB.COMPARE(" + column + ", TO_" + name + "(" + param + ")) = 0"
 		}
 	case "JSON":
-		return func(column, param, _ string) string { return "JSON_EQUAL(" + column + ", " + param + ")" }
+		// 21c takes no text of a string, a number, or a boolean here.
+		return func(column, param, _ string) string { return "JSON_EQUAL(" + column + ", JSON(" + param + "))" }
 	case "XMLTYPE":
 		return func(column, param, _ string) string {
 			return "DBMS_LOB.COMPARE(XMLSERIALIZE(CONTENT " + column + " AS CLOB), XMLSERIALIZE(CONTENT XMLTYPE(" + param + ") AS CLOB)) = 0"

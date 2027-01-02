@@ -419,11 +419,11 @@ func bound(query string, args []driver.NamedValue) (string, []swap, error) {
 			}
 			value := args[n-1].Value
 			if s, ok := value.(string); ok && blob {
-				raw, err := hex.DecodeString(strings.ReplaceAll(s, `\x`, ""))
-				if err != nil {
-					return "", nil, fmt.Errorf("%w: %w", errParam, err)
+				// As unhex has it: NULL where the text is not hex.
+				value = nil
+				if raw, err := hex.DecodeString(strings.ReplaceAll(s, `\x`, "")); err == nil {
+					value = raw
 				}
-				value = raw
 			}
 			b.WriteString(literal(value))
 			i = stop

@@ -32,28 +32,54 @@ func TestKeepsKind(t *testing.T) {
 		declared, value string
 		// shown is the value in the statement an edit shows.
 		shown string
+		// options stand after the table's body.
+		options string
 	}{
-		"a whole number":             {value: "42", shown: "42"},
-		"the largest":                {value: "9223372036854775807", shown: "9223372036854775807"},
-		"a decimal":                  {value: "1.5", shown: "1.5"},
-		"a whole real":               {value: "2.0", shown: "2.0"},
-		"a real with 17 digits":      {value: "0.1 + 0.2", shown: "0.30000000000000004"},
-		"a real with an exponent":    {value: "1e23", shown: "1.0e+23"},
-		"text":                       {value: "'it''s'", shown: "'it''s'"},
-		"text with a leading zero":   {value: "'007'", shown: "'007'"},
-		"text of a decimal":          {value: "'1.50'", shown: "'1.50'"},
-		"text past the largest":      {value: "'9223372036854775808'", shown: "'9223372036854775808'"},
-		"empty text":                 {value: "''", shown: "''"},
-		"an infinity":                {declared: "REAL", value: "9e999", shown: "9e999"},
-		"a negative infinity":        {declared: "NUMERIC", value: "-9e999", shown: "-9e999"},
-		"empty text in a text":       {declared: "TEXT", value: "''", shown: "''"},
-		"digits in a text":           {declared: "TEXT", value: "'42'", shown: "'42'"},
-		"a real's digits in a text":  {declared: "TEXT", value: "'1.0'", shown: "'1.0'"},
-		"a whole number in a number": {declared: "INTEGER", value: "42", shown: "42"},
+		"a whole number":              {value: "42", shown: "42"},
+		"the largest":                 {value: "9223372036854775807", shown: "9223372036854775807"},
+		"a decimal":                   {value: "1.5", shown: "1.5"},
+		"a whole real":                {value: "2.0", shown: "2.0"},
+		"a real with 17 digits":       {value: "0.1 + 0.2", shown: "0.30000000000000004"},
+		"a real SQLite writes longer": {value: "862310.8497603019", shown: "862310.84976030188"},
+		"a real with an exponent":     {value: "1e23", shown: "1.0e+23"},
+		"text":                        {value: "'it''s'", shown: "'it''s'"},
+		"text with a leading zero":    {value: "'007'", shown: "'007'"},
+		"text of a decimal":           {value: "'1.50'", shown: "'1.50'"},
+		"text past the largest":       {value: "'9223372036854775808'", shown: "'9223372036854775808'"},
+		"empty text":                  {value: "''", shown: "''"},
+		"an infinity":                 {declared: "REAL", value: "9e999", shown: "9e999"},
+		"a negative infinity":         {declared: "NUMERIC", value: "-9e999", shown: "-9e999"},
+		"empty text in a text":        {declared: "TEXT", value: "''", shown: "''"},
+		"digits in a text":            {declared: "TEXT", value: "'42'", shown: "'42'"},
+		"a real's digits in a text":   {declared: "TEXT", value: "'1.0'", shown: "'1.0'"},
+		"a whole number in a number":  {declared: "INTEGER", value: "42", shown: "42"},
+		"an infinity in a date":       {declared: "DATE", value: "9e999", shown: "'9e999'"},
+		"an exponent below zero":      {value: "1e-5", shown: "1.0e-05"},
+		"text of an exponent":         {value: "'1.5e+2'", shown: "'1.5e+2'"},
+		"bytes":                       {value: "x'00ff'", shown: "x'00ff'"},
+		"bytes of digits":             {value: "x'3432'", shown: "x'3432'"},
+		"no bytes":                    {value: "x''", shown: "x''"},
+		"bytes in a text":             {declared: "TEXT", value: "x'00ff'", shown: "x'00ff'"},
+		"bytes of a text in a text":   {declared: "VARCHAR(5)", value: "x'416c616e'", shown: "x'416c616e'"},
+		"no bytes in a text":          {declared: "TEXT", value: "x''", shown: "x''"},
+		"bytes in a number":           {declared: "INT", value: "x'00ff'", shown: "x'00ff'"},
+		"bytes of digits in a real":   {declared: "REAL", value: "x'3432'", shown: "x'3432'"},
+		"bytes in a date":             {declared: "DATETIME", value: "x'00ff'", shown: "x'00ff'"},
+		"bytes in JSON":               {declared: "JSONB", value: "x'2b1331'", shown: "x'2b1331'"},
+		"bytes in a UUID":             {declared: "GUID", value: "x'f47ac10b58cc4372a5670e02b2c3d479'", shown: "x'f47ac10b58cc4372a5670e02b2c3d479'"},
+		"a number in a strict ANY":    {declared: "ANY", value: "42", shown: "42", options: "STRICT"},
+		"a real in a strict ANY":      {declared: "any", value: "2.0", shown: "2.0", options: "WITHOUT ROWID, STRICT"},
+		"bytes in a strict ANY":       {declared: "ANY", value: "x'00ff'", shown: "x'00ff'", options: "STRICT"},
+		"a whole real in an ANY":      {declared: "ANY", value: "2.0", shown: "2"},
+		"text that begins as bytes":   {declared: "TEXT", value: "'\\x00fg'", shown: "'\\x00fg'"},
+		"text of half a byte":         {declared: "TEXT", value: "'\\x0'", shown: "'\\x0'"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			do(t, "DROP TABLE IF EXISTS kinds", "CREATE TABLE kinds (v "+tt.declared+" NOT NULL PRIMARY KEY, n INTEGER)", "INSERT INTO kinds VALUES ("+tt.value+", 1)")
+			if tt.options != "" {
+				needs(t, db, 37, "makes no strict table")
+			}
+			do(t, "DROP TABLE IF EXISTS kinds", "CREATE TABLE kinds (v "+tt.declared+" NOT NULL PRIMARY KEY, n INTEGER) "+tt.options, "INSERT INTO kinds VALUES ("+tt.value+", 1)")
 			want := one(t, "SELECT "+kind+" FROM kinds")
 			rows, _, err := db.Rows(ctx, engine.RowsParams{Schema: Schema, Name: "kinds", Limit: 10})
 			if err != nil {

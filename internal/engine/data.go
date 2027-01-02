@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -113,6 +114,10 @@ type DataColumn struct {
 	As func(value []byte) ([]byte, bool)
 	// Exact is the column read and written as it is stored, for a pair with one whose Exact has the same Own.
 	Exact *DataColumn
+	// Shown has the Type, Read, Order, and Arg of the column as a result shows it, for a pair with a file, which has no
+	// more of a value than that, or with a column whose Exact is another type. Nil is a column that shows each of its
+	// values as its kind's text.
+	Shown *DataColumn
 	// Native is what a KindWritten's text is on the server that wrote it, for a pair with a column of that type there.
 	Native *NativeType
 	// Excel is a KindWritten of a workbook, whose values Excel may have changed by itself.
@@ -156,6 +161,24 @@ type DataTable struct {
 	// Sorted is the SELECT that reads rows in an order, where the engine's own would hold them all in memory; nil where
 	// it does not.
 	Sorted func(selected, from, where, order string) string
+}
+
+// AsShown is the column read and written by what a result shows of its values.
+func (c DataColumn) AsShown() DataColumn {
+	if s := c.Shown; s != nil {
+		c.Type, c.Read, c.Order, c.Arg = s.Type, s.Read, s.Order, s.Arg
+		c.Tagged, c.Show, c.Compare, c.Exact, c.Shown = false, nil, nil, nil, nil
+	}
+	return c
+}
+
+// ForFile is the table as a compare with a file reads and writes it.
+func (t DataTable) ForFile() DataTable {
+	t.Columns = slices.Clone(t.Columns)
+	for i, c := range t.Columns {
+		t.Columns[i] = c.AsShown()
+	}
+	return t
 }
 
 // DataIndex is an index's columns in its order, those before the first that is an expression.
